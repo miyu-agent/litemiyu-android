@@ -28,12 +28,14 @@ import kotlinx.coroutines.launch
  * 流式：核心一段一段发字，并进 [Transcript]；最多每 [THROTTLE_MS] 毫秒向 [open] 交一次新的状态（[Throttle]）。
  *
  * @param workDir 新会话的工作目录（[WorkDirs]）。
+ * @param resolveDir 人填的工作目录换成真实路径（[WorkDirs.resolve]）。
  * @param wallClock 墙上时间（毫秒），脚注的时刻、每一步的用时。
  * @param monoClock 单调时钟（毫秒），节流用。
  */
 class Engine(
     private val launcher: CoreLauncher,
     private val workDir: () -> String,
+    private val resolveDir: (String) -> String = { it },
     private val clientInfo: Implementation,
     dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val wallClock: () -> Long = System::currentTimeMillis,
@@ -89,7 +91,7 @@ class Engine(
                     log("session/close failed: $e")
                 }
             }
-            openNew(c, cwd ?: workDir())
+            openNew(c, cwd?.let(resolveDir) ?: workDir())
         }
     }
 

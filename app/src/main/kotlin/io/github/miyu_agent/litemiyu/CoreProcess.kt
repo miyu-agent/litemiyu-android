@@ -136,12 +136,20 @@ class CoreProcess private constructor(
     }
 }
 
-/** 核心用到的路径。核心在 nativeLibraryDir 里（安装时解压出来、可以执行），数据都在应用的私有目录里。 */
-class CorePaths(nativeLibraryDir: File, filesDir: File, val cacheDir: File) {
+/**
+ * 核心用到的路径。核心在 nativeLibraryDir 里（安装时解压出来、可以执行），数据都在应用的私有目录里。
+ *
+ * 交给核心的目录一律是真实路径（[real]）：系统给的 `filesDir`、`cacheDir` 是 `/data/user/0/…`，`/data/user/0` 是指向
+ * `/data/data` 的符号链接；核心有的写文件的地方不许路上有链接（存提示词会报 `Too many symbolic links encountered`）。
+ */
+class CorePaths(nativeLibraryDir: File, filesDir: File, cacheDir: File) {
     val executable = File(nativeLibraryDir, "liblitemiyu.so")
-    val litemiyuHome = File(filesDir, "litemiyu")
-    val home = File(filesDir, "home")
-    val work = File(filesDir, "work")
+    /** 应用私有的 files 目录（真实路径）。 */
+    val files: File = real(filesDir)
+    val cacheDir: File = real(cacheDir)
+    val litemiyuHome = File(files, "litemiyu")
+    val home = File(files, "home")
+    val work = File(files, "work")
 
     /**
      * 交给核心的环境变量。
@@ -162,5 +170,19 @@ class CorePaths(nativeLibraryDir: File, filesDir: File, val cacheDir: File) {
         for (dir in listOf(litemiyuHome, home, work, cacheDir)) {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create directory ${dir.path}")
         }
+    }
+
+    companion object {
+        /**
+         * [path] 的真实路径：去掉路上的符号链接、`.`、`..`。交给核心的目录（环境变量里的、会话的工作目录）都经过这里。
+         * 读不了（权限不够、路径太怪）时原样交回，由核心报错。
+         */
+        fun real(path: File): File = try {
+            path.canonicalFile
+        } catch (_: IOException) {
+            path.absoluteFile
+        }
+
+        fun real(path: String): String = real(File(path)).path
     }
 }

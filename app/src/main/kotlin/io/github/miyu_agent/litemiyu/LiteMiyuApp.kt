@@ -16,10 +16,11 @@ class LiteMiyuApp : Application() {
     override fun onCreate() {
         super.onCreate()
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
-        val workDirs = WorkDirs(filesDir)
+        val workDirs = WorkDirs(paths)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
+            resolveDir = workDirs::resolve,
             clientInfo = Implementation("litemiyu-android", "LiteMiyu", BuildConfig.VERSION_NAME),
             log = { Log.i(TAG, it) },
         )
