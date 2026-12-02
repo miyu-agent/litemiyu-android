@@ -36,6 +36,9 @@ class AcpClient(
 
     private val rpc = JsonRpc(transport, Handler(), log, io)
 
+    /** 设置扩展方法（核心在握手时声明了 [AgentCapabilities.settingsVersion] 才能用）。 */
+    val settings = SettingsApi(this)
+
     init {
         rpc.start()
     }
