@@ -1,7 +1,8 @@
 package io.github.miyu_agent.litemiyu
 
+import io.github.miyu_agent.litemiyu.acp.LineReader
+import io.github.miyu_agent.litemiyu.acp.LineTransport
 import java.io.BufferedWriter
-import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -12,10 +13,13 @@ import kotlin.concurrent.thread
  * 一个按行说话的子进程。核心（`liblitemiyu.so acp`）在标准输入输出上说 ACP，一行一条消息；
  * 标准错误是日志。这个类不依赖界面，回调都在它自己的后台线程上调用。
  *
- * - 标准输出按行交给 [Listener.onStdout]，标准错误由另一条线程按行交给 [Listener.onStderr]。
+ * - 标准输出有两种读法：推送（默认，原型用）由一条线程按行交给 [Listener.onStdout]；拉取（`pullStdout`，ACP 客户端用）
+ *   不起线程，由调用的一方经 [readLine] 自己读（[LineTransport] 的实现：读得慢时管道满了，核心的写会等着）。
+ * - 标准错误由另一条线程按行交给 [Listener.onStderr]。
  * - [writeLine] 写一行到标准输入。
  * - [close] 关掉标准输入、结束进程。
- * - 进程退出后先等两条读线程读完剩下的输出（最多等 [DRAIN_MILLIS]），再调 [Listener.onExit]。
+ * - 进程退出后先等读线程读完剩下的输出（最多等 [DRAIN_MILLIS]），再调 [Listener.onExit]。拉取的标准输出不等：
+ *   [readLine] 读到头自己返回 null。
  *
  * Android 7（API 24）没有 `Process.isAlive()`、`Process.waitFor(超时)`，所以退出状态由等待线程记在 [exitCode] 里。
  */
@@ -23,10 +27,12 @@ class CoreProcess private constructor(
     private val process: Process,
     private val listener: Listener,
     name: String,
-) : Closeable {
+    pullStdout: Boolean,
+) : LineTransport {
 
     interface Listener {
-        fun onStdout(line: String)
+        /** 推送模式下标准输出的一行；拉取模式下不会被调用。 */
+        fun onStdout(line: String) {}
         fun onStderr(line: String)
         fun onExit(code: Int)
     }
@@ -40,13 +46,16 @@ class CoreProcess private constructor(
 
     val isRunning: Boolean get() = exitCode == null
 
+    /** 拉取模式下读标准输出的；推送模式下是 null。 */
+    private val stdout: LineReader? = if (pullStdout) LineReader(process.inputStream) else null
+
     init {
-        val out = readLines(process.inputStream, "$name-stdout", listener::onStdout)
+        val out = if (pullStdout) null else readLines(process.inputStream, "$name-stdout", listener::onStdout)
         val err = readLines(process.errorStream, "$name-stderr", listener::onStderr)
         thread(name = "$name-wait", isDaemon = true) {
             val code = waitForExit()
             // 子进程的子进程可能还拿着管道不放，所以只等一会儿。
-            out.join(DRAIN_MILLIS)
+            out?.join(DRAIN_MILLIS)
             err.join(DRAIN_MILLIS)
             exitCode = code
             listener.onExit(code)
@@ -63,9 +72,13 @@ class CoreProcess private constructor(
         }
     }
 
+    /** 拉取模式下读标准输出的下一行，读到头返回 null；推送模式下不能调。只能由一条线程调。 */
+    @Throws(IOException::class)
+    override fun readLine(): String? = checkNotNull(stdout) { "stdout is pushed to the listener" }.readLine()
+
     /** 写一行（不带换行符）到标准输入并刷出去。进程已经退出或者管道断了时抛 [IOException]。 */
     @Throws(IOException::class)
-    fun writeLine(line: String) {
+    override fun writeLine(line: String) {
         require('\n' !in line) { "a message must fit on one line" }
         synchronized(stdin) {
             stdin.write(line)
@@ -97,18 +110,19 @@ class CoreProcess private constructor(
             directory: File?,
             listener: Listener,
             name: String = File(command.first()).name,
+            pullStdout: Boolean = false,
         ): CoreProcess {
             val builder = ProcessBuilder(command)
             builder.environment().putAll(environment)
             if (directory != null) builder.directory(directory)
-            return CoreProcess(builder.start(), listener, name)
+            return CoreProcess(builder.start(), listener, name, pullStdout)
         }
 
         /** 启动核心：`<nativeLibraryDir>/liblitemiyu.so <args…>`，环境变量和目录见 [CorePaths]。 */
         @Throws(IOException::class)
-        fun core(paths: CorePaths, args: List<String>, listener: Listener): CoreProcess {
+        fun core(paths: CorePaths, args: List<String>, listener: Listener, pullStdout: Boolean = false): CoreProcess {
             paths.prepare()
-            return start(listOf(paths.executable.path) + args, paths.environment(), paths.home, listener, "core")
+            return start(listOf(paths.executable.path) + args, paths.environment(), paths.home, listener, "core", pullStdout)
         }
 
         private fun readLines(stream: InputStream, name: String, sink: (String) -> Unit): Thread =

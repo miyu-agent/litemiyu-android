@@ -62,4 +62,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
+
+    // 只进单元测试，不进安装包。org.json：本机单元测试里 android.jar 的 org.json 是空壳，换成真的实现（和 Android 自带的
+    // 行为有几处出入，ACP 层读 JSON 时都绕开了，见 acp/Json.kt）。
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
