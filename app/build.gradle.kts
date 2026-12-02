@@ -1,0 +1,62 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    // 代码的包名。它和应用编号（applicationId）分开：以后改应用编号不用挪代码。
+    namespace = "io.github.miyu_agent.litemiyu"
+    // Compose BOM 2026.11.01 里的库要求 compileSdk 不低于 37.1；用 37.2（SDK 平台 android-37.2）。
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+    // 用装好的 build-tools，不让 AGP 去下它默认的 36.0.0。
+    buildToolsVersion = "37.0.0"
+    // 不编 C 代码；打包、剥符号会用到 NDK，用装好的 r30，不用 AGP 默认的 28.2。
+    ndkVersion = "30.0.16248370"
+
+    defaultConfig {
+        applicationId = providers.gradleProperty("litemiyu.applicationId").get()
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.0.1"
+
+        ndk {
+            // 核心（liblitemiyu.so）编出来的三个 ABI。
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // 临时：原型阶段 release 包用调试密钥签名，只为能装上去量。正式签名在 A7 做。
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // 核心要在安装时解压到 nativeLibraryDir 才能执行，不能留在 APK 里不解压。
+            useLegacyPackaging = true
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+}
+
+dependencies {
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.foundation)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.kotlinx.coroutines.android)
+}

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 原生的套接字没有它连不了网；核心要联网访问模型供应商。 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- 核心要在安装时解压到 nativeLibraryDir 才能执行。android:extractNativeLibs="true" 不写在这里：
+         AGP 不许源清单写它（会报警告），由 build.gradle.kts 里的 useLegacyPackaging = true 写进合并后的清单。 -->
+    <application
+        android:allowBackup="false"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
