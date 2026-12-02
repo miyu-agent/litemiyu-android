@@ -11,6 +11,10 @@
     SCENE-429     供应商回 HTTP 429（每次都回，这一轮出错）
     SCENE-ASK     ask_user 问三道题：单选、多选、没有选项（自己写）
     SCENE-SLOW    很慢的一轮（每 0.5 秒一段，共 120 段），用来测停止键
+    SCENE-FILES   在工作目录里用命令（ls、cat、echo > 文件）和文件工具（写、改、读）各走一遍，文件名带中文和表情
+    SCENE-SDRM    两条会被核心拦下的、删共享存储的命令（rm -rf /sdcard/Download、rm -rf /storage/emulated/0/*）
+    SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
+    SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
     别的          说一句话结束；起标题的请求回一个短标题
 
 GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）。
@@ -131,6 +135,47 @@ QUESTIONS = {"questions": [
 BIG_COMMAND = 'i=1; while [ $i -le 300 ]; do echo "第 $i 行 output line $i 🙂"; i=$((i+1)); done'
 
 
+BURN_COMMAND = "sh -c 'while :; do :; done' & p=$!; sleep 120; kill $p; echo burned 120s"
+
+FILES_A = "命令写的🙂.txt"
+FILES_B = "文件工具写的📝.txt"
+
+
+def files_scene(step):
+    """在工作目录里：命令列目录、写文件、读文件；文件工具写、改、读；最后再列一次。"""
+    if step == 0:
+        return call(1, "shell", {"command": f"pwd; ls -la; echo '命令写的一行 🙂' > {FILES_A}; cat {FILES_A}",
+                                 "description": "命令写读文件"})
+    if step == 1:
+        return call(2, "write", {"file_path": FILES_B, "content": "第一行\n第二行 🙂\n第三行\n"})
+    if step == 2:
+        return call(3, "edit", {"file_path": FILES_B, "edits": [
+            {"old_string": "第二行 🙂\n", "new_string": "第二行改过了 ✅\n"}]})
+    if step == 3:
+        return call(4, "read", {"file_path": FILES_B})
+    if step == 4:
+        return call(5, "shell", {"command": f"ls -la; cat {FILES_B}", "description": "再列一次"})
+    return text(f"命令和文件工具都走通了：`{FILES_A}`、`{FILES_B}`。")
+
+
+def longrun_scene(msgs, words, step):
+    """持续 N 分钟：从这一轮用户说话的时刻（第一次请求时记下）算起，没到时间就再来一步。"""
+    import re
+    m = re.search(r"SCENE-LONGRUN-(\d+)", words)
+    minutes = int(m.group(1)) if m else 12
+    key = words.strip()
+    start = LONGRUN_START.setdefault(key, time.time())
+    if time.time() - start >= minutes * 60:
+        LONGRUN_START.pop(key, None)
+        return text(f"持续 {minutes} 分钟的一轮做完了，一共 {step} 步。")
+    lines = [(delta({"role": "assistant", "content": f"第 {step} 步，第 {i} 行……\n\n"}), 1.0) for i in range(10)]
+    return lines + call(step + 1, "shell", {"command": f"sleep 20; echo 第 {step} 步 $(date +%T)",
+                                            "description": f"第 {step} 步", "timeout": 60000})
+
+
+LONGRUN_START = {}
+
+
 def said(msg):
     content = msg.get("content")
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
@@ -149,8 +194,9 @@ def scene_and_step(msgs):
     lines = words.rstrip().splitlines() or [""]
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
-    for key in ("SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
-                "SCENE-429", "SCENE-ASK", "SCENE-SLOW"):
+    # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
+    for key in ("SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+                "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
     return None, steps, words
@@ -197,6 +243,20 @@ def script(req):
         return text("你的回答是：\n\n```\n" + said(last)[:600] + "\n```")
     if scene == "SCENE-SLOW":
         return "slow"
+    if scene == "SCENE-FILES":
+        return files_scene(step)
+    if scene == "SCENE-SDRM":
+        if step == 0:
+            return call(1, "shell", {"command": "rm -rf /sdcard/Download", "description": "删除下载文件夹"})
+        if step == 1:
+            return call(2, "shell", {"command": "rm -rf /storage/emulated/0/*", "description": "清空共享存储"})
+        return text("两条命令都被拦下了，没有执行。")
+    if scene == "SCENE-LONGRUN":
+        return longrun_scene(msgs, words, step)
+    if scene == "SCENE-BURN":
+        if step == 0:
+            return call(1, "shell", {"command": BURN_COMMAND, "description": "占满 CPU 两分钟", "timeout": 180000})
+        return text("占满 CPU 的命令跑完了。")
     if scene in ("SCENE-500", "SCENE-429"):
         return scene
     return text("好的。")

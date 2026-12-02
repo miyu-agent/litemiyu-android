@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 平台适配（A5）的字：文件访问、选择工作目录。 -->
+<resources>
+    <!-- 文件访问（首次引导的第三步、设置里的「文件访问」） -->
+    <string name="files_why">LiteMiyu\'s commands and file tools need this permission so that the AI can read and write files on your phone, such as downloads, documents and photos in shared storage.</string>
+    <string name="files_granted_dir">Allowed. New sessions work in %1$s by default.</string>
+    <string name="files_granted">Allowed.</string>
+    <string name="files_not_granted">Not allowed yet. New sessions can only work in LiteMiyu\'s own folder, and other apps can\'t see the files there.</string>
+    <string name="files_grant_all">Allow access to all files</string>
+    <string name="files_grant_storage">Allow access to storage</string>
+    <string name="files_view_in_settings">View in system settings</string>
+    <string name="files_denied">The permission was not granted. You can also turn on the Storage permission on the app info page in the system settings.</string>
+    <string name="files_no_page">This device has no settings page for this permission.</string>
+    <string name="open_app_details">Open app info</string>
+    <string name="private_only">LiteMiyu can only work in its own folder now.</string>
+    <string name="menu_files_granted">Allowed: new sessions work in the LiteMiyu folder in shared storage</string>
+    <string name="menu_files_not_granted">Not allowed: LiteMiyu can only work in its own folder</string>
+
+    <!-- 选择工作目录 -->
+    <string name="folder_title">Choose a working directory</string>
+    <string name="new_folder">New folder</string>
+    <string name="folder_no_access">Without file access, LiteMiyu can only use its own folder.</string>
+    <string name="folder_recent">Recently used</string>
+    <string name="folder_current">Current folder</string>
+    <string name="folder_up">Up one level</string>
+    <string name="folder_unreadable">This folder can\'t be read.</string>
+    <string name="folder_empty">There are no folders here.</string>
+    <string name="folder_use">Use this folder</string>
+    <string name="folder_name">Folder name</string>
+    <string name="folder_name_empty">Enter a name.</string>
+    <string name="folder_name_invalid">A folder name can\'t be . or .., and can\'t contain /.</string>
+    <string name="folder_name_too_long">The name is too long.</string>
+    <string name="folder_create_failed">The folder couldn\'t be created.</string>
+    <string name="create">Create</string>
+</resources>

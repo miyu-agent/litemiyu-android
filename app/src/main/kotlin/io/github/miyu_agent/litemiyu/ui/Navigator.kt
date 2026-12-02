@@ -24,6 +24,12 @@ sealed interface Page {
     /** 一份许可证的原文。 */
     data class LicenseText(val which: Int) : Page
     data object Onboarding : Page
+
+    /** 选新会话的工作目录。 */
+    data object Folders : Page
+
+    /** 文件访问（权限）。 */
+    data object FileAccess : Page
 }
 
 /**

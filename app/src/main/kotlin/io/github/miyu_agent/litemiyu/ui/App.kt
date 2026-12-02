@@ -28,6 +28,7 @@ import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.offerOnboarding
 import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
@@ -43,7 +44,7 @@ import kotlinx.coroutines.launch
  * 对话页离开时它的界面状态（输入框里的字、滚到哪儿）由 [rememberSaveableStateHolder] 留着，回来还在。
  */
 @Composable
-fun App(engine: Engine, nav: Navigator) {
+fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val pending by engine.pending.collectAsState()
@@ -52,6 +53,7 @@ fun App(engine: Engine, nav: Navigator) {
     var drawerHint by remember { mutableStateOf<String?>(null) }
     val busyHint = stringResource(R.string.switch_busy)
     val settings by engine.settings.state.collectAsState()
+    val filesGranted by platform.files.granted.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
 
@@ -109,10 +111,14 @@ fun App(engine: Engine, nav: Navigator) {
                         engine,
                         onOpenDrawer = { scope.launch { drawer.open() } },
                         onOpenSettings = { nav.push(Page.Providers) },
+                        // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
+                        noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
+                        onPickDir = { nav.push(Page.Folders) },
+                        onGrantFiles = { nav.push(Page.FileAccess) },
                     )
                 }
             } else {
-                OtherPage(page, engine, nav)
+                OtherPage(page, engine, nav, platform)
             }
         }
         when (val p = pending.firstOrNull()) {

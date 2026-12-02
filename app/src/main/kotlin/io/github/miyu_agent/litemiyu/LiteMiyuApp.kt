@@ -7,20 +7,31 @@ import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.engine.AndroidCore
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
+import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
+import io.github.miyu_agent.litemiyu.platform.FileAccess
+import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 
-/** 持有 [Engine]（进程里只有一个，不随页面重建）。以后加前台服务时由服务持有它。 */
+/** 持有 [Engine]（进程里只有一个，不随页面重建）和 [Platform]（文件权限、工作目录）。 */
 class LiteMiyuApp : Application() {
     lateinit var engine: Engine
+        private set
+    lateinit var platform: Platform
         private set
 
     /** 现在在哪一页：放在这里，转屏、Activity 重建以后还在原来那一页。 */
     val navigator = Navigator()
 
+    private val main = MainScope()
+
     override fun onCreate() {
         super.onCreate()
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
-        val workDirs = WorkDirs(paths)
+        val files = FileAccess(this)
+        val workDirs = WorkDirs(paths) { files.usableRoot() }
+        platform = Platform(files, workDirs)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
@@ -29,6 +40,21 @@ class LiteMiyuApp : Application() {
             log = { Log.i(TAG, it) },
         )
         engine.start()
+        followFileAccess(files, workDirs)
+    }
+
+    /** 文件权限给了、收回了：还空着的会话从旧的默认目录换到新的（[defaultDirChanged]）。 */
+    private fun followFileAccess(files: FileAccess, workDirs: WorkDirs) {
+        main.launch {
+            var last = files.granted.value
+            files.granted.collect { granted ->
+                if (granted == last) return@collect
+                last = granted
+                val from = if (granted) workDirs.privateDir.path
+                else files.sharedRoot()?.let { File(it, WorkDirs.FOLDER).path } ?: return@collect
+                engine.defaultDirChanged(from)
+            }
+        }
     }
 
     companion object {

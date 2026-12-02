@@ -24,7 +24,6 @@
     <string name="empty_hint">Ask a question, or describe what you want done.</string>
     <string name="work_dir">Working directory</string>
     <string name="change_work_dir">Change the working directory</string>
-    <string name="work_dir_path">Absolute path of a directory</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="no_model">No model is configured yet</string>

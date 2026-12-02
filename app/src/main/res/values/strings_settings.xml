@@ -177,8 +177,6 @@
     <string name="connected">Connected to %1$s. Default chat model: %2$s</string>
     <string name="choose_another">Choose another provider</string>
     <string name="files_title">File access</string>
-    <string name="files_sub">To work with files in shared storage, such as downloads and documents, LiteMiyu needs the All files access permission.</string>
-    <string name="files_later">Asking for this permission is not available in this version yet. Until then, LiteMiyu works in its own folder.</string>
     <string name="done_title">All set</string>
     <string name="done_sub_model">The default chat model is %1$s. You can change providers, models and other settings in Settings at any time.</string>
     <string name="done_sub_no_model">No model has been set up yet. You can add a provider in Settings at any time.</string>

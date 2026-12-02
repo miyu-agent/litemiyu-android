@@ -27,12 +27,16 @@ class EngineHarness(private val settingsVersion: Int? = 1) : AutoCloseable {
             opened += p
             p.transport
         },
-        workDir = { WORK },
+        workDir = { defaultDir },
         resolveDir = { if (it == LINKED) OTHER else it },
         clientInfo = Implementation("litemiyu-android-test", null, "0"),
         dispatcher = executor.asCoroutineDispatcher(),
         log = { logs += it },
     )
+
+    /** 新会话默认的工作目录（文件权限给了、收回了，测试里改它）。 */
+    @Volatile
+    var defaultDir: String = WORK
 
     /** 会话列表（核心回 session/list 时用）。 */
     @Volatile

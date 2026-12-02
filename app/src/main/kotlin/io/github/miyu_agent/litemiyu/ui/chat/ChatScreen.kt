@@ -43,7 +43,6 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
-import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -55,7 +54,14 @@ import kotlinx.coroutines.launch
  * 内容限宽 720dp 居中（横屏、平板）。
  */
 @Composable
-fun ChatScreen(engine: Engine, onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
+fun ChatScreen(
+    engine: Engine,
+    onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
+    noFileAccess: Boolean,
+    onPickDir: () -> Unit,
+    onGrantFiles: () -> Unit,
+) {
     val s by engine.open.collectAsState()
     val core by engine.core.collectAsState()
     val c = LocalLm.current
@@ -111,7 +117,7 @@ fun ChatScreen(engine: Engine, onOpenDrawer: () -> Unit, onOpenSettings: () -> U
                     s.items.isNotEmpty() -> MessageList(s.items, s.running, listState, open)
                     core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                     status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
-                    else -> EmptySession(s.cwd, onChangeDir = { engine.newSession(it) })
+                    else -> EmptySession(s.cwd, noFileAccess, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
                 }
             }
             s.error?.let { err ->

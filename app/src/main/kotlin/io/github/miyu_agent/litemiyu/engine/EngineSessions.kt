@@ -24,6 +24,21 @@ fun Engine.newSession(cwd: String? = null) {
     }
 }
 
+/**
+ * 默认的工作目录变了（文件权限给了或者收回了）：当前会话还是空的（没说过话、没在跑）并且就在旧的默认目录 [from] 里，
+ * 就换成新的默认目录里的新会话。人自己选过目录的、说过话的会话不动。
+ */
+fun Engine.defaultDirChanged(from: String) {
+    scope.launch {
+        val c = client ?: return@launch
+        if (session.running || session.replaying || !transcript.isEmpty || session.cwd != from) return@launch
+        val dir = workDir()
+        if (dir == from) return@launch
+        leave(c)
+        openNew(c, dir)
+    }
+}
+
 /** 切到会话 [info]（session/load，历史由核心重放）。有一轮在跑、正在载入、核心不在时不切，交回 false。 */
 fun Engine.switchTo(info: SessionInfo): Boolean {
     val s = _open.value

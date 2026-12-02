@@ -4,6 +4,17 @@
     <!-- 原生的套接字没有它连不了网；核心要联网访问模型供应商。 -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- 文件访问：核心的命令和文件工具要读写共享存储（新会话默认在共享存储的 LiteMiyu 文件夹里工作）。
+         Android 11 起是「所有文件访问权限」，在系统的授权页上打开；Android 7～10 是两项运行时权限，只声明到 API 29。
+         API 29 另要 application 上的 requestLegacyExternalStorage，不然拿到权限也只能看到媒体文件。 -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
     <!-- 核心要在安装时解压到 nativeLibraryDir 才能执行。android:extractNativeLibs="true" 不写在这里：
          AGP 不许源清单写它（会报警告），由 build.gradle.kts 里的 useLegacyPackaging = true 写进合并后的清单。 -->
     <application
@@ -11,6 +22,7 @@
         android:allowBackup="false"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
+        android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。 -->

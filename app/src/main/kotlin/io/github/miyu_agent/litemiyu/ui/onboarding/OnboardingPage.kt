@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,10 +27,11 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
-import io.github.miyu_agent.litemiyu.ui.settings.Hint
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -38,12 +40,13 @@ private val steps = listOf(R.string.step_language, R.string.step_model, R.string
 
 /**
  * 首次引导：没有一家能用的供应商时进来（判断来自核心，[io.github.miyu_agent.litemiyu.engine.offerOnboarding]）。
- * 语言 → 接一个模型 → 文件权限（现在只留位置）→ 完成。每一步都能跳过，跳过的从设置里还能做。返回键回上一步，第一步时退出引导。
+ * 语言 → 接一个模型 → 文件权限（[FileAccessPanel]）→ 完成。每一步都能跳过，跳过的从设置里还能做。返回键回上一步，第一步时退出引导。
  * 走完、退出都回对话页（[Navigator.home]）：回去时 App 调 Engine.backToChat，没说过话的会话换成新的，新的配置就生效了。
  */
 @Composable
-fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
+fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
     var step by rememberSaveable { mutableIntStateOf(0) }
+    val filesGranted by platform.files.granted.collectAsState()
     DisposableEffect(Unit) {
         onDispose {
             hub.cancel()
@@ -65,7 +68,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
         when (step) {
             0 -> LanguageStep(state, hub)
             1 -> ModelStep(state, hub, Modifier.weight(1f))
-            2 -> FilesStep()
+            2 -> FileAccessPanel(platform)
             else -> DoneStep(state)
         }
         Row(
@@ -73,20 +76,17 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            // 文件权限这一步现在只留位置：只有「以后再说」。
+            // 文件权限这一步：没给的时候只有「以后再说」，给了是「下一步」。
             if (step < 2) {
                 TextButton(onClick = next, modifier = Modifier.testTag("skip")) { Text(stringResource(R.string.skip)) }
             }
-            Button(onClick = next, enabled = step != 1 || state.hasUsableModel, modifier = Modifier.testTag("next")) {
-                Text(
-                    stringResource(
-                        when (step) {
-                            2 -> R.string.later
-                            steps.lastIndex -> R.string.start_using
-                            else -> R.string.next
-                        },
-                    ),
-                )
+            if (step == 2 && !filesGranted) {
+                // 文件权限还没给：主要的按钮是上面的「允许访问所有文件」，这里只是不太显眼的「以后再说」。
+                TextButton(onClick = next, modifier = Modifier.testTag("next")) { Text(stringResource(R.string.later)) }
+            } else {
+                Button(onClick = next, enabled = step != 1 || state.hasUsableModel, modifier = Modifier.testTag("next")) {
+                    Text(stringResource(if (step == steps.lastIndex) R.string.start_using else R.string.next))
+                }
             }
         }
     }
@@ -125,13 +125,6 @@ fun StepTitle(title: String, sub: String) {
         Text(title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(sub, color = c.dim, style = BodyStyle, modifier = Modifier.padding(top = 4.dp))
     }
-}
-
-/** 第三步：文件权限。现在只留位置（真正申请「所有文件访问权限」是下一个阶段的事）。 */
-@Composable
-private fun FilesStep() {
-    StepTitle(stringResource(R.string.files_title), stringResource(R.string.files_sub))
-    Hint(stringResource(R.string.files_later))
 }
 
 /** 第四步：完成。接上了模型的写出默认对话模型；没接的说明可以在设置里接。 */

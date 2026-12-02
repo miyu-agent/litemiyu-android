@@ -18,9 +18,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             LiteMiyuTheme(dynamic = !builtin) {
-                App(engine, app.navigator)
+                App(engine, app.navigator, app.platform)
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 从系统的授权页回来：重查文件权限。
+        (application as LiteMiyuApp).platform.files.refresh()
     }
 
     companion object {

@@ -174,8 +174,6 @@
     <string name="connected">已连接 %1$s，默认对话模型：%2$s</string>
     <string name="choose_another">换一家供应商</string>
     <string name="files_title">文件访问</string>
-    <string name="files_sub">要处理共享存储里的文件（例如下载、文档），LiteMiyu 需要「所有文件访问权限」。</string>
-    <string name="files_later">这个版本还不能申请这项权限。在此之前，LiteMiyu 在它自己的文件夹里工作。</string>
     <string name="done_title">准备好了</string>
     <string name="done_sub_model">默认对话模型是 %1$s。供应商、模型和别的设置随时可以在「设置」里修改。</string>
     <string name="done_sub_no_model">还没有设置模型。随时可以在「设置」里添加供应商。</string>

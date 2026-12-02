@@ -12,17 +12,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -94,11 +88,19 @@ fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
     Text(item.text, color = LocalLm.current.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
 }
 
-/** 空会话：中间是名字和一句提示，下面是工作目录（点了改）。 */
+/**
+ * 空会话：中间是名字和一句提示，下面是工作目录（点了去选文件夹）。[noFileAccess] 为真时（没有文件权限，只能在应用自己的
+ * 文件夹里工作）下面再说明一句，给一个去授权的入口。
+ */
 @Composable
-fun EmptySession(cwd: String, onChangeDir: (String) -> Unit, modifier: Modifier = Modifier) {
+fun EmptySession(
+    cwd: String,
+    noFileAccess: Boolean,
+    onPickDir: () -> Unit,
+    onGrantFiles: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = LocalLm.current
-    var editing by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
@@ -115,33 +117,17 @@ fun EmptySession(cwd: String, onChangeDir: (String) -> Unit, modifier: Modifier 
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .heightIn(min = 48.dp)
-                .clickable(onClickLabel = stringResource(R.string.change_work_dir)) { editing = true }
+                .clickable(onClickLabel = stringResource(R.string.change_work_dir), onClick = onPickDir)
                 .testTag("work_dir")
                 .padding(12.dp),
         )
-    }
-    if (editing) {
-        var path by rememberSaveable { mutableStateOf(cwd) }
-        AlertDialog(
-            onDismissRequest = { editing = false },
-            title = { Text(stringResource(R.string.change_work_dir)) },
-            text = {
-                OutlinedTextField(
-                    path,
-                    { path = it },
-                    label = { Text(stringResource(R.string.work_dir_path)) },
-                    textStyle = MonoStyle,
-                    modifier = Modifier.testTag("work_dir_input"),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    editing = false
-                    if (path.isNotBlank() && path != cwd) onChangeDir(path.trim())
-                }) { Text(stringResource(R.string.ok)) }
-            },
-            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+        if (noFileAccess) {
+            Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle, textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp).testTag("private_only"))
+            TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) {
+                Text(stringResource(R.string.files_grant_all))
+            }
+        }
     }
 }
 

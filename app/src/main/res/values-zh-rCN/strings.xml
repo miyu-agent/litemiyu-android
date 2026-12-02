@@ -21,7 +21,6 @@
     <string name="empty_hint">提一个问题，或者描述要做的事。</string>
     <string name="work_dir">工作目录</string>
     <string name="change_work_dir">更改工作目录</string>
-    <string name="work_dir_path">目录的绝对路径</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="no_model">还没有配置模型</string>

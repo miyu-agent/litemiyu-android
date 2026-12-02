@@ -2,10 +2,13 @@ package io.github.miyu_agent.litemiyu.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.Page
 
@@ -14,7 +17,8 @@ import io.github.miyu_agent.litemiyu.ui.Page
  * 「关于」在核心不支持设置扩展时也能进（它不调设置扩展）。
  */
 @Composable
-fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator) {
+fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
+    val filesGranted by platform.files.granted.collectAsState()
     // 进来时读一回供应商列表：配置读不懂时上面要显示原因。
     LaunchedEffect(state.supported) { if (state.supported == true) hub.loadProviders() }
     SettingsPage(stringResource(R.string.settings_title), onBack = { nav.pop() }) {
@@ -26,6 +30,13 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             MenuRow(stringResource(R.string.menu_prompt), stringResource(R.string.menu_prompt_note), "menu_prompt",
                 onClick = { nav.push(Page.Prompt) }) { Chevron() }
         }
+        // 文件访问、保持后台运行是应用自己的事（权限、系统设置），核心不支持设置扩展时也能进。
+        MenuRow(
+            stringResource(R.string.files_title),
+            stringResource(if (filesGranted) R.string.menu_files_granted else R.string.menu_files_not_granted),
+            "menu_files",
+            onClick = { nav.push(Page.FileAccess) },
+        ) { Chevron() }
         MenuRow(stringResource(R.string.menu_about), stringResource(R.string.menu_about_note), "menu_about",
             onClick = { nav.push(Page.About) }) { Chevron() }
     }
