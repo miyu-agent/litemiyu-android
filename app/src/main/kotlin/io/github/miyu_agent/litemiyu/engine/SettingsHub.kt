@@ -3,8 +3,10 @@ package io.github.miyu_agent.litemiyu.engine
 import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.NewProvider
 import io.github.miyu_agent.litemiyu.acp.Patch
+import io.github.miyu_agent.litemiyu.acp.Provider
 import io.github.miyu_agent.litemiyu.acp.ProviderChange
 import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.Secret
 import io.github.miyu_agent.litemiyu.acp.SettingsApi
 import io.github.miyu_agent.litemiyu.acp.SettingsException
 import io.github.miyu_agent.litemiyu.acp.UnexpectedResponseException
@@ -92,16 +94,43 @@ class SettingsHub(
     fun add(provider: NewProvider, connect: Boolean = false) = run(Op.ADD, null, write = true) { api ->
         val p = api.add(provider)
         reloadQuietly(api)
-        if (!connect) {
-            update { it.copy(note = Note.Added(p)) }
-            return@run
+        if (connect) connectTo(api, p) else update { it.copy(note = Note.Added(p)) }
+    }
+
+    /**
+     * 首次引导里测试没通过以后再试一次（联网）：[key] 不是 null 时先换上新的密钥，再测试连接；通过了照 [add] 的 connect 设默认对话模型。
+     */
+    fun connect(id: String, key: Secret?) = run(Op.TEST, id, write = true) { api ->
+        val p = if (key != null) {
+            update { it.copy(busy = Busy(Op.UPDATE, id)) }
+            api.update(ProviderChange(id, key = Patch.Set(key))).also { reloadQuietly(api) }
+        } else {
+            // 只有这一家的编号：从列表里找（界面上点「重试」时它一定在列表里）。
+            _state.value.providers?.providers?.firstOrNull { it.id == id }
+                ?: api.providers().providers.firstOrNull { it.id == id }
+                ?: return@run update { it.copy(note = Note.Removed(id)) }
         }
+        connectTo(api, p)
+    }
+
+    /** 测试 [p] 的连接；通过了把它的一个能选的模型设成默认对话模型（[Note.Connected]），没通过是 [Note.Tested]。 */
+    private suspend fun connectTo(api: SettingsApi, p: Provider) {
         update { it.copy(busy = Busy(Op.TEST, p.id)) }
         val t = api.test(p.id, null)
-        val model = (p.models.firstOrNull { it.selectable && it.id == t.model } ?: p.models.firstOrNull { it.selectable })
-        if (!t.ok || model == null) {
+        if (!t.ok) {
             update { it.copy(note = Note.Tested(p.id, t)) }
-            return@run
+            return
+        }
+        // 测试会顺便存下取到的模型列表：加的时候没取到的，这时可能有了。
+        val models = if (p.models.any { it.selectable }) p.models else {
+            reloadQuietly(api)
+            _state.value.providers?.providers?.firstOrNull { it.id == p.id }?.models.orEmpty()
+        }
+        // 回答里有 model（核心测试时用的那个）就用它；核心 3f729aa 成功时也给 null，这时取这一家第一个能选的模型。
+        val model = models.firstOrNull { it.selectable && it.id == t.model } ?: models.firstOrNull { it.selectable }
+        if (model == null) {
+            update { it.copy(note = Note.Tested(p.id, t)) }
+            return
         }
         val chat = "${p.id}/${model.id}"
         api.defaultModels(chat = Patch.Set(chat))
@@ -161,13 +190,13 @@ class SettingsHub(
     /** 存自己的提示词。 */
     fun savePrompt(text: String) = run(Op.PROMPT, null, write = true) { api ->
         val p = api.setPrompt(text)
-        update { it.copy(prompt = p) }
+        update { it.copy(prompt = p, note = Note.PromptSaved(reset = false)) }
     }
 
     /** 恢复内置的提示词。 */
     fun resetPrompt() = run(Op.PROMPT, null, write = true) { api ->
         val p = api.resetPrompt()
-        update { it.copy(prompt = p) }
+        update { it.copy(prompt = p, note = Note.PromptSaved(reset = true)) }
     }
 
     /** 取消在跑的联网操作（离开页面、按返回）。核心对取消了的请求回 -32800；已经写进配置的不撤回，所以重读一次列表。 */

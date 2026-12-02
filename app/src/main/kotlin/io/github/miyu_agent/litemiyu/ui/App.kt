@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,8 +33,10 @@ import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
 import kotlinx.coroutines.launch
 
 /**
- * 应用的根：会话抽屉（从左边滑出）、当前页、盖在上面的确认和提问面板。
+ * 应用的根：会话抽屉（从左边滑出）、当前页（对话页，或者 [OtherPage] 里的设置、关于、首次引导）、盖在上面的确认和提问面板。
  * testTagsAsResourceId：测试脚本照 uiautomator dump 里的 resource-id 找按钮，不受界面语言影响。
+ *
+ * 对话页离开时它的界面状态（输入框里的字、滚到哪儿）由 [rememberSaveableStateHolder] 留着，回来还在。
  */
 @Composable
 fun App(engine: Engine, nav: Navigator) {
@@ -44,6 +47,16 @@ fun App(engine: Engine, nav: Navigator) {
     val open by engine.open.collectAsState()
     var drawerHint by remember { mutableStateOf<String?>(null) }
     val busyHint = stringResource(R.string.switch_busy)
+    val page = nav.page
+    val saved = rememberSaveableStateHolder()
+
+    // 返回键：写在页面前面，页面自己的（设置页、面板）后注册、先拿到。
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+    BackHandler(enabled = !drawer.isOpen && nav.canPop) { nav.pop() }
+
+    LaunchedEffect(page) {
+        if (page != Page.Chat) drawer.snapTo(DrawerValue.Closed)
+    }
 
     // 打开抽屉时重取会话列表（别处删了、核心起了标题）。
     LaunchedEffect(drawer.isOpen) {
@@ -75,15 +88,24 @@ fun App(engine: Engine, nav: Navigator) {
                         if (engine.switchTo(info)) scope.launch { drawer.close() } else drawerHint = busyHint
                     },
                     onDelete = { info -> engine.deleteSession(info.sessionId) },
-                    onSettings = null,
+                    onSettings = {
+                        nav.push(Page.Settings)
+                        scope.launch { drawer.close() }
+                    },
                 )
             },
         ) {
-            ChatScreen(
-                engine,
-                onOpenDrawer = { scope.launch { drawer.open() } },
-                onOpenSettings = {},
-            )
+            if (page == Page.Chat) {
+                saved.SaveableStateProvider("chat") {
+                    ChatScreen(
+                        engine,
+                        onOpenDrawer = { scope.launch { drawer.open() } },
+                        onOpenSettings = {},
+                    )
+                }
+            } else {
+                OtherPage(page, engine, nav)
+            }
         }
         when (val p = pending.firstOrNull()) {
             is Pending.Permission -> PermissionPanel(p) { engine.answerPermission(p.id, it) }
@@ -91,6 +113,4 @@ fun App(engine: Engine, nav: Navigator) {
             null -> Unit
         }
     }
-    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(enabled = !drawer.isOpen && nav.canPop) { nav.pop() }
 }

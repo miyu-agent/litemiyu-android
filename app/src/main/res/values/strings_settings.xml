@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置、关于、首次引导的字。能对上的照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/settings/en.json 的 models、
+     opening.model、prompt）；设置项的名字、说明、分组名、出错的话都用核心给的，这里不写。 -->
+<resources>
+    <!-- 设置页共用 -->
+    <string name="settings_waiting_core">Waiting for LiteMiyu\'s core to start…</string>
+    <string name="settings_unsupported">This version of LiteMiyu\'s core does not support changing settings in the app.</string>
+    <string name="settings_broken">The configuration file cannot be read, so settings are read-only: %1$s</string>
+    <string name="loading">Loading…</string>
+    <string name="saving">Saving…</string>
+    <string name="saved">Saved</string>
+    <string name="save">Save</string>
+    <string name="retry">Retry</string>
+    <string name="done">Done</string>
+    <string name="next">Next</string>
+    <string name="later">Later</string>
+    <string name="not_set">Not set</string>
+
+    <!-- 主菜单 -->
+    <string name="menu_providers">Providers and models</string>
+    <string name="menu_providers_note">Providers, default models</string>
+    <string name="menu_general">General</string>
+    <string name="menu_general_note">Language, new sessions, compaction, permissions, profile</string>
+    <string name="menu_prompt">Prompt</string>
+    <string name="menu_prompt_note">Text given to the model at the start of every session</string>
+    <string name="menu_about">About</string>
+    <string name="menu_about_note">Versions, open-source licenses, source code</string>
+
+    <!-- 供应商和模型 -->
+    <string name="providers_header">Providers</string>
+    <string name="no_providers">No providers have been added yet.</string>
+    <string name="add_provider">Add a provider</string>
+    <string name="provider_usable">Ready to use</string>
+    <string name="provider_unusable">Not usable</string>
+    <string name="key_state_secret">Key saved</string>
+    <string name="key_state_env">Key from an environment variable</string>
+    <string name="key_state_missing">Key not found</string>
+    <string name="key_state_none">No key</string>
+    <plurals name="model_count">
+        <item quantity="one">%d model</item>
+        <item quantity="other">%d models</item>
+    </plurals>
+    <string name="default_models_header">Default models</string>
+    <string name="default_chat">Default chat model</string>
+    <string name="default_vision">Default vision model</string>
+    <string name="default_chat_note">Used when a session does not choose a model.</string>
+    <string name="default_vision_note">Looks at images when the chat model cannot.</string>
+    <string name="default_unset">Not set</string>
+    <string name="default_vision_unset">None</string>
+    <string name="default_dangling">This provider no longer exists. Choose the model again.</string>
+    <string name="default_dangling_long">The current default %1$s points to a provider or model that no longer exists. Choose a model below.</string>
+    <string name="no_models_to_pick">No model can be chosen yet. Add a provider first.</string>
+    <string name="no_vision_models">None of the models can look at images.</string>
+
+    <!-- 添加供应商 -->
+    <string name="catalog_loading">Getting the provider catalog…</string>
+    <string name="catalog_failed">Could not get the provider catalog.</string>
+    <string name="featured_providers">Common providers</string>
+    <string name="other_providers">Other</string>
+    <string name="more_providers">More providers…</string>
+    <plurals name="provider_count">
+        <item quantity="one">%d provider</item>
+        <item quantity="other">%d providers</item>
+    </plurals>
+    <string name="search_providers">Search providers</string>
+    <string name="no_match">No matches</string>
+    <string name="custom_provider">Custom…</string>
+    <string name="custom_provider_note">Enter an address and API</string>
+    <string name="vendor_unsupported">Not supported by LiteMiyu yet</string>
+    <string name="vendor_configured">Already set up</string>
+    <string name="key_sub">Enter the key for %1$s.</string>
+    <string name="custom_title">Custom</string>
+    <string name="custom_sub">Enter the provider\'s address and API type. Any compatible API works. The display name and ID are optional.</string>
+    <string name="field_url">Address</string>
+    <string name="field_driver">API</string>
+    <string name="field_name">Display name</string>
+    <string name="field_name_hint">Shows the ID when empty</string>
+    <string name="field_id">ID</string>
+    <string name="field_id_hint">Chosen by LiteMiyu when empty</string>
+    <string name="driver_openai_chat">OpenAI compatible</string>
+    <string name="driver_anthropic">Anthropic</string>
+    <string name="driver_openai_responses">OpenAI Responses</string>
+    <string name="key">Key</string>
+    <string name="key_show">Show the key</string>
+    <string name="key_hide">Hide the key</string>
+    <string name="key_saved_keep">Saved. Leave empty to keep it.</string>
+    <string name="add">Add</string>
+    <string name="added_ok">%1$s has been added.</string>
+    <string name="added_models_error">The provider has been added, but its model list could not be fetched: %1$s</string>
+    <plurals name="models_fetched">
+        <item quantity="one">Fetched %d model</item>
+        <item quantity="other">Fetched %d models</item>
+    </plurals>
+    <string name="open_provider">Open this provider</string>
+
+    <!-- 一家的详情 -->
+    <string name="provider_status_header">Status</string>
+    <string name="provider_gone">This provider no longer exists.</string>
+    <string name="change_key_header">Key</string>
+    <string name="save_key">Save the key</string>
+    <string name="change_url_header">Address</string>
+    <string name="save_url">Save the address</string>
+    <string name="saved_models_error">Saved, but the model list could not be fetched: %1$s</string>
+    <string name="connection_header">Connection</string>
+    <string name="test_connection">Test connection</string>
+    <string name="refresh_models">Refresh models</string>
+    <string name="no_models_yet">The model list has not been fetched yet. Test the connection or refresh the models.</string>
+    <string name="tag_images">images</string>
+    <string name="tag_custom">custom</string>
+    <string name="tag_not_selectable">cannot be chosen</string>
+    <string name="models_fetched_at">Model list fetched at %1$s</string>
+    <string name="remove_header">Remove</string>
+    <string name="remove_provider">Remove this provider</string>
+    <string name="remove_ask">Remove the provider %1$s?</string>
+    <string name="forget_key">Also delete the saved key</string>
+    <string name="forget_key_note">A key that another provider still uses is kept.</string>
+    <string name="remove">Remove</string>
+
+    <!-- 通用 -->
+    <string name="reset_default">Restore default</string>
+    <string name="range_int">From %1$d to %2$d</string>
+    <string name="duration_format">A duration such as 90s, 30m or 2h, from %1$s to %2$s</string>
+    <string name="max_length">At most %1$d characters</string>
+
+    <!-- 提示词 -->
+    <string name="prompt_description">Text given to the model at the start of every session. Changes apply to new sessions.</string>
+    <string name="prompt_builtin">The prompt has not been changed: the built-in prompt is in use.</string>
+    <string name="prompt_builtin_empty">The built-in prompt is in use, and it adds nothing. There is no extra prompt now.</string>
+    <string name="prompt_placeholder">Rules you want the AI to follow</string>
+    <string name="reset_builtin">Restore built-in</string>
+    <string name="prompt_saved">The prompt has been saved. New sessions will use it.</string>
+    <string name="prompt_reset_done">The built-in prompt has been restored. New sessions will use it.</string>
+    <string name="prompt_reset_ask">Restore the built-in prompt?</string>
+    <string name="prompt_reset_ask_note">Your changes will be removed, and the prompt will follow the built-in one from now on.</string>
+    <string name="unsaved_title">Discard the unsaved changes?</string>
+    <string name="unsaved_text">The prompt has changes that have not been saved.</string>
+    <string name="discard">Discard</string>
+    <string name="keep_editing">Keep editing</string>
+
+    <!-- 关于 -->
+    <string name="about_text">A lightweight AI agent. This app runs LiteMiyu\'s core on the phone.</string>
+    <string name="app_version">App version</string>
+    <string name="core_version">Core version</string>
+    <string name="core_version_unknown">The core has not started yet</string>
+    <string name="source_code">Source code</string>
+    <string name="source_code_note">LiteMiyu for Android is licensed under the GNU AGPL 3.0. You can get its complete source code at this address.</string>
+    <string name="licenses">Open-source licenses</string>
+    <string name="licenses_note">This app, LiteMiyu\'s core and the software they include</string>
+    <string name="license_app">LiteMiyu for Android</string>
+    <string name="license_app_note">GNU Affero General Public License 3.0 only</string>
+    <string name="license_core">Third-party software in the core</string>
+    <string name="license_core_note">THIRD-PARTY-LICENSES.txt from the core at commit %1$s</string>
+    <string name="license_webpki">webpki-roots</string>
+    <string name="license_webpki_note">Version %1$s, the Mozilla root certificates the core uses on Android. CDLA-Permissive-2.0</string>
+    <string name="license_deps">Libraries used by the app</string>
+    <string name="license_deps_note">Jetpack Compose, Kotlin coroutines, the Kotlin standard library and their dependencies</string>
+    <string name="license_apache">Apache License 2.0</string>
+    <string name="license_apache_note">The full text of the license the app\'s libraries use</string>
+
+    <!-- 首次引导 -->
+    <string name="onboarding_title">Welcome to LiteMiyu</string>
+    <string name="step_language">Language</string>
+    <string name="step_model">Model</string>
+    <string name="step_files">Files</string>
+    <string name="step_done">Done</string>
+    <string name="onb_language_title">Language</string>
+    <string name="onb_language_sub">The app follows the system language. The language of LiteMiyu\'s core is set below.</string>
+    <string name="app_language_now">The app\'s language now: %1$s</string>
+    <string name="app_language_system">You can choose a language for LiteMiyu alone in the system\'s App languages settings.</string>
+    <string name="app_language_old">To change the app\'s language, change the system language.</string>
+    <string name="open_app_language">Open App languages</string>
+    <string name="onb_model_title">Choose a model provider</string>
+    <string name="onb_model_sub">A model provider supplies the models the AI uses. Choose a provider and enter its key.</string>
+    <string name="onb_retry_sub">The connection test did not pass. Enter another key and try again, or choose another provider.</string>
+    <string name="test_and_use">Test connection</string>
+    <string name="testing">Connecting…</string>
+    <string name="connected">Connected to %1$s. Default chat model: %2$s</string>
+    <string name="choose_another">Choose another provider</string>
+    <string name="files_title">File access</string>
+    <string name="files_sub">To work with files in shared storage, such as downloads and documents, LiteMiyu needs the All files access permission.</string>
+    <string name="files_later">Asking for this permission is not available in this version yet. Until then, LiteMiyu works in its own folder.</string>
+    <string name="done_title">All set</string>
+    <string name="done_sub_model">The default chat model is %1$s. You can change providers, models and other settings in Settings at any time.</string>
+    <string name="done_sub_no_model">No model has been set up yet. You can add a provider in Settings at any time.</string>
+    <string name="start_using">Start using LiteMiyu</string>
+</resources>

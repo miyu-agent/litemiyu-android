@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置、关于、首次引导的字。能对上的照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/settings/zh.json 的 models、
+     opening.model、prompt）；设置项的名字、说明、分组名、出错的话都用核心给的，这里不写。 -->
+<resources>
+    <!-- 设置页共用 -->
+    <string name="settings_waiting_core">正在等待 LiteMiyu 的核心启动…</string>
+    <string name="settings_unsupported">这个版本的 LiteMiyu 核心不支持在应用里修改设置。</string>
+    <string name="settings_broken">配置文件读不懂，设置现在只能查看：%1$s</string>
+    <string name="loading">正在载入…</string>
+    <string name="saving">正在保存…</string>
+    <string name="saved">已保存</string>
+    <string name="save">保存</string>
+    <string name="retry">重试</string>
+    <string name="done">完成</string>
+    <string name="next">下一步</string>
+    <string name="later">以后再说</string>
+    <string name="not_set">未设置</string>
+
+    <!-- 主菜单 -->
+    <string name="menu_providers">供应商和模型</string>
+    <string name="menu_providers_note">供应商、默认模型</string>
+    <string name="menu_general">通用</string>
+    <string name="menu_general_note">语言、新会话、压缩、权限、用户提示词</string>
+    <string name="menu_prompt">提示词</string>
+    <string name="menu_prompt_note">每个会话开头交给模型的一段话</string>
+    <string name="menu_about">关于</string>
+    <string name="menu_about_note">版本、开源许可、源码</string>
+
+    <!-- 供应商和模型 -->
+    <string name="providers_header">供应商</string>
+    <string name="no_providers">还没有添加供应商。</string>
+    <string name="add_provider">添加供应商</string>
+    <string name="provider_usable">可以使用</string>
+    <string name="provider_unusable">不能使用</string>
+    <string name="key_state_secret">密钥已保存</string>
+    <string name="key_state_env">密钥来自环境变量</string>
+    <string name="key_state_missing">找不到密钥</string>
+    <string name="key_state_none">没有密钥</string>
+    <plurals name="model_count">
+        <item quantity="other">%d 个模型</item>
+    </plurals>
+    <string name="default_models_header">默认模型</string>
+    <string name="default_chat">默认对话模型</string>
+    <string name="default_vision">默认看图模型</string>
+    <string name="default_chat_note">会话没有选择模型时使用。</string>
+    <string name="default_vision_note">对话模型不能看图时，由这个模型看图。</string>
+    <string name="default_unset">未设置</string>
+    <string name="default_vision_unset">不设置</string>
+    <string name="default_dangling">这家供应商已经不存在，请重新选择模型。</string>
+    <string name="default_dangling_long">现在的默认模型 %1$s 指向的供应商或模型已经不存在，请在下面重新选择。</string>
+    <string name="no_models_to_pick">还没有可以选择的模型，请先添加供应商。</string>
+    <string name="no_vision_models">没有能看图的模型。</string>
+
+    <!-- 添加供应商 -->
+    <string name="catalog_loading">正在获取供应商目录…</string>
+    <string name="catalog_failed">未能获取供应商目录。</string>
+    <string name="featured_providers">常用的供应商</string>
+    <string name="other_providers">其他</string>
+    <string name="more_providers">更多供应商…</string>
+    <plurals name="provider_count">
+        <item quantity="other">%d 家供应商</item>
+    </plurals>
+    <string name="search_providers">搜索供应商</string>
+    <string name="no_match">无匹配结果</string>
+    <string name="custom_provider">自定义…</string>
+    <string name="custom_provider_note">填写地址和接口</string>
+    <string name="vendor_unsupported">LiteMiyu 暂不支持</string>
+    <string name="vendor_configured">已配置</string>
+    <string name="key_sub">填写 %1$s 的密钥。</string>
+    <string name="custom_title">自定义</string>
+    <string name="custom_sub">填写供应商的地址和接口类型，支持兼容接口。显示名称和 ID 可以不填。</string>
+    <string name="field_url">地址</string>
+    <string name="field_driver">接口</string>
+    <string name="field_name">显示名称</string>
+    <string name="field_name_hint">留空时显示 ID</string>
+    <string name="field_id">ID</string>
+    <string name="field_id_hint">留空时由 LiteMiyu 起</string>
+    <string name="driver_openai_chat">OpenAI 兼容</string>
+    <string name="driver_anthropic">Anthropic</string>
+    <string name="driver_openai_responses">OpenAI Responses</string>
+    <string name="key">密钥</string>
+    <string name="key_show">显示密钥</string>
+    <string name="key_hide">隐藏密钥</string>
+    <string name="key_saved_keep">已保存，留空保持不变。</string>
+    <string name="add">添加</string>
+    <string name="added_ok">已添加 %1$s。</string>
+    <string name="added_models_error">供应商已经加上了，但是模型列表没有取到：%1$s</string>
+    <plurals name="models_fetched">
+        <item quantity="other">已获取 %d 个模型</item>
+    </plurals>
+    <string name="open_provider">查看这家供应商</string>
+
+    <!-- 一家的详情 -->
+    <string name="provider_status_header">状态</string>
+    <string name="provider_gone">这家供应商已经不存在。</string>
+    <string name="change_key_header">密钥</string>
+    <string name="save_key">保存密钥</string>
+    <string name="change_url_header">地址</string>
+    <string name="save_url">保存地址</string>
+    <string name="saved_models_error">已保存，但是模型列表没有取到：%1$s</string>
+    <string name="connection_header">连接</string>
+    <string name="test_connection">测试连接</string>
+    <string name="refresh_models">刷新模型</string>
+    <string name="no_models_yet">还没有获取模型列表，请测试连接或者刷新模型。</string>
+    <string name="tag_images">看图</string>
+    <string name="tag_custom">自定义</string>
+    <string name="tag_not_selectable">不能选择</string>
+    <string name="models_fetched_at">模型列表获取于 %1$s</string>
+    <string name="remove_header">删除</string>
+    <string name="remove_provider">删除这家供应商</string>
+    <string name="remove_ask">删除供应商 %1$s？</string>
+    <string name="forget_key">同时删除保存的密钥</string>
+    <string name="forget_key_note">别的供应商还在使用的密钥会保留。</string>
+    <string name="remove">删除</string>
+
+    <!-- 通用 -->
+    <string name="reset_default">恢复默认</string>
+    <string name="range_int">从 %1$d 到 %2$d</string>
+    <string name="duration_format">时长，例如 90s、30m、2h，从 %1$s 到 %2$s</string>
+    <string name="max_length">最多 %1$d 个字</string>
+
+    <!-- 提示词 -->
+    <string name="prompt_description">每个会话开头交给模型的一段话。修改以后，新会话开始使用。</string>
+    <string name="prompt_builtin">提示词没有改过，现在用的就是内置的那一份。</string>
+    <string name="prompt_builtin_empty">现在用的是内置的提示词，它不添加任何内容：现在没有额外的提示词。</string>
+    <string name="prompt_placeholder">写下希望 AI 遵守的规则</string>
+    <string name="reset_builtin">恢复内置</string>
+    <string name="prompt_saved">提示词已保存，新会话开始使用。</string>
+    <string name="prompt_reset_done">已恢复成内置的提示词，新会话开始使用。</string>
+    <string name="prompt_reset_ask">恢复成内置的提示词？</string>
+    <string name="prompt_reset_ask_note">你改过的内容会被去掉，以后跟着内置的那一份走。</string>
+    <string name="unsaved_title">放弃没有保存的改动？</string>
+    <string name="unsaved_text">提示词有改动还没有保存。</string>
+    <string name="discard">放弃</string>
+    <string name="keep_editing">继续编辑</string>
+
+    <!-- 关于 -->
+    <string name="about_text">一个轻量的 AI 助手。这个应用在手机上运行 LiteMiyu 的核心。</string>
+    <string name="app_version">应用的版本</string>
+    <string name="core_version">核心的版本</string>
+    <string name="core_version_unknown">核心还没有启动</string>
+    <string name="source_code">源码</string>
+    <string name="source_code_note">LiteMiyu Android 版以 GNU AGPL 3.0 许可发布，你可以在这个地址取得完整的源码。</string>
+    <string name="licenses">开源许可</string>
+    <string name="licenses_note">这个应用、LiteMiyu 的核心和它们带的软件</string>
+    <string name="license_app">LiteMiyu Android 版</string>
+    <string name="license_app_note">GNU Affero 通用公共许可证 3.0（仅此版本）</string>
+    <string name="license_core">核心带的第三方软件</string>
+    <string name="license_core_note">核心提交 %1$s 的 THIRD-PARTY-LICENSES.txt</string>
+    <string name="license_webpki">webpki-roots</string>
+    <string name="license_webpki_note">版本 %1$s，核心在 Android 上使用的 Mozilla 根证书。CDLA-Permissive-2.0</string>
+    <string name="license_deps">应用用到的库</string>
+    <string name="license_deps_note">Jetpack Compose、Kotlin 协程、Kotlin 标准库和它们依赖的库</string>
+    <string name="license_apache">Apache 许可证 2.0</string>
+    <string name="license_apache_note">应用用到的库所用的许可证的原文</string>
+
+    <!-- 首次引导 -->
+    <string name="onboarding_title">欢迎使用 LiteMiyu</string>
+    <string name="step_language">语言</string>
+    <string name="step_model">模型</string>
+    <string name="step_files">文件</string>
+    <string name="step_done">完成</string>
+    <string name="onb_language_title">语言</string>
+    <string name="onb_language_sub">应用的语言跟随系统。LiteMiyu 核心使用的语言在下面设置。</string>
+    <string name="app_language_now">应用现在的语言：%1$s</string>
+    <string name="app_language_system">可以在系统设置的「应用语言」里单独给 LiteMiyu 选择语言。</string>
+    <string name="app_language_old">要换应用的语言，请修改系统的语言。</string>
+    <string name="open_app_language">打开「应用语言」</string>
+    <string name="onb_model_title">选择模型供应商</string>
+    <string name="onb_model_sub">模型供应商提供 AI 使用的模型。选择一家供应商并填写它的密钥。</string>
+    <string name="onb_retry_sub">连接测试没有通过。可以换一个密钥再试，也可以换一家供应商。</string>
+    <string name="test_and_use">测试连接</string>
+    <string name="testing">正在连接…</string>
+    <string name="connected">已连接 %1$s，默认对话模型：%2$s</string>
+    <string name="choose_another">换一家供应商</string>
+    <string name="files_title">文件访问</string>
+    <string name="files_sub">要处理共享存储里的文件（例如下载、文档），LiteMiyu 需要「所有文件访问权限」。</string>
+    <string name="files_later">这个版本还不能申请这项权限。在此之前，LiteMiyu 在它自己的文件夹里工作。</string>
+    <string name="done_title">准备好了</string>
+    <string name="done_sub_model">默认对话模型是 %1$s。供应商、模型和别的设置随时可以在「设置」里修改。</string>
+    <string name="done_sub_no_model">还没有设置模型。随时可以在「设置」里添加供应商。</string>
+    <string name="start_using">开始使用 LiteMiyu</string>
+</resources>

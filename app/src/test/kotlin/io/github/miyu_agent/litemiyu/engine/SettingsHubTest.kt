@@ -124,6 +124,35 @@ class SettingsHubTest {
     }
 
     @Test
+    fun onboardingRetryWithANewKeyThenConnects() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).connect("custom-2", Secret(KEY))
+            val u = peer.expect("_litemiyu/providers/update")
+            assertEquals(KEY, u.getJSONObject("params").getString("key"))
+            awaitSettings("updating") { it.busy == Busy(Op.UPDATE, "custom-2") }
+            peer.answer(u, Walk.record("walk", "providers_update-key"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val test = peer.expect("_litemiyu/providers/test")
+            assertEquals("custom-2", test.getJSONObject("params").getString("id"))
+            peer.answer(test, Walk.record("walk", "providers_test-ok"))
+            val def = peer.expect("_litemiyu/models/default")
+            assertEquals("custom-2/m1", def.getJSONObject("params").getString("chat"))
+            peer.answer(def, Walk.record("walk", "models_default-chat"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val s = awaitSettings("connected") { it.note is Note.Connected && it.busy == null }
+            assertEquals("custom-2/m1", (s.note as Note.Connected).model)
+
+            // 不换密钥再试：不发 update，直接测试；没过还是 Tested。
+            hub(h).connect("custom-2", null)
+            peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-fail"))
+            awaitSettings("still failing") { (it.note as? Note.Tested)?.result?.ok == false && it.busy == null }
+            peer.expectNothing()
+            assertNoKey(h)
+        }
+    }
+
+    @Test
     fun updateTestRefreshAndRemove() = harness { h ->
         run {
             val peer = open(Walk.result("walk", "providers_list-three"))
@@ -264,12 +293,12 @@ class SettingsHubTest {
             val save = peer.expect("_litemiyu/prompt/set")
             assertEquals("回答要短。🐱", save.getJSONObject("params").getString("text"))
             peer.answer(save, Walk.record("walk", "prompt_set-text"))
-            awaitSettings("saved") { it.prompt?.builtin == false && it.busy == null }
+            awaitSettings("saved") { it.prompt?.builtin == false && it.busy == null && it.note == Note.PromptSaved(reset = false) }
             hub(h).resetPrompt()
             val reset = peer.expect("_litemiyu/prompt/set")
             assertTrue(reset.getJSONObject("params").getBoolean("reset"))
             peer.answer(reset, Walk.record("walk", "prompt_set-reset"))
-            awaitSettings("reset") { it.prompt?.builtin == true && it.busy == null }
+            awaitSettings("reset") { it.prompt?.builtin == true && it.busy == null && it.note == Note.PromptSaved(reset = true) }
             // 写不进（磁盘满、权限不对）：约定里是 -32603、reason internal。没有抄录，照约定造一个。
             hub(h).savePrompt("x")
             val fail = peer.expect("_litemiyu/prompt/set")

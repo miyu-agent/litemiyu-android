@@ -1,0 +1,32 @@
+package io.github.miyu_agent.litemiyu.ui.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.stringResource
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.SettingsHub
+import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.Page
+
+/**
+ * 设置的主菜单（docs/02 第三节的 4）：照终端的写法，一项两行（名字、下面一行暗色的说明）。
+ * 「关于」在核心不支持设置扩展时也能进（它不调设置扩展）。
+ */
+@Composable
+fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator) {
+    // 进来时读一回供应商列表：配置读不懂时上面要显示原因。
+    LaunchedEffect(state.supported) { if (state.supported == true) hub.loadProviders() }
+    SettingsPage(stringResource(R.string.settings_title), onBack = { nav.pop() }) {
+        SettingsGate(state) {
+            MenuRow(stringResource(R.string.menu_providers), stringResource(R.string.menu_providers_note), "menu_providers",
+                onClick = { nav.push(Page.Providers) }) { Chevron() }
+            MenuRow(stringResource(R.string.menu_general), stringResource(R.string.menu_general_note), "menu_general",
+                onClick = { nav.push(Page.General) }) { Chevron() }
+            MenuRow(stringResource(R.string.menu_prompt), stringResource(R.string.menu_prompt_note), "menu_prompt",
+                onClick = { nav.push(Page.Prompt) }) { Chevron() }
+        }
+        MenuRow(stringResource(R.string.menu_about), stringResource(R.string.menu_about_note), "menu_about",
+            onClick = { nav.push(Page.About) }) { Chevron() }
+    }
+}

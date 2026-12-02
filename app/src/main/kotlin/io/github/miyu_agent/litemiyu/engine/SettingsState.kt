@@ -74,6 +74,9 @@ sealed interface Note {
     data class Tested(val id: String, val result: ConnectionTest) : Note
     data class Removed(val id: String) : Note
 
+    /** 存了自己的提示词；[reset] 为真是恢复成了内置的。 */
+    data class PromptSaved(val reset: Boolean) : Note
+
     /** 首次引导：加上、测试通过、设成了默认对话模型（`供应商/模型`）。 */
     data class Connected(val provider: Provider, val model: String, val detail: String) : Note
 

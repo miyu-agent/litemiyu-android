@@ -1,0 +1,27 @@
+package io.github.miyu_agent.litemiyu.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.ui.settings.AddProviderPage
+import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
+import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
+import io.github.miyu_agent.litemiyu.ui.settings.ProvidersPage
+import io.github.miyu_agent.litemiyu.ui.settings.SettingsMenu
+
+/** 对话页以外的页：设置的各页、关于、首次引导。都只读 Engine 的状态、只调 Engine 的方法。 */
+@Composable
+fun OtherPage(page: Page, engine: Engine, nav: Navigator) {
+    val state by engine.settings.state.collectAsState()
+    val hub = engine.settings
+    when (page) {
+        Page.Chat -> Unit
+        Page.General, Page.Prompt, Page.About, Page.Licenses, is Page.LicenseText, Page.Onboarding -> Unit
+        Page.Settings -> SettingsMenu(state, hub, nav)
+        Page.Providers -> ProvidersPage(state, hub, nav)
+        Page.AddProvider -> AddProviderPage(state, hub, nav)
+        is Page.Provider -> ProviderPage(page.id, state, hub, nav)
+        is Page.DefaultModel -> DefaultModelPage(page.vision, state, hub, nav)
+    }
+}
