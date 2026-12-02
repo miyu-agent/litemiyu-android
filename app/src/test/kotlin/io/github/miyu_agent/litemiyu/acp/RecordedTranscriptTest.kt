@@ -68,6 +68,67 @@ class RecordedTranscriptTest {
         )
     }
 
+    /**
+     * 帮手六对着真核心跑的一遍（两次起的核心，第二次载入第一次的会话）：九种更新都在里面，每条都要认成有类型的；
+     * 核心发来的 elicitation/create 经一个真的 AcpClient 读成 [ElicitationRequest]；回答照各自那一段里发出的方法读。
+     */
+    @Test
+    fun everyLineFromTheRealCoreRunIsTyped() = AcpHarness.acpTest {
+        val text = javaClass.getResourceAsStream("/acp/real-core-emu.txt")!!.bufferedReader(Charsets.UTF_8).readText()
+        val sections = text.split(Regex("(?m)^# --- ")).drop(1)
+        assertEquals(2, sections.size)
+        val kinds = sortedSetOf<String>()
+        var requests = 0
+        for (section in sections) {
+            val lines = section.lines().drop(1)
+            val sent = lines.filter { it.startsWith("> ") }.map { JSONObject(it.substring(2)) }
+                .filter { it.has("id") && it.has("method") }.associate { it.getLong("id") to it.getString("method") }
+            for (line in lines.filter { it.startsWith("< ") }) {
+                val m = JSONObject(line.substring(2))
+                when {
+                    m.optString("method") == "session/update" -> {
+                        val update = m.getJSONObject("params").getJSONObject("update")
+                        val u = SessionUpdate.parse(update)
+                        assertFalse("fell into Unknown: $u", u is SessionUpdate.Unknown)
+                        kinds.add(update.getString("sessionUpdate"))
+                    }
+                    m.has("method") -> {
+                        AcpHarness().use { h ->
+                            h.collect()
+                            h.peer.send(line.substring(2))
+                            val e = h.event()
+                            assertTrue("request not typed: $e", e is ElicitationRequest)
+                            assertEquals(listOf("q1", "q1_other"), (e as ElicitationRequest).fields.map { it.name })
+                        }
+                        requests++
+                    }
+                    else -> {
+                        val method = sent[m.getLong("id")]
+                        assertNotNull("answer to an id never sent: $m", method)
+                        val result = m.optJSONObject("result") ?: continue
+                        when (method) {
+                            "initialize" -> InitializeResult.parse(result)
+                            "session/new", "session/load", "session/set_config_option" ->
+                                assertTrue(ConfigOption.parseList(result.getJSONArray("configOptions")).all { it is ConfigOption.Select })
+                            "session/prompt" -> StopReason(result.getString("stopReason"))
+                            // 第二段删了会话以后再列，是空的。
+                            "session/list" -> result.getJSONArray("sessions").objects().forEach { assertNotNull(SessionInfo.parse(it)) }
+                            else -> {}
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(1, requests)
+        assertEquals(
+            sortedSetOf(
+                "agent_message_chunk", "agent_thought_chunk", "user_message_chunk", "tool_call", "tool_call_update",
+                "available_commands_update", "usage_update", "compaction_update", "notice",
+            ),
+            kinds,
+        )
+    }
+
     private fun checkUpdate(u: SessionUpdate) {
         when (u) {
             is SessionUpdate.ToolCall -> {
