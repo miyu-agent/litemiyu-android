@@ -4,10 +4,12 @@ import android.os.Build
 import io.github.miyu_agent.litemiyu.CoreProcess
 import io.github.miyu_agent.litemiyu.CorePaths
 import io.github.miyu_agent.litemiyu.acp.LineTransport
+import java.util.Locale
 
 /**
  * 在设备上起核心：`liblitemiyu.so acp`，标准输出由 ACP 客户端自己拉（[CoreProcess] 的拉取模式）。标准错误记最后
- * [TAIL_LINES] 行，核心退出时交给 Engine 显示。环境变量在 [CorePaths.environment] 上加 `LITEMIYU_OS`。
+ * [TAIL_LINES] 行，核心退出时交给 Engine 显示。环境变量在 [CorePaths.environment] 上加 `LITEMIYU_OS` 和核心认语言用的
+ * `LANG`（[CoreLocale]，照起核心那一刻应用的语言）。
  */
 class AndroidCore(private val paths: CorePaths) : CoreLauncher {
     override fun launch(onExit: (code: Int, stderrTail: List<String>) -> Unit): LineTransport {
@@ -25,7 +27,8 @@ class AndroidCore(private val paths: CorePaths) : CoreLauncher {
             }
         }
         paths.prepare()
-        val env = paths.environment() + ("LITEMIYU_OS" to "Android " + Build.VERSION.RELEASE)
+        val env = paths.environment() + ("LITEMIYU_OS" to "Android " + Build.VERSION.RELEASE) +
+            CoreLocale.environment(Locale.getDefault())
         return CoreProcess.start(
             listOf(paths.executable.path, "acp"),
             env,
