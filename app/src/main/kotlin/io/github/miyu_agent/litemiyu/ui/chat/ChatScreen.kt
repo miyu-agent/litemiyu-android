@@ -61,6 +61,7 @@ fun ChatScreen(
     noFileAccess: Boolean,
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
+    banner: @Composable () -> Unit = {},
 ) {
     val s by engine.open.collectAsState()
     val core by engine.core.collectAsState()
@@ -131,6 +132,7 @@ fun ChatScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
+            banner()
             Composer(
                 input = input,
                 running = s.running,

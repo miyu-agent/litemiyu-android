@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,7 +29,9 @@ import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.offerOnboarding
 import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
+import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
@@ -54,6 +57,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val busyHint = stringResource(R.string.switch_busy)
     val settings by engine.settings.state.collectAsState()
     val filesGranted by platform.files.granted.collectAsState()
+    val notify by platform.notify.state.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
 
@@ -115,6 +119,11 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
                         onPickDir = { nav.push(Page.Folders) },
                         onGrantFiles = { nav.push(Page.FileAccess) },
+                        banner = {
+                            if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
+                                NotifyBanner(platform.notify)
+                            }
+                        },
                     )
                 }
             } else {

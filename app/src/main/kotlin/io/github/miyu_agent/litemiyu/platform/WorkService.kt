@@ -1,0 +1,93 @@
+package io.github.miyu_agent.litemiyu.platform
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
+import io.github.miyu_agent.litemiyu.LiteMiyuApp
+
+/**
+ * 一轮在跑时的前台服务：只是让系统知道这个进程在做用户看得见的事，[io.github.miyu_agent.litemiyu.engine.Engine]
+ * 照旧由 Application 持有，不在这里。通知上是「LiteMiyu 正在工作」、会话的标题和「停止」（等于 session/cancel）。
+ * 起停由 [TurnGuard] 经 [show]、[hide] 决定；不常驻：START_NOT_STICKY，系统结束了它不会再自己起来。
+ *
+ * 起和停可能挨得很近（一轮很快就完了）：startForegroundService 以后服务必须先 startForeground，所以
+ * [onStartCommand] 总是先 startForeground，再看 [wanted]，已经不要了就马上停。
+ */
+class WorkService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        running = this
+    }
+
+    override fun onDestroy() {
+        if (running === this) running = null
+        super.onDestroy()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_TURN) {
+            (application as LiteMiyuApp).engine.cancel()
+            return START_NOT_STICKY
+        }
+        post(title)
+        if (!wanted) {
+            // 一轮已经完了（或者是系统重建的服务）：不留着。
+            finish()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun post(sessionTitle: String?) {
+        // Android 14 起前台服务要带类型：specialUse（应用不上 Google Play，用途写在清单的属性里）。ServiceCompat 在旧版本上
+        // 不带类型。
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
+        ServiceCompat.startForeground(this, Notices.ID_WORKING, Notices.working(this, sessionTitle), type)
+    }
+
+    private fun finish() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    companion object {
+        const val ACTION_STOP_TURN = "io.github.miyu_agent.litemiyu.STOP_TURN"
+        private const val TAG = "LiteMiyu"
+
+        // 只在主线程上读写（服务的回调、TurnGuard 都在主线程）。
+        private var running: WorkService? = null
+        private var wanted = false
+        private var title: String? = null
+
+        /** 起服务、或者换通知上的标题。在应用在前台、用户刚点了发送时调（Android 12 起后台不许起前台服务）。 */
+        fun show(context: Context, sessionTitle: String?) {
+            wanted = true
+            title = sessionTitle
+            val s = running
+            if (s != null) {
+                s.post(sessionTitle)
+                return
+            }
+            val intent = Intent(context, WorkService::class.java)
+            try {
+                ContextCompat.startForegroundService(context, intent)
+            } catch (e: IllegalStateException) {
+                // Android 12 起应用在后台时不许起前台服务（ForegroundServiceStartNotAllowedException 是它的子类）。
+                // 一轮总是用户在前台点了发送才开始的，走到这里说明一轮开始以前应用就到了后台；唤醒锁照样拿着。
+                Log.w(TAG, "foreground service not started: $e")
+            }
+        }
+
+        fun hide() {
+            wanted = false
+            running?.finish()
+        }
+    }
+}

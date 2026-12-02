@@ -1,0 +1,113 @@
+package io.github.miyu_agent.litemiyu.platform
+
+/**
+ * 一轮在跑的时候让系统知道「这个进程在做用户看得见的事」：起前台服务、拿 `PARTIAL_WAKE_LOCK`（屏幕灭了 CPU 不睡，
+ * 不然网络会停住）；所有会话都空闲了（这一轮结束、取消了、核心不在了）就停服务、放锁。不碰 Android 的接口，
+ * JVM 单元测试测每一条路径（[Lock]、[Foreground] 在测试里换成假的）。
+ *
+ * 保险：
+ * - 超过 [idleLimitMs] 没有任何新内容（[tick] 里查）就放掉唤醒锁（服务留着，通知还在）；有了新内容再拿。
+ * - 拿锁一律带超时（[Lock.acquire] 的 `timeoutMs` = [idleLimitMs]），就算这里漏了一条路，系统到点也会放。
+ *   有新内容时最多每 [REFRESH_MS] 重新拿一次，把系统的超时往后推。
+ * - 进程没了，锁和服务都跟着没了；新进程里的 TurnGuard 从「什么都没拿」开始。
+ *
+ * 只在一条线程（主线程）上调。
+ */
+class TurnGuard(
+    private val lock: Lock,
+    private val foreground: Foreground,
+    private val now: () -> Long,
+    val idleLimitMs: Long = IDLE_LIMIT_MS,
+) {
+    interface Lock {
+        /** 拿锁（不计次数：再拿一次只是把超时往后推）。 */
+        fun acquire(timeoutMs: Long)
+        fun release()
+    }
+
+    interface Foreground {
+        /** 起前台服务（或者换通知上的会话标题）。 */
+        fun show(title: String?)
+        fun stop()
+    }
+
+    var lockHeld = false
+        private set
+    var serviceOn = false
+        private set
+
+    private var active = false
+    private var title: String? = null
+    private var lastProgress = 0L
+    private var lastAcquire = 0L
+
+    /**
+     * Engine 交出了新的状态（每次都算有新内容）。[running]：有一轮在跑；[coreAlive]：核心握过手、还在；
+     * [sessionTitle]：通知上显示的会话标题。
+     */
+    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?) {
+        val t = now()
+        if (!(running && coreAlive)) {
+            if (active) stopAll()
+            return
+        }
+        lastProgress = t
+        if (!active) {
+            active = true
+            title = sessionTitle
+            foreground.show(sessionTitle)
+            serviceOn = true
+            take(t)
+            return
+        }
+        if (sessionTitle != title) {
+            title = sessionTitle
+            foreground.show(sessionTitle)
+        }
+        if (!lockHeld || t - lastAcquire >= REFRESH_MS) take(t)
+    }
+
+    /** 定时调（[TICK_MS]）：超过 [idleLimitMs] 没有新内容就放掉唤醒锁。 */
+    fun tick() {
+        if (lockHeld && now() - lastProgress >= idleLimitMs) {
+            lock.release()
+            lockHeld = false
+        }
+    }
+
+    /** 不管在不在跑，全都放掉（Engine 关了、应用要退出）。 */
+    fun shutdown() {
+        if (active || lockHeld || serviceOn) stopAll()
+    }
+
+    val isActive: Boolean get() = active
+
+    private fun take(t: Long) {
+        lock.acquire(idleLimitMs)
+        lockHeld = true
+        lastAcquire = t
+    }
+
+    private fun stopAll() {
+        active = false
+        if (lockHeld) {
+            lock.release()
+            lockHeld = false
+        }
+        if (serviceOn) {
+            foreground.stop()
+            serviceOn = false
+        }
+    }
+
+    companion object {
+        /** 没有新内容多久放掉唤醒锁：10 分钟（派工单定的）。 */
+        const val IDLE_LIMIT_MS = 10 * 60_000L
+
+        /** 有新内容时最多多久重新拿一次锁（把系统那边的超时往后推）。 */
+        const val REFRESH_MS = 60_000L
+
+        /** 查「没有新内容」的间隔。 */
+        const val TICK_MS = 30_000L
+    }
+}

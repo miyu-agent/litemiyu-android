@@ -1,0 +1,146 @@
+package io.github.miyu_agent.litemiyu.platform
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 唤醒锁和前台服务：每一条路径（结束、取消、核心死了、太久没新内容、应用重建、关掉）都放得掉。 */
+class TurnGuardTest {
+    private var clock = 0L
+    private val events = mutableListOf<String>()
+    private var held = false
+    private var shown = false
+
+    private fun guard() = TurnGuard(
+        lock = object : TurnGuard.Lock {
+            override fun acquire(timeoutMs: Long) {
+                events += "acquire $timeoutMs"
+                held = true
+            }
+
+            override fun release() {
+                events += "release"
+                held = false
+            }
+        },
+        foreground = object : TurnGuard.Foreground {
+            override fun show(title: String?) {
+                events += "show $title"
+                shown = true
+            }
+
+            override fun stop() {
+                events += "stop"
+                shown = false
+            }
+        },
+        now = { clock },
+    )
+
+    @Test
+    fun aTurnTakesTheLockAndTheServiceAndTheEndReleasesBoth() {
+        val g = guard()
+        g.onState(running = false, coreAlive = true, sessionTitle = null)
+        assertTrue(events.isEmpty())
+        g.onState(running = true, coreAlive = true, sessionTitle = "新会话")
+        assertEquals(listOf("show 新会话", "acquire 600000"), events)
+        assertTrue(held && shown && g.lockHeld && g.serviceOn)
+        // 一轮正常结束（Engine 交出 running = false）。
+        g.onState(running = false, coreAlive = true, sessionTitle = "起好的标题")
+        assertFalse(held || shown || g.lockHeld || g.serviceOn || g.isActive)
+        assertEquals(listOf("show 新会话", "acquire 600000", "release", "stop"), events)
+    }
+
+    @Test
+    fun cancellingEndsTheTurnTheSameWay() {
+        val g = guard()
+        g.onState(true, true, null)
+        clock += 5_000
+        // 停止键：Engine 发 session/cancel，核心回 cancelled 以后交出 running = false。
+        g.onState(false, true, null)
+        assertFalse(held || shown)
+    }
+
+    @Test
+    fun theCoreDyingReleasesEvenIfRunningIsStillSet() {
+        val g = guard()
+        g.onState(true, true, null)
+        // 核心退出：状态先变成 Exited，running 还没来得及清。
+        g.onState(running = true, coreAlive = false, sessionTitle = null)
+        assertFalse(held || shown || g.isActive)
+        // 核心重新起来以前再来的状态也不会重新拿。
+        g.onState(running = true, coreAlive = false, sessionTitle = null)
+        assertFalse(held || shown)
+    }
+
+    @Test
+    fun tenMinutesWithoutNewContentReleasesTheLockButKeepsTheService() {
+        val g = guard()
+        g.onState(true, true, "t")
+        clock += 9 * 60_000
+        g.tick()
+        assertTrue(held)
+        clock += 60_000
+        g.tick()
+        assertFalse(held)
+        assertTrue(shown)
+        assertEquals("release", events.last())
+        // 又有新内容：重新拿。
+        clock += 1_000
+        g.onState(true, true, "t")
+        assertTrue(held)
+        assertEquals("acquire 600000", events.last())
+        // 结束时照样都放。
+        g.onState(false, true, "t")
+        assertFalse(held || shown)
+    }
+
+    @Test
+    fun newContentKeepsPushingTheSystemTimeoutButNotOnEveryChunk() {
+        val g = guard()
+        g.onState(true, true, "t")
+        repeat(50) {
+            clock += 1_000
+            g.onState(true, true, "t")
+            g.tick()
+        }
+        // 50 秒里只在开始时拿了一次；过了一分钟再拿一次（把系统那边的超时往后推）。
+        assertEquals(1, events.count { it.startsWith("acquire") })
+        clock += 11_000
+        g.onState(true, true, "t")
+        assertEquals(2, events.count { it.startsWith("acquire") })
+        // 一直有新内容的十几分钟里锁不会被放掉。
+        repeat(15 * 60) {
+            clock += 1_000
+            g.onState(true, true, "t")
+            g.tick()
+        }
+        assertTrue(held)
+        assertFalse(events.contains("release"))
+    }
+
+    @Test
+    fun aNewTitleUpdatesTheNotificationOnly() {
+        val g = guard()
+        g.onState(true, true, null)
+        g.onState(true, true, "起好的标题")
+        assertEquals(listOf("show null", "acquire 600000", "show 起好的标题"), events)
+    }
+
+    @Test
+    fun aRebuiltAppStartsWithNothingHeldAndShutdownReleasesEverything() {
+        // 进程被系统结束、重新起来：新的 TurnGuard 什么都没拿，空闲的状态什么都不做。
+        val fresh = guard()
+        assertFalse(fresh.lockHeld || fresh.serviceOn)
+        fresh.onState(false, false, null)
+        fresh.tick()
+        fresh.shutdown()
+        assertTrue(events.isEmpty())
+        // 一轮跑着的时候关掉（Engine 关了）。
+        fresh.onState(true, true, null)
+        fresh.shutdown()
+        assertFalse(held || shown)
+        assertEquals(listOf("show null", "acquire 600000", "release", "stop"), events)
+    }
+}

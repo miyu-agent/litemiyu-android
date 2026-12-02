@@ -25,8 +25,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 从系统的授权页回来：重查文件权限。
-        (application as LiteMiyuApp).platform.files.refresh()
+        // 从系统的授权页、设置页回来：重查文件权限、发通知的权限。
+        val platform = (application as LiteMiyuApp).platform
+        platform.files.refresh()
+        platform.notify.refresh()
     }
 
     companion object {

@@ -31,4 +31,11 @@
     <string name="folder_name_too_long">名字太长了。</string>
     <string name="folder_create_failed">建不了这个文件夹。</string>
     <string name="create">新建</string>
+    <!-- 前台服务和通知 -->
+    <string name="channel_working">正在工作</string>
+    <string name="channel_attention">需要你回应、任务完成</string>
+    <string name="notif_working">LiteMiyu 正在工作</string>
+    <string name="notify_why">允许 LiteMiyu 发通知吗？通知会显示后台有任务在运行，在需要你回应、任务完成时告诉你。不允许也能照常使用。</string>
+    <string name="notify_allow">允许</string>
+    <string name="notify_no">不用了</string>
 </resources>

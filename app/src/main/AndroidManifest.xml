@@ -15,6 +15,13 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
+    <!-- 一轮在跑时的前台服务（类型 specialUse，Android 14 起要另一项权限）和唤醒锁（屏幕灭了 CPU 不睡、网络不停）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Android 13 起发通知（正在工作、需要你回应、任务完成）要申请。 -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- 核心要在安装时解压到 nativeLibraryDir 才能执行。android:extractNativeLibs="true" 不写在这里：
          AGP 不许源清单写它（会报警告），由 build.gradle.kts 里的 useLegacyPackaging = true 写进合并后的清单。 -->
     <application
@@ -35,5 +42,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- 一轮在跑时的前台服务：不常驻，所有会话都空闲了就停。应用不上 Google Play，类型用 specialUse，用途写在下面的属性里。 -->
+        <service
+            android:name=".platform.WorkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps an AI agent task that the user started running while the app is in the background: the agent streams the model reply over the network and runs the commands and file edits it asked for. The service stops as soon as the task finishes or the user taps Stop." />
+        </service>
     </application>
 </manifest>

@@ -1,0 +1,72 @@
+package io.github.miyu_agent.litemiyu.platform
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import io.github.miyu_agent.litemiyu.MainActivity
+import io.github.miyu_agent.litemiyu.R
+
+/**
+ * 通知的两个渠道和通知本身。渠道：「正在工作」（低重要性、不响）、「需要你回应、任务完成」（默认重要性）。
+ * 点通知都回到应用（[MainActivity]，带上会话编号，回到那个会话）。
+ */
+object Notices {
+    const val CH_WORKING = "working"
+    const val CH_ATTENTION = "attention"
+    const val ID_WORKING = 1
+
+    /** 会话编号放在点通知的 Intent 里。 */
+    const val EXTRA_SESSION = "io.github.miyu_agent.litemiyu.SESSION"
+
+    /** 建两个渠道（Android 8 起才有渠道；建过的再建不变）。 */
+    fun createChannels(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        val working = NotificationChannel(CH_WORKING, context.getString(R.string.channel_working), NotificationManager.IMPORTANCE_LOW)
+        working.setShowBadge(false)
+        val attention = NotificationChannel(CH_ATTENTION, context.getString(R.string.channel_attention), NotificationManager.IMPORTANCE_DEFAULT)
+        nm.createNotificationChannels(listOf(working, attention))
+    }
+
+    /** 前台服务的通知：「LiteMiyu 正在工作」、会话的标题、「停止」。 */
+    fun working(context: Context, sessionTitle: String?): Notification {
+        val stop = PendingIntent.getService(
+            context,
+            REQ_STOP,
+            Intent(context, WorkService::class.java).setAction(WorkService.ACTION_STOP_TURN),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        return NotificationCompat.Builder(context, CH_WORKING)
+            .setSmallIcon(R.drawable.ic_notify)
+            .setContentTitle(context.getString(R.string.notif_working))
+            .setContentText(sessionTitle ?: context.getString(R.string.untitled))
+            .setContentIntent(openApp(context, null))
+            .addAction(0, context.getString(R.string.stop), stop)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            // Android 12 起前台服务的通知默认晚 10 秒才显示；一轮可能就十来秒，马上显示。
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+    }
+
+    /** 点了回到应用（[sessionId] 给了就回到那个会话）。 */
+    fun openApp(context: Context, sessionId: String?): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        if (sessionId != null) intent.putExtra(EXTRA_SESSION, sessionId)
+        // 每个会话一个请求码，不然几条通知会共用同一个 PendingIntent（带的会话编号被后来的盖掉）。
+        val code = REQ_OPEN + (sessionId?.hashCode() ?: 0)
+        return PendingIntent.getActivity(context, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private const val REQ_STOP = 1
+    private const val REQ_OPEN = 2
+}
