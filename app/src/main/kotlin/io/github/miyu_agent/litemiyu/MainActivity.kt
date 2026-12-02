@@ -11,13 +11,14 @@ import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val engine = (application as LiteMiyuApp).engine
+        val app = application as LiteMiyuApp
+        val engine = app.engine
         // 只在 debug 包里：Android 12 以上也能看内置的那套配色（截图对照终端界面时用）。
         val builtin = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_BUILTIN_PALETTE, false)
         enableEdgeToEdge()
         setContent {
             LiteMiyuTheme(dynamic = !builtin) {
-                App(engine)
+                App(engine, app.navigator)
             }
         }
     }

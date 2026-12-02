@@ -2,12 +2,34 @@ package io.github.miyu_agent.litemiyu.ui
 
 import androidx.compose.runtime.mutableStateListOf
 
-/** 有哪些页。会话列表在抽屉里，不是一页；设置、首次引导由下一步加在这里。 */
+/** 有哪些页。会话列表在抽屉里，不是一页。 */
 sealed interface Page {
     data object Chat : Page
+
+    /** 设置的主菜单。 */
+    data object Settings : Page
+    data object Providers : Page
+    data object AddProvider : Page
+
+    /** 一家供应商的详情。 */
+    data class Provider(val id: String) : Page
+
+    /** 选默认模型：[vision] 为真是看图模型。 */
+    data class DefaultModel(val vision: Boolean) : Page
+    data object General : Page
+    data object Prompt : Page
+    data object About : Page
+    data object Licenses : Page
+
+    /** 一份许可证的原文。 */
+    data class LicenseText(val which: Int) : Page
+    data object Onboarding : Page
 }
 
-/** 「现在在哪一页」：一个很小的栈，返回键照它退（docs/02 第二节，不用导航库）。 */
+/**
+ * 「现在在哪一页」：一个很小的栈，返回键照它退（docs/02 第二节，不用导航库）。放在 Application 里（[io.github.miyu_agent
+ * .litemiyu.LiteMiyuApp.navigator]），转屏、Activity 重建以后还在原来那一页。
+ */
 class Navigator {
     private val stack = mutableStateListOf<Page>(Page.Chat)
 
@@ -23,5 +45,15 @@ class Navigator {
         if (!canPop) return false
         stack.removeAt(stack.size - 1)
         return true
+    }
+
+    /** 退回对话页。 */
+    fun home() {
+        while (stack.size > 1) stack.removeAt(stack.size - 1)
+    }
+
+    /** 把这一页换成 [page]（首次引导走完进设置之类）。 */
+    fun replace(page: Page) {
+        stack[stack.size - 1] = page
     }
 }

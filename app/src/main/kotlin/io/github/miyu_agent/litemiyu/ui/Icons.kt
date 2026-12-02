@@ -65,4 +65,70 @@ object LmIcons {
     val Check = icon("check") {
         moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f)
     }
+
+    val Back = icon("back") {
+        moveTo(19f, 12f); lineTo(5f, 12f)
+        moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
+    }
+
+    val Chevron = icon("chevron") {
+        moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f)
+    }
+
+    /** 设置：一个齿轮（圆加八个齿）。 */
+    val Gear = icon("gear") {
+        moveTo(15f, 12f)
+        arcToRelative(3f, 3f, 0f, true, true, -6f, 0f)
+        arcToRelative(3f, 3f, 0f, true, true, 6f, 0f)
+        close()
+        for (k in 0 until 8) {
+            val a = Math.toRadians(k * 45.0)
+            val cx = 12f + 6.2f * kotlin.math.cos(a).toFloat()
+            val cy = 12f + 6.2f * kotlin.math.sin(a).toFloat()
+            val ex = 12f + 8.8f * kotlin.math.cos(a).toFloat()
+            val ey = 12f + 8.8f * kotlin.math.sin(a).toFloat()
+            moveTo(cx, cy); lineTo(ex, ey)
+        }
+        moveTo(18.2f, 12f)
+        arcToRelative(6.2f, 6.2f, 0f, true, true, -12.4f, 0f)
+        arcToRelative(6.2f, 6.2f, 0f, true, true, 12.4f, 0f)
+        close()
+    }
+
+    /** 显示密码：一只眼睛。 */
+    val Eye = icon("eye") {
+        moveTo(2f, 12f)
+        quadTo(12f, 3f, 22f, 12f)
+        quadTo(12f, 21f, 2f, 12f)
+        close()
+        moveTo(15f, 12f)
+        arcToRelative(3f, 3f, 0f, true, true, -6f, 0f)
+        arcToRelative(3f, 3f, 0f, true, true, 6f, 0f)
+        close()
+    }
+
+    /** 藏起密码：眼睛上一道斜线。 */
+    val EyeOff = icon("eye_off") {
+        moveTo(2f, 12f)
+        quadTo(12f, 3f, 22f, 12f)
+        quadTo(12f, 21f, 2f, 12f)
+        close()
+        moveTo(4f, 4f); lineTo(20f, 20f)
+    }
+
+    val Close = icon("close") {
+        moveTo(6f, 6f); lineTo(18f, 18f)
+        moveTo(18f, 6f); lineTo(6f, 18f)
+    }
+
+    /** 附件：回形针。 */
+    val Attach = icon("attach") {
+        moveTo(16f, 7f); lineTo(16f, 16f)
+        arcToRelative(4f, 4f, 0f, false, true, -8f, 0f)
+        lineTo(8f, 6f)
+        arcToRelative(2.5f, 2.5f, 0f, false, true, 5f, 0f)
+        lineTo(13f, 15f)
+        arcToRelative(1f, 1f, 0f, false, true, -2f, 0f)
+        lineTo(11f, 8f)
+    }
 }

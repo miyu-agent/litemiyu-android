@@ -82,7 +82,9 @@ class JsonRpc(
         val message = JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method)
         if (params != null) message.put("params", params)
         try {
-            write(message)
+            // 写这一行不能被取消打断：写出去以后才看到取消的话，下面 await 那里照常发 $/cancel_request；要是在这里就抛出
+            // 取消，对方已经收到请求，却收不到取消。
+            withContext(NonCancellable) { write(message) }
         } catch (e: IOException) {
             pending.remove(id)
             throw ConnectionClosedException("connection closed while sending $method", e)

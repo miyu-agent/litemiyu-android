@@ -1,0 +1,349 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.NewProvider
+import io.github.miyu_agent.litemiyu.acp.Patch
+import io.github.miyu_agent.litemiyu.acp.ProviderChange
+import io.github.miyu_agent.litemiyu.acp.Secret
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 设置页的那一半 Engine（[SettingsHub]）：每个扩展方法成功一次、失败至少一种。假对端回的是模拟器上真核心的抄录（[Walk]）。
+ */
+class SettingsHubTest {
+    private fun hub(h: EngineHarness) = h.engine.settings
+
+    @Test
+    fun catalogAvailableAndUnavailable() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).loadCatalog()
+            val first = peer.expect("_litemiyu/providers/catalog")
+            assertEquals(false, first.getJSONObject("params").getBoolean("refresh"))
+            awaitSettings("loading") { it.catalog == CatalogLoad.Loading && it.busy?.op == Op.CATALOG }
+            peer.answer(first, Walk.record("walk", "providers_catalog-unavailable"))
+            val failed = awaitSettings("failed") { it.catalog is CatalogLoad.Failed && it.busy == null }
+            assertTrue((failed.catalog as CatalogLoad.Failed).message.startsWith("未能获取模型目录"))
+
+            hub(h).loadCatalog(refresh = true)
+            val again = peer.expect("_litemiyu/providers/catalog")
+            assertEquals(true, again.getJSONObject("params").getBoolean("refresh"))
+            peer.answer(again, Walk.record("h5", "providers_catalog-ok"))
+            val ok = awaitSettings("loaded") { it.catalog is CatalogLoad.Loaded }
+            val c = (ok.catalog as CatalogLoad.Loaded).catalog
+            assertEquals(listOf("OpenCode Zen", "OpenCode Go", "DeepSeek", "Anthropic", "OpenAI", "OpenRouter"), c.featured.map { it.name })
+            assertEquals(listOf("FAKE_VENDOR_KEY"), c.all.single { it.id == "fakevendor" }.env)
+            assertFalse(c.featured.first().supported)
+        }
+    }
+
+    @Test
+    fun addCustomAndTheTwoKindsOfResult() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).add(NewProvider.Custom(baseUrl = "http://127.0.0.1:18961/v1", name = "本机假模型", driver = "openai-chat", key = Secret(KEY)))
+            val add = peer.expect("_litemiyu/providers/add")
+            assertEquals(KEY, add.getJSONObject("params").getJSONObject("custom").getString("key"))
+            awaitSettings("busy") { it.busy == Busy(Op.ADD, null) }
+            peer.answer(add, Walk.record("walk", "providers_add-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val s = awaitSettings("added") { it.note is Note.Added && it.busy == null }
+            val p = (s.note as Note.Added).provider
+            assertEquals("custom", p.id)
+            assertNull(p.modelsError)
+            assertEquals(3, s.providers!!.providers.size)
+            assertTrue(s.hasUsableModel)
+
+            hub(h).add(NewProvider.Custom(baseUrl = "http://127.0.0.1:1/v1", key = Secret(KEY)))
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-models-error"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val e = awaitSettings("models error") { (it.note as? Note.Added)?.provider?.id == "custom-2" }
+            assertEquals("无法连接（连接被拒绝）", (e.note as Note.Added).provider.modelsError)
+            assertNoKey(h)
+        }
+    }
+
+    @Test
+    fun addRefusedByTheCoreShowsItsMessage() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).add(NewProvider.FromCatalog("deepseek", Secret(KEY)))
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-need-key"))
+            val s = awaitSettings("refused") { it.note is Note.Failed && it.busy == null }
+            assertEquals(Note.Failed(Op.ADD, null, "配置里、目录里都没有这个供应商"), s.note)
+            hub(h).add(NewProvider.Custom(baseUrl = "not a url", key = Secret(KEY)))
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-bad-url"))
+            val bad = awaitSettings("bad url") { (it.note as? Note.Failed)?.message?.startsWith("地址无效") == true }
+            assertTrue(bad.busy == null)
+            assertNoKey(h)
+        }
+    }
+
+    @Test
+    fun onboardingConnectAddsTestsAndSetsTheDefaultChatModel() = harness { h ->
+        run {
+            val peer = open()
+            val s0 = engine.settings.state.value
+            assertTrue(engine.offerOnboarding(s0))
+            assertFalse("offered only once", engine.offerOnboarding(s0))
+            hub(h).add(NewProvider.Custom(baseUrl = "http://127.0.0.1:18961/v1", key = Secret(KEY)), connect = true)
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val test = peer.expect("_litemiyu/providers/test")
+            assertEquals("custom", test.getJSONObject("params").getString("id"))
+            awaitSettings("testing") { it.busy == Busy(Op.TEST, "custom") }
+            peer.answer(test, Walk.record("walk", "providers_test-ok"))
+            val def = peer.expect("_litemiyu/models/default")
+            assertEquals("custom/m1", def.getJSONObject("params").getString("chat"))
+            assertFalse(def.getJSONObject("params").has("vision"))
+            peer.answer(def, Walk.record("walk", "models_default-chat"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val s = awaitSettings("connected") { it.note is Note.Connected && it.busy == null }
+            val n = s.note as Note.Connected
+            assertEquals("custom/m1", n.model)
+            assertEquals("本机假模型 连接成功，已获取 2 个模型", n.detail)
+        }
+    }
+
+    @Test
+    fun onboardingConnectStopsWhenTheTestFails() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).add(NewProvider.Custom(baseUrl = "http://127.0.0.1:1/v1", key = Secret(KEY)), connect = true)
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-models-error"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-fail"))
+            val s = awaitSettings("tested") { it.note is Note.Tested && it.busy == null }
+            assertFalse((s.note as Note.Tested).result.ok)
+            peer.expectNothing()
+        }
+    }
+
+    @Test
+    fun updateTestRefreshAndRemove() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).update(ProviderChange("custom-2", baseUrl = Patch.Set("http://127.0.0.1:18961/v1"), key = Patch.Set(Secret(KEY))))
+            val u = peer.expect("_litemiyu/providers/update")
+            assertEquals(KEY, u.getJSONObject("params").getString("key"))
+            assertFalse(u.getJSONObject("params").has("name"))
+            peer.answer(u, Walk.record("walk", "providers_update-key"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("updated") { it.note is Note.Updated && it.busy == null }
+
+            hub(h).update(ProviderChange("nope", key = Patch.Set(Secret(KEY))))
+            peer.answer(peer.expect("_litemiyu/providers/update"), Walk.record("walk", "providers_update-unknown"))
+            awaitSettings("unknown") { it.note == Note.Failed(Op.UPDATE, "nope", "配置里、目录里都没有这个供应商") }
+
+            hub(h).test("custom")
+            peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val ok = awaitSettings("tested") { it.note is Note.Tested && it.busy == null }
+            assertTrue((ok.note as Note.Tested).result.ok)
+            hub(h).test("custom-2")
+            peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-fail"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val bad = awaitSettings("test failed") { (it.note as? Note.Tested)?.result?.ok == false }
+            assertEquals("关着的端口 连接失败：无法连接（连接被拒绝）", (bad.note as Note.Tested).result.detail)
+
+            hub(h).refreshModels("custom")
+            peer.answer(peer.expect("_litemiyu/providers/refresh"), Walk.record("walk", "providers_refresh-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("refreshed") { it.note is Note.Refreshed && it.busy == null }
+            hub(h).refreshModels("custom-2")
+            peer.answer(peer.expect("_litemiyu/providers/refresh"), Walk.record("walk", "providers_refresh-fail"))
+            awaitSettings("refresh failed") { it.note == Note.Failed(Op.REFRESH, "custom-2", "无法连接（连接被拒绝）") }
+
+            hub(h).remove("custom", forgetKey = true)
+            val r = peer.expect("_litemiyu/providers/remove")
+            assertEquals(true, r.getJSONObject("params").getBoolean("forgetKey"))
+            peer.answer(r, Walk.record("walk", "providers_remove"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-dangling-default"))
+            val removed = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            // 默认模型还指着删掉的那一家：核心不替你改，界面看得出来。
+            assertEquals("custom/m1", removed.providers!!.chat)
+            assertTrue(removed.providers.providers.none { it.id == "custom" })
+            assertNoKey(h)
+        }
+    }
+
+    @Test
+    fun removeRefusedWhenTheConfigIsBroken() = harness { h ->
+        run {
+            val peer = open(Walk.result("broken", "providers_list"))
+            assertEquals("config.toml has a syntax error at line 3, column 13: fix it by hand, then reopen", engine.settings.state.value.broken)
+            assertFalse("a broken config never offers onboarding", engine.offerOnboarding(engine.settings.state.value))
+            hub(h).remove("custom", forgetKey = false)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), Walk.record("broken", "providers_add"))
+            awaitSettings("refused") { (it.note as? Note.Failed)?.op == Op.REMOVE && it.busy == null }
+        }
+    }
+
+    @Test
+    fun defaultModels() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).setDefaults(chat = Patch.Set("custom/m1"))
+            val d = peer.expect("_litemiyu/models/default")
+            assertEquals("custom/m1", d.getJSONObject("params").getString("chat"))
+            peer.answer(d, Walk.record("walk", "models_default-chat"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("set") { it.busy == null && it.note == null }
+
+            hub(h).setDefaults(vision = Patch.Set("custom/m2"))
+            peer.answer(peer.expect("_litemiyu/models/default"), Walk.record("walk", "models_default-vision"))
+            awaitSettings("refused") { it.note == Note.Failed(Op.DEFAULTS, null, "「custom/m2」的值无效") }
+
+            hub(h).setDefaults(vision = Patch.Clear)
+            val clear = peer.expect("_litemiyu/models/default")
+            assertTrue(clear.getJSONObject("params").isNull("vision"))
+            assertFalse(clear.getJSONObject("params").has("chat"))
+        }
+    }
+
+    @Test
+    fun settingsListSetRejectAndReset() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).loadItems()
+            peer.answer(peer.expect("_litemiyu/settings/list"), Walk.record("walk", "settings_list"))
+            val s = awaitSettings("items") { it.items != null }
+            assertEquals(9, s.items!!.size)
+            assertEquals(listOf("compaction", "sessions", "permission", "display", "new_session", "profile"), s.items.map { it.group }.distinct())
+
+            hub(h).set("compaction.line", 200L)
+            val bad = peer.expect("_litemiyu/settings/set")
+            assertEquals(200, bad.getJSONObject("params").getInt("value"))
+            peer.answer(bad, Walk.record("walk", "settings_set-bad-value"))
+            val rejected = awaitSettings("rejected") { it.rejected.isNotEmpty() && it.busy == null }
+            assertEquals(mapOf("compaction.line" to "「压缩触发线」的值无效"), rejected.rejected)
+            assertNull(rejected.note)
+
+            hub(h).set("compaction.line", 80L)
+            peer.answer(peer.expect("_litemiyu/settings/set"), Walk.record("walk", "settings_set-int"))
+            val set = awaitSettings("set") { it.rejected.isEmpty() && it.busy == null }
+            val item = set.items!!.single { it.key == "compaction.line" }
+            assertEquals(80L, item.value)
+            assertFalse(item.isDefault)
+
+            hub(h).set("compaction.line", null)
+            val reset = peer.expect("_litemiyu/settings/set")
+            assertTrue(reset.getJSONObject("params").isNull("value"))
+            peer.answer(reset, Walk.record("walk", "settings_set-reset"))
+            awaitSettings("reset") { s2 -> s2.busy == null && s2.items!!.single { it.key == "compaction.line" }.isDefault }
+        }
+    }
+
+    @Test
+    fun settingsListOfABrokenConfig() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).loadItems()
+            peer.answer(peer.expect("_litemiyu/settings/list"), Walk.record("broken", "settings_list"))
+            val s = awaitSettings("broken") { it.items != null }
+            assertTrue(s.items!!.isEmpty())
+            assertTrue(s.broken!!.startsWith("config.toml has a syntax error"))
+            hub(h).set("compaction.line", 80L)
+            peer.answer(peer.expect("_litemiyu/settings/set"), Walk.record("broken", "settings_set"))
+            awaitSettings("refused") { it.rejected["compaction.line"]?.startsWith("config.toml") == true }
+        }
+    }
+
+    @Test
+    fun promptGetSaveResetAndFailure() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).loadPrompt()
+            peer.answer(peer.expect("_litemiyu/prompt/get"), Walk.record("walk", "prompt_get"))
+            awaitSettings("builtin") { it.prompt?.builtin == true }
+            hub(h).savePrompt("回答要短。🐱")
+            val save = peer.expect("_litemiyu/prompt/set")
+            assertEquals("回答要短。🐱", save.getJSONObject("params").getString("text"))
+            peer.answer(save, Walk.record("walk", "prompt_set-text"))
+            awaitSettings("saved") { it.prompt?.builtin == false && it.busy == null }
+            hub(h).resetPrompt()
+            val reset = peer.expect("_litemiyu/prompt/set")
+            assertTrue(reset.getJSONObject("params").getBoolean("reset"))
+            peer.answer(reset, Walk.record("walk", "prompt_set-reset"))
+            awaitSettings("reset") { it.prompt?.builtin == true && it.busy == null }
+            // 写不进（磁盘满、权限不对）：约定里是 -32603、reason internal。没有抄录，照约定造一个。
+            hub(h).savePrompt("x")
+            val fail = peer.expect("_litemiyu/prompt/set")
+            peer.error(fail.get("id"), -32603, "无法保存提示词：只读文件系统", JSONObject().put("field", "text").put("reason", "internal"))
+            awaitSettings("failed") { it.note == Note.Failed(Op.PROMPT, null, "无法保存提示词：只读文件系统") }
+        }
+    }
+
+    @Test
+    fun cancellingANetworkCallSendsCancelRequestAndReloads() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).add(NewProvider.Custom(baseUrl = "http://10.0.0.1/v1", key = Secret(KEY)))
+            val add = peer.expect("_litemiyu/providers/add")
+            awaitSettings("busy") { it.busy?.op == Op.ADD }
+            hub(h).cancel()
+            val cancel = peer.expect("\$/cancel_request")
+            assertEquals(add.getLong("id"), cancel.getJSONObject("params").getLong("requestId"))
+            // 已经写进配置的不撤回：重读一次列表。
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val s = awaitSettings("cancelled") { it.busy == null && it.note is Note.Failed }
+            assertTrue((s.note as Note.Failed).cancelled)
+            // 核心晚到的 -32800 对不上编号，丢掉。
+            peer.error(add.get("id"), -32800, "cancelled")
+            assertEquals(3, s.providers!!.providers.size)
+
+            hub(h).loadCatalog()
+            peer.expect("_litemiyu/providers/catalog")
+            hub(h).cancel()
+            peer.expect("\$/cancel_request")
+            awaitSettings("catalog idle") { it.catalog == CatalogLoad.Idle && it.busy == null }
+        }
+    }
+
+    @Test
+    fun oneOperationAtATime() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).test("custom")
+            val t = peer.expect("_litemiyu/providers/test")
+            awaitSettings("busy") { it.busy?.op == Op.TEST }
+            hub(h).remove("custom", forgetKey = true)
+            peer.expectNothing()
+            peer.answer(t, Walk.record("walk", "providers_test-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("done") { it.busy == null }
+        }
+    }
+
+    @Test
+    fun aCoreWithoutTheExtensionIsSaidSoAndNothingIsSent() = harness(null) { h ->
+        run {
+            val peer = open()
+            assertEquals(false, engine.settings.state.value.supported)
+            assertEquals(CoreStatus.Ready("litemiyu", "2026.11.2", null), engine.core.value)
+            hub(h).loadProviders()
+            hub(h).loadCatalog()
+            hub(h).set("compaction.line", 80L)
+            peer.expectNothing()
+            assertFalse(engine.offerOnboarding(engine.settings.state.value))
+        }
+    }
+
+    /** 密钥不在状态的 toString、日志、出错的话里。 */
+    private fun assertNoKey(h: EngineHarness) {
+        val s = h.engine.settings.state.value
+        assertFalse("state: $s", s.toString().contains(KEY))
+        synchronized(h.logs) { h.logs.forEach { assertFalse("log: $it", it.contains(KEY)) } }
+        assertFalse(NewProvider.FromCatalog("x", Secret(KEY)).toString().contains(KEY))
+        assertFalse(ProviderChange("x", key = Patch.Set(Secret(KEY))).toString().contains(KEY))
+    }
+
+    companion object {
+        /** 编的假密钥。 */
+        const val KEY = "sk-h10-made-up-placeholder-7777"
+    }
+}

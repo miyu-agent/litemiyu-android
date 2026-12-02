@@ -1,0 +1,268 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.AcpClient
+import io.github.miyu_agent.litemiyu.acp.NewProvider
+import io.github.miyu_agent.litemiyu.acp.Patch
+import io.github.miyu_agent.litemiyu.acp.ProviderChange
+import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.SettingsApi
+import io.github.miyu_agent.litemiyu.acp.SettingsException
+import io.github.miyu_agent.litemiyu.acp.UnexpectedResponseException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * 设置页的那一半 Engine：每个操作是约定（docs/01-设置扩展方法.md）里的一个方法，结果收进 [state]。
+ * 应用不读写核心的配置和密钥文件，不自己判断哪一家能不能用，设置项的名字和说明用核心给的。
+ *
+ * 线程同 [Engine]：状态只在 [scope]（一条线程）上改，页面调的方法马上返回。同一时刻只跑一个操作（[SettingsState.busy]），
+ * 跑着的时候再调的不接。联网的操作能取消（[cancel]：发 `$/cancel_request`）。
+ *
+ * 密钥只进不出：[add]、[update] 收的 [NewProvider]、[ProviderChange] 里的密钥是 [io.github.miyu_agent.litemiyu.acp.Secret]，
+ * 只在发请求时取出来；这里不记它、不放进状态、日志里只写方法名和错误代号。
+ */
+class SettingsHub(
+    private val scope: CoroutineScope,
+    private val client: () -> AcpClient?,
+    private val log: (String) -> Unit,
+) {
+    private val _state = MutableStateFlow(SettingsState())
+    val state: StateFlow<SettingsState> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    /** 写过配置（加、改、删供应商，默认模型，设置项，提示词）：回到对话页时空的会话要换成新的（[Engine.backToChat]）。 */
+    private var changed = false
+
+    private inline fun update(f: (SettingsState) -> SettingsState) {
+        _state.value = f(_state.value)
+    }
+
+    /** 握手以后（Engine 调）：记下核心带不带设置扩展；带的话取一次供应商列表（首次引导要判断）。 */
+    internal fun connected(version: Int?) {
+        job?.cancel()
+        job = null
+        update { SettingsState(supported = version != null && version >= 1) }
+        if (version != null && version >= 1) loadProviders()
+    }
+
+    /** 核心不在了：在跑的操作结束（它的请求会以连接断开收尾）。 */
+    internal fun disconnected() {
+        update { it.copy(supported = null) }
+    }
+
+    /** 读一回已有的供应商和默认模型（进「供应商和模型」时、改了以后）。不联网。 */
+    fun loadProviders() = run(Op.LOAD, null) { api ->
+        val list = api.providers()
+        update { it.copy(providers = list) }
+    }
+
+    /** 读一般设置。 */
+    fun loadItems() = run(Op.LOAD, null) { api ->
+        val list = api.list()
+        update { it.copy(items = list.items, itemsBroken = list.broken) }
+    }
+
+    /** 读提示词。 */
+    fun loadPrompt() = run(Op.LOAD, null) { api ->
+        val p = api.prompt()
+        update { it.copy(prompt = p) }
+    }
+
+    /** 取能添加的供应商（没有缓存时联网；[refresh] 为真时一定联网）。取不到不算出错：状态是 [CatalogLoad.Failed]。 */
+    fun loadCatalog(refresh: Boolean = false) = run(
+        Op.CATALOG,
+        null,
+        // 人取消的（空字符串）回到没取的样子，下次进来再取。
+        onFail = { msg -> update { it.copy(catalog = if (msg.isEmpty()) CatalogLoad.Idle else CatalogLoad.Failed(msg)) } },
+    ) { api ->
+        update { it.copy(catalog = CatalogLoad.Loading) }
+        val c = api.catalog(refresh)
+        update { it.copy(catalog = if (c.available) CatalogLoad.Loaded(c) else CatalogLoad.Failed(c.error.orEmpty())) }
+    }
+
+    /**
+     * 加一家（联网）。[connect] 为真时（首次引导）：加上以后测试连接，通过了把这一家的第一个能选的模型设成默认对话模型，
+     * 结果是 [Note.Connected]；没通过是 [Note.Tested]。
+     */
+    fun add(provider: NewProvider, connect: Boolean = false) = run(Op.ADD, null, write = true) { api ->
+        val p = api.add(provider)
+        reloadQuietly(api)
+        if (!connect) {
+            update { it.copy(note = Note.Added(p)) }
+            return@run
+        }
+        update { it.copy(busy = Busy(Op.TEST, p.id)) }
+        val t = api.test(p.id, null)
+        val model = (p.models.firstOrNull { it.selectable && it.id == t.model } ?: p.models.firstOrNull { it.selectable })
+        if (!t.ok || model == null) {
+            update { it.copy(note = Note.Tested(p.id, t)) }
+            return@run
+        }
+        val chat = "${p.id}/${model.id}"
+        api.defaultModels(chat = Patch.Set(chat))
+        reloadQuietly(api)
+        update { it.copy(note = Note.Connected(p, chat, t.detail)) }
+    }
+
+    /** 改一家（联网：改完重取模型列表）。 */
+    fun update(change: ProviderChange) = run(Op.UPDATE, change.id, write = true) { api ->
+        val p = api.update(change)
+        reloadQuietly(api)
+        update { it.copy(note = Note.Updated(p)) }
+    }
+
+    /** 重取这一家的模型列表（联网）。 */
+    fun refreshModels(id: String) = run(Op.REFRESH, id, write = true) { api ->
+        val p = api.refresh(id)
+        reloadQuietly(api)
+        update { it.copy(note = Note.Refreshed(p)) }
+    }
+
+    /** 测试连接（联网）。 */
+    fun test(id: String) = run(Op.TEST, id, write = true) { api ->
+        val t = api.test(id, null)
+        // 测试会顺便存下取到的模型列表。
+        reloadQuietly(api)
+        update { it.copy(note = Note.Tested(id, t)) }
+    }
+
+    /** 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。 */
+    fun remove(id: String, forgetKey: Boolean) = run(Op.REMOVE, id, write = true) { api ->
+        api.remove(id, forgetKey)
+        reloadQuietly(api)
+        update { it.copy(note = Note.Removed(id)) }
+    }
+
+    /** 设、清默认的对话模型和看图模型（`供应商/模型`）。 */
+    fun setDefaults(chat: Patch<String> = Patch.Keep, vision: Patch<String> = Patch.Keep) =
+        run(Op.DEFAULTS, null, write = true) { api ->
+            api.defaultModels(chat, vision)
+            reloadQuietly(api)
+        }
+
+    /** 改一项设置；[value] 是 null 时恢复默认。核心拒绝的记进 [SettingsState.rejected]。 */
+    fun set(key: String, value: Any?) = run(
+        Op.SETTING,
+        key,
+        write = true,
+        onFail = { msg -> update { it.copy(rejected = it.rejected + (key to msg)) } },
+    ) { api ->
+        val item = api.set(key, value)
+        update { s ->
+            s.copy(items = s.items?.map { if (it.key == key) item else it }, rejected = s.rejected - key)
+        }
+    }
+
+    /** 存自己的提示词。 */
+    fun savePrompt(text: String) = run(Op.PROMPT, null, write = true) { api ->
+        val p = api.setPrompt(text)
+        update { it.copy(prompt = p) }
+    }
+
+    /** 恢复内置的提示词。 */
+    fun resetPrompt() = run(Op.PROMPT, null, write = true) { api ->
+        val p = api.resetPrompt()
+        update { it.copy(prompt = p) }
+    }
+
+    /** 取消在跑的联网操作（离开页面、按返回）。核心对取消了的请求回 -32800；已经写进配置的不撤回，所以重读一次列表。 */
+    fun cancel() {
+        scope.launch {
+            val busy = _state.value.busy ?: return@launch
+            if (!busy.op.network) return@launch
+            job?.cancel()
+        }
+    }
+
+    /** 看过了上一个操作的结果。 */
+    fun clearNote() {
+        scope.launch { update { it.copy(note = null) } }
+    }
+
+    /** 看过了目录（离开添加的页面）：下次进来重新取（有缓存时核心不联网）。 */
+    fun forgetCatalog() {
+        scope.launch { if (_state.value.busy?.op != Op.CATALOG) update { it.copy(catalog = CatalogLoad.Idle) } }
+    }
+
+    /** 写过配置没有；问过就清掉。 */
+    internal fun consumeChanged(): Boolean = changed.also { changed = false }
+
+    /** 改完以后重读列表；读不到不影响这一步的结果。 */
+    private suspend fun reloadQuietly(api: SettingsApi) {
+        try {
+            val list = api.providers()
+            update { it.copy(providers = list) }
+        } catch (e: RpcException) {
+            log("providers/list failed: ${e.code}")
+        } catch (e: java.io.IOException) {
+            log("providers/list failed: ${e.javaClass.simpleName}")
+        } catch (e: UnexpectedResponseException) {
+            log("providers/list failed: ${e.message}")
+        }
+    }
+
+    /**
+     * 跑一个操作：没有核心、不带扩展、已有操作在跑时不跑。出错时 [onFail] 拿核心给人看的话（不给就记成 [Note.Failed]）。
+     * [write] 的操作跑过（不论成没成）就算改过配置：联网的写在取消、超时以后也可能已经写进去了。
+     * 人取消了的（[cancel]）：[onFail] 拿到空字符串，或者记成 [Note.Failed] 带 cancelled；再重读一次列表。
+     */
+    private fun run(
+        op: Op,
+        target: String?,
+        write: Boolean = false,
+        onFail: ((String) -> Unit)? = null,
+        body: suspend (SettingsApi) -> Unit,
+    ) {
+        scope.launch {
+            val s = _state.value
+            if (s.supported != true) return@launch
+            val api = client()?.settings ?: return@launch
+            if (op == Op.LOAD) {
+                // 只读、不联网的：不占「忙」，和别的操作一起跑也行。
+                try {
+                    body(api)
+                } catch (e: RpcException) {
+                    failed(op, target, e, e.message.orEmpty(), onFail)
+                } catch (e: java.io.IOException) {
+                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                } catch (e: UnexpectedResponseException) {
+                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                }
+                return@launch
+            }
+            if (s.busy != null) return@launch
+            update { it.copy(busy = Busy(op, target), note = null) }
+            if (write) changed = true
+            val me = scope.launch {
+                try {
+                    body(api)
+                } catch (e: RpcException) {
+                    failed(op, target, e, e.message.orEmpty(), onFail)
+                } catch (e: java.io.IOException) {
+                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                } catch (e: UnexpectedResponseException) {
+                    // 回答的形状不对。
+                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                }
+            }
+            job = me
+            me.join()
+            if (job === me) job = null
+            if (me.isCancelled) {
+                if (write) reloadQuietly(api)
+                if (onFail != null) onFail("") else update { it.copy(note = Note.Failed(op, target, "", cancelled = true)) }
+            }
+            update { it.copy(busy = null) }
+        }
+    }
+
+    private fun failed(op: Op, target: String?, e: Exception, message: String, onFail: ((String) -> Unit)?) {
+        log("settings ${op.name.lowercase()} failed: ${(e as? RpcException)?.code} ${(e as? SettingsException)?.reasonCode ?: e.javaClass.simpleName}")
+        if (onFail != null) onFail(message) else update { it.copy(note = Note.Failed(op, target, message)) }
+    }
+}

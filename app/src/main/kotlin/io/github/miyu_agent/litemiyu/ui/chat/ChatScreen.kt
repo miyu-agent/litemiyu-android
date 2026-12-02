@@ -43,6 +43,7 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
+import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -105,9 +106,10 @@ fun ChatScreen(engine: Engine, onOpenDrawer: () -> Unit, onOpenSettings: () -> U
                 when {
                     status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
                     status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
+                    // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
+                    s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
                     s.items.isNotEmpty() -> MessageList(s.items, s.running, listState, open)
                     core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
-                    s.replaying -> CenterNote(stringResource(R.string.replaying))
                     status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                     else -> EmptySession(s.cwd, onChangeDir = { engine.newSession(it) })
                 }

@@ -3,47 +3,52 @@ package io.github.miyu_agent.litemiyu.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.Pending
+import io.github.miyu_agent.litemiyu.engine.deleteSession
+import io.github.miyu_agent.litemiyu.engine.newSession
+import io.github.miyu_agent.litemiyu.engine.refreshSessions
+import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
+import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
 import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
-import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
 
 /**
- * 应用的根：会话抽屉（从左边滑出，现在只有「新会话」；会话列表、设置由下一步加）、当前页、盖在上面的确认和提问面板。
+ * 应用的根：会话抽屉（从左边滑出）、当前页、盖在上面的确认和提问面板。
  * testTagsAsResourceId：测试脚本照 uiautomator dump 里的 resource-id 找按钮，不受界面语言影响。
  */
 @Composable
-fun App(engine: Engine) {
-    val nav = remember { Navigator() }
+fun App(engine: Engine, nav: Navigator) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val pending by engine.pending.collectAsState()
-    val c = LocalLm.current
+    val sessions by engine.sessions.collectAsState()
+    val open by engine.open.collectAsState()
+    var drawerHint by remember { mutableStateOf<String?>(null) }
+    val busyHint = stringResource(R.string.switch_busy)
+
+    // 打开抽屉时重取会话列表（别处删了、核心起了标题）。
+    LaunchedEffect(drawer.isOpen) {
+        if (drawer.isOpen) engine.refreshSessions() else drawerHint = null
+    }
 
     Box(
         Modifier
@@ -54,37 +59,31 @@ fun App(engine: Engine) {
             drawerState = drawer,
             gesturesEnabled = drawer.isOpen,
             drawerContent = {
-                ModalDrawerSheet {
-                    Text(
-                        "LiteMiyu",
-                        color = c.accent,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 16.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.new_session)) },
-                        icon = { Icon(LmIcons.Plus, null) },
-                        selected = false,
-                        onClick = {
+                SessionDrawer(
+                    sessions = sessions,
+                    current = open.sessionId,
+                    hint = drawerHint,
+                    onNew = {
+                        if (open.running) {
+                            drawerHint = busyHint
+                        } else {
                             engine.newSession()
                             scope.launch { drawer.close() }
-                        },
-                        modifier = Modifier
-                            .padding(horizontal = 12.dp)
-                            .testTag("new_session"),
-                    )
-                }
+                        }
+                    },
+                    onOpen = { info ->
+                        if (engine.switchTo(info)) scope.launch { drawer.close() } else drawerHint = busyHint
+                    },
+                    onDelete = { info -> engine.deleteSession(info.sessionId) },
+                    onSettings = null,
+                )
             },
         ) {
-            when (nav.page) {
-                Page.Chat -> ChatScreen(
-                    engine,
-                    onOpenDrawer = { scope.launch { drawer.open() } },
-                    // 设置页是下一步做的；现在点了没有反应。
-                    onOpenSettings = {},
-                )
-            }
+            ChatScreen(
+                engine,
+                onOpenDrawer = { scope.launch { drawer.open() } },
+                onOpenSettings = {},
+            )
         }
         when (val p = pending.firstOrNull()) {
             is Pending.Permission -> PermissionPanel(p) { engine.answerPermission(p.id, it) }

@@ -108,4 +108,14 @@
     <string name="choose_any">Choose any</string>
     <string name="submit">Submit</string>
     <string name="skip">Skip</string>
+
+    <!-- 会话抽屉 -->
+    <string name="sessions_header">Sessions</string>
+    <string name="no_sessions">No sessions yet</string>
+    <string name="current_session">Current session</string>
+    <string name="delete_confirm">Tap again to delete</string>
+    <string name="switch_busy">You can switch sessions after this reply finishes</string>
+    <string name="just_now">just now</string>
+    <string name="settings_title">Settings</string>
+    <string name="back">Back</string>
 </resources>

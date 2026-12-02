@@ -9,8 +9,8 @@ import io.github.miyu_agent.litemiyu.acp.SelectOption
 sealed interface CoreStatus {
     data object Starting : CoreStatus
 
-    /** 握过手了。[version] 是核心报的版本。 */
-    data class Ready(val name: String?, val version: String?) : CoreStatus
+    /** 握过手了。[version] 是核心报的版本，[settings] 是核心带的设置扩展的版本（不带的是 null）。 */
+    data class Ready(val name: String?, val version: String?, val settings: Int? = null) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
     data class Exited(val code: Int?, val stderrTail: List<String>) : CoreStatus

@@ -1,0 +1,170 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.FakePeer
+import io.github.miyu_agent.litemiyu.acp.Implementation
+import io.github.miyu_agent.litemiyu.acp.json
+import kotlinx.coroutines.asCoroutineDispatcher
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import java.util.Collections
+import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+
+/**
+ * Engine 接假对端：起核心、握手（可以带设置扩展）、开会话。假对端说的话照模拟器上真核心的抄录（[Walk]）。
+ * [logs] 收 Engine 写的每一行日志（查密钥没有落进日志）。
+ */
+class EngineHarness(private val settingsVersion: Int? = 1) : AutoCloseable {
+    private val peers = LinkedBlockingQueue<FakePeer>()
+    private val opened = Collections.synchronizedList(mutableListOf<FakePeer>())
+    private val executor = Executors.newSingleThreadExecutor()
+    val logs: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
+    val engine = Engine(
+        launcher = { _ ->
+            val p = checkNotNull(peers.poll(5, TimeUnit.SECONDS)) { "no peer queued" }
+            opened += p
+            p.transport
+        },
+        workDir = { WORK },
+        resolveDir = { if (it == LINKED) OTHER else it },
+        clientInfo = Implementation("litemiyu-android-test", null, "0"),
+        dispatcher = executor.asCoroutineDispatcher(),
+        log = { logs += it },
+    )
+
+    /** 会话列表（核心回 session/list 时用）。 */
+    @Volatile
+    var sessionList: JSONArray = JSONArray()
+
+    /** 下一次起核心时用 [peer]。 */
+    fun queue(peer: FakePeer) = peers.put(peer)
+
+    override fun close() {
+        engine.close()
+        opened.forEach { it.close() }
+        executor.shutdownNow()
+    }
+
+    fun <T> await(what: String, seconds: Long = 5, read: () -> T, ok: (T) -> Boolean): T {
+        val end = System.nanoTime() + seconds * 1_000_000_000
+        while (System.nanoTime() < end) {
+            val v = read()
+            if (ok(v)) return v
+            Thread.sleep(10)
+        }
+        throw AssertionError("timed out waiting for $what; state: ${read()}")
+    }
+
+    fun awaitOpen(what: String, ok: (OpenSession) -> Boolean) = await(what, read = { engine.open.value }, ok = ok)
+    fun awaitSettings(what: String, ok: (SettingsState) -> Boolean) = await(what, read = { engine.settings.state.value }, ok = ok)
+
+    /** 下一条 [method]；中间夹着的 session/list 照 [sessionList] 回。 */
+    fun FakePeer.expect(method: String): JSONObject {
+        while (true) {
+            val m = next()
+            if (m.optString("method") == method) return m
+            if (m.optString("method") == "session/list") result(m.get("id"), JSONObject().put("sessions", sessionList))
+            else throw AssertionError("expected $method, got $m")
+        }
+    }
+
+    /** 下一条请求不该是 [method]（等 [millis] 毫秒）；读到的 session/list 照样回。 */
+    fun FakePeer.expectNothing(millis: Long = 300) {
+        val end = System.currentTimeMillis() + millis
+        while (System.currentTimeMillis() < end) {
+            val line = poll(50) ?: continue
+            val m = JSONObject(line)
+            if (m.optString("method") == "session/list") result(m.get("id"), JSONObject().put("sessions", sessionList))
+            else throw AssertionError("expected nothing, got $m")
+        }
+    }
+
+    fun FakePeer.update(update: String, sid: String = SID) =
+        notification("session/update", JSONObject().put("sessionId", sid).put("update", JSONObject(update)))
+
+    /** 回一个抄录的回答（结果或者错误）。 */
+    fun FakePeer.answer(request: JSONObject, recorded: JSONObject) {
+        val id = request.get("id")
+        if (recorded.has("error")) {
+            val e = recorded.getJSONObject("error")
+            error(id, e.getInt("code"), e.getString("message"), e.opt("data"))
+        } else {
+            result(id, recorded.get("result"))
+        }
+    }
+
+    /** 起核心、握手；带设置扩展的核心接着回第一次 providers/list（[providers]）。再开会话。交回对端。 */
+    fun open(providers: JSONObject = Walk.result("walk", "providers_list-empty")): FakePeer {
+        val peer = FakePeer()
+        peers.put(peer)
+        engine.start()
+        val init = peer.expect("initialize")
+        val caps = JSONObject().put("loadSession", true)
+        if (settingsVersion != null) caps.put("_meta", JSONObject().put("litemiyu", JSONObject().put("settings", settingsVersion)))
+        peer.result(init.get("id"), JSONObject().put("protocolVersion", 1).put("agentCapabilities", caps)
+            .put("agentInfo", json("""{"name":"litemiyu","version":"2026.11.2"}""")).put("authMethods", JSONArray()))
+        // providers/list 和 session/new 谁先到不一定（都是握手以后马上发的）。
+        var opened = false
+        var listed = settingsVersion == null
+        while (!opened || !listed) {
+            val m = peer.next()
+            when (m.optString("method")) {
+                "session/list" -> peer.result(m.get("id"), JSONObject().put("sessions", sessionList))
+                "_litemiyu/providers/list" -> {
+                    peer.result(m.get("id"), providers)
+                    listed = true
+                }
+                "session/new" -> {
+                    assertEquals(WORK, m.getJSONObject("params").getString("cwd"))
+                    peer.result(m.get("id"), JSONObject().put("sessionId", SID).put("configOptions", OPTIONS))
+                    opened = true
+                }
+                else -> throw AssertionError("unexpected $m")
+            }
+        }
+        awaitOpen("open") { it.status == SessionStatus.Open }
+        if (settingsVersion != null) awaitSettings("providers") { it.providers != null }
+        return peer
+    }
+
+    companion object {
+        const val SID = "01a237b4-5a15-707d-be9a-75e9fbb1a1f7"
+        const val WORK = "/data/data/pkg/files/work"
+        const val OTHER = "/data/data/pkg/files/other"
+
+        /** 人填的、路上有链接的目录：resolveDir 换成 [OTHER]。 */
+        const val LINKED = "/data/user/0/pkg/files/other"
+        val OPTIONS: JSONArray = JSONArray(
+            """[{"id":"model","name":"Model","category":"model","type":"select","currentValue":"custom/m1",
+                "options":[{"value":"custom/m1","name":"m1","description":"custom"}]}]""",
+        )
+    }
+}
+
+/** 模拟器上的真核心（3f729aa）走设置扩展抄下的回答（test/resources/acp/settings-walk-emu.jsonl）。 */
+object Walk {
+    private val records: Map<String, JSONObject> by lazy {
+        val text = checkNotNull(Walk::class.java.getResourceAsStream("/acp/settings-walk-emu.jsonl")) { "missing walk" }
+            .bufferedReader(Charsets.UTF_8).readText()
+        val out = LinkedHashMap<String, JSONObject>()
+        for (line in text.lines()) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val o = JSONObject(line)
+            val key = o.getString("walk") + ":" + o.getString("tag").removePrefix("_litemiyu_")
+            out.putIfAbsent(key, o)
+        }
+        out
+    }
+
+    /** 抄录的那一条（有 result 或者 error）。[tag] 是去掉 `_litemiyu_` 的名字，例如 `providers_add-ok`。 */
+    fun record(walk: String, tag: String): JSONObject = checkNotNull(records["$walk:$tag"]) { "no record $walk:$tag" }
+
+    fun result(walk: String, tag: String): JSONObject = record(walk, tag).getJSONObject("result")
+}
+
+/** 一条测试：起一个 [EngineHarness]，跑完关掉。测试函数要返回 Unit（JUnit 4），所以不直接用 use 的返回值。 */
+fun harness(settingsVersion: Int? = 1, body: EngineHarness.(EngineHarness) -> Unit) {
+    EngineHarness(settingsVersion).use { it.body(it) }
+}

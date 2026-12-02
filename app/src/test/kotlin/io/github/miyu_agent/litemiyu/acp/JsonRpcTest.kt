@@ -193,6 +193,49 @@ class JsonRpcTest {
         assertTrue(logs.any { "unknown or finished id $id" in it })
     }
 
+    /**
+     * 取消正好落在写请求的那一刻（写还没返回）：请求已经写出去了，照样要发 $/cancel_request。
+     * 以前写那一行是可以被取消打断的，打断以后既不等回答、也不发取消，对方白跑一趟（帮手十的设置页测试里偶尔碰到）。
+     */
+    @Test
+    fun cancellingWhileTheRequestIsBeingWrittenStillSendsCancelRequest() = run {
+        val p = peer()
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = object : LineTransport by p.transport {
+            private var first = true
+            override fun writeLine(line: String) {
+                if (first) {
+                    first = false
+                    p.transport.writeLine(line)
+                    writing.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    return
+                }
+                p.transport.writeLine(line)
+            }
+        }
+        val rpc = JsonRpc(slow, object : JsonRpc.Handler {
+            override fun onNotification(method: String, params: Any?) {}
+            override fun onRequest(request: IncomingRequest) {}
+            override fun onClosed(cause: Throwable?) {}
+        }, log = { logs.add(it) })
+        rpc.start()
+        val a = async { rpc.request("slow", null) }
+        val id = p.next().getLong("id")
+        assertTrue(writing.await(5, TimeUnit.SECONDS))
+        a.cancel()
+        release.countDown()
+        try {
+            a.await()
+            fail("expected cancellation")
+        } catch (_: CoroutinesCancellation) {
+        }
+        val cancel = p.next()
+        assertEquals("\$/cancel_request", cancel.getString("method"))
+        assertEquals(id, cancel.getJSONObject("params").getLong("requestId"))
+    }
+
     @Test
     fun disconnectFailsEveryWaitingRequestAndLaterOnes() = run {
         val p = peer()

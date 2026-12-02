@@ -34,29 +34,36 @@ import kotlinx.coroutines.launch
  */
 class Engine(
     private val launcher: CoreLauncher,
-    private val workDir: () -> String,
-    private val resolveDir: (String) -> String = { it },
+    internal val workDir: () -> String,
+    internal val resolveDir: (String) -> String = { it },
     private val clientInfo: Implementation,
     dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val wallClock: () -> Long = System::currentTimeMillis,
     monoClock: () -> Long = { System.nanoTime() / 1_000_000 },
-    private val log: (String) -> Unit = {},
+    internal val log: (String) -> Unit = {},
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    // 下面几样是 internal：会话抽屉的那几个方法在同一个包的 EngineSessions.kt 里（Engine.kt 不超过 400 行）。
+    internal val scope = CoroutineScope(SupervisorJob() + dispatcher)
 
-    private val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
-    private val _open = MutableStateFlow(OpenSession())
+    internal val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
+    internal val _open = MutableStateFlow(OpenSession())
     private val replies = Replies(scope, log)
-    private val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
+    internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
 
     val core: StateFlow<CoreStatus> = _core.asStateFlow()
     val open: StateFlow<OpenSession> = _open.asStateFlow()
     val pending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
 
-    private val transcript = Transcript(wallClock)
+    /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。 */
+    val settings = SettingsHub(scope, { client }, log)
+
+    internal val transcript = Transcript(wallClock)
     private val throttle = Throttle(scope, THROTTLE_MS, monoClock) { publish() }
-    private var client: AcpClient? = null
+    internal var client: AcpClient? = null
+
+    /** 首次引导在这个进程里提过没有（只提一次；Activity 重建不再提）。 */
+    internal var onboardingOffered = false
 
     /** 每起一次核心加一；旧连接晚到的事（退出、事件）对不上就丢掉。 */
     private var generation = 0
@@ -64,7 +71,7 @@ class Engine(
     private var disconnected = false
 
     /** 当前会话的状态（[publish] 时连同消息列表一起交出去）。 */
-    private var session = OpenSession()
+    internal var session = OpenSession()
 
     /** 这一轮发出时用的模型（脚注写它）。 */
     private var turnModel: String? = null
@@ -77,22 +84,6 @@ class Engine(
     /** 核心退出以后重新起：照会话编号 session/load 接着用（历史由核心重放）。 */
     fun restart() {
         scope.launch { connect(resume = session.sessionId) }
-    }
-
-    /** 开一个新会话（[cwd] 不给用默认的工作目录）。有一轮在跑时不开。 */
-    fun newSession(cwd: String? = null) {
-        scope.launch {
-            val c = client ?: return@launch
-            if (session.running) return@launch
-            session.sessionId?.let { old ->
-                try {
-                    c.closeSession(old)
-                } catch (e: Exception) {
-                    log("session/close failed: $e")
-                }
-            }
-            openNew(c, cwd?.let(resolveDir) ?: workDir())
-        }
     }
 
     /** 说一句。会话没开成、有一轮在跑、核心不在时交回 false（什么都不发）。 */
@@ -194,12 +185,14 @@ class Engine(
             if (!disconnected) _core.value = CoreStatus.Failed(e.message ?: e.toString())
             return
         }
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version)
+        val settingsVersion = init.agentCapabilities.settingsVersion
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion)
+        settings.connected(settingsVersion)
         val cwd = session.cwd.ifEmpty { workDir() }
-        if (resume != null) load(c, resume, cwd) else openNew(c, cwd)
+        if (resume != null) load(c, resume, cwd) else openFirst(c, cwd)
     }
 
-    private suspend fun openNew(c: AcpClient, cwd: String) {
+    internal suspend fun openNew(c: AcpClient, cwd: String) {
         transcript.clear()
         session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
         publish()
@@ -217,7 +210,7 @@ class Engine(
         publish()
     }
 
-    private suspend fun load(c: AcpClient, id: String, cwd: String) {
+    internal suspend fun load(c: AcpClient, id: String, cwd: String) {
         transcript.clear()
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
             running = false, compacting = false)
@@ -230,8 +223,8 @@ class Engine(
             if (!disconnected) openNew(c, cwd)
             return
         }
-        refreshTitle(c)
         publish()
+        refreshTitle(c)
     }
 
     private fun handle(event: AcpEvent) {
@@ -239,7 +232,8 @@ class Engine(
             is AcpEvent.Update -> if (event.sessionId == session.sessionId) {
                 val changed = Updates.apply(event.update, transcript, wallClock)
                 if (changed != null) session = changed(session)
-                throttle.poke()
+                // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。
+                if (!session.replaying) throttle.poke()
             }
             is AcpEvent.PromptFinished -> if (event.sessionId == session.sessionId) {
                 val e = event.error
@@ -272,7 +266,7 @@ class Engine(
     }
 
     /** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
-    private suspend fun refreshTitle(c: AcpClient) {
+    internal suspend fun refreshTitle(c: AcpClient) {
         try {
             val list = c.listSessions()
             _sessions.value = list.sessions
@@ -288,6 +282,7 @@ class Engine(
 
     private fun onDisconnected() {
         disconnected = true
+        settings.disconnected()
         replies.clear()
         if (session.running) {
             transcript.abandonRunning()

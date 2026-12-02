@@ -13,6 +13,8 @@
     SCENE-SLOW    很慢的一轮（每 0.5 秒一段，共 120 段），用来测停止键
     别的          说一句话结束；起标题的请求回一个短标题
 
+GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）。
+
 每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
 
     fake-model-scenes.py <端口> <请求日志>
@@ -245,6 +247,18 @@ class H(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_GET(self):  # noqa: N802
+        # 取模型列表（核心加供应商、刷新模型时调 GET <base_url>/models）：OpenAI 的形状，两个模型。
+        if self.path.split("?")[0].endswith("/models"):
+            with open(LOG, "a") as f:
+                f.write(json.dumps({"GET": self.path}) + "\n")
+            body = json.dumps({"object": "list", "data": [{"id": "m1", "object": "model"},
+                                                          {"id": "m2", "object": "model"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         self.send_response(404)
         self.send_header("Content-Length", "0")
         self.end_headers()

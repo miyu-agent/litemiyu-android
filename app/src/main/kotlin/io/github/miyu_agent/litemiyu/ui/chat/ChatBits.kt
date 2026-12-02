@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -143,7 +145,7 @@ fun EmptySession(cwd: String, onChangeDir: (String) -> Unit, modifier: Modifier 
     }
 }
 
-/** 没有可用的模型：一句话和「去设置」（设置页是下一步做的，现在点了没有反应）。[detail] 是核心说的原因。 */
+/** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */
 @Composable
 fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
@@ -162,10 +164,13 @@ fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Mod
     }
 }
 
-/** 一行居中的暗字（正在启动、正在打开会话）。 */
+/** 一行居中的暗字（正在启动、正在打开会话）；[working] 为真时上面加一个转圈（正在载入会话）。 */
 @Composable
-fun CenterNote(text: String, modifier: Modifier = Modifier) {
+fun CenterNote(text: String, modifier: Modifier = Modifier, working: Boolean = false) {
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (working) {
+            CircularProgressIndicator(strokeWidth = 2.dp, color = LocalLm.current.accent, modifier = Modifier.size(28.dp).testTag("loading"))
+        }
         Text(text, color = LocalLm.current.dim, style = BodyStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
     }
 }
