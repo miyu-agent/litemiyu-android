@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.Pending
+import io.github.miyu_agent.litemiyu.engine.backToChat
 import io.github.miyu_agent.litemiyu.engine.deleteSession
 import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.offerOnboarding
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
  * testTagsAsResourceId：测试脚本照 uiautomator dump 里的 resource-id 找按钮，不受界面语言影响。
  *
  * 首次引导：核心说没有一家能用的供应商时（[offerOnboarding]，一个进程里只提一次）在对话页上面打开。
+ * 回到对话页时调 [backToChat]：设置里写过配置、当前会话还是空的（或者开不成），就换成一个新会话，新的配置就生效了。
  * 对话页离开时它的界面状态（输入框里的字、滚到哪儿）由 [rememberSaveableStateHolder] 留着，回来还在。
  */
 @Composable
@@ -61,7 +63,7 @@ fun App(engine: Engine, nav: Navigator) {
         if (page == Page.Chat && engine.offerOnboarding(settings)) nav.push(Page.Onboarding)
     }
     LaunchedEffect(page) {
-        if (page != Page.Chat) drawer.snapTo(DrawerValue.Closed)
+        if (page == Page.Chat) engine.backToChat() else drawer.snapTo(DrawerValue.Closed)
     }
 
     // 打开抽屉时重取会话列表（别处删了、核心起了标题）。
@@ -106,7 +108,7 @@ fun App(engine: Engine, nav: Navigator) {
                     ChatScreen(
                         engine,
                         onOpenDrawer = { scope.launch { drawer.open() } },
-                        onOpenSettings = {},
+                        onOpenSettings = { nav.push(Page.Providers) },
                     )
                 }
             } else {
