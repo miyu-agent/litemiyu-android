@@ -55,8 +55,15 @@ class Engine(
     val pending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
 
-    /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。 */
-    val settings = SettingsHub(scope, { client }, log)
+    /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。写过设置，开着的会话就「过期」了（[stale]）。 */
+    val settings = SettingsHub(scope, { client }, log).also { it.onWritten = { stale = true } }
+
+    /**
+     * 当前会话过期了：打开以后设置改过（供应商的地址、密钥、默认模型、提示词……）。核心里开着的会话一直用它打开时读到的配置，
+     * 所以下一句话发出去以前先重接（[reattach]：session/close 再 session/resume，核心照日志重开、读新的配置）。
+     * 新开、载入、重接成了的会话不过期。
+     */
+    internal var stale = false
 
     internal val transcript = Transcript(wallClock)
     private val throttle = Throttle(scope, THROTTLE_MS, monoClock) { publish() }
@@ -97,9 +104,17 @@ class Engine(
             val id = session.sessionId ?: return@launch
             if (session.running) return@launch
             transcript.userMessage(text, live = true)
-            turnModel = session.model?.currentValue
             session = session.copy(running = true)
             throttle.flushNow()
+            if (stale) {
+                val why = reattach(c, id)
+                if (why != null) {
+                    // 重接不成（例如核心没有能用的模型了）：这一轮写出核心的话；会话还算过期，改好设置以后下一句再试。
+                    finishTurn(TurnOutcome.Failed(why, null))
+                    return@launch
+                }
+            }
+            turnModel = session.model?.currentValue
             try {
                 c.prompt(id, listOf(ContentBlock.Text(text)))
             } catch (e: RpcException) {
@@ -193,6 +208,7 @@ class Engine(
     }
 
     internal suspend fun openNew(c: AcpClient, cwd: String) {
+        stale = false
         transcript.clear()
         session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
         publish()
@@ -211,6 +227,7 @@ class Engine(
     }
 
     internal suspend fun load(c: AcpClient, id: String, cwd: String) {
+        stale = false
         transcript.clear()
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
             running = false, compacting = false)

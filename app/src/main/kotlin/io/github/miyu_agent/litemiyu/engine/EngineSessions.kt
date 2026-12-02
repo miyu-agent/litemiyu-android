@@ -1,10 +1,12 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AcpClient
+import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.UnexpectedResponseException
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import kotlinx.coroutines.launch
 
-// Engine 里会话抽屉要的那几个方法：开新会话、切换、删除、重取列表；还有从设置页回来、首次引导的判断。
+// Engine 里会话抽屉要的那几个方法：开新会话、切换、删除、重取列表；还有从设置页回来、首次引导的判断、过期的会话重接。
 // 和 Engine.kt 是一个东西，只是分开放（Engine.kt 不超过 400 行）；线程的规矩同 Engine：活都交给 scope。
 //
 // 空的会话（一句话都没说过的）离开时删掉：核心对 session/new 开的会话都记在磁盘上、列进 session/list，不删的话每次启动、
@@ -117,5 +119,34 @@ private suspend fun Engine.close(c: AcpClient, id: String) {
         c.closeSession(id)
     } catch (e: Exception) {
         log("session/close failed: $e")
+    }
+}
+
+/**
+ * 过期的会话（[Engine.stale]）重接：先 session/close 再 session/resume（接上、不重放），核心照日志重开它、读新的配置。
+ * 只在它空闲、发下一句话以前调（[Engine.send]）。成了交回 null（会话的配置项换成核心新给的）；不成交回核心给人看的话。
+ */
+internal suspend fun Engine.reattach(c: AcpClient, id: String): String? {
+    try {
+        c.closeSession(id)
+    } catch (e: RpcException) {
+        // 已经关了（上一次重接不成）也照样接着 resume。
+        log("session/close before resume failed: ${e.code}")
+    } catch (e: java.io.IOException) {
+        return e.message ?: e.javaClass.simpleName
+    }
+    return try {
+        val s = c.resumeSession(id, session.cwd.ifEmpty { workDir() })
+        session = session.copy(options = s.configOptions, error = null)
+        stale = false
+        null
+    } catch (e: RpcException) {
+        log("session/resume failed: ${e.code}")
+        e.message.orEmpty().ifEmpty { "session/resume: ${e.code}" }
+    } catch (e: java.io.IOException) {
+        // 核心不在了：事件流里的 Disconnected 另外收尾。
+        e.message ?: e.javaClass.simpleName
+    } catch (e: UnexpectedResponseException) {
+        e.message ?: e.javaClass.simpleName
     }
 }

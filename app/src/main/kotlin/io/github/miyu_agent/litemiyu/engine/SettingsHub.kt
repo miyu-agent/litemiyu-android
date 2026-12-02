@@ -40,6 +40,12 @@ class SettingsHub(
     /** 写过配置（加、改、删供应商，默认模型，设置项，提示词）：回到对话页时空的会话要换成新的（[Engine.backToChat]）。 */
     private var changed = false
 
+    /**
+     * 一次写设置的扩展方法成功了（或者联网的写被取消了：可能已经写进去了）。Engine 拿它把开着的会话记成「过期」：
+     * 核心里开着的会话一直用它打开时读到的配置（[Engine.send] 发话以前先重接）。在 [scope] 的线程上调。
+     */
+    internal var onWritten: () -> Unit = {}
+
     private inline fun update(f: (SettingsState) -> SettingsState) {
         _state.value = f(_state.value)
     }
@@ -92,7 +98,7 @@ class SettingsHub(
      * 结果是 [Note.Connected]；没通过是 [Note.Tested]。
      */
     fun add(provider: NewProvider, connect: Boolean = false) = run(Op.ADD, null, write = true) { api ->
-        val p = api.add(provider)
+        val p = api.add(provider).also { onWritten() }
         reloadQuietly(api)
         if (connect) connectTo(api, p) else update { it.copy(note = Note.Added(p)) }
     }
@@ -103,7 +109,10 @@ class SettingsHub(
     fun connect(id: String, key: Secret?) = run(Op.TEST, id, write = true) { api ->
         val p = if (key != null) {
             update { it.copy(busy = Busy(Op.UPDATE, id)) }
-            api.update(ProviderChange(id, key = Patch.Set(key))).also { reloadQuietly(api) }
+            api.update(ProviderChange(id, key = Patch.Set(key))).also {
+                onWritten()
+                reloadQuietly(api)
+            }
         } else {
             // 只有这一家的编号：从列表里找（界面上点「重试」时它一定在列表里）。
             _state.value.providers?.providers?.firstOrNull { it.id == id }
@@ -134,13 +143,14 @@ class SettingsHub(
         }
         val chat = "${p.id}/${model.id}"
         api.defaultModels(chat = Patch.Set(chat))
+        onWritten()
         reloadQuietly(api)
         update { it.copy(note = Note.Connected(p, chat, t.detail)) }
     }
 
     /** 改一家（联网：改完重取模型列表）。 */
     fun update(change: ProviderChange) = run(Op.UPDATE, change.id, write = true) { api ->
-        val p = api.update(change)
+        val p = api.update(change).also { onWritten() }
         reloadQuietly(api)
         update { it.copy(note = Note.Updated(p)) }
     }
@@ -163,6 +173,7 @@ class SettingsHub(
     /** 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。 */
     fun remove(id: String, forgetKey: Boolean) = run(Op.REMOVE, id, write = true) { api ->
         api.remove(id, forgetKey)
+        onWritten()
         reloadQuietly(api)
         update { it.copy(note = Note.Removed(id)) }
     }
@@ -171,6 +182,7 @@ class SettingsHub(
     fun setDefaults(chat: Patch<String> = Patch.Keep, vision: Patch<String> = Patch.Keep) =
         run(Op.DEFAULTS, null, write = true) { api ->
             api.defaultModels(chat, vision)
+            onWritten()
             reloadQuietly(api)
         }
 
@@ -181,7 +193,7 @@ class SettingsHub(
         write = true,
         onFail = { msg -> update { it.copy(rejected = it.rejected + (key to msg)) } },
     ) { api ->
-        val item = api.set(key, value)
+        val item = api.set(key, value).also { onWritten() }
         update { s ->
             s.copy(items = s.items?.map { if (it.key == key) item else it }, rejected = s.rejected - key)
         }
@@ -189,13 +201,13 @@ class SettingsHub(
 
     /** 存自己的提示词。 */
     fun savePrompt(text: String) = run(Op.PROMPT, null, write = true) { api ->
-        val p = api.setPrompt(text)
+        val p = api.setPrompt(text).also { onWritten() }
         update { it.copy(prompt = p, note = Note.PromptSaved(reset = false)) }
     }
 
     /** 恢复内置的提示词。 */
     fun resetPrompt() = run(Op.PROMPT, null, write = true) { api ->
-        val p = api.resetPrompt()
+        val p = api.resetPrompt().also { onWritten() }
         update { it.copy(prompt = p, note = Note.PromptSaved(reset = true)) }
     }
 
@@ -283,7 +295,10 @@ class SettingsHub(
             me.join()
             if (job === me) job = null
             if (me.isCancelled) {
-                if (write) reloadQuietly(api)
+                if (write) {
+                    onWritten()
+                    reloadQuietly(api)
+                }
                 if (onFail != null) onFail("") else update { it.copy(note = Note.Failed(op, target, "", cancelled = true)) }
             }
             update { it.copy(busy = null) }
