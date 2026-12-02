@@ -1,0 +1,119 @@
+package io.github.miyu_agent.litemiyu.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.Note
+import io.github.miyu_agent.litemiyu.engine.Op
+import io.github.miyu_agent.litemiyu.engine.SettingsHub
+import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+
+/**
+ * 「提示词」：一个多行的编辑框，「保存」和「恢复内置」。`builtin` 为真时上面说明现在用的是内置的（内置的提示词是空的：这时
+ * 编辑框是空的，说明「现在没有额外的提示词」）。有没保存的改动时离开要问一句。
+ */
+@Composable
+fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
+    LaunchedEffect(state.supported) {
+        if (state.supported == true) {
+            hub.clearNote()
+            hub.loadPrompt()
+        }
+    }
+    DisposableEffect(Unit) { onDispose { hub.clearNote() } }
+    val prompt = state.prompt
+    // 编辑框里的字：读到核心的提示词以后放进去一次；之后人改的不被核心的覆盖（存了以后两边一样）。
+    var text by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(prompt) { if (text == null && prompt != null) text = prompt.text }
+    val dirty = prompt != null && text != null && text != prompt.text
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    var resetting by rememberSaveable { mutableStateOf(false) }
+    // 恢复内置以后编辑框跟着核心回来的那一份。
+    LaunchedEffect(state.note) { if (state.note == Note.PromptSaved(reset = true)) text = state.prompt?.text }
+    SettingsPage(stringResource(R.string.menu_prompt), onBack = { if (dirty) leaving = true else nav.pop() }) {
+        SettingsGate(state) { readOnly ->
+            if (prompt == null) return@SettingsGate Working(stringResource(R.string.loading))
+            Hint(stringResource(R.string.prompt_description))
+            if (prompt.builtin) {
+                Banner(
+                    stringResource(if (prompt.text.isEmpty()) R.string.prompt_builtin_empty else R.string.prompt_builtin),
+                    color = LocalLm.current.dim,
+                )
+            }
+            val busy = state.busy
+            OutlinedTextField(
+                text.orEmpty(),
+                { text = it },
+                enabled = !readOnly && busy == null,
+                textStyle = BodyStyle,
+                minLines = 8,
+                placeholder = { Text(stringResource(R.string.prompt_placeholder)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 200.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .testTag("prompt_input"),
+            )
+            when (val n = state.note) {
+                is Note.PromptSaved -> Outcome(stringResource(if (n.reset) R.string.prompt_reset_done else R.string.prompt_saved), ok = true)
+                is Note.Failed -> if (n.op == Op.PROMPT) Outcome(n.message, ok = false)
+                else -> Unit
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                BusyButton(stringResource(R.string.save), busy = busy?.op == Op.PROMPT && dirty, enabled = !readOnly && dirty, tag = "save_prompt") {
+                    hub.savePrompt(text.orEmpty())
+                }
+                BusyButton(
+                    stringResource(R.string.reset_builtin),
+                    busy = busy?.op == Op.PROMPT && !dirty,
+                    enabled = !readOnly && !prompt.builtin,
+                    tag = "reset_prompt",
+                ) { resetting = true }
+            }
+        }
+    }
+    if (leaving) {
+        AskDialog(
+            stringResource(R.string.unsaved_title),
+            stringResource(R.string.unsaved_text),
+            confirm = stringResource(R.string.discard),
+            onConfirm = {
+                leaving = false
+                nav.pop()
+            },
+            onDismiss = { leaving = false },
+            dismiss = stringResource(R.string.keep_editing),
+        )
+    }
+    if (resetting) {
+        AskDialog(
+            stringResource(R.string.prompt_reset_ask),
+            stringResource(R.string.prompt_reset_ask_note),
+            confirm = stringResource(R.string.reset_builtin),
+            onConfirm = {
+                resetting = false
+                hub.resetPrompt()
+            },
+            onDismiss = { resetting = false },
+        )
+    }
+}

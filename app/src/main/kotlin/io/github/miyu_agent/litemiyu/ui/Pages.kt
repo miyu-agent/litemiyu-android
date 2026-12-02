@@ -7,6 +7,7 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.ui.settings.AddProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
+import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProvidersPage
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsMenu
@@ -18,12 +19,13 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator) {
     val hub = engine.settings
     when (page) {
         Page.Chat -> Unit
-        Page.Prompt, Page.About, Page.Licenses, is Page.LicenseText, Page.Onboarding -> Unit
+        Page.About, Page.Licenses, is Page.LicenseText, Page.Onboarding -> Unit
         Page.Settings -> SettingsMenu(state, hub, nav)
         Page.Providers -> ProvidersPage(state, hub, nav)
         Page.AddProvider -> AddProviderPage(state, hub, nav)
         is Page.Provider -> ProviderPage(page.id, state, hub, nav)
         is Page.DefaultModel -> DefaultModelPage(page.vision, state, hub, nav)
         Page.General -> GeneralPage(state, hub, nav)
+        Page.Prompt -> PromptPage(state, hub, nav)
     }
 }
