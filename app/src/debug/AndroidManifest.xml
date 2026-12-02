@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 只在 debug 包里：看确认面板的样子（假模型触发不了 session/request_permission）。 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".DebugPanelsActivity"
+            android:exported="true" />
+    </application>
+</manifest>

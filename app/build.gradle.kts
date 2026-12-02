@@ -52,6 +52,8 @@ android {
 
     buildFeatures {
         compose = true
+        // 关于页和握手时报应用的版本（BuildConfig.VERSION_NAME）。
+        buildConfig = true
     }
 }
 

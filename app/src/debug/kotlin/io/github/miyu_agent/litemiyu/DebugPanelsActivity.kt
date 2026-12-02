@@ -1,0 +1,78 @@
+package io.github.miyu_agent.litemiyu
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.engine.Pending
+import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
+import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
+import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+
+/**
+ * 只在 debug 包里的入口：照核心真实会发的形状摆一个确认面板（`--es panel permission`）或者提问面板（`question`），
+ * 点了的结果写在下面。核心只在对方 agent 要确认时才发 session/request_permission，假模型触发不了，所以界面在这里看。
+ */
+class DebugPanelsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val panel = intent.getStringExtra("panel") ?: "permission"
+        enableEdgeToEdge()
+        setContent {
+            LiteMiyuTheme {
+                var answer by remember { mutableStateOf<String?>(null) }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(MaterialTheme.colorScheme.background)
+                        .semantics { testTagsAsResourceId = true },
+                ) {
+                    Text("answer: ${answer ?: "—"}", color = LocalLm.current.dim, modifier = Modifier.padding(32.dp))
+                    if (answer == null) {
+                        when (panel) {
+                            "question" -> QuestionPanel(QUESTION) { answer = it.toString() }
+                            else -> PermissionPanel(PERMISSION) { answer = it ?: "back = reject" }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private companion object {
+        val PERMISSION = Pending.Permission(
+            id = 1,
+            title = "强制推送",
+            command = "git push --force origin main",
+            hazard = "高危命令：会覆盖远端的提交",
+            options = listOf(
+                Pending.Choice("allow_once", "允许本次", allow = true),
+                Pending.Choice("reject", "不允许", allow = false),
+            ),
+        )
+        val QUESTION = Pending.Question(
+            id = 2,
+            message = "Please answer the following questions",
+            questions = listOf(
+                Pending.Ask("q1", "颜色", "选哪个颜色？🎨", listOf("红（推荐）", "绿", "蓝"), false, "q1_other"),
+                Pending.Ask("q2", "功能", "要哪些功能？", listOf("日志", "通知", "导出"), true, "q2_other"),
+                Pending.Ask("q3", "名字", "给这个项目起个名字", emptyList(), false, null),
+            ),
+        )
+    }
+}

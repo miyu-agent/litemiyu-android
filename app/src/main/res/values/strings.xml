@@ -1,16 +1,111 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 界面上的字。时间线摘要、脚注的写法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/text/en.json）。 -->
 <resources>
     <string name="app_name">LiteMiyu</string>
-    <string name="prototype_title">A2 prototype: starting the core</string>
-    <string name="log_empty">Press a button below. Output appears here.</string>
-    <string name="btn_env">Environment</string>
-    <string name="btn_sh">Run sh</string>
-    <string name="btn_version">Core version</string>
-    <string name="btn_handshake">Handshake</string>
-    <string name="btn_new_session">New session</string>
-    <string name="fake_port">Fake model port</string>
-    <string name="btn_configure_fake">Configure fake model</string>
-    <string name="btn_run_turn">Run one turn</string>
-    <string name="btn_stop">Stop core</string>
-    <string name="btn_clear">Clear</string>
+
+    <!-- 顶栏和抽屉 -->
+    <string name="open_drawer">Open the session list</string>
+    <string name="this_session">This session</string>
+    <string name="new_session">New session</string>
+    <string name="untitled">New session</string>
+
+    <!-- 输入框和状态行 -->
+    <string name="input_hint">Message LiteMiyu</string>
+    <string name="input_wait">You can send after this reply finishes</string>
+    <string name="send">Send</string>
+    <string name="stop">Stop</string>
+    <string name="to_bottom">Jump to bottom</string>
+    <string name="choose_model">Choose a model</string>
+    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
+    <string name="compacting">Compacting context</string>
+    <string name="replaying">Loading the history…</string>
+
+    <!-- 空会话、没有模型、核心的状态 -->
+    <string name="empty_hint">Ask a question, or describe what you want done.</string>
+    <string name="work_dir">Working directory</string>
+    <string name="change_work_dir">Change the working directory</string>
+    <string name="work_dir_path">Absolute path of a directory</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="no_model">No model is configured yet</string>
+    <string name="go_to_settings">Go to settings</string>
+    <string name="opening_session">Opening the session…</string>
+    <string name="open_failed">Couldn\'t open a session: %1$s</string>
+    <string name="core_starting">Starting LiteMiyu…</string>
+    <string name="core_exited_code">LiteMiyu\'s core exited (exit code %1$d)</string>
+    <string name="core_exited">LiteMiyu\'s core exited</string>
+    <string name="core_failed">LiteMiyu\'s core couldn\'t start: %1$s</string>
+    <string name="restart">Restart</string>
+    <string name="dismiss">Dismiss</string>
+
+    <!-- 回答里的代码块 -->
+    <string name="code_label">code %1$s</string>
+    <string name="code_label_plain">code</string>
+    <string name="copy">Copy</string>
+    <string name="copy_message">Copy this message</string>
+
+    <!-- 时间线（照终端 summary.*） -->
+    <string name="thinking">Thinking</string>
+    <string name="thought">Thought</string>
+    <string name="thought_for">Thought for %1$s</string>
+    <string name="not_run">Not run: %1$s</string>
+    <string name="expand_steps">Show the steps</string>
+    <string name="collapse_steps">Hide the steps</string>
+    <string name="output_omitted">%1$d line(s) omitted</string>
+    <plurals name="summary_ran">
+        <item quantity="one">Ran %d command</item>
+        <item quantity="other">Ran %d commands</item>
+    </plurals>
+    <plurals name="summary_used">
+        <item quantity="one">Used %d tool</item>
+        <item quantity="other">Used %d tools</item>
+    </plurals>
+    <plurals name="summary_made">
+        <item quantity="one">Made %d edit</item>
+        <item quantity="other">Made %d edits</item>
+    </plurals>
+    <plurals name="summary_edits">
+        <item quantity="one">%d edit</item>
+        <item quantity="other">%d edits</item>
+    </plurals>
+    <plurals name="summary_tools">
+        <item quantity="one">%d tool</item>
+        <item quantity="other">%d tools</item>
+    </plurals>
+    <plurals name="summary_thoughts">
+        <item quantity="one">%d thought</item>
+        <item quantity="other">%d thoughts</item>
+    </plurals>
+    <plurals name="summary_errors">
+        <item quantity="one">%d err</item>
+        <item quantity="other">%d err</item>
+    </plurals>
+
+    <!-- 一轮的脚注（照终端 done、interrupted、failed） -->
+    <string name="interrupted">Interrupted</string>
+    <string name="failed">Error: %1$s</string>
+    <string name="step_limit">Stopped: the step limit was reached</string>
+    <string name="core_exited_turn">The core exited before this reply finished</string>
+
+    <!-- 「这个会话」 -->
+    <string name="context">Context</string>
+    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="usage">Usage</string>
+    <string name="spent">Spent %1$s</string>
+    <string name="usage_unreported">Not reported by the core yet</string>
+    <string name="changed_files">Changed files</string>
+    <string name="no_changed_files">No files changed in this session yet</string>
+    <string name="jump_to">Jump to</string>
+    <string name="no_messages">You haven\'t sent a message in this session yet</string>
+
+    <!-- 换模型 -->
+    <string name="models">Models</string>
+    <string name="effort">Thinking effort</string>
+
+    <!-- 确认和提问 -->
+    <string name="question_title">Questions</string>
+    <string name="own_answer">Your own answer</string>
+    <string name="choose_any">Choose any</string>
+    <string name="submit">Submit</string>
+    <string name="skip">Skip</string>
 </resources>

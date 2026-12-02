@@ -23,7 +23,20 @@ import sys
 import time
 
 PORT, LOG = int(sys.argv[1]), sys.argv[2]
-SCENE_FILE = "scene-demo.txt"
+
+
+def scene_file(msgs):
+    """这一轮写的文件名：第一次写的时候照时刻起一个（重复演不会撞上已有的文件），之后照这一轮里写过的那个。"""
+    at = max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=-1)
+    for m in msgs[at + 1:]:
+        for c in m.get("tool_calls") or []:
+            f = c.get("function") or {}
+            if f.get("name") == "write":
+                try:
+                    return json.loads(f.get("arguments") or "{}").get("file_path")
+                except ValueError:
+                    pass
+    return f"scene-demo-{int(time.time() * 1000) % 10_000_000}.txt"
 
 
 def usage():
@@ -51,10 +64,10 @@ def stream_text(words, field="content", piece=12, gap=0.02):
     return out
 
 
-def text(words, thought=None):
+def text(words, thought=None, thought_gap=0.02):
     out = []
     if thought:
-        out += stream_text(thought, "reasoning_content")
+        out += stream_text(thought, "reasoning_content", gap=thought_gap)
     out += stream_text(words)
     out.append((delta({}, "stop", True), 0))
     return out
@@ -152,19 +165,22 @@ def script(req):
     if scene == "SCENE-LONG":
         return text(long_markdown())
     if scene == "SCENE-THINK":
-        return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。")
+        # 思考出得慢一点（约 4 秒），界面上看得到「思考中」。
+        return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。",
+                    thought_gap=0.25)
     if scene == "SCENE-TOOLS":
+        name = scene_file(msgs)
         if step == 0:
             return [(delta({"role": "assistant", "reasoning_content": "先跑命令看看输出🤔"}), 0.1)] + call(
                 1, "shell", {"command": BIG_COMMAND, "description": "打印 300 行"})
         if step == 1:
-            return call(2, "write", {"file_path": SCENE_FILE, "content": "第一行\n第二行 🙂\n第三行\n"})
+            return call(2, "write", {"file_path": name, "content": "第一行\n第二行 🙂\n第三行\n"})
         if step == 2:
-            return call(3, "edit", {"file_path": SCENE_FILE, "edits": [
+            return call(3, "edit", {"file_path": name, "edits": [
                 {"old_string": "第二行 🙂\n", "new_string": "第二行改过了 ✅\n新加的一行\n"}]})
         if step == 3:
-            return call(4, "read", {"file_path": SCENE_FILE})
-        return text("四件工具都做完了：跑了命令、写了 `scene-demo.txt`、改了一处、读回来核对过。")
+            return call(4, "read", {"file_path": name})
+        return text(f"四件工具都做完了：跑了命令、写了 `{name}`、改了一处、读回来核对过。")
     if scene == "SCENE-DANGER":
         if step == 0:
             return call(1, "shell", {"command": "rm -rf ~", "description": "删除家目录"})

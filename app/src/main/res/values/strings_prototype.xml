@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2 原型页面的字，原型删掉时一起删。 -->
+<resources>
+    <string name="prototype_title">A2 prototype: starting the core</string>
+    <string name="log_empty">Press a button below. Output appears here.</string>
+    <string name="btn_env">Environment</string>
+    <string name="btn_sh">Run sh</string>
+    <string name="btn_version">Core version</string>
+    <string name="btn_handshake">Handshake</string>
+    <string name="btn_new_session">New session</string>
+    <string name="fake_port">Fake model port</string>
+    <string name="btn_configure_fake">Configure fake model</string>
+    <string name="btn_run_turn">Run one turn</string>
+    <string name="btn_stop">Stop core</string>
+    <string name="btn_clear">Clear</string>
+</resources>

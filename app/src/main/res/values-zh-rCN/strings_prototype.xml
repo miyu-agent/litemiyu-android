@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A2 原型页面的字，原型删掉时一起删。 -->
+<resources>
+    <string name="prototype_title">A2 验证原型：启动核心</string>
+    <string name="log_empty">点下面的按钮，输出显示在这里。</string>
+    <string name="btn_env">环境</string>
+    <string name="btn_sh">直接执行 sh</string>
+    <string name="btn_version">核心版本</string>
+    <string name="btn_handshake">握手</string>
+    <string name="btn_new_session">新会话</string>
+    <string name="fake_port">假模型端口</string>
+    <string name="btn_configure_fake">配置假模型</string>
+    <string name="btn_run_turn">跑一轮</string>
+    <string name="btn_stop">结束核心</string>
+    <string name="btn_clear">清空</string>
+</resources>

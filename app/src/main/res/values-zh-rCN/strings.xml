@@ -1,16 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 界面上的字（简体中文）。时间线摘要、脚注的写法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/text/zh.json）。 -->
 <resources>
     <string name="app_name">LiteMiyu</string>
-    <string name="prototype_title">A2 验证原型：启动核心</string>
-    <string name="log_empty">点下面的按钮，输出显示在这里。</string>
-    <string name="btn_env">环境</string>
-    <string name="btn_sh">直接执行 sh</string>
-    <string name="btn_version">核心版本</string>
-    <string name="btn_handshake">握手</string>
-    <string name="btn_new_session">新会话</string>
-    <string name="fake_port">假模型端口</string>
-    <string name="btn_configure_fake">配置假模型</string>
-    <string name="btn_run_turn">跑一轮</string>
-    <string name="btn_stop">结束核心</string>
-    <string name="btn_clear">清空</string>
+
+    <string name="open_drawer">打开会话列表</string>
+    <string name="this_session">这个会话</string>
+    <string name="new_session">新会话</string>
+    <string name="untitled">新会话</string>
+
+    <string name="input_hint">给 LiteMiyu 发消息</string>
+    <string name="input_wait">这一轮回答结束以后才能发送</string>
+    <string name="send">发送</string>
+    <string name="stop">停止</string>
+    <string name="to_bottom">回到底部</string>
+    <string name="choose_model">选择模型</string>
+    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
+    <string name="compacting">正在压缩上下文</string>
+    <string name="replaying">正在载入历史…</string>
+
+    <string name="empty_hint">提一个问题，或者描述要做的事。</string>
+    <string name="work_dir">工作目录</string>
+    <string name="change_work_dir">更改工作目录</string>
+    <string name="work_dir_path">目录的绝对路径</string>
+    <string name="ok">确定</string>
+    <string name="cancel">取消</string>
+    <string name="no_model">还没有配置模型</string>
+    <string name="go_to_settings">去设置</string>
+    <string name="opening_session">正在打开会话…</string>
+    <string name="open_failed">无法打开会话：%1$s</string>
+    <string name="core_starting">正在启动 LiteMiyu…</string>
+    <string name="core_exited_code">LiteMiyu 的核心已退出（退出码 %1$d）</string>
+    <string name="core_exited">LiteMiyu 的核心已退出</string>
+    <string name="core_failed">LiteMiyu 的核心无法启动：%1$s</string>
+    <string name="restart">重新启动</string>
+    <string name="dismiss">关闭</string>
+
+    <string name="code_label">code %1$s</string>
+    <string name="code_label_plain">code</string>
+    <string name="copy">复制</string>
+    <string name="copy_message">复制这条消息</string>
+
+    <string name="thinking">思考中</string>
+    <string name="thought">已思考</string>
+    <string name="thought_for">思考了 %1$s</string>
+    <string name="not_run">未执行：%1$s</string>
+    <string name="expand_steps">展开步骤</string>
+    <string name="collapse_steps">收起步骤</string>
+    <string name="output_omitted">已省略 %1$d 行</string>
+    <plurals name="summary_ran">
+        <item quantity="other">执行了 %d 条命令</item>
+    </plurals>
+    <plurals name="summary_used">
+        <item quantity="other">使用了 %d 个工具</item>
+    </plurals>
+    <plurals name="summary_made">
+        <item quantity="other">编辑了 %d 处</item>
+    </plurals>
+    <plurals name="summary_edits">
+        <item quantity="other">%d 处编辑</item>
+    </plurals>
+    <plurals name="summary_tools">
+        <item quantity="other">%d 个工具</item>
+    </plurals>
+    <plurals name="summary_thoughts">
+        <item quantity="other">%d 次思考</item>
+    </plurals>
+    <plurals name="summary_errors">
+        <item quantity="other">%d 个错误</item>
+    </plurals>
+
+    <string name="interrupted">已中断</string>
+    <string name="failed">出错：%1$s</string>
+    <string name="step_limit">已停止：达到步数上限</string>
+    <string name="core_exited_turn">核心在这一轮回答结束前退出了</string>
+
+    <string name="context">上下文</string>
+    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="usage">用量</string>
+    <string name="spent">花费 %1$s</string>
+    <string name="usage_unreported">核心还没有报告</string>
+    <string name="changed_files">文件修改</string>
+    <string name="no_changed_files">这个会话还没有修改过文件</string>
+    <string name="jump_to">跳转消息</string>
+    <string name="no_messages">这个会话里还没有你发过的消息</string>
+
+    <string name="models">模型</string>
+    <string name="effort">思考程度</string>
+
+    <string name="question_title">问题</string>
+    <string name="own_answer">自己写</string>
+    <string name="choose_any">可以选多个</string>
+    <string name="submit">提交</string>
+    <string name="skip">跳过</string>
 </resources>
