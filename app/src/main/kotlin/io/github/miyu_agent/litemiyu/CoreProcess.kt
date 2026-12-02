@@ -5,6 +5,7 @@ import java.io.Closeable
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.util.TimeZone
 import kotlin.concurrent.thread
 
 /**
@@ -128,12 +129,21 @@ class CorePaths(nativeLibraryDir: File, filesDir: File, val cacheDir: File) {
     val home = File(filesDir, "home")
     val work = File(filesDir, "work")
 
+    /**
+     * 交给核心的环境变量。
+     *
+     * - `TZ`：系统时区的名字（例如 `Asia/Shanghai`）。Android 没有 `/etc/localtime`，核心只能从 `TZ` 得知时区，
+     *   再到系统打包的时区数据里查；不给就一律当 UTC。每次启动时现取，用户改了时区以后新起的核心就用新的。
+     * - `TMPDIR`：Rust 标准库在 Android 上默认用 `/data/local/tmp`，应用写不了，所以指到应用的缓存目录。
+     */
     fun environment(): Map<String, String> = mapOf(
         "LITEMIYU_HOME" to litemiyuHome.path,
         "HOME" to home.path,
         "TMPDIR" to cacheDir.path,
+        "TZ" to TimeZone.getDefault().id,
     )
 
+    /** 建好 [environment] 里指到的目录和会话的工作目录。启动任何子进程之前调用。 */
     fun prepare() {
         for (dir in listOf(litemiyuHome, home, work, cacheDir)) {
             if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create directory ${dir.path}")
