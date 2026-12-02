@@ -1,0 +1,32 @@
+package io.github.miyu_agent.litemiyu.acp
+
+/**
+ * 核心主动交给应用的事，照读到的先后排成一条流（[AcpClient.events]）。
+ *
+ * 除了核心发来的通知和请求，流里还有客户端自己放的两种标记，放在对应回答到达的那个位置上：
+ * [PromptFinished]（这一轮的最后一个字在它前面）、[ReplayFinished]（载入会话重放的历史在它前面）。
+ */
+sealed interface AcpEvent {
+    /** 一条 `session/update`。 */
+    data class Update(val sessionId: String, val update: SessionUpdate) : AcpEvent
+
+    /** 核心收回了它问应用的请求 [requestId]（`$/cancel_request`）。对应的 [PeerRequest.withdrawn] 已经是真。 */
+    data class RequestWithdrawn(val requestId: Any?) : AcpEvent
+
+    /** 认不得的通知，或者 `session/update` 本身缺了 sessionId、update（[params] 原样）。 */
+    data class UnknownNotification(val method: String, val params: Any?) : AcpEvent
+
+    /**
+     * session/prompt 的回答到了：[stopReason] 是停下的原因；这一轮出错时它是 null，[error] 是核心回的错误（核心带
+     * `data.class`，见 [RpcException.dataString]）。注意 [SessionUpdate.UsageUpdate] 在它后面才到。
+     *
+     * 后台命令、子代理的回报会让核心自己开一轮（没有 session/prompt），那种轮没有这个标记。
+     */
+    data class PromptFinished(val sessionId: String, val stopReason: StopReason?, val error: RpcException?) : AcpEvent
+
+    /** session/load 的回答到了：重放的历史都在它前面。 */
+    data class ReplayFinished(val sessionId: String) : AcpEvent
+
+    /** 连接断了（核心退出、管道断了、我们关了）。这是流里的最后一条，之后流结束。[cause] 是读的一头碰到的错误。 */
+    data class Disconnected(val cause: Throwable?) : AcpEvent
+}

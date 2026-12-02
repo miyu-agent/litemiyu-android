@@ -1,0 +1,116 @@
+package io.github.miyu_agent.litemiyu.acp
+
+import org.json.JSONObject
+
+/** 一方的名字和版本（规范的 Implementation）。 */
+data class Implementation(val name: String, val title: String?, val version: String?) {
+    fun toJson(): JSONObject = jsonOf("name" to name, "title" to title, "version" to (version ?: ""))
+
+    companion object {
+        fun parse(o: JSONObject?): Implementation? =
+            o?.str("name")?.let { Implementation(it, o.str("title"), o.str("version")) }
+    }
+}
+
+/**
+ * 应用在 initialize 里声明的能力。核心只看三样（不是 null 就算声明了）：
+ * - [forms]：`elicitation.form`，核心的 ask_user 才会转成 elicitation/create 来问；不声明时每道题都按「没答」交给模型。
+ * - [notices]：`session.notices`，核心才发 notice。
+ * - [compaction]：`session.compaction`，核心才发 compaction_update。
+ *
+ * 文件读写、终端一律声明不支持：核心自己读写文件、跑命令。
+ */
+data class ClientCapabilities(
+    val forms: Boolean = true,
+    val notices: Boolean = true,
+    val compaction: Boolean = true,
+) {
+    fun toJson(): JSONObject {
+        val o = JSONObject()
+            .put("fs", JSONObject().put("readTextFile", false).put("writeTextFile", false))
+            .put("terminal", false)
+        if (forms) o.put("elicitation", JSONObject().put("form", JSONObject()))
+        val session = JSONObject()
+        if (notices) session.put("notices", JSONObject())
+        if (compaction) session.put("compaction", JSONObject())
+        if (session.length() > 0) o.put("session", session)
+        return o
+    }
+}
+
+/**
+ * 核心在 initialize 回答里声明的能力。
+ *
+ * [settingsVersion] 是 `agentCapabilities._meta.litemiyu.settings`：有它才能用设置扩展方法（docs/01-设置扩展方法.md）；
+ * 没有的是 null。
+ */
+data class AgentCapabilities(
+    val loadSession: Boolean,
+    val image: Boolean,
+    val audio: Boolean,
+    val embeddedContext: Boolean,
+    val listSessions: Boolean,
+    val resumeSession: Boolean,
+    val closeSession: Boolean,
+    val deleteSession: Boolean,
+    val mcpHttp: Boolean,
+    val mcpSse: Boolean,
+    val settingsVersion: Int?,
+) {
+    companion object {
+        fun parse(o: JSONObject?): AgentCapabilities {
+            val c = o ?: JSONObject()
+            val prompt = c.obj("promptCapabilities") ?: JSONObject()
+            val sessions = c.obj("sessionCapabilities") ?: JSONObject()
+            val mcp = c.obj("mcpCapabilities") ?: JSONObject()
+            return AgentCapabilities(
+                loadSession = c.bool("loadSession") == true,
+                image = prompt.bool("image") == true,
+                audio = prompt.bool("audio") == true,
+                embeddedContext = prompt.bool("embeddedContext") == true,
+                listSessions = sessions.present("list"),
+                resumeSession = sessions.present("resume"),
+                closeSession = sessions.present("close"),
+                deleteSession = sessions.present("delete"),
+                mcpHttp = mcp.bool("http") == true,
+                mcpSse = mcp.bool("sse") == true,
+                settingsVersion = c.obj("_meta")?.obj("litemiyu")?.int("settings"),
+            )
+        }
+    }
+}
+
+/** initialize 的回答。[raw] 是原样的 result。 */
+data class InitializeResult(
+    val protocolVersion: Int,
+    val agentCapabilities: AgentCapabilities,
+    val agentInfo: Implementation?,
+    val authMethods: List<JSONObject>,
+    val raw: JSONObject,
+) {
+    companion object {
+        fun parse(o: JSONObject): InitializeResult = InitializeResult(
+            protocolVersion = need(o.int("protocolVersion"), "protocolVersion"),
+            agentCapabilities = AgentCapabilities.parse(o.obj("agentCapabilities")),
+            agentInfo = Implementation.parse(o.obj("agentInfo")),
+            authMethods = o.arr("authMethods")?.objects().orEmpty(),
+            raw = o,
+        )
+    }
+}
+
+/** session/list 里的一个会话。核心给编号、工作目录、最后有动静的时刻（RFC 3339 UTC），有标题或第一句话的给 [title]。 */
+data class SessionInfo(val sessionId: String, val cwd: String, val title: String?, val updatedAt: String?) {
+    companion object {
+        fun parse(o: JSONObject): SessionInfo? {
+            val id = o.str("sessionId") ?: return null
+            return SessionInfo(id, o.str("cwd").orEmpty(), o.str("title"), o.str("updatedAt"))
+        }
+    }
+}
+
+/** session/list 的回答。核心一页交完，[nextCursor] 总是 null。 */
+data class SessionList(val sessions: List<SessionInfo>, val nextCursor: String?)
+
+/** session/new、load、resume 的回答：会话编号（新建的由核心起，载入、接上的就是请求里的那个）和整份配置项。 */
+data class OpenedSession(val sessionId: String, val configOptions: List<ConfigOption>, val raw: JSONObject)
