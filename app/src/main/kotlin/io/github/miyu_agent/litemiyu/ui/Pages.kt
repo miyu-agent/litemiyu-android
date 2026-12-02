@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.ui.about.AboutPage
+import io.github.miyu_agent.litemiyu.ui.about.LicenseTextPage
+import io.github.miyu_agent.litemiyu.ui.about.LicensesPage
 import io.github.miyu_agent.litemiyu.ui.settings.AddProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
@@ -19,7 +22,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator) {
     val hub = engine.settings
     when (page) {
         Page.Chat -> Unit
-        Page.About, Page.Licenses, is Page.LicenseText, Page.Onboarding -> Unit
+        Page.Onboarding -> Unit
         Page.Settings -> SettingsMenu(state, hub, nav)
         Page.Providers -> ProvidersPage(state, hub, nav)
         Page.AddProvider -> AddProviderPage(state, hub, nav)
@@ -27,5 +30,11 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator) {
         is Page.DefaultModel -> DefaultModelPage(page.vision, state, hub, nav)
         Page.General -> GeneralPage(state, hub, nav)
         Page.Prompt -> PromptPage(state, hub, nav)
+        Page.About -> {
+            val core by engine.core.collectAsState()
+            AboutPage(core, nav)
+        }
+        Page.Licenses -> LicensesPage(nav)
+        is Page.LicenseText -> LicenseTextPage(page.which, nav)
     }
 }
