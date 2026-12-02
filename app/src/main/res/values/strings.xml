@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LiteMiyu</string>
-    <string name="skeleton_text">LiteMiyu for Android is under construction.</string>
+    <string name="prototype_title">A2 prototype: starting the core</string>
+    <string name="log_empty">Press a button below. Output appears here.</string>
+    <string name="btn_env">Environment</string>
+    <string name="btn_sh">Run sh</string>
+    <string name="btn_version">Core version</string>
+    <string name="btn_handshake">Handshake</string>
+    <string name="btn_new_session">New session</string>
+    <string name="btn_stop">Stop core</string>
+    <string name="btn_clear">Clear</string>
 </resources>

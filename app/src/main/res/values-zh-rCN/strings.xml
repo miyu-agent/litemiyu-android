@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LiteMiyu</string>
-    <string name="skeleton_text">LiteMiyu Android 版还在施工。</string>
+    <string name="prototype_title">A2 验证原型：启动核心</string>
+    <string name="log_empty">点下面的按钮，输出显示在这里。</string>
+    <string name="btn_env">环境</string>
+    <string name="btn_sh">直接执行 sh</string>
+    <string name="btn_version">核心版本</string>
+    <string name="btn_handshake">握手</string>
+    <string name="btn_new_session">新会话</string>
+    <string name="btn_stop">结束核心</string>
+    <string name="btn_clear">清空</string>
 </resources>

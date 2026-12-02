@@ -1,0 +1,142 @@
+package io.github.miyu_agent.litemiyu
+
+import java.io.BufferedWriter
+import java.io.Closeable
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import kotlin.concurrent.thread
+
+/**
+ * 一个按行说话的子进程。核心（`liblitemiyu.so acp`）在标准输入输出上说 ACP，一行一条消息；
+ * 标准错误是日志。这个类不依赖界面，回调都在它自己的后台线程上调用。
+ *
+ * - 标准输出按行交给 [Listener.onStdout]，标准错误由另一条线程按行交给 [Listener.onStderr]。
+ * - [writeLine] 写一行到标准输入。
+ * - [close] 关掉标准输入、结束进程。
+ * - 进程退出后先等两条读线程读完剩下的输出（最多等 [DRAIN_MILLIS]），再调 [Listener.onExit]。
+ *
+ * Android 7（API 24）没有 `Process.isAlive()`、`Process.waitFor(超时)`，所以退出状态由等待线程记在 [exitCode] 里。
+ */
+class CoreProcess private constructor(
+    private val process: Process,
+    private val listener: Listener,
+    name: String,
+) : Closeable {
+
+    interface Listener {
+        fun onStdout(line: String)
+        fun onStderr(line: String)
+        fun onExit(code: Int)
+    }
+
+    private val stdin: BufferedWriter = process.outputStream.bufferedWriter(Charsets.UTF_8)
+
+    /** 进程的退出码；还在运行时是 null。 */
+    @Volatile
+    var exitCode: Int? = null
+        private set
+
+    val isRunning: Boolean get() = exitCode == null
+
+    init {
+        val out = readLines(process.inputStream, "$name-stdout", listener::onStdout)
+        val err = readLines(process.errorStream, "$name-stderr", listener::onStderr)
+        thread(name = "$name-wait", isDaemon = true) {
+            val code = waitForExit()
+            // 子进程的子进程可能还拿着管道不放，所以只等一会儿。
+            out.join(DRAIN_MILLIS)
+            err.join(DRAIN_MILLIS)
+            exitCode = code
+            listener.onExit(code)
+        }
+    }
+
+    private fun waitForExit(): Int {
+        while (true) {
+            try {
+                return process.waitFor()
+            } catch (_: InterruptedException) {
+                // 等待线程不会被别人打断；真被打断了就接着等。
+            }
+        }
+    }
+
+    /** 写一行（不带换行符）到标准输入并刷出去。进程已经退出或者管道断了时抛 [IOException]。 */
+    @Throws(IOException::class)
+    fun writeLine(line: String) {
+        require('\n' !in line) { "a message must fit on one line" }
+        synchronized(stdin) {
+            stdin.write(line)
+            stdin.write("\n")
+            stdin.flush()
+        }
+    }
+
+    /** 关掉标准输入（核心读到文件尾会自己退出），再结束进程。退出由 [Listener.onExit] 报告。 */
+    override fun close() {
+        synchronized(stdin) {
+            try {
+                stdin.close()
+            } catch (_: IOException) {
+                // 管道已经断了，进程多半已经退出，接着结束它就行。
+            }
+        }
+        process.destroy()
+    }
+
+    companion object {
+        private const val DRAIN_MILLIS = 2_000L
+
+        /** 启动 [command]。[environment] 加在继承来的环境变量上（原有的 PATH 等保留）。 */
+        @Throws(IOException::class)
+        fun start(
+            command: List<String>,
+            environment: Map<String, String>,
+            directory: File?,
+            listener: Listener,
+            name: String = File(command.first()).name,
+        ): CoreProcess {
+            val builder = ProcessBuilder(command)
+            builder.environment().putAll(environment)
+            if (directory != null) builder.directory(directory)
+            return CoreProcess(builder.start(), listener, name)
+        }
+
+        /** 启动核心：`<nativeLibraryDir>/liblitemiyu.so <args…>`，环境变量和目录见 [CorePaths]。 */
+        @Throws(IOException::class)
+        fun core(paths: CorePaths, args: List<String>, listener: Listener): CoreProcess {
+            paths.prepare()
+            return start(listOf(paths.executable.path) + args, paths.environment(), paths.home, listener, "core")
+        }
+
+        private fun readLines(stream: InputStream, name: String, sink: (String) -> Unit): Thread =
+            thread(name = name, isDaemon = true) {
+                try {
+                    stream.bufferedReader(Charsets.UTF_8).useLines { lines -> lines.forEach(sink) }
+                } catch (_: IOException) {
+                    // 进程被结束时管道会断，读到这里就算读完了。
+                }
+            }
+    }
+}
+
+/** 核心用到的路径。核心在 nativeLibraryDir 里（安装时解压出来、可以执行），数据都在应用的私有目录里。 */
+class CorePaths(nativeLibraryDir: File, filesDir: File, val cacheDir: File) {
+    val executable = File(nativeLibraryDir, "liblitemiyu.so")
+    val litemiyuHome = File(filesDir, "litemiyu")
+    val home = File(filesDir, "home")
+    val work = File(filesDir, "work")
+
+    fun environment(): Map<String, String> = mapOf(
+        "LITEMIYU_HOME" to litemiyuHome.path,
+        "HOME" to home.path,
+        "TMPDIR" to cacheDir.path,
+    )
+
+    fun prepare() {
+        for (dir in listOf(litemiyuHome, home, work, cacheDir)) {
+            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create directory ${dir.path}")
+        }
+    }
+}
