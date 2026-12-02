@@ -8,6 +8,9 @@
     <string name="btn_version">Core version</string>
     <string name="btn_handshake">Handshake</string>
     <string name="btn_new_session">New session</string>
+    <string name="fake_port">Fake model port</string>
+    <string name="btn_configure_fake">Configure fake model</string>
+    <string name="btn_run_turn">Run one turn</string>
     <string name="btn_stop">Stop core</string>
     <string name="btn_clear">Clear</string>
 </resources>

@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +30,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -41,6 +46,7 @@ class MainActivity : ComponentActivity() {
             this,
             listSharedStorage = intent.getBooleanExtra(EXTRA_LIST_SHARED_STORAGE, false),
             forceStandIn = intent.getBooleanExtra(EXTRA_STAND_IN, false),
+            fakePort = intent.getIntExtra(EXTRA_FAKE_PORT, Prototype.DEFAULT_FAKE_PORT),
         )
         enableEdgeToEdge()
         setContent {
@@ -63,6 +69,9 @@ class MainActivity : ComponentActivity() {
 
         /** 握手、新会话用 /system/bin/cat 当替身。 */
         const val EXTRA_STAND_IN = "lma.stand_in"
+
+        /** 「配置假模型」端口输入框的初始值。 */
+        const val EXTRA_FAKE_PORT = "lma.fake_port"
     }
 }
 
@@ -103,6 +112,17 @@ private fun PrototypeScreen(p: Prototype) {
             ActionButton(R.string.btn_version, "btn_version", p::coreVersion)
             ActionButton(R.string.btn_handshake, "btn_handshake", p::handshake)
             ActionButton(R.string.btn_new_session, "btn_new_session", p::newSession)
+            OutlinedTextField(
+                value = p.port,
+                onValueChange = { p.port = it },
+                label = { Text(stringResource(R.string.fake_port), fontSize = 11.sp) },
+                singleLine = true,
+                textStyle = TextStyle(fontSize = 12.sp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.width(110.dp).testTag("fake_port"),
+            )
+            ActionButton(R.string.btn_configure_fake, "btn_configure_fake", p::configureFake)
+            ActionButton(R.string.btn_run_turn, "btn_run_turn", p::runTurn)
             ActionButton(R.string.btn_stop, "btn_stop", p::stopCore)
             ActionButton(R.string.btn_clear, "btn_clear", p::clear)
         }
