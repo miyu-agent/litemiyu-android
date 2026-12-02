@@ -217,7 +217,12 @@ class JsonRpc(
         try {
             waiting.onArrival?.invoke(result)
         } finally {
-            result.fold({ waiting.answer.complete(it) }, { waiting.answer.completeExceptionally(it) })
+            val failure = result.exceptionOrNull()
+            if (failure != null) {
+                waiting.answer.completeExceptionally(failure)
+            } else {
+                waiting.answer.complete(result.getOrNull())
+            }
         }
     }
 
