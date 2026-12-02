@@ -40,7 +40,7 @@ fun ProvidersPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                 null,
                 "add_provider",
                 onClick = if (readOnly) null else ({ nav.push(Page.AddProvider) }),
-            ) { Icon(LmIcons.Plus, null, tint = LocalLm.current.accent) }
+            ) { Icon(LmIcons.Plus, null, tint = if (readOnly) LocalLm.current.faint else LocalLm.current.accent) }
 
             SectionLabel(stringResource(R.string.default_models_header))
             DefaultRow(list, vision = false) { nav.push(Page.DefaultModel(vision = false)) }
