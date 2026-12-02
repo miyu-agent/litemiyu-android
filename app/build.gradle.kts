@@ -25,8 +25,11 @@ android {
         versionName = "0.0.1"
 
         ndk {
-            // 核心（liblitemiyu.so）编出来的三个 ABI。
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            // 核心（liblitemiyu.so）编出来的三个 ABI。量单个 ABI 的安装包时用 -Plitemiyu.abis=arm64-v8a（逗号分隔）只打这几个。
+            val abis = providers.gradleProperty("litemiyu.abis").orNull
+                ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
+                ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            abiFilters += abis
         }
     }
 
