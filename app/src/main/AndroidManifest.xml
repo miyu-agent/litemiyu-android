@@ -10,6 +10,7 @@
         android:name=".LiteMiyuApp"
         android:allowBackup="false"
         android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。 -->

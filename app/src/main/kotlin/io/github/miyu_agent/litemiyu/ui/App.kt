@@ -24,6 +24,7 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.engine.deleteSession
 import io.github.miyu_agent.litemiyu.engine.newSession
+import io.github.miyu_agent.litemiyu.engine.offerOnboarding
 import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
  * 应用的根：会话抽屉（从左边滑出）、当前页（对话页，或者 [OtherPage] 里的设置、关于、首次引导）、盖在上面的确认和提问面板。
  * testTagsAsResourceId：测试脚本照 uiautomator dump 里的 resource-id 找按钮，不受界面语言影响。
  *
+ * 首次引导：核心说没有一家能用的供应商时（[offerOnboarding]，一个进程里只提一次）在对话页上面打开。
  * 对话页离开时它的界面状态（输入框里的字、滚到哪儿）由 [rememberSaveableStateHolder] 留着，回来还在。
  */
 @Composable
@@ -47,6 +49,7 @@ fun App(engine: Engine, nav: Navigator) {
     val open by engine.open.collectAsState()
     var drawerHint by remember { mutableStateOf<String?>(null) }
     val busyHint = stringResource(R.string.switch_busy)
+    val settings by engine.settings.state.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
 
@@ -54,6 +57,9 @@ fun App(engine: Engine, nav: Navigator) {
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !drawer.isOpen && nav.canPop) { nav.pop() }
 
+    LaunchedEffect(page, settings.providers) {
+        if (page == Page.Chat && engine.offerOnboarding(settings)) nav.push(Page.Onboarding)
+    }
     LaunchedEffect(page) {
         if (page != Page.Chat) drawer.snapTo(DrawerValue.Closed)
     }
