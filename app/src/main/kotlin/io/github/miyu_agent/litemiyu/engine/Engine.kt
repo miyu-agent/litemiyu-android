@@ -1,0 +1,312 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.AcpClient
+import io.github.miyu_agent.litemiyu.acp.AcpEvent
+import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
+import io.github.miyu_agent.litemiyu.acp.ContentBlock
+import io.github.miyu_agent.litemiyu.acp.Implementation
+import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.acp.StopReason
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * 应用和核心之间唯一的一层（docs/02 第二节）：起核心、握手、开会话、发话、取消、换模型，把核心发来的事收成页面要的状态。
+ * 进程里只有一个，由 Application 持有，不随页面重建。
+ *
+ * 线程：所有状态只在 [dispatcher]（一条线程）上改；页面在主线程上调这里的方法，方法把活交给那条线程，马上返回。
+ * 页面只读 [core]、[open]、[pending]、[sessions] 这几个 StateFlow。
+ *
+ * 流式：核心一段一段发字，并进 [Transcript]；最多每 [THROTTLE_MS] 毫秒向 [open] 交一次新的状态（[Throttle]）。
+ *
+ * @param workDir 新会话的工作目录（[WorkDirs]）。
+ * @param wallClock 墙上时间（毫秒），脚注的时刻、每一步的用时。
+ * @param monoClock 单调时钟（毫秒），节流用。
+ */
+class Engine(
+    private val launcher: CoreLauncher,
+    private val workDir: () -> String,
+    private val clientInfo: Implementation,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    private val wallClock: () -> Long = System::currentTimeMillis,
+    monoClock: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val log: (String) -> Unit = {},
+) {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+
+    private val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
+    private val _open = MutableStateFlow(OpenSession())
+    private val replies = Replies(scope, log)
+    private val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
+
+    val core: StateFlow<CoreStatus> = _core.asStateFlow()
+    val open: StateFlow<OpenSession> = _open.asStateFlow()
+    val pending: StateFlow<List<Pending>> = replies.pending
+    val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
+
+    private val transcript = Transcript(wallClock)
+    private val throttle = Throttle(scope, THROTTLE_MS, monoClock) { publish() }
+    private var client: AcpClient? = null
+
+    /** 每起一次核心加一；旧连接晚到的事（退出、事件）对不上就丢掉。 */
+    private var generation = 0
+    private var exit: Pair<Int, List<String>>? = null
+    private var disconnected = false
+
+    /** 当前会话的状态（[publish] 时连同消息列表一起交出去）。 */
+    private var session = OpenSession()
+
+    /** 这一轮发出时用的模型（脚注写它）。 */
+    private var turnModel: String? = null
+
+    /** 起核心、握手、开一个新会话。 */
+    fun start() {
+        scope.launch { connect(resume = null) }
+    }
+
+    /** 核心退出以后重新起：照会话编号 session/load 接着用（历史由核心重放）。 */
+    fun restart() {
+        scope.launch { connect(resume = session.sessionId) }
+    }
+
+    /** 开一个新会话（[cwd] 不给用默认的工作目录）。有一轮在跑时不开。 */
+    fun newSession(cwd: String? = null) {
+        scope.launch {
+            val c = client ?: return@launch
+            if (session.running) return@launch
+            session.sessionId?.let { old ->
+                try {
+                    c.closeSession(old)
+                } catch (e: Exception) {
+                    log("session/close failed: $e")
+                }
+            }
+            openNew(c, cwd ?: workDir())
+        }
+    }
+
+    /** 说一句。会话没开成、有一轮在跑、核心不在时交回 false（什么都不发）。 */
+    fun send(text: String): Boolean {
+        val s = _open.value
+        if (text.isBlank() || s.running || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) {
+            return false
+        }
+        scope.launch {
+            val c = client ?: return@launch
+            val id = session.sessionId ?: return@launch
+            if (session.running) return@launch
+            transcript.userMessage(text, live = true)
+            turnModel = session.model?.currentValue
+            session = session.copy(running = true)
+            throttle.flushNow()
+            try {
+                c.prompt(id, listOf(ContentBlock.Text(text)))
+            } catch (e: RpcException) {
+                // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
+                log("prompt failed: ${e.code} ${e.message}")
+            } catch (_: ConnectionClosedException) {
+                // 连接断了：事件流里的 Disconnected 收尾。
+            } catch (e: Exception) {
+                // 回答的形状不对：没有 PromptFinished，在这里收尾。
+                finishTurn(TurnOutcome.Failed(e.message ?: e.toString(), null))
+            }
+        }
+        return true
+    }
+
+    /** 停下这一轮：发 session/cancel；还开着的确认、提问照规范回「取消」。 */
+    fun cancel() {
+        scope.launch {
+            val c = client ?: return@launch
+            val id = session.sessionId ?: return@launch
+            if (!session.running) return@launch
+            replies.cancelAll()
+            runCatching { c.cancel(id) }.onFailure { log("cancel failed: $it") }
+        }
+    }
+
+    /** 换一个配置项（模型 `model`、思考程度 `effort`）。 */
+    fun setOption(configId: String, value: String) {
+        scope.launch {
+            val c = client ?: return@launch
+            val id = session.sessionId ?: return@launch
+            try {
+                val options = c.setConfigOption(id, configId, value)
+                session = session.copy(options = options)
+            } catch (e: Exception) {
+                session = session.copy(error = e.message ?: e.toString())
+            }
+            publish()
+        }
+    }
+
+    /** 回答确认：[optionId] 是核心给的选项；null 是拒绝（返回键）。 */
+    fun answerPermission(id: Any, optionId: String?) = replies.answerPermission(id, optionId)
+
+    /** 回答提问：[content] 是填好的表单（qN → 字或者字的列表）；null 是跳过。 */
+    fun answerQuestion(id: Any, content: Map<String, Any>?) = replies.answerQuestion(id, content)
+
+    fun dismissError() {
+        scope.launch {
+            session = session.copy(error = null)
+            publish()
+        }
+    }
+
+    /** 关掉核心（应用退出时）。 */
+    fun close() {
+        generation++
+        client?.close()
+        scope.cancel()
+    }
+
+    private suspend fun connect(resume: String?) {
+        generation++
+        val gen = generation
+        client?.close()
+        client = null
+        exit = null
+        disconnected = false
+        replies.clear()
+        _core.value = CoreStatus.Starting
+        val transport = try {
+            launcher.launch { code, tail -> scope.launch { if (gen == generation) onExit(code, tail) } }
+        } catch (e: Exception) {
+            _core.value = CoreStatus.Failed(e.message ?: e.toString())
+            return
+        }
+        val c = AcpClient(transport, log)
+        client = c
+        scope.launch { c.events.collect { if (gen == generation) handle(it) } }
+        val init = try {
+            c.initialize(clientInfo)
+        } catch (e: Exception) {
+            if (!disconnected) _core.value = CoreStatus.Failed(e.message ?: e.toString())
+            return
+        }
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version)
+        val cwd = session.cwd.ifEmpty { workDir() }
+        if (resume != null) load(c, resume, cwd) else openNew(c, cwd)
+    }
+
+    private suspend fun openNew(c: AcpClient, cwd: String) {
+        transcript.clear()
+        session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
+        publish()
+        session = try {
+            val s = c.newSession(cwd)
+            session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions)
+        } catch (e: RpcException) {
+            // 核心开不成会话时回 -32603：没有能用的模型（没配，或者配置读不了）；cwd 不对回 -32602。
+            val status = if (e.code == RpcException.INTERNAL_ERROR) SessionStatus.NoModel(e.message.orEmpty())
+            else SessionStatus.Failed(e.message.orEmpty())
+            session.copy(status = status)
+        } catch (e: Exception) {
+            session.copy(status = SessionStatus.Failed(e.message ?: e.toString()))
+        }
+        publish()
+    }
+
+    private suspend fun load(c: AcpClient, id: String, cwd: String) {
+        transcript.clear()
+        session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
+            running = false, compacting = false)
+        publish()
+        try {
+            val s = c.loadSession(id, cwd)
+            session = session.copy(status = SessionStatus.Open, options = s.configOptions)
+        } catch (e: Exception) {
+            log("load $id failed: $e")
+            if (!disconnected) openNew(c, cwd)
+            return
+        }
+        refreshTitle(c)
+        publish()
+    }
+
+    private fun handle(event: AcpEvent) {
+        when (event) {
+            is AcpEvent.Update -> if (event.sessionId == session.sessionId) {
+                val changed = Updates.apply(event.update, transcript, wallClock)
+                if (changed != null) session = changed(session)
+                throttle.poke()
+            }
+            is AcpEvent.PromptFinished -> if (event.sessionId == session.sessionId) {
+                val e = event.error
+                finishTurn(
+                    when {
+                        e != null -> TurnOutcome.Failed(e.message.orEmpty(), e.dataString("class"))
+                        event.stopReason == StopReason.CANCELLED -> TurnOutcome.Cancelled
+                        event.stopReason == StopReason.MAX_TURN_REQUESTS -> TurnOutcome.StepLimit
+                        else -> TurnOutcome.Done
+                    },
+                )
+            }
+            is AcpEvent.ReplayFinished -> if (event.sessionId == session.sessionId) {
+                session = session.copy(replaying = false)
+                throttle.flushNow()
+            }
+            is AcpEvent.Disconnected -> onDisconnected()
+            is AcpEvent.RequestWithdrawn -> replies.withdrawn(event.requestId)
+            is AcpEvent.UnknownNotification -> log("unknown notification ${event.method}")
+            else -> replies.arrived(event)
+        }
+    }
+
+    private fun finishTurn(outcome: TurnOutcome) {
+        if (!session.running) return
+        transcript.finishTurn(outcome, turnModel)
+        session = session.copy(running = false)
+        throttle.flushNow()
+        client?.let { c -> scope.launch { refreshTitle(c) } }
+    }
+
+    /** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
+    private suspend fun refreshTitle(c: AcpClient) {
+        try {
+            val list = c.listSessions()
+            _sessions.value = list.sessions
+            val title = list.sessions.firstOrNull { it.sessionId == session.sessionId }?.title
+            if (title != null && title != session.title) {
+                session = session.copy(title = title)
+                publish()
+            }
+        } catch (e: Exception) {
+            log("session/list failed: $e")
+        }
+    }
+
+    private fun onDisconnected() {
+        disconnected = true
+        replies.clear()
+        if (session.running) {
+            transcript.abandonRunning()
+            transcript.finishTurn(TurnOutcome.CoreExited, turnModel)
+        }
+        session = session.copy(running = false, replaying = false, compacting = false)
+        val e = exit
+        _core.value = CoreStatus.Exited(e?.first, e?.second.orEmpty())
+        throttle.flushNow()
+    }
+
+    private fun onExit(code: Int, tail: List<String>) {
+        exit = code to tail
+        if (_core.value is CoreStatus.Exited || disconnected) _core.value = CoreStatus.Exited(code, tail)
+    }
+
+    private fun publish() {
+        _open.value = session.copy(items = transcript.snapshot())
+    }
+
+    companion object {
+        const val THROTTLE_MS = 50L
+    }
+}

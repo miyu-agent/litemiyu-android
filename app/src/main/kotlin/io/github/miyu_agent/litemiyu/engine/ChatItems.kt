@@ -1,0 +1,85 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.markdown.MdBlock
+
+/**
+ * 对话页消息列表里的一行。全是不可变的值，[key] 在会话里不重、不变：界面照它认同一行，没变的行（同一个实例）不重排。
+ *
+ * 一轮对话摊平成几行：用户的话、若干「时间线」（连着的思考和工具调用）和若干 Markdown 块（回答），最后是脚注。回答按块
+ * 摊开（每块一行），流式时只有最后一块在变。
+ */
+sealed interface ChatItem {
+    val key: String
+
+    /** 用户说的话。[images] 是带了几张图。 */
+    data class User(override val key: String, val text: String, val images: Int) : ChatItem
+
+    /** 回答里的一块 Markdown。[live] 为真表示它是正在增长的那一块。 */
+    data class Answer(override val key: String, val block: MdBlock, val live: Boolean) : ChatItem
+
+    /** 一段连着的思考、工具调用（收起来是一行摘要）。[live] 为真表示这一段还在进行。 */
+    data class Steps(override val key: String, val steps: List<Step>, val live: Boolean) : ChatItem
+
+    /** 一轮的脚注。[endedAt] 是结束的时刻（墙上时间，毫秒），[elapsedMs] 是这一轮用了多久（载入的历史里没有）。 */
+    data class Footer(
+        override val key: String,
+        val endedAt: Long,
+        val model: String?,
+        val elapsedMs: Long?,
+        val outcome: TurnOutcome,
+    ) : ChatItem
+
+    /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
+    data class Notice(override val key: String, val text: String) : ChatItem
+}
+
+/** 一轮是怎么结束的。 */
+sealed interface TurnOutcome {
+    data object Done : TurnOutcome
+    data object Cancelled : TurnOutcome
+
+    /** 工具调用的次数到了上限。 */
+    data object StepLimit : TurnOutcome
+
+    /** 出错：[message] 是核心给人看的话，[errorClass] 是核心的分类（`data.class`，如 rate_limited）。 */
+    data class Failed(val message: String, val errorClass: String?) : TurnOutcome
+
+    /** 核心在这一轮里退出了。 */
+    data object CoreExited : TurnOutcome
+}
+
+/** 时间线里的一步：一段思考或者一个工具调用。 */
+data class Step(
+    val id: String,
+    val kind: StepKind,
+    /** 工具名（shell、read、write、edit、ask_user……）；思考是 null。 */
+    val tool: String?,
+    /** 核心起的标题（「Run ls」「Read a.txt」）。 */
+    val title: String,
+    /** 命令本身（shell 的 `command`）。 */
+    val command: String?,
+    /** 模型给命令写的短标题（shell 的 `description`）。 */
+    val description: String?,
+    /** 读、写、改的文件（绝对路径）。 */
+    val path: String?,
+    val status: StepStatus,
+    /** 思考的字；工具的输出（核心给的文字结果）。 */
+    val text: String,
+    /** 写、改文件的差异。 */
+    val diffs: List<FileDiff>,
+    /** 被核心拦下没有执行的原因（去掉了 "Not run: " 的那一句）。 */
+    val refusal: String?,
+    val startedAt: Long,
+    val endedAt: Long?,
+)
+
+enum class StepKind { THOUGHT, COMMAND, EDIT, READ, OTHER }
+
+enum class StepStatus { PENDING, RUNNING, DONE, FAILED, REFUSED }
+
+/** 一个文件的改动。[added]、[removed] 是加、删的行数。 */
+data class FileDiff(val path: String, val lines: List<DiffLine>, val added: Int, val removed: Int)
+
+data class DiffLine(val kind: DiffKind, val text: String)
+
+enum class DiffKind { ADDED, REMOVED, SAME }

@@ -67,4 +67,6 @@ dependencies {
     // 行为有几处出入，ACP 层读 JSON 时都绕开了，见 acp/Json.kt）。
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
+    // 只进单元测试：节流（每 50 毫秒交一次）用虚拟时间测。
+    testImplementation(libs.kotlinx.coroutines.test)
 }

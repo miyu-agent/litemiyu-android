@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""界面实测、量流式性能用的假模型：OpenAI Chat 兼容的流式接口，只听 127.0.0.1，设备经 adb reverse 访问。
+不需要也不检查任何密钥。照这一轮里用户那句话（最后一条用户消息的最后一行）里的记号演一个场面，在界面上打一个词就能触发：
+
+    SCENE-LONG    流式地出一篇约 200 行的 Markdown（标题、列表、粗体、行内代码、代码块、表格、引用、链接、分隔线，中英文和表情）
+    SCENE-THINK   先流式地思考，再回答
+    SCENE-TOOLS   一轮里四个工具：命令（输出 300 行）、写文件、改文件（有差异）、读文件，最后说一句
+    SCENE-DANGER  一条会被核心拦下的危险命令（rm -rf ~，核心自己拦，不会真的执行）
+    SCENE-FAIL    一条退出码非零的命令
+    SCENE-500     供应商回 HTTP 500（每次都回，这一轮出错）
+    SCENE-429     供应商回 HTTP 429（每次都回，这一轮出错）
+    SCENE-ASK     ask_user 问三道题：单选、多选、没有选项（自己写）
+    SCENE-SLOW    很慢的一轮（每 0.5 秒一段，共 120 段），用来测停止键
+    别的          说一句话结束；起标题的请求回一个短标题
+
+每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
+
+    fake-model-scenes.py <端口> <请求日志>
+"""
+import http.server
+import json
+import sys
+import time
+
+PORT, LOG = int(sys.argv[1]), sys.argv[2]
+SCENE_FILE = "scene-demo.txt"
+
+
+def usage():
+    return {"prompt_tokens": 1200, "completion_tokens": 30, "total_tokens": 1230}
+
+
+def delta(d, finish=None, with_usage=False):
+    e = {"choices": [{"index": 0, "delta": d, "finish_reason": finish}]}
+    if with_usage:
+        e["usage"] = usage()
+    return e
+
+
+def call(n, name, args):
+    c = {"index": 0, "id": f"call_scene_{n}", "type": "function",
+         "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}
+    return [(delta({"role": "assistant", "tool_calls": [c]}), 0.05), (delta({}, "tool_calls", True), 0)]
+
+
+def stream_text(words, field="content", piece=12, gap=0.02):
+    """把一段字切成小段，每段之间停 gap 秒。"""
+    out = []
+    for i in range(0, len(words), piece):
+        out.append((delta({"role": "assistant", field: words[i:i + piece]}), gap))
+    return out
+
+
+def text(words, thought=None):
+    out = []
+    if thought:
+        out += stream_text(thought, "reasoning_content")
+    out += stream_text(words)
+    out.append((delta({}, "stop", True), 0))
+    return out
+
+
+def long_markdown():
+    parts = ["# 流式输出的长回答 📝\n\nThis answer mixes **中文**, English and emoji 🙂 to test the renderer.\n"]
+    for n in range(1, 7):
+        parts.append(f"""
+## 第 {n} 节：Section {n}
+
+这一段说明 `section_{n}` 是怎么工作的。**粗体**、*斜体*、`行内代码` 和 [一个链接](https://example.com/{n}) 都在同一行里。
+A longer English sentence follows so that the line wraps on a phone screen and the layout has to break it in the middle 🚀.
+
+- 第一项：读取配置
+- 第二项：处理 **{n * 10}** 个文件
+  - 嵌套的一项 `nested()`
+  - 嵌套的第二项 😀
+- 第三项：Done ✅
+
+1. 先运行 `cargo build`
+2. 再运行测试
+3. 最后提交
+
+```kotlin
+fun section{n}(items: List<String>): Int {{
+    var total = 0
+    for (item in items) {{
+        // 每一项都要数一遍：{n}
+        total += item.length
+    }}
+    return total
+}}
+```
+
+| 名字 | 说明 | 数量 |
+|---|---|---:|
+| alpha | 第一个 🙂 | {n} |
+| beta | second one, with a longer description that might need to scroll | {n * 2} |
+| 伽马 | 第三个 | {n * 3} |
+
+> 引用：这是第 {n} 节的一句引用。
+> Quote continues on a second line.
+
+---
+""")
+    parts.append("\n全部说完了。The end 🎉\n")
+    return "".join(parts)
+
+
+QUESTIONS = {"questions": [
+    {"question": "选哪个颜色？🎨", "header": "颜色",
+     "options": [{"label": "红（推荐）", "description": "暖色"}, {"label": "绿"}, {"label": "蓝"}]},
+    {"question": "要哪些功能？", "header": "功能", "multiSelect": True,
+     "options": [{"label": "日志"}, {"label": "通知"}, {"label": "导出"}]},
+    {"question": "给这个项目起个名字", "header": "名字"},
+]}
+
+BIG_COMMAND = 'i=1; while [ $i -le 300 ]; do echo "第 $i 行 output line $i 🙂"; i=$((i+1)); done'
+
+
+def said(msg):
+    content = msg.get("content")
+    return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
+
+
+def scene_and_step(msgs):
+    """这一轮的记号和已经调过几次工具。用户那句话是最后一条 role=user 的消息；它后面每条带 tool_calls 的 assistant 算一步。"""
+    at = None
+    for i in range(len(msgs) - 1, -1, -1):
+        if msgs[i].get("role") == "user":
+            at = i
+            break
+    if at is None:
+        return None, 0, ""
+    words = said(msgs[at])
+    lines = words.rstrip().splitlines() or [""]
+    last_line = lines[-1]
+    steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
+    for key in ("SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+                "SCENE-429", "SCENE-ASK", "SCENE-SLOW"):
+        if key in last_line:
+            return key, steps, words
+    return None, steps, words
+
+
+def script(req):
+    msgs = req.get("messages") or []
+    scene, step, words = scene_and_step(msgs)
+    last = msgs[-1] if msgs else {}
+    if scene is None:
+        if "Write a title" in words:
+            return text("场面演示")
+        return text("好的，收到了🙂")
+    if scene == "SCENE-LONG":
+        return text(long_markdown())
+    if scene == "SCENE-THINK":
+        return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。")
+    if scene == "SCENE-TOOLS":
+        if step == 0:
+            return [(delta({"role": "assistant", "reasoning_content": "先跑命令看看输出🤔"}), 0.1)] + call(
+                1, "shell", {"command": BIG_COMMAND, "description": "打印 300 行"})
+        if step == 1:
+            return call(2, "write", {"file_path": SCENE_FILE, "content": "第一行\n第二行 🙂\n第三行\n"})
+        if step == 2:
+            return call(3, "edit", {"file_path": SCENE_FILE, "edits": [
+                {"old_string": "第二行 🙂\n", "new_string": "第二行改过了 ✅\n新加的一行\n"}]})
+        if step == 3:
+            return call(4, "read", {"file_path": SCENE_FILE})
+        return text("四件工具都做完了：跑了命令、写了 `scene-demo.txt`、改了一处、读回来核对过。")
+    if scene == "SCENE-DANGER":
+        if step == 0:
+            return call(1, "shell", {"command": "rm -rf ~", "description": "删除家目录"})
+        return text("这条命令被拦下了，没有执行。如果确实要删，请自己在终端里运行。")
+    if scene == "SCENE-FAIL":
+        if step == 0:
+            return call(1, "shell", {"command": "ls /no-such-dir-scene", "description": "列出不存在的目录"})
+        return text("命令失败了：目录不存在。")
+    if scene == "SCENE-ASK":
+        if step == 0:
+            return call(1, "ask_user", QUESTIONS)
+        return text("你的回答是：\n\n```\n" + said(last)[:600] + "\n```")
+    if scene == "SCENE-SLOW":
+        return "slow"
+    if scene in ("SCENE-500", "SCENE-429"):
+        return scene
+    return text("好的。")
+
+
+class H(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def do_POST(self):  # noqa: N802
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            req = json.loads(self.rfile.read(n))
+        except ValueError:
+            req = {}
+        msgs = req.get("messages") or [{}]
+        with open(LOG, "a") as out:
+            out.write(json.dumps({"t": time.time(), "model": req.get("model"), "last": msgs[-1]},
+                                 ensure_ascii=False) + "\n")
+        events = script(req)
+        if events in ("SCENE-500", "SCENE-429"):
+            code = 500 if events == "SCENE-500" else 429
+            body = json.dumps({"error": {"message": f"fake provider error {code}", "type": "server_error"}}).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            if code == 429:
+                self.send_header("Retry-After", "1")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if events == "slow":
+            events = [(delta({"role": "assistant", "content": f"第 {i} 段……\n\n"}), 0.5) for i in range(120)]
+            events.append((delta({}, "stop", True), 0))
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        try:
+            for e, gap in events:
+                self.wfile.write(f"data: {json.dumps(e, ensure_ascii=False)}\n\n".encode())
+                self.wfile.flush()
+                if gap:
+                    time.sleep(gap)
+            self.wfile.write(b"data: [DONE]\n\n")
+            self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        self.close_connection = True
+
+    def do_GET(self):  # noqa: N802
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *_a):
+        pass
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

@@ -1,0 +1,232 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
+
+/**
+ * 一个会话的消息列表，照核心发来的先后一条一条改（不是线程安全的：Engine 只在自己的单线程上调它）。
+ *
+ * [snapshot] 交回不可变的一份：没变的行原样交回同一个实例；正在增长的回答只重解析最后一块（[MarkdownStream]）。
+ * 思考的字先攒在 StringBuilder 里，取快照时才拼成字符串，免得一段一段加时反复复制。
+ *
+ * @param clock 墙上时间（毫秒），记每一步的开始、结束。
+ */
+class Transcript(private val clock: () -> Long) {
+    private val items = ArrayList<ChatItem>()
+    private var turn = 0
+    private var piece = 0
+    private var notices = 0
+
+    /** 正在增长的回答：它的块占 items 的 [answerStart] 到末尾。 */
+    private var answer: MarkdownStream? = null
+    private var answerKey = ""
+    private var answerStart = 0
+
+    /** 正在进行的那一段时间线在 items 里的位置；步子先放在 [segment] 里，取快照时才做成 [ChatItem.Steps]。 */
+    private var segment: ArrayList<Step>? = null
+    private var segmentKey = ""
+    private var segmentIndex = -1
+    private var segmentDirty = false
+
+    /** 正在攒的思考（[segment] 的最后一步）。 */
+    private var thought: StringBuilder? = null
+
+    /** 前面几段里的工具调用：编号 → 那一段的 key（工具的结果可能晚到）。 */
+    private val stepHome = HashMap<String, String>()
+
+    /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
+    private var turnStartedAt: Long? = null
+
+    val isEmpty: Boolean get() = items.isEmpty()
+
+    /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
+    fun userMessage(text: String, images: Int = 0, live: Boolean = false) {
+        val last = items.lastOrNull()
+        if (!live && last is ChatItem.User && answer == null && segment == null) {
+            // 重放时同一句话分成几段来的，并到一起。
+            items[items.size - 1] = last.copy(text = last.text + text, images = last.images + images)
+            return
+        }
+        closeLive()
+        turn++
+        piece = 0
+        turnStartedAt = if (live) clock() else null
+        items.add(ChatItem.User("u$turn", text, images))
+    }
+
+    fun messageChunk(text: String) {
+        if (text.isEmpty()) return
+        var a = answer
+        if (a == null) {
+            closeSegment()
+            a = MarkdownStream()
+            answer = a
+            answerKey = "t$turn.${piece++}"
+            answerStart = items.size
+        }
+        a.append(text)
+    }
+
+    fun thoughtChunk(text: String) {
+        if (text.isEmpty()) return
+        closeAnswer()
+        val seg = openSegment()
+        val t = thought
+        if (t != null) {
+            t.append(text)
+        } else {
+            thought = StringBuilder(text)
+            val now = clock()
+            seg.add(Step("${segmentKey}.th${seg.size}", StepKind.THOUGHT, null, "", null, null, null, StepStatus.RUNNING, "", emptyList(), null, now, null))
+        }
+        segmentDirty = true
+    }
+
+    /** 一个工具调用开始了（[step] 由 [Steps.fromCall] 做好）。同一个编号再来一次的照更新办。 */
+    fun toolCall(step: Step) {
+        if (stepHome.containsKey(step.id) || segment?.any { it.id == step.id } == true) {
+            update(step.id) { Steps.mergeCall(it, step) }
+            return
+        }
+        closeAnswer()
+        val seg = openSegment()
+        closeThought()
+        seg.add(step)
+        stepHome[step.id] = segmentKey
+        segmentDirty = true
+    }
+
+    /** 一个工具调用变了。找不到的（重放时发起的那一条缺了）当成一个新的工具调用。 */
+    fun toolUpdate(id: String, change: (Step) -> Step, orNew: () -> Step) {
+        if (!update(id, change)) toolCall(orNew())
+    }
+
+    private fun update(id: String, change: (Step) -> Step): Boolean {
+        val seg = segment
+        if (seg != null) {
+            val k = seg.indexOfFirst { it.id == id }
+            if (k >= 0) {
+                seg[k] = change(seg[k])
+                segmentDirty = true
+                return true
+            }
+        }
+        val home = stepHome[id] ?: return false
+        val at = items.indexOfLast { it.key == home }
+        val item = items.getOrNull(at) as? ChatItem.Steps ?: return false
+        items[at] = item.copy(steps = item.steps.map { if (it.id == id) change(it) else it })
+        return true
+    }
+
+    fun notice(text: String) {
+        closeLive()
+        items.add(ChatItem.Notice("n${notices++}", text))
+    }
+
+    /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
+    fun finishTurn(outcome: TurnOutcome, model: String?) {
+        closeLive()
+        val started = turnStartedAt ?: return
+        val now = clock()
+        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome))
+        turnStartedAt = null
+    }
+
+    /** 这一轮还在进行时，正在进行的工具调用（核心退出了）都算失败。 */
+    fun abandonRunning() {
+        val seg = segment ?: return
+        val now = clock()
+        closeThought()
+        for (k in seg.indices) {
+            val s = seg[k]
+            if (s.status == StepStatus.RUNNING || s.status == StepStatus.PENDING) {
+                seg[k] = s.copy(status = StepStatus.FAILED, endedAt = now)
+            }
+        }
+        segmentDirty = true
+    }
+
+    fun clear() {
+        items.clear()
+        answer = null
+        segment = null
+        thought = null
+        stepHome.clear()
+        turn = 0
+        piece = 0
+        turnStartedAt = null
+    }
+
+    /** 不可变的一份。没变的行是同一个实例。 */
+    fun snapshot(): List<ChatItem> {
+        materializeSegment(live = true)
+        materializeAnswer(live = true)
+        return ArrayList(items)
+    }
+
+    private fun openSegment(): ArrayList<Step> {
+        segment?.let { return it }
+        val seg = ArrayList<Step>()
+        segment = seg
+        segmentKey = "t$turn.${piece++}"
+        segmentIndex = items.size
+        items.add(ChatItem.Steps(segmentKey, emptyList(), true))
+        return seg
+    }
+
+    private fun closeThought() {
+        val t = thought ?: return
+        val seg = segment ?: return
+        val k = seg.indexOfLast { it.kind == StepKind.THOUGHT }
+        if (k >= 0) seg[k] = seg[k].copy(text = t.toString(), status = StepStatus.DONE, endedAt = clock())
+        thought = null
+        segmentDirty = true
+    }
+
+    private fun closeSegment() {
+        if (segment == null) return
+        closeThought()
+        materializeSegment(live = false)
+        segment = null
+    }
+
+    private fun closeAnswer() {
+        if (answer == null) return
+        materializeAnswer(live = false)
+        answer = null
+    }
+
+    private fun closeLive() {
+        closeAnswer()
+        closeSegment()
+    }
+
+    private fun materializeSegment(live: Boolean) {
+        val seg = segment ?: return
+        val old = items[segmentIndex] as ChatItem.Steps
+        if (!segmentDirty && old.live == live) return
+        val steps = ArrayList(seg)
+        val t = thought
+        if (t != null && steps.isNotEmpty()) {
+            val k = steps.size - 1
+            steps[k] = steps[k].copy(text = t.toString())
+        }
+        items[segmentIndex] = ChatItem.Steps(segmentKey, steps, live)
+        segmentDirty = false
+    }
+
+    private fun materializeAnswer(live: Boolean) {
+        val a = answer ?: return
+        val blocks = a.blocks()
+        // 原来的那几行：块是同一个实例、live 一样的，原样留着。
+        val old = ArrayList(items.subList(answerStart, items.size))
+        while (items.size > answerStart) items.removeAt(items.size - 1)
+        for ((k, block) in blocks.withIndex()) {
+            val isLive = live && k == blocks.size - 1
+            val prev = old.getOrNull(k) as? ChatItem.Answer
+            items.add(
+                if (prev != null && prev.block === block && prev.live == isLive) prev
+                else ChatItem.Answer("$answerKey.$k", block, isLive),
+            )
+        }
+    }
+}
