@@ -11,9 +11,17 @@
 
     <!-- 输入框和状态行 -->
     <string name="input_hint">Message LiteMiyu</string>
-    <string name="input_wait">You can send after this reply finishes</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
+    <plurals name="queue_header">
+        <item quantity="one">%d message queued · sent after this reply</item>
+        <item quantity="other">%d messages queued · sent one by one after this reply</item>
+    </plurals>
+    <string name="queue_held_failed">The last reply failed, so the queued messages weren\'t sent</string>
+    <string name="queue_held_stopped">You stopped the reply, so the queued messages weren\'t sent</string>
+    <string name="queue_held_exited">LiteMiyu\'s core exited, so the queued messages weren\'t sent</string>
+    <string name="send_now">Send now</string>
+    <string name="withdraw">Withdraw to the input box</string>
     <string name="to_bottom">Jump to bottom</string>
     <string name="choose_model">Choose a model</string>
     <string name="compacting">Compacting context</string>

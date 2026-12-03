@@ -37,7 +37,7 @@ class Engine(
     internal val workDir: () -> String,
     internal val resolveDir: (String) -> String = { it },
     private val clientInfo: Implementation,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    internal val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     private val wallClock: () -> Long = System::currentTimeMillis,
     monoClock: () -> Long = { System.nanoTime() / 1_000_000 },
     internal val log: (String) -> Unit = {},
@@ -47,7 +47,7 @@ class Engine(
 
     internal val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
     internal val _open = MutableStateFlow(OpenSession())
-    private val replies = Replies(scope, log)
+    internal val replies = Replies(scope, log)
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
 
     private val _live = MutableStateFlow<ChatItem.Answer?>(null)
@@ -63,6 +63,14 @@ class Engine(
     val live: StateFlow<ChatItem.Answer?> = _live.asStateFlow()
     val pending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
+
+    // 排队（docs/02 第七节第 4 条）：每个会话一份，页面只看当前会话的那一份（[queue]）。不进 [open]：流式时不跟着它重组。
+    internal val queues = Queues()
+    internal val _queue = MutableStateFlow(Queues.EMPTY)
+    val queue: StateFlow<MessageQueue> = _queue.asStateFlow()
+
+    /** 「立即发送」：已经发了取消，这一轮一结束就发排着的（不论这一轮怎么结束的）。 */
+    internal var sendNowAfterCancel = false
 
     /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。写过设置，开着的会话就「过期」了（[stale]）。 */
     val settings = SettingsHub(scope, { client }, log).also { it.onWritten = { stale = true } }
@@ -84,7 +92,7 @@ class Engine(
     /** 每起一次核心加一；旧连接晚到的事（退出、事件）对不上就丢掉。 */
     private var generation = 0
     private var exit: Pair<Int, List<String>>? = null
-    private var disconnected = false
+    internal var disconnected = false
 
     /** 当前会话的状态（[publish] 时连同消息列表一起交出去）。 */
     internal var session = OpenSession()
@@ -102,41 +110,54 @@ class Engine(
         scope.launch { connect(resume = session.sessionId) }
     }
 
-    /** 说一句。会话没开成、有一轮在跑、核心不在时交回 false（什么都不发）。 */
+    /**
+     * 说一句。有一轮在跑、或者前面还有排着的话时排进队里（[queue]），轮到了再发。会话没开成、核心不在时交回 false（什么都不做）。
+     */
     fun send(text: String): Boolean {
         val s = _open.value
-        if (text.isBlank() || s.running || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) {
-            return false
-        }
+        if (text.isBlank() || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) return false
         scope.launch {
-            val c = client ?: return@launch
             val id = session.sessionId ?: return@launch
-            if (session.running) return@launch
-            transcript.userMessage(text, live = true)
-            session = session.copy(running = true)
-            throttle.flushNow()
-            if (stale) {
-                val why = reattach(c, id)
-                if (why != null) {
-                    // 重接不成（例如核心没有能用的模型了）：这一轮写出核心的话；会话还算过期，改好设置以后下一句再试。
-                    finishTurn(TurnOutcome.Failed(why, null))
-                    return@launch
-                }
-            }
-            turnModel = session.model?.currentValue
-            try {
-                c.prompt(id, listOf(ContentBlock.Text(text)))
-            } catch (e: RpcException) {
-                // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
-                log("prompt failed: ${e.code} ${e.message}")
-            } catch (_: ConnectionClosedException) {
-                // 连接断了：事件流里的 Disconnected 收尾。
-            } catch (e: Exception) {
-                // 回答的形状不对：没有 PromptFinished，在这里收尾。
-                finishTurn(TurnOutcome.Failed(e.message ?: e.toString(), null))
+            if (session.running || !queues.of(id).isEmpty) {
+                queues.add(id, text)
+                showQueue()
+                // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
+                if (!session.running) drain()
+            } else {
+                startTurn(text)
             }
         }
         return true
+    }
+
+    /** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；有一轮在跑时什么都不做。 */
+    internal suspend fun startTurn(text: String) {
+        val c = client ?: return
+        val id = session.sessionId ?: return
+        if (session.running) return
+        transcript.userMessage(text, live = true)
+        session = session.copy(running = true)
+        throttle.flushNow()
+        if (stale) {
+            val why = reattach(c, id)
+            if (why != null) {
+                // 重接不成（例如核心没有能用的模型了）：这一轮写出核心的话；会话还算过期，改好设置以后下一句再试。
+                finishTurn(TurnOutcome.Failed(why, null))
+                return
+            }
+        }
+        turnModel = session.model?.currentValue
+        try {
+            c.prompt(id, listOf(ContentBlock.Text(text)))
+        } catch (e: RpcException) {
+            // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
+            log("prompt failed: ${e.code} ${e.message}")
+        } catch (_: ConnectionClosedException) {
+            // 连接断了：事件流里的 Disconnected 收尾。
+        } catch (e: Exception) {
+            // 回答的形状不对：没有 PromptFinished，在这里收尾。
+            finishTurn(TurnOutcome.Failed(e.message ?: e.toString(), null))
+        }
     }
 
     /** 停下这一轮：发 session/cancel；还开着的确认、提问照规范回「取消」。 */
@@ -220,6 +241,7 @@ class Engine(
         stale = false
         transcript.clear()
         session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
+        showQueue()
         publish()
         session = try {
             val s = c.newSession(cwd)
@@ -241,6 +263,7 @@ class Engine(
         // 用量是上一个会话的，换会话时清掉（重放里核心会再报这个会话的）。
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
             running = false, compacting = false, usage = null, sessionUsage = null)
+        showQueue()
         publish()
         try {
             val s = c.loadSession(id, cwd)
@@ -290,6 +313,7 @@ class Engine(
         session = session.copy(running = false)
         throttle.flushNow()
         client?.let { c -> scope.launch { refreshTitle(c) } }
+        afterTurn(outcome)
     }
 
     /** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
@@ -316,6 +340,9 @@ class Engine(
             transcript.finishTurn(TurnOutcome.CoreExited, turnModel)
         }
         session = session.copy(running = false, replaying = false, compacting = false)
+        sendNowAfterCancel = false
+        session.sessionId?.let { queues.hold(it, Hold.CORE_EXITED) }
+        showQueue()
         val e = exit
         _core.value = CoreStatus.Exited(e?.first, e?.second.orEmpty())
         throttle.flushNow()

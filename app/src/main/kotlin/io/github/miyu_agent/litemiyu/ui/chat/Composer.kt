@@ -39,6 +39,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 输入区（docs/02 第七节第 1 条）：圆角的输入框，右边圆形的发送或停止键（停止发 session/cancel）。输入框左边留着「＋」（附件）
  * 的位置，附件做好以前不显示。发出去以后收起键盘，这一轮的输出整屏都看得见。
+ * 在跑的时候输入框里有字，右边是发送（排进队里，第七节第 4 条）；没字是停止。
  */
 @Composable
 fun Composer(
@@ -81,7 +82,8 @@ fun Composer(
             }
         }
         Spacer(Modifier.width(4.dp))
-        if (running) {
+        val typed = input.text.isNotBlank()
+        if (running && !typed) {
             RoundButton(
                 onClick = onStop,
                 enabled = true,
@@ -90,7 +92,7 @@ fun Composer(
                 description = stringResource(R.string.stop),
             ) { Icon(LmIcons.Stop, null, tint = scheme.surface, modifier = Modifier.size(16.dp)) }
         } else {
-            val enabled = canSend && input.text.isNotBlank()
+            val enabled = canSend && typed
             RoundButton(
                 onClick = {
                     onSend()
@@ -103,14 +105,6 @@ fun Composer(
                 description = stringResource(R.string.send),
             ) { Icon(LmIcons.Send, null, tint = if (enabled) scheme.onPrimary else c.faint, modifier = Modifier.size(20.dp)) }
         }
-    }
-    if (running && input.text.isNotBlank()) {
-        Text(
-            stringResource(R.string.input_wait),
-            color = c.dim,
-            style = SmallStyle,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-        )
     }
 }
 

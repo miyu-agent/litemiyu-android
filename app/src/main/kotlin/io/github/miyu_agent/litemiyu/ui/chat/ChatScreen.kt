@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -43,6 +44,8 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
+import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -65,6 +68,7 @@ fun ChatScreen(
     onBackgroundHelp: () -> Unit = {},
 ) {
     val s by engine.open.collectAsState()
+    val queue by engine.queue.collectAsState()
     val core by engine.core.collectAsState()
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
@@ -134,6 +138,19 @@ fun ChatScreen(
                 )
             }
             banner()
+            QueueBar(
+                queue,
+                running = s.running,
+                onWithdraw = { q ->
+                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
+                    scope.launch {
+                        val text = engine.withdraw(q.id) ?: return@launch
+                        val now = input.text.toString()
+                        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                    }
+                },
+                onSendNow = engine::sendNow,
+            )
             Composer(
                 input = input,
                 running = s.running,

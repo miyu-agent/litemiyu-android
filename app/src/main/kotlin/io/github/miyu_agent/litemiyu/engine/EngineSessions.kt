@@ -60,6 +60,7 @@ fun Engine.deleteSession(id: String) {
         val current = id == session.sessionId
         if (current && session.running) return@launch
         if (current) close(c, id)
+        queues.drop(id)
         try {
             c.deleteSession(id)
         } catch (e: Exception) {
