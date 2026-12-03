@@ -130,6 +130,37 @@ class EngineUndoTest {
     }
 
     @Test
+    fun restoreSwapsTheReplayInPlaceWithoutShowingLoading() = harness { _ ->
+        extraCaps = mapOf("undo" to 1, "restore" to 1)
+        val peer = open()
+        talk(peer, "第一句：你好😀", "你好👋", 2)
+        talk(peer, "第二句🙂", "好的✅", 3)
+        engine.undoLast()
+        val undo = peer.expect("_litemiyu/session/undo")
+        peer.result(undo.get("id"), json("""{"prompt":[{"text":"第二句🙂","type":"text"}],"turns":[3],"undid":{"clears":0,"compactions":0,"jobs":0}}"""))
+        awaitOpen("undone") { it.items.count { i -> i is ChatItem.User } == 1 && it.restorable != null && !it.reverting }
+        engine.restore()
+        val r = peer.expect("_litemiyu/session/restore")
+        peer.result(r.get("id"), json("""{"turn":3,"more":false}"""))
+        val load = peer.expect("session/load")
+        // 重放的时候屏幕上还是原来的：会话开着、不在载入、第一轮还在（不清空、不出「正在载入」）；这时发的话排着
+        peer.update("""{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"第一句：你好😀"},"_meta":{"litemiyu":{"turn":2}}}""")
+        peer.update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"你好👋"}}""")
+        val during = engine.open.value
+        assertEquals(SessionStatus.Open, during.status)
+        assertFalse(during.replaying)
+        assertEquals(listOf("第一句：你好😀"), during.items.filterIsInstance<ChatItem.User>().map { it.text })
+        assertTrue(during.reverting)
+        peer.update("""{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"第二句🙂"},"_meta":{"litemiyu":{"turn":3}}}""")
+        peer.update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"好的✅"}}""")
+        peer.result(load.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS))
+        // 放完了一次换上：两轮都在，key 和原来的一样（列表照 key 认住位置）
+        val after = awaitOpen("swapped") { it.items.count { i -> i is ChatItem.User } == 2 && !it.reverting }
+        assertEquals(listOf("u1", "u2"), after.items.filterIsInstance<ChatItem.User>().map { it.key })
+        assertNull(after.restorable)
+    }
+
+    @Test
     fun aNewTurnEndsTheChanceToRestoreAndRefusalsAreSaid() = harness { _ ->
         extraCaps = mapOf("undo" to 1, "restore" to 1)
         val peer = open()

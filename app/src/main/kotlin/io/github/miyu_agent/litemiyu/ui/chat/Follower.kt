@@ -206,6 +206,25 @@ class Follower(val state: LazyListState) {
                 padGoal -= use
                 bridge += use
             }
+            // 视口变高（键盘收起、输入区上面那一叠收回去），看着的不动（同一时刻两件事编成一个：h48 量到列表正往上滑时一叠收回去，
+            // 内容先跟着往下沉再接着往上滑）：底下还藏着没滑上来的（glide）先拿它抵，等于藏着的露出来；一轮在跑时剩下的垫成空白
+            // （follow.js：视口只往下走、不往回退；发出去那一下键盘收起，你的那句话不先跟着往下、再被第一步推上来），一轮结束照常收
+            if (dv > 0 && motion && basePad == 0) {
+                val g = min(max(glide, 0f), dv.toFloat())
+                glide -= g
+                // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下
+                val settling = releaseAt >= 0 || release != null
+                val rest = if (running || settling) dv - g.roundToInt() else 0
+                if (rest > 0) {
+                    padGoal += rest
+                    bridge -= rest
+                    // 空白只有一个主人：在收的停下（发出去那一下 [sent] 叫的收）；一轮在跑时这一块等一轮结束以后一起收，
+                    // 一轮已经结束的等键盘停了再照一段收起的时长收（键盘每动一帧往后推）
+                    release = null
+                    releaseAt = if (running) -1L else System.nanoTime() + (FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
+                }
+                if (g > 0f || rest > 0) MotionTrace.frame("G dv=$dv glide=${g.roundToInt()} pad=$rest")
+            }
             // 清空过的那一行还顶在上面（底下垫着）：视口变高（键盘收起）也不往下走，多出来的垫上（miyu-web `anchor` 里视口变高时
             // 不越过 `base`）
             val grow = if (basePad > 0 && dv > 0) dv else 0

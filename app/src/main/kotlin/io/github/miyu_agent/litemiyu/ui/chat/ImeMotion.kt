@@ -36,17 +36,26 @@ class Ime(private val now: WindowInsets, private val target: WindowInsets, priva
     /** 键盘还要走多少像素；不在动是 0。 */
     fun left(): Int = Snapshot.withoutReadObservation { abs(target.getBottom(density) - now.getBottom(density)) }
 
-    /** 同 [left]，但登记读：在排版里读，键盘一动这一块就跟着重排（同一帧）。 */
-    fun leftNow(): Int = abs(target.getBottom(density) - now.getBottom(density))
-
     /** 键盘现在露着多高。 */
     fun shown(): Int = Snapshot.withoutReadObservation { now.getBottom(density) }
+
+    /** 同 [shown]，但登记读：在排版里读，键盘一动这一块就跟着重排（同一帧）。 */
+    fun shownNow(): Int = now.getBottom(density)
 }
 
 val LocalIme = staticCompositionLocalOf<Ime?> { null }
 
-/** [Unfold] 跟着键盘走的这一段：从 [from] 到 [to]，键盘开始时还要走 [left0] 像素。 */
-private class KeyboardFollow(val from: Float, val to: Float, val left0: Int)
+/**
+ * [Unfold] 跟着键盘走的这一段：从 [from] 到 [to]，键盘开始时露着 [start]、还要走 [left0] 像素。进度照键盘真的走了多少算（[Ime.shownNow]
+ * 离 [start] 多远），不照「还差多少」算：键盘刚弹出的头几帧目标还没报上来，「还差 0」会被当成已经走完，这一块先整个长出来再缩回 0、
+ * 再跟着键盘长（h48 量到点「编辑」时输入框上面一帧高出 132 像素又落回去）。
+ */
+private class KeyboardFollow(val from: Float, val to: Float, val left0: Int, val start: Int) {
+    fun at(ime: Ime?): Float {
+        val moved = abs((ime?.shownNow() ?: start) - start).toFloat()
+        return from + (to - from) * (moved / left0).coerceIn(0f, 1f)
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -71,6 +80,12 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
     val still = reducedMotion()
     LaunchedEffect(visible, still) {
         val to = if (visible) 1f else 0f
+        // 上一段跟着键盘走到一半被打断（一轮很快结束、点了别的）：它停在哪就从哪接着走，跟键盘的那一份交回来。不交回的话排版一直读那一份
+        // 旧的，下次出来时先整个长出来再缩回（h48 量到点「编辑」时输入框上面一帧高出 132 像素又落回去、编辑那一条最后没出来）
+        keyboard.value?.let { k ->
+            frac.snapTo(k.at(ime))
+            keyboard.value = null
+        }
         if (still) {
             frac.snapTo(to)
             return@LaunchedEffect
@@ -90,7 +105,7 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
             }
             if (ime != null && left0 > 0) {
                 // 跟着键盘：高度在排版那一步照键盘现在的位置算（[keyboard]），和键盘是同一帧的数；键盘停了定在终点
-                keyboard.value = KeyboardFollow(frac.value, to, left0)
+                keyboard.value = KeyboardFollow(frac.value, to, left0, ime.shown())
                 while (ime.left() > 0) withFrameNanos { }
                 keyboard.value = null
                 frac.snapTo(to)
@@ -108,9 +123,23 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
             .clipToBounds()
             .layout { m, c ->
                 val p = m.measure(c)
-                val f = keyboard.value?.let { k -> k.from + (k.to - k.from) * (1f - (ime?.leftNow() ?: 0).toFloat() / k.left0).coerceIn(0f, 1f) } ?: frac.value
+                val f = keyboard.value?.at(ime) ?: frac.value
                 val h = (p.height * f).roundToInt()
                 layout(p.width, h) { p.placeWithLayer(0, h - p.height) { alpha = f } }
             },
     ) { content() }
 }
+
+/**
+ * [Unfold] 收回去的那一段照收之前最后的样子画：交回 [shown] 为真时最后一次的 [value]（[shown] 为假时不再更新）。不然里面的行在收的第一帧
+ * 就没了，整块一下矮一截、只剩一点慢慢收（一个属性两个动法）。
+ */
+@Composable
+fun <T> lastShown(shown: Boolean, value: T): T {
+    val held = remember { Held(value) }
+    if (shown) held.value = value
+    return held.value
+}
+
+private class Held<T>(var value: T)
+

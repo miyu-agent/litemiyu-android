@@ -83,14 +83,18 @@ suspend fun Follower.toBottom() {
 }
 
 /** 跳到倒着数第 [index] 行，让它停在看得见的区域的最上面。 */
-suspend fun Follower.jump(index: Int) {
+suspend fun Follower.jump(index: Int, key: Any? = null) {
     stopMotion()
     follow = false
     state.scrollToItem(index)
     val info = state.layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val room = info.viewportEndOffset - info.viewportStartOffset - extendPx - item.size
-    if (room > 0) state.scrollBy(-room.toFloat())
+    // 照 key 认（末尾那一行不在视口里时 index 差一行）
+    val item = info.visibleItemsInfo.firstOrNull { if (key != null) it.key == key else it.index == index } ?: return
+    // 照它现在真在哪算（倒着排：上沿离视口下沿 offset + size）：最上面那几行滚不到视口底下（到头了），原来照「排在最底下」算的那一截
+    // 会把它推出视口、落到下面的长回答里（h48 点钉着的第一句话跳到了第二段回答中间）
+    val view = info.viewportEndOffset - info.viewportStartOffset - extendPx
+    val top = view - (item.offset + item.size) + shown.floatValue
+    if (top > 0f) state.scrollBy(-top)
 }
 
 /**
@@ -149,5 +153,5 @@ internal val TAIL_ROWS = setOf("waiting", "compacting", "undone")
 suspend fun Follower.jumpTo(items: List<io.github.miyu_agent.litemiyu.engine.ChatItem>, key: String) {
     val at = items.indexOfFirst { it.key == key }
     if (at < 0) return
-    jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key in TAIL_ROWS }) 1 else 0))
+    jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key in TAIL_ROWS }) 1 else 0), key)
 }

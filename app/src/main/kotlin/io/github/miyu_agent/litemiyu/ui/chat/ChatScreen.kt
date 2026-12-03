@@ -250,8 +250,9 @@ fun ChatScreen(
                                 status is SessionStatus.LoadFailed -> LoadFailedNote(status, onRetry = engine::retryLoad)
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                                // 换了会话整个列表重建（直接到位、没有进场的过渡），跟随器和列表的位置是那个会话自己的
-                                s.items.isNotEmpty() -> key(view) { MessageList(
+                                // 换了会话整个列表重建（直接到位、没有进场的过渡），跟随器和列表的位置是那个会话自己的。撤光了所有轮的
+                                // 也画列表：正文底下那一行「已撤回 · 恢复」、压缩那一行在列表里（h48 实测撤光以后恢复的入口跟着空列表没了）
+                                s.items.isNotEmpty() || (s.restorable != null && restore) || s.compacting != null -> key(view) { MessageList(
                                     s.items, engine.live, s.cwd, s.running, follower, open, compacting = s.compacting,
                                     restorable = s.restorable.takeIf { restore }, onRestore = engine::restore,
                                 ) }
