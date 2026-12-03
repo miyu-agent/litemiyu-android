@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
  * @param resolveDir 人填的工作目录换成真实路径（[WorkDirs.resolve]）。
  * @param wallClock 墙上时间（毫秒），脚注的时刻、每一步的用时。
  * @param monoClock 单调时钟（毫秒），节流用。
+ * @param realtime 开机以来的时钟（毫秒，冻住、深睡都照走；Android 上是 `SystemClock.elapsedRealtime`），察觉被冻住（[FreezeWatch]）用。
+ * @param isForeground 应用在不在前台（别的线程上读）。
  */
 class Engine(
     private val launcher: CoreLauncher,
@@ -41,6 +43,8 @@ class Engine(
     private val wallClock: () -> Long = System::currentTimeMillis,
     monoClock: () -> Long = { System.nanoTime() / 1_000_000 },
     internal val log: (String) -> Unit = {},
+    internal val realtime: () -> Long = monoClock,
+    internal val isForeground: () -> Boolean = { true },
 ) {
     // 下面几样是 internal：会话抽屉的那几个方法在同一个包的 EngineSessions.kt 里（Engine.kt 不超过 400 行）。
     internal val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -71,6 +75,15 @@ class Engine(
 
     /** 「立即发送」：已经发了取消，这一轮一结束就发排着的（不论这一轮怎么结束的）。 */
     internal var sendNowAfterCancel = false
+
+    // 察觉在后台被系统冻住过（EngineFreeze.kt）：一轮在跑时的心跳；提示过的会话；当前的提示。
+    internal val freezeWatch = FreezeWatch()
+    internal var heartbeat: kotlinx.coroutines.Job? = null
+    internal val freezeNoted = HashSet<String>()
+    internal val _freeze = MutableStateFlow<FreezeNote?>(null)
+
+    /** 这一轮在后台被系统暂停过（同一个会话只提示一次）；看过了调 [dismissFreeze]。 */
+    val freeze: StateFlow<FreezeNote?> = _freeze.asStateFlow()
 
     /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。写过设置，开着的会话就「过期」了（[stale]）。 */
     val settings = SettingsHub(scope, { client }, log).also { it.onWritten = { stale = true } }
@@ -138,6 +151,7 @@ class Engine(
         transcript.userMessage(text, live = true)
         session = session.copy(running = true)
         throttle.flushNow()
+        startHeartbeat()
         if (stale) {
             val why = reattach(c, id)
             if (why != null) {
@@ -311,6 +325,7 @@ class Engine(
         if (!session.running) return
         transcript.finishTurn(outcome, turnModel)
         session = session.copy(running = false)
+        stopHeartbeat()
         throttle.flushNow()
         client?.let { c -> scope.launch { refreshTitle(c) } }
         afterTurn(outcome)
@@ -341,6 +356,7 @@ class Engine(
         }
         session = session.copy(running = false, replaying = false, compacting = false)
         sendNowAfterCancel = false
+        stopHeartbeat()
         session.sessionId?.let { queues.hold(it, Hold.CORE_EXITED) }
         showQueue()
         val e = exit

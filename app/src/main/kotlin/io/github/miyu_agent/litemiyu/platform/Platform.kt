@@ -12,4 +12,5 @@ class Platform(
     val notify: NotifyAccess,
     val battery: BatteryAccess,
     val onboarding: OnboardingProgress,
+    val hints: HintPrefs,
 )

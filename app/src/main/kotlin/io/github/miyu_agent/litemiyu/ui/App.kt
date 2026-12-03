@@ -25,12 +25,14 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.engine.backToChat
 import io.github.miyu_agent.litemiyu.engine.deleteSession
+import io.github.miyu_agent.litemiyu.engine.dismissFreeze
 import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.offerOnboarding
 import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
+import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
@@ -62,6 +64,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val settings by engine.settings.state.collectAsState()
     val filesGranted by platform.files.granted.collectAsState()
     val notify by platform.notify.state.collectAsState()
+    val freeze by engine.freeze.collectAsState()
+    val freezeHintOff by platform.hints.freezeHintOff.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
 
@@ -126,6 +130,11 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         onGrantFiles = { nav.push(Page.FileAccess) },
                         onBackgroundHelp = { nav.push(Page.Background) },
                         banner = {
+                            // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
+                            val f = freeze
+                            if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
+                                FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
+                            }
                             if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
                                 NotifyBanner(platform.notify)
                             }

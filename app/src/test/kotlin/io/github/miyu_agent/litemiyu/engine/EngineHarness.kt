@@ -16,7 +16,11 @@ import java.util.concurrent.TimeUnit
  * Engine 接假对端：起核心、握手（可以带设置扩展）、开会话。假对端说的话照模拟器上真核心的抄录（[Walk]）。
  * [logs] 收 Engine 写的每一行日志（查密钥没有落进日志）。
  */
-class EngineHarness(private val settingsVersion: Int? = 1) : AutoCloseable {
+class EngineHarness(
+    private val settingsVersion: Int? = 1,
+    realtime: (() -> Long)? = null,
+    foreground: () -> Boolean = { true },
+) : AutoCloseable {
     private val peers = LinkedBlockingQueue<FakePeer>()
     private val opened = Collections.synchronizedList(mutableListOf<FakePeer>())
     private val executor = Executors.newSingleThreadExecutor()
@@ -32,6 +36,8 @@ class EngineHarness(private val settingsVersion: Int? = 1) : AutoCloseable {
         clientInfo = Implementation("litemiyu-android-test", null, "0"),
         dispatcher = executor.asCoroutineDispatcher(),
         log = { logs += it },
+        realtime = realtime ?: { System.nanoTime() / 1_000_000 },
+        isForeground = foreground,
     )
 
     /** 新会话默认的工作目录（文件权限给了、收回了，测试里改它）。 */

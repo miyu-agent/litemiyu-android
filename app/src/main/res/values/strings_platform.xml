@@ -50,16 +50,51 @@
     <string name="bg_title">Keep running in the background</string>
     <string name="menu_bg_note">Battery optimization, background settings of the system, notifications</string>
     <string name="core_exited_why">If LiteMiyu was in the background at that time, this was most likely caused by the background restrictions of the system.</string>
-    <string name="bg_why">To save battery, Android restricts apps that are not on the screen, and some systems end their background processes. While a reply is running, LiteMiyu shows a \"LiteMiyu is working\" notification so that the system knows it is doing work you started. Some systems still end it; the settings below make that less likely.</string>
+    <string name="bg_why">To save battery, Android restricts apps that are not on the screen. Some systems pause an app in the background completely, so a running task stops until you come back, or end its process. While a reply is running, LiteMiyu shows a \"LiteMiyu is working\" notification so that the system knows it is doing work you started, but on many phones you also need to allow background activity in the system settings.</string>
     <string name="bg_battery">Battery optimization</string>
     <string name="bg_battery_ok">LiteMiyu is not restricted by battery optimization.</string>
     <string name="bg_battery_note">LiteMiyu is restricted by battery optimization, so the system may stop it while it is in the background.</string>
     <string name="bg_battery_button">Don\'t restrict LiteMiyu</string>
-    <string name="bg_vendor">Other settings of the system</string>
-    <string name="bg_vendor_note">Some phone makers add their own switches, such as auto-start, high background power use or background activity, and each one names them differently. Find LiteMiyu in the app management of the system settings and turn these switches on.</string>
+    <string name="bg_vendor">App info</string>
+    <string name="bg_vendor_note">Some phone makers add their own switches, such as auto-start, high background power use or background activity, and each one names them differently. The App info page of LiteMiyu is a good place to start looking.</string>
     <string name="bg_notify">Notifications</string>
     <string name="bg_notify_on">Notifications are allowed. LiteMiyu tells you when a task needs your response or has finished.</string>
     <string name="bg_notify_off">Notifications are not allowed. LiteMiyu keeps working, but it can\'t tell you when a task needs your response or has finished.</string>
     <string name="bg_notify_button">Notification settings</string>
     <string name="bg_no_page">This device has no such settings page.</string>
+    <string name="bg_this_phone">This phone</string>
+    <string name="bg_vendor_what">This lets LiteMiyu keep working while it is not on the screen, instead of being paused or ended by the system. The cost is that it uses a little more battery in the background.</string>
+    <string name="bg_vendor_generic">Find LiteMiyu in the battery or app management settings of the system and allow it to run in the background.</string>
+    <string name="bg_other_brands">Phones of other brands</string>
+    <string name="bg_brands">Settings on phones of each brand</string>
+    <string name="bg_brands_note">vivo, HONOR, HUAWEI, Xiaomi, OPPO</string>
+    <string name="bg_hint_section">Reminder</string>
+    <string name="bg_hint_off">Don\'t remind me when a reply was paused in the background</string>
+    <!-- 在后台被系统暂停过 -->
+    <plurals name="freeze_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="freeze_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="freeze_paused">The system paused this reply in the background for about %1$s.</string>
+    <string name="freeze_why">To keep tasks running in the background, allow LiteMiyu to run in the background in the system settings.</string>
+    <string name="freeze_help">How to set it up</string>
+    <string name="freeze_ok">Got it</string>
+    <!-- 保持后台运行：各家的放行路径（照实测或者官方说明；查不到确切说法的不写路径） -->
+    <string name="bg_v_vivo">vivo / iQOO</string>
+    <string name="bg_v_vivo_steps">Open Settings and go to Battery\nBackground power consumption management\nLiteMiyu\nChoose Allow high background power consumption</string>
+    <string name="bg_v_vivo_source">Tested on a vivo Y78t with Android 13: with the default setting the system paused LiteMiyu about 10 seconds after it went to the background; with this setting the task kept running. vivo\'s official support page gives the same path for Funtouch OS 3.0 and later.</string>
+    <string name="bg_v_honor">HONOR</string>
+    <string name="bg_v_honor_steps">Open Settings and go to Apps\nApp launch\nTurn off Manage automatically for LiteMiyu\nIn the dialog that appears, turn on all three switches, including Run in background</string>
+    <string name="bg_v_honor_source">Source: HONOR\'s official support page (honor.com), which says it applies to all system versions. Not yet tested on an HONOR phone.</string>
+    <string name="bg_v_huawei">HUAWEI</string>
+    <string name="bg_v_huawei_source">Source: HUAWEI\'s official support page (consumer.huawei.com), for EMUI 11 to 16 and HarmonyOS below 5. No official description for HarmonyOS 5 and later was found. Not yet tested on a HUAWEI phone.</string>
+    <string name="bg_v_huawei_steps">Open Settings and search for App launch\nTurn off Manage automatically for LiteMiyu\nIn the dialog that appears, turn on Run in background</string>
+    <string name="bg_v_xiaomi">Xiaomi / Redmi</string>
+    <string name="bg_v_xiaomi_source">Xiaomi\'s official support pages could not be checked, so no exact path is given here.</string>
+    <string name="bg_v_oppo">OPPO / OnePlus / realme</string>
+    <string name="bg_v_oppo_source">No official description from OPPO or OnePlus was found, so no exact path is given here.</string>
 </resources>
