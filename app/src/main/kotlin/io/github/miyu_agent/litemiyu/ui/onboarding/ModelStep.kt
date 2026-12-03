@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -80,6 +81,8 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
         choice = null
         another = true
     }
+    // 在填某一家的表、或者测试没通过停在「再试」上：系统的返回键回到供应商的清单（和「换一家」一样），不退出这一步。
+    BackHandler(enabled = pending == null && (choice != null || failed != null)) { toOther() }
     when {
         pending != null -> PickModel(pending, connected?.tested, state, hub, onNext, onOther = toOther)
         modelReady && !another -> StepScaffold(StepButtons(onSkip = null, onNext = onNext)) {
