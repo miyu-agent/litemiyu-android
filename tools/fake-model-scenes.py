@@ -34,6 +34,7 @@
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
     SCENE-BGSLOW  同 SCENE-BG，叫醒的那一轮回得慢（约 15 秒），截得到它在跑的样子（运行状态行、停止键）
+    SCENE-CTX     一条命令再回答，两次请求报的输入 token 不一样（3000、5200，第二次缓存命中 5120、用量单独一条）：看「上下文」取的是哪一次
     SCENE-OVER    说一句，报的用量是 15 万 token 的输入（超过 128k 的窗口），看「上下文超出窗口」和「压缩」
     SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
     SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
@@ -507,7 +508,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-BGSLOW", "SCENE-BG", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -566,6 +567,14 @@ def script(req):
         return real_scene(msgs, step)
     if scene == "SCENE-TL":
         return timeline_scene(msgs, step)
+    if scene == "SCENE-CTX":
+        PROMPT_TOKENS[0] = 3000 if step == 0 else 5200
+        if step == 0:
+            return call(1, "shell", {"command": "ls -la", "description": "看看工作目录"})
+        # 第二次照真的供应商（DeepSeek、OpenCode Go）的报法：用量单独一条、choices 是空的，带缓存命中
+        out = stream_text("看过了，工作目录里有几个小文件📁") + [(delta({}, "stop"), 0)]
+        u = dict(usage(), prompt_tokens_details={"cached_tokens": 5120}, prompt_cache_hit_tokens=5120)
+        return out + [({"choices": [], "usage": u}, 0)]
     if scene == "SCENE-CMD1":
         if step == 0:
             return call(1, "shell", {"command": "ls -la && du -sh .", "description": "看看工作目录有多大"})
