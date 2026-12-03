@@ -78,7 +78,11 @@ internal object Updates {
      */
     private fun replayedUser(c: ContentBlock, t: Transcript, turn: Long?) {
         when (c) {
-            is ContentBlock.Text -> t.userMessage(c.text, coreTurn = turn)
+            is ContentBlock.Text -> {
+                // 拼进字里的文件拆回文件的小条（[SaidFiles]），和发的时候一样
+                val (said, files) = SaidFiles.split(c.text, ATTACH_FOLDER) { p -> java.io.File(p).let { f -> if (f.isFile) f.length() else -1L } }
+                t.userMessage(said, files = files, coreTurn = turn)
+            }
             is ContentBlock.Image -> t.userMessage("", inline = listOf(ToolPicture(c.data, c.mimeType)), coreTurn = turn)
             is ContentBlock.ResourceLink -> {
                 val path = FileUris.path(c.uri)

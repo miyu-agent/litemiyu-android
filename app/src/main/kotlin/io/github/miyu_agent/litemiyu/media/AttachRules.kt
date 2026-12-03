@@ -26,8 +26,8 @@ object AttachRules {
     const val MAX_PICTURES = 9
     const val MAX_FILES = 9
 
-    /** 附件拷进工作目录下的这个文件夹。 */
-    const val FOLDER = "附件"
+    /** 附件拷进工作目录下的这个文件夹（重放时认拼进字里的文件也照它，[io.github.miyu_agent.litemiyu.engine.ATTACH_FOLDER]）。 */
+    const val FOLDER = io.github.miyu_agent.litemiyu.engine.ATTACH_FOLDER
 
     /**
      * 解码时的降采样倍数（2 的幂）：解出来的长边不小于 [target]，又尽量小（省内存）。图本来就不大的是 1。
