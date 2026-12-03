@@ -31,7 +31,10 @@ value class KeyState(val wire: String) {
     }
 }
 
-/** 一家供应商的一个模型。[custom] 表示只在配置里写着。 */
+/**
+ * 一家供应商的一个模型。[custom] 表示只在配置里写着（手动添加的）。[facts] 是五项资料（docs/01「四、模型这一层」），
+ * 核心不带模型这一层时是 null。
+ */
 data class ProviderModel(
     val id: String,
     val name: String,
@@ -39,6 +42,7 @@ data class ProviderModel(
     val images: Boolean,
     val efforts: List<String>,
     val custom: Boolean,
+    val facts: ModelFacts? = null,
 )
 
 /**
@@ -58,6 +62,11 @@ data class Provider(
     val modelsFetchedAt: String?,
     val modelsError: String?,
     val raw: JSONObject,
+    /**
+     * 这一家报出过自己的模型列表（核心 AD-39 起的 `reported`）。为真时核心只列取回来的那些：手动添加的模型写进了配置，
+     * 但不出现在列表里、也选不到（docs/01「手动加的模型什么时候看得见」）。
+     */
+    val reported: Boolean = false,
 ) {
     companion object {
         fun parse(o: JSONObject): Provider = Provider(
@@ -78,11 +87,13 @@ data class Provider(
                     images = m.bool("images") == true,
                     efforts = m.arr("efforts")?.strings().orEmpty(),
                     custom = m.bool("custom") == true,
+                    facts = ModelFacts.parse(m),
                 )
             }.orEmpty(),
             modelsFetchedAt = o.str("modelsFetchedAt"),
             modelsError = o.str("modelsError"),
             raw = o,
+            reported = o.bool("reported") == true,
         )
     }
 }

@@ -14,6 +14,8 @@ import io.github.miyu_agent.litemiyu.acp.SettingItem
 data class SettingsState(
     /** 核心带不带设置扩展（握手时的 `_meta.litemiyu.settings`）；null 是核心还没握手。 */
     val supported: Boolean? = null,
+    /** 核心带模型这一层（握手时的 `_meta.litemiyu.models`）：能手动加模型、改模型的资料、删手动加的。 */
+    val models: Boolean = false,
     /** 已有的供应商和默认模型（`providers/list`）；没取过是 null。 */
     val providers: ProviderList? = null,
     val catalog: CatalogLoad = CatalogLoad.Idle,
@@ -61,6 +63,9 @@ enum class Op(val network: Boolean) {
     DEFAULTS(false),
     SETTING(false),
     PROMPT(false),
+
+    /** 模型这一层：加、改、删一个模型（不联网）。 */
+    MODEL(false),
 }
 
 /** 在跑的操作，[target] 是哪一家供应商、哪一项设置（有的话）。 */
@@ -85,6 +90,26 @@ sealed interface Note {
      */
     data class Connected(val provider: Provider, val tested: String?, val detail: String) : Note
 
-    /** 没成：[message] 是核心给人看的话。[cancelled] 是人取消的（不算出错，界面不必提示）。 */
-    data class Failed(val op: Op, val target: String?, val message: String, val cancelled: Boolean = false) : Note
+    /**
+     * 加上了、改好了一个模型（[added] 为真是加的）：[provider] 是核心回的改完的那一家。加的模型可能不在它的列表里（这一家报出过
+     * 自己的模型列表时手动加的看不见，docs/01「手动加的模型什么时候看得见」），界面照 [visible] 告诉人。
+     */
+    data class ModelSaved(val provider: Provider, val model: String, val added: Boolean) : Note {
+        val visible: Boolean get() = provider.models.any { it.id == model }
+    }
+
+    /** 删掉了一个手动加的模型。 */
+    data class ModelRemoved(val provider: Provider, val model: String) : Note
+
+    /**
+     * 没成：[message] 是核心给人看的话。[cancelled] 是人取消的（不算出错，界面不必提示）。[field] 是核心说不对的那一格
+     * （`data.field`，例如模型的 `window`），界面把话放在那一格下面。
+     */
+    data class Failed(
+        val op: Op,
+        val target: String?,
+        val message: String,
+        val cancelled: Boolean = false,
+        val field: String? = null,
+    ) : Note
 }

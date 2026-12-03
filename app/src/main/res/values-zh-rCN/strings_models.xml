@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 模型这一层（docs/01 第四节）：字照终端 resources/tui/settings/zh.json 的 models.fields、hints、options、sources、titles、confirm、status。 -->
+<resources>
+    <string name="model_add">添加模型</string>
+    <string name="model_add_title">添加模型 · %1$s</string>
+    <string name="field_model">模型</string>
+    <string name="hint_model">与供应商一致的模型名</string>
+    <string name="field_inputs">输入类型</string>
+    <string name="input_text">文字</string>
+    <string name="input_image">图像</string>
+    <string name="input_pdf">PDF</string>
+    <string name="input_audio">音频</string>
+    <string name="input_video">视频</string>
+    <string name="field_window">上下文窗口</string>
+    <string name="field_max_output">最大输出</string>
+    <string name="field_effort">思考程度</string>
+    <string name="field_temperature">温度</string>
+    <string name="effort_inherit">继承默认设置</string>
+    <string name="effort_none">这个模型没有可选的思考程度</string>
+    <string name="value_unknown">未知</string>
+    <string name="temperature_unset">不发送，使用供应商默认值</string>
+    <string name="temperature_unsupported">该模型不支持温度</string>
+    <string name="source_own">自定义</string>
+    <string name="model_reset_ask">恢复默认：%1$s？</string>
+    <string name="model_reset_text">移除此项的设置，恢复为%1$s的值</string>
+    <string name="model_reset">恢复</string>
+    <string name="model_remove">删除模型</string>
+    <string name="model_remove_ask">删除模型 %1$s？</string>
+    <string name="model_remove_used">%1$s 正在使用，删除后将标记为失效</string>
+    <string name="list_sep">、</string>
+    <string name="model_provider">供应商</string>
+    <string name="model_gone">这个模型已经不在列表里了。</string>
+    <string name="model_hidden_ahead">这一家报出了自己的模型列表。在这里添加的模型会写进配置，但现在的核心只列报上来的模型，所以它不会出现在下面的列表和模型选择里。</string>
+    <string name="model_added_hidden">已保存。这一家报出了自己的模型列表，所以添加的模型暂时不会出现在列表和模型选择里。</string>
+    <string name="model_not_offered">模型选择里没有它：这一家报出了自己的模型列表，现在的核心只提供报上来的模型。</string>
+</resources>

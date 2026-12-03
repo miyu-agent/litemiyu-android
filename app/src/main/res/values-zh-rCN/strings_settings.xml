@@ -102,7 +102,7 @@
     <string name="test_connection">测试连接</string>
     <string name="refresh_models">刷新模型</string>
     <string name="no_models_yet">还没有获取模型列表，请测试连接或者刷新模型。</string>
-    <string name="tag_images">看图</string>
+    <string name="tag_images">图</string>
     <string name="tag_custom">自定义</string>
     <string name="tag_not_selectable">不能选择</string>
     <string name="models_fetched_at">模型列表获取于 %1$s</string>

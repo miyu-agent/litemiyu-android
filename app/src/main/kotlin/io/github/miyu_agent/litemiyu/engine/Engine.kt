@@ -259,8 +259,9 @@ class Engine(
             return
         }
         val settingsVersion = init.agentCapabilities.settingsVersion
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, init.agentCapabilities.undoVersion != null)
-        settings.connected(settingsVersion)
+        val caps = init.agentCapabilities
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null)
+        settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd)
     }

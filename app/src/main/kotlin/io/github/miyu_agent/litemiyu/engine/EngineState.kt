@@ -14,7 +14,14 @@ sealed interface CoreStatus {
      * 握过手了。[version] 是核心报的版本，[settings] 是核心带的设置扩展的版本（不带的是 null），[undo]：核心能撤回一轮
      * （`_meta.litemiyu.undo`，「重新生成」「编辑」「撤回上一轮」看它）。
      */
-    data class Ready(val name: String?, val version: String?, val settings: Int? = null, val undo: Boolean = false) : CoreStatus
+    data class Ready(
+        val name: String?,
+        val version: String?,
+        val settings: Int? = null,
+        val undo: Boolean = false,
+        /** 核心能给会话改名（`_meta.litemiyu.rename`，docs/01 第五节）：会话菜单、「这个会话」里的「重命名」看它。 */
+        val rename: Boolean = false,
+    ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
     data class Exited(val code: Int?, val stderrTail: List<String>) : CoreStatus

@@ -105,8 +105,8 @@
     <string name="test_connection">Test connection</string>
     <string name="refresh_models">Refresh models</string>
     <string name="no_models_yet">The model list has not been fetched yet. Test the connection or refresh the models.</string>
-    <string name="tag_images">images</string>
-    <string name="tag_custom">custom</string>
+    <string name="tag_images">img</string>
+    <string name="tag_custom">own</string>
     <string name="tag_not_selectable">cannot be chosen</string>
     <string name="models_fetched_at">Model list fetched at %1$s</string>
     <string name="remove_header">Remove</string>
