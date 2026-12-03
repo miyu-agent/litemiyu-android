@@ -74,9 +74,11 @@ internal fun Engine.showQueue() {
  */
 internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
     val id = chat.id ?: return
+    // 这一轮跑着时人要改的名：先改（终端等到空当再改），再接着发排着的话
+    val rename = chat.pendingRename.takeIf { outcome != TurnOutcome.CoreExited }?.also { chat.pendingRename = null }
     when (outcome) {
-        TurnOutcome.Done, TurnOutcome.StepLimit -> scope.launch { drain(chat) }
-        TurnOutcome.Cancelled, is TurnOutcome.Failed -> scope.launch { drainAll(chat) }
+        TurnOutcome.Done, TurnOutcome.StepLimit -> scope.launch { rename?.let { renameNow(id, it) }; drain(chat) }
+        TurnOutcome.Cancelled, is TurnOutcome.Failed -> scope.launch { rename?.let { renameNow(id, it) }; drainAll(chat) }
         TurnOutcome.CoreExited -> queues.hold(id, Hold.CORE_EXITED)
     }
     showQueue()

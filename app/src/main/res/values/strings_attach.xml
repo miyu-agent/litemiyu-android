@@ -18,8 +18,8 @@
     <string name="attach_large_title">Copy a large file?</string>
     <string name="attach_large_body">%1$s is %2$s. It will be copied into the Attachments folder of the working directory.</string>
     <string name="attach_large_copy">Copy</string>
-    <string name="attach_vision_described">The current model does not support image input. The images will be described to it by the default vision model (%1$s).</string>
-    <string name="attach_vision_names_only">The current model does not support image input, and no default vision model is set. The model will only receive the file names and paths of the images.</string>
+    <!-- 照终端 resources/tui/text file_block.unseen -->
+    <string name="attach_unseen">This model doesn\'t take images: a configured multimodal model describes them, otherwise only each image\'s file name and path is sent</string>
     <plurals name="attach_pictures_not_kept">
         <item quantity="one">%d image (not kept in history)</item>
         <item quantity="other">%d images (not kept in history)</item>

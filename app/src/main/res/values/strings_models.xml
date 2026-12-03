@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 模型这一层（docs/01 第四节）：字照终端 resources/tui/settings/en.json 的 models.fields、hints、options、sources、titles、confirm、status。 -->
+<resources>
+    <string name="model_add">Add model</string>
+    <string name="model_add_title">Add model · %1$s</string>
+    <string name="field_model">Model</string>
+    <string name="hint_model">As the provider names it</string>
+    <string name="field_inputs">Input types</string>
+    <string name="input_text">Text</string>
+    <string name="input_image">Image</string>
+    <string name="input_pdf">PDF</string>
+    <string name="input_audio">Audio</string>
+    <string name="input_video">Video</string>
+    <string name="field_window">Context window</string>
+    <string name="field_max_output">Max output</string>
+    <string name="field_effort">Thinking effort</string>
+    <string name="field_temperature">Temperature</string>
+    <string name="effort_inherit">Inherit default</string>
+    <string name="effort_none">This model has no thinking effort levels</string>
+    <string name="value_unknown">unknown</string>
+    <string name="temperature_unset">Not sent; the provider decides</string>
+    <string name="temperature_unsupported">This model takes no temperature</string>
+    <string name="source_own">custom</string>
+    <string name="model_reset_ask">Reset to default: %1$s?</string>
+    <string name="model_reset_text">Removes your setting for this and goes back to the %1$s value</string>
+    <string name="model_reset">Reset</string>
+    <string name="model_remove">Delete model</string>
+    <string name="model_remove_ask">Delete model %1$s?</string>
+    <string name="model_remove_used">Used by %1$s; they will show as gone</string>
+    <string name="list_sep">, </string>
+    <string name="model_provider">Provider</string>
+    <string name="model_gone">This model is no longer in the list.</string>
+    <string name="model_hidden_ahead">This provider reports its own model list. A model you add here is written to the configuration, but the current core lists only the reported models, so it will not appear below or in the model picker.</string>
+    <string name="model_added_hidden">Saved. This provider reports its own model list, so the model you added does not appear in the list or the model picker for now.</string>
+    <string name="model_not_offered">Not in the model picker: this provider reports its own model list, and the current core offers only the reported models.</string>
+    <string name="model_not_reported">Not in this provider\'s reported model list: either added by hand, or no longer offered by the provider.</string>
+</resources>

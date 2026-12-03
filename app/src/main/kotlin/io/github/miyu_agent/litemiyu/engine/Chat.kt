@@ -36,6 +36,9 @@ internal class Chat(wallClock: () -> Long) {
      */
     var reload = false
 
+    /** 一轮在跑时人要改的名：这一轮完了、接着发排着的话以前改（终端「等到空当再改」，[Engine.afterTurn]）。 */
+    var pendingRename: Retitle? = null
+
     /** 载入不成以后自动再试了几次（[Engine.retryLoad]）。 */
     var loadTries = 0
 

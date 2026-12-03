@@ -114,6 +114,10 @@ class Engine(
     internal val _undoNotes = MutableSharedFlow<UndoNote>(extraBufferCapacity = 8)
     val undoNotes: SharedFlow<UndoNote> = _undoNotes.asSharedFlow()
 
+    // 改名的结果（EngineRename.kt）：界面弹一句
+    internal val renameNotesFlow = MutableSharedFlow<RenameNote>(extraBufferCapacity = 8)
+    val renameNotes: SharedFlow<RenameNote> = renameNotesFlow.asSharedFlow()
+
     /** 有新内容的时刻（任何一个会话；最多一秒换一次）：一轮在跑时唤醒锁看它。 */
     val beat: StateFlow<Long> = _beat.asStateFlow()
 
@@ -259,8 +263,9 @@ class Engine(
             return
         }
         val settingsVersion = init.agentCapabilities.settingsVersion
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, init.agentCapabilities.undoVersion != null)
-        settings.connected(settingsVersion)
+        val caps = init.agentCapabilities
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null)
+        settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd)
     }

@@ -6,15 +6,15 @@
     <string name="open_drawer">打开会话列表</string>
     <string name="this_session">这个会话</string>
     <string name="new_session">新会话</string>
-    <string name="untitled">新会话</string>
+    <string name="untitled">未命名会话</string>
 
     <string name="input_hint">给 LiteMiyu 发消息</string>
     <string name="send">发送</string>
     <string name="stop">停止</string>
     <string name="queue_held_exited">LiteMiyu 的核心退出了，排着的消息没有发出去</string>
     <string name="send_now">立即发送</string>
-    <string name="withdraw">撤回到输入框</string>
-    <string name="to_bottom">回到底部</string>
+    <string name="withdraw">点击撤回</string>
+    <string name="to_bottom">跳转到底部</string>
     <string name="choose_model">选择模型</string>
     <string name="compacting">正在压缩上下文</string>
     <string name="replaying">正在载入历史…</string>

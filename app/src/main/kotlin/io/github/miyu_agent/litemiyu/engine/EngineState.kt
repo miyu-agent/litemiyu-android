@@ -14,7 +14,14 @@ sealed interface CoreStatus {
      * 握过手了。[version] 是核心报的版本，[settings] 是核心带的设置扩展的版本（不带的是 null），[undo]：核心能撤回一轮
      * （`_meta.litemiyu.undo`，「重新生成」「编辑」「撤回上一轮」看它）。
      */
-    data class Ready(val name: String?, val version: String?, val settings: Int? = null, val undo: Boolean = false) : CoreStatus
+    data class Ready(
+        val name: String?,
+        val version: String?,
+        val settings: Int? = null,
+        val undo: Boolean = false,
+        /** 核心能给会话改名（`_meta.litemiyu.rename`，docs/01 第五节）：会话菜单、「这个会话」里的「重命名」看它。 */
+        val rename: Boolean = false,
+    ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
     data class Exited(val code: Int?, val stderrTail: List<String>) : CoreStatus
@@ -70,7 +77,10 @@ data class OpenSession(
     val commands: List<AvailableCommand> = emptyList(),
     /** 核心在重试这一轮的请求（`_litemiyu/session/retry`）：运行状态行写出来；又出字了、这一轮结束了就是 null。 */
     val retry: RetryState? = null,
-    /** 在撤回（「重新生成」「编辑」「撤回上一轮」、刚发就打断）：撤完以前发的话排着，两排按钮藏起来。 */
+    /**
+     * 在撤回（「重新生成」「编辑」「撤回上一轮」、刚发就打断），或者在让 AI 起名（核心这时也算在忙）：完了以前发的话排着，
+     * 两排按钮藏起来。
+     */
     val reverting: Boolean = false,
 ) {
     val model: ConfigOption.Select?

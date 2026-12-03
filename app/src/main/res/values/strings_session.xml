@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 会话的菜单、改名、导出、「这个会话」面板。字的来处：miyu-web resources/text/*.json 的 sidebar、export、status_box；
+     终端 resources/tui/text/*.json 的 rename、status，resources/tui/cli/*.json 的 session.you、session.reply。 -->
+<resources>
+    <string name="session_menu">Session actions</string>
+    <string name="copy_session_id">Copy session ID</string>
+    <string name="rename">Rename</string>
+    <string name="export_menu">Export…</string>
+    <string name="session_delete">Delete</string>
+    <string name="rename_retitle">Generate a new title</string>
+    <string name="rename_clear_ask">Remove the title?</string>
+    <string name="rename_clear_text">The session list goes back to showing the first message.</string>
+    <string name="rename_clear">Remove</string>
+    <string name="rename_done">Renamed: %1$s</string>
+    <string name="rename_removed">Title removed</string>
+    <string name="rename_retitling">Generating a new title…</string>
+    <string name="rename_queued">The reply is still running; the session will be renamed when it finishes</string>
+    <string name="session_id_copied">Session ID copied</string>
+
+    <string name="export_title">Export session</string>
+    <string name="export_thinking">Include thinking</string>
+    <string name="export_tools">Tools</string>
+    <string name="export_tools_line">One line</string>
+    <string name="export_tools_full">Full</string>
+    <string name="export_copy">Copy</string>
+    <string name="export_share">Share</string>
+    <string name="export_working">Exporting…</string>
+    <string name="export_copied">Copied, %1$s</string>
+    <string name="export_failed">Export failed: %1$s</string>
+    <string name="export_failed_step">failed</string>
+    <string name="export_you">You</string>
+    <string name="export_reply">Reply</string>
+
+    <string name="status_id">Session ID</string>
+    <string name="status_model">Model</string>
+    <string name="status_window">window %1$s</string>
+    <string name="status_effort">effort %1$s</string>
+    <string name="status_copy">Copy</string>
+    <string name="usage_compactions">compacted %1$d times</string>
+    <string name="usage_breaks">cache broke %1$d times</string>
+    <string name="file_diff_title">Changed files</string>
+</resources>

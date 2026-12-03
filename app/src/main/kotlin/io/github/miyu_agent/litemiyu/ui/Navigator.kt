@@ -14,6 +14,12 @@ sealed interface Page {
     /** 一家供应商的详情。 */
     data class Provider(val id: String) : Page
 
+    /** 一个模型的资料（[provider] 这一家的 [model]）。 */
+    data class Model(val provider: String, val model: String) : Page
+
+    /** 给 [provider] 这一家手动加一个模型。 */
+    data class AddModel(val provider: String) : Page
+
     /** 选默认模型：[vision] 为真是看图模型。 */
     data class DefaultModel(val vision: Boolean) : Page
     data object General : Page

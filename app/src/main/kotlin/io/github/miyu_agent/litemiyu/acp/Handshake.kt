@@ -65,6 +65,10 @@ data class AgentCapabilities(
     val wokeVersion: Int? = null,
     /** `_meta.litemiyu.retry`：重试的进度（同上第三节）。 */
     val retryVersion: Int? = null,
+    /** `_meta.litemiyu.models`：模型这一层（`_litemiyu/models/add`、`update`、`remove`，列表里每个模型的五项资料；docs/01 第四节）。 */
+    val modelsVersion: Int? = null,
+    /** `_meta.litemiyu.rename`：会话改名（`_litemiyu/session/rename`；docs/01 第五节）。 */
+    val renameVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -90,6 +94,8 @@ data class AgentCapabilities(
                 preparingVersion = lm?.int("preparing"),
                 wokeVersion = lm?.int("woke"),
                 retryVersion = lm?.int("retry"),
+                modelsVersion = lm?.int("models"),
+                renameVersion = lm?.int("rename"),
             )
         }
     }

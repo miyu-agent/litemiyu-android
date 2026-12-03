@@ -9,7 +9,7 @@ import org.json.JSONObject
  * [UserMessageChunk]（只在载入会话的重放里）、[ToolCall]、[ToolCallUpdate]、[AvailableCommandsUpdate]、[UsageUpdate]、
  * [CompactionUpdate]（应用声明了才发）、[Notice]（应用声明了才发）。
  *
- * 规范里有、核心现在不发、这里也做了类型的：[Plan]、[ConfigOptionUpdate]、[SessionInfoUpdate]。
+ * 规范里有、核心现在不发、这里也做了类型的：[Plan]、[ConfigOptionUpdate]。
  * 别的种类，和认得种类但缺了必需格子的，都读成 [Unknown]（带原样的 JSON 和读不懂的原因），交给上层，不丢、不崩。
  */
 sealed interface SessionUpdate {
@@ -96,9 +96,14 @@ sealed interface SessionUpdate {
     /** 规范的配置项变了（核心不发：换模型的结果在 session/set_config_option 的回答里）。 */
     data class ConfigOptionUpdate(val configOptions: List<ConfigOption>, override val raw: JSONObject) : SessionUpdate
 
-    /** 规范的会话信息变了（核心不发）。 */
+    /**
+     * 规范的会话信息变了（核心 AD-40 起改名以后发）。[title] 是新的标题；[titleCleared] 为真是标题去掉了（`title` 是 null，
+     * session/list 里回到照第一句话写）。没带 `title` 这一格的两样都不是。
+     */
     data class SessionInfoUpdate(val title: String?, val updatedAt: String?, override val raw: JSONObject) :
-        SessionUpdate
+        SessionUpdate {
+        val titleCleared: Boolean get() = raw.has("title") && raw.isNull("title")
+    }
 
     /** 不认识的种类，或者认得种类但读不懂（[problem] 说缺了什么）。 */
     data class Unknown(val kind: String?, val problem: String?, override val raw: JSONObject) : SessionUpdate

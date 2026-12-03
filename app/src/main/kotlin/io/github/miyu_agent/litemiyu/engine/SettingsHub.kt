@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AcpClient
+import io.github.miyu_agent.litemiyu.acp.ModelChange
 import io.github.miyu_agent.litemiyu.acp.NewProvider
 import io.github.miyu_agent.litemiyu.acp.Patch
 import io.github.miyu_agent.litemiyu.acp.Provider
@@ -50,11 +51,14 @@ class SettingsHub(
         _state.value = f(_state.value)
     }
 
-    /** 握手以后（Engine 调）：记下核心带不带设置扩展；带的话取一次供应商列表（首次引导要判断）。 */
-    internal fun connected(version: Int?) {
+    /**
+     * 握手以后（Engine 调）：记下核心带不带设置扩展（[version]）、带不带模型这一层（[models]）；带设置扩展的话取一次供应商列表
+     * （首次引导要判断）。
+     */
+    internal fun connected(version: Int?, models: Int? = null) {
         job?.cancel()
         job = null
-        update { SettingsState(supported = version != null && version >= 1) }
+        update { SettingsState(supported = version != null && version >= 1, modelsVersion = models?.takeIf { it >= 1 }) }
         if (version != null && version >= 1) loadProviders()
     }
 
@@ -196,6 +200,30 @@ class SettingsHub(
         }
     }
 
+    /**
+     * 给一家手动加一个模型（同终端按 `n`）。成了是 [Note.ModelSaved]（`added`）；核心拒绝的是 [Note.Failed]，带核心说不对的那一格。
+     * 写进了配置：开着的会话算过期（下一句话以前重接，才用上新的资料）。
+     */
+    fun addModel(change: ModelChange) = run(Op.MODEL, modelTarget(change.provider, change.model), write = true) { api ->
+        val p = api.addModel(change).also { onWritten(); factsChanged = true }
+        reloadQuietly(api)
+        update { it.copy(note = Note.ModelSaved(p, change.model, added = true)) }
+    }
+
+    /** 改一个模型给了的几项；[Patch.Clear] 是恢复成继承的（终端把一项清空）。结果同 [addModel]（不是 `added`）。 */
+    fun updateModel(change: ModelChange) = run(Op.MODEL, modelTarget(change.provider, change.model), write = true) { api ->
+        val p = api.updateModel(change).also { onWritten(); factsChanged = true }
+        reloadQuietly(api)
+        update { it.copy(note = Note.ModelSaved(p, change.model, added = false)) }
+    }
+
+    /** 删一个手动加的模型（界面只对手动加的给这个入口）。 */
+    fun removeModel(provider: String, model: String) = run(Op.MODEL, modelTarget(provider, model), write = true) { api ->
+        val p = api.removeModel(provider, model).also { onWritten(); factsChanged = true }
+        reloadQuietly(api)
+        update { it.copy(note = Note.ModelRemoved(p, model)) }
+    }
+
     /** 改一项设置；[value] 是 null 时恢复默认。核心拒绝的记进 [SettingsState.rejected]。 */
     fun set(key: String, value: Any?) = run(
         Op.SETTING,
@@ -303,6 +331,14 @@ class SettingsHub(
     /** 写过配置没有；问过就清掉。 */
     internal fun consumeChanged(): Boolean = changed.also { changed = false }
 
+    /**
+     * 改过模型的资料（加、改、删模型）：开着的会话看到的窗口、能不能看图都可能变了，回到对话页时正在看的、闲着的会话当场重接
+     * （[Engine.backToChat]），不等下一句话。别的设置照原来等发话以前重接。问过就清掉。
+     */
+    private var factsChanged = false
+
+    internal fun consumeFactsChanged(): Boolean = factsChanged.also { factsChanged = false }
+
     /** 改完以后重读列表；读不到不影响这一步的结果。 */
     private suspend fun reloadQuietly(api: SettingsApi) {
         try {
@@ -377,6 +413,13 @@ class SettingsHub(
 
     private fun failed(op: Op, target: String?, e: Exception, message: String, onFail: ((String) -> Unit)?) {
         log("settings ${op.name.lowercase()} failed: ${(e as? RpcException)?.code} ${(e as? SettingsException)?.reasonCode ?: e.javaClass.simpleName}")
-        if (onFail != null) onFail(message) else update { it.copy(note = Note.Failed(op, target, message)) }
+        // 哪一格不对只有模型这一层用（页面把话写在那一格下面）；别的操作照原来只记话
+        val field = (e as? SettingsException)?.field?.takeIf { op == Op.MODEL }
+        if (onFail != null) onFail(message) else update { it.copy(note = Note.Failed(op, target, message, field = field)) }
+    }
+
+    companion object {
+        /** 模型这一层的操作在 [Busy.target]、[Note.Failed.target] 里怎么写：`供应商/模型`（模型名里可以有 `/`，只拿它比对）。 */
+        fun modelTarget(provider: String, model: String): String = "$provider/$model"
     }
 }

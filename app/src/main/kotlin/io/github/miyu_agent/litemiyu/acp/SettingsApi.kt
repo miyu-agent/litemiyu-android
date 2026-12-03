@@ -62,6 +62,16 @@ class SettingsApi internal constructor(private val client: AcpClient) {
         return call("_litemiyu/models/default", params) { DefaultModels(it.str("chat"), it.str("vision")) }
     }
 
+    /** 给 [ModelChange.provider] 手动加一个模型（同终端按 `n`），交回改完的那一家。不联网。 */
+    suspend fun addModel(change: ModelChange): Provider = call("_litemiyu/models/add", change.toJson(), Provider::parse)
+
+    /** 改一个模型给了的几项（[Patch.Clear] 是恢复成继承的），交回改完的那一家。不联网。 */
+    suspend fun updateModel(change: ModelChange): Provider = call("_litemiyu/models/update", change.toJson(), Provider::parse)
+
+    /** 删一个手动加的模型（别的回 `not_custom`），交回改完的那一家。不联网。 */
+    suspend fun removeModel(provider: String, model: String): Provider =
+        call("_litemiyu/models/remove", JSONObject().put("provider", provider).put("model", model), Provider::parse)
+
     /** 应用里能改的一般设置。 */
     suspend fun list(): SettingsList = call("_litemiyu/settings/list", JSONObject()) {
         SettingsList(need(it.arr("items"), "items").objects().mapNotNull(SettingItem::parse), it.str("broken"))
@@ -116,6 +126,12 @@ enum class SettingsReason(val wire: String) {
     TIMEOUT("timeout"),
     HTTP("http"),
     CANCELLED("cancelled"),
+
+    /** 模型这一层：这一家没有这个模型。 */
+    UNKNOWN_MODEL("unknown_model"),
+
+    /** 模型这一层：删的不是手动加的模型。 */
+    NOT_CUSTOM("not_custom"),
     OTHER(""),
     ;
 

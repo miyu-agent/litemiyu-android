@@ -23,7 +23,8 @@ object Shares {
         start(context, Intent.createChooser(view, context.getString(R.string.attach_open_with)))
     }
 
-    fun share(context: Context, path: String) {
+    /** [excludeSelf]：分享面板里不列 LiteMiyu 自己（导出的会话发给自己没有意义；只有它一个能收时系统会直接交给它）。 */
+    fun share(context: Context, path: String, excludeSelf: Boolean = false) {
         val uri = uriOf(context, path) ?: return
         val send = Intent(Intent.ACTION_SEND)
             .setType(mimeOf(path))
@@ -31,7 +32,11 @@ object Shares {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         // 选择器本身也要能读（显示预览），权限放在 ClipData 上才会转交。
         send.clipData = ClipData.newRawUri(File(path).name, uri)
-        start(context, Intent.createChooser(send, context.getString(R.string.attach_share)))
+        val chooser = Intent.createChooser(send, context.getString(R.string.attach_share))
+        if (excludeSelf) {
+            chooser.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(context, io.github.miyu_agent.litemiyu.MainActivity::class.java)))
+        }
+        start(context, chooser)
     }
 
     fun authority(context: Context): String = context.packageName + ".files"

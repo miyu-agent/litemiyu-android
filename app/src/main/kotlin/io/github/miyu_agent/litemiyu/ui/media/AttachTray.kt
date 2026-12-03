@@ -94,10 +94,8 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
         }
         if (pics.isNotEmpty() && hint != VisionHint.None) {
             Text(
-                when (hint) {
-                    is VisionHint.Described -> stringResource(R.string.attach_vision_described, hint.vision)
-                    else -> stringResource(R.string.attach_vision_names_only)
-                },
+                // 终端发图时的那一句（file_block.unseen），看图模型转述、只给文件名两种情况是同一句
+                stringResource(R.string.attach_unseen),
                 color = c.warn,
                 style = SmallStyle,
                 modifier = Modifier.padding(top = 6.dp, start = 4.dp).testTag("vision_hint"),

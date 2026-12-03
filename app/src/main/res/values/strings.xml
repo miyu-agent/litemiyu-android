@@ -7,7 +7,7 @@
     <string name="open_drawer">Open the session list</string>
     <string name="this_session">This session</string>
     <string name="new_session">New session</string>
-    <string name="untitled">New session</string>
+    <string name="untitled">Untitled session</string>
 
     <!-- 输入框和状态行 -->
     <string name="input_hint">Message LiteMiyu</string>
@@ -15,7 +15,7 @@
     <string name="stop">Stop</string>
     <string name="queue_held_exited">LiteMiyu\'s core exited, so the queued messages weren\'t sent</string>
     <string name="send_now">Send now</string>
-    <string name="withdraw">Withdraw to the input box</string>
+    <string name="withdraw">Tap to take back</string>
     <string name="to_bottom">Jump to bottom</string>
     <string name="choose_model">Choose a model</string>
     <string name="compacting">Compacting context</string>

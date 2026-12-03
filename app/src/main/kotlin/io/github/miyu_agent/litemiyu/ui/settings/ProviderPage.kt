@@ -1,6 +1,10 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -15,7 +19,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,6 +37,7 @@ import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.engine.Times
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.Page
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
@@ -42,7 +49,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Navigator) {
+fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Navigator, offered: List<String>? = null) {
     LaunchedEffect(state.supported) {
         if (state.supported == true) {
             hub.clearNote()
@@ -89,7 +96,7 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
                 else -> Unit
             }
 
-            Models(p)
+            Models(p, state.models, offered, state.customHidden, enabled = idle, onOpen = { nav.push(Page.Model(p.id, it)) }, onAdd = { nav.push(Page.AddModel(p.id)) })
 
             SectionLabel(stringResource(R.string.remove_header))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -187,9 +194,12 @@ private fun UpdateOutcome(p: Provider, state: SettingsState) {
     }
 }
 
-/** 这一家的模型：编号，后面标「看图」「自定义」；还没取过时说明。 */
+/**
+ * 这一家的模型：编号，后面标「图」「自定义」（终端的 `tags`）；还没取过时说明。核心带模型这一层（[editable]）时每一行能点、
+ * 进它的资料页（[onOpen]），下面有「添加模型」（[onAdd]）；手动加的模型模型选择里没有时（[notOffered]）那一行下面写明一句。
+ */
 @Composable
-private fun Models(p: Provider) {
+private fun Models(p: Provider, editable: Boolean, offered: List<String>?, customHidden: Boolean, enabled: Boolean, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val c = LocalLm.current
     SectionLabel(pluralText(R.plurals.model_count, p.models.size))
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
@@ -199,9 +209,29 @@ private fun Models(p: Provider) {
             stringResource(R.string.tag_custom).takeIf { m.custom },
             stringResource(R.string.tag_not_selectable).takeIf { !m.selectable },
         )
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) {
-            Text(m.id, color = if (m.selectable) c.text else c.faint, style = MonoStyle, modifier = Modifier.weight(1f))
-            if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = c.dim, style = SmallStyle)
+        val open = editable && m.facts != null
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (open) Modifier.heightIn(min = 48.dp).clickable { onOpen(m.id) } else Modifier)
+                .testTag("model_${m.id}")
+                .padding(horizontal = 16.dp, vertical = if (open) 10.dp else 3.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // 名字同换模型的面板（核心给的 name，没起名的是编号）；起了名的下面暗着写编号
+                Column(Modifier.weight(1f)) {
+                    Text(m.name, color = if (m.selectable) c.text else c.faint, style = if (m.name == m.id) MonoStyle else BodyStyle)
+                    if (m.name != m.id) Text(m.id, color = c.dim, style = MonoStyle)
+                }
+                if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = c.dim, style = SmallStyle, modifier = Modifier.padding(start = 8.dp))
+                if (open) Chevron()
+            }
+            if (notOffered(p, m, offered, customHidden)) Text(stringResource(R.string.model_not_offered), color = c.warn, style = SmallStyle)
+        }
+    }
+    if (editable) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            BusyButton(stringResource(R.string.model_add), busy = false, enabled = enabled, tag = "add_model", onClick = onAdd)
         }
     }
     val context = LocalContext.current

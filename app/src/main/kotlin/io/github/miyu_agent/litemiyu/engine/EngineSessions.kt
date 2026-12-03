@@ -134,17 +134,25 @@ fun Engine.offerOnboarding(state: SettingsState, seen: Set<OnbStep> = emptySet()
 
 /**
  * 从设置页、首次引导回到对话页时调：设置里写过配置，并且正在看的会话还是空的（没说过话）、或者开不成（没有模型），就新开一个
- * 会话换掉它，让新的配置生效（核心改了配置以后下一个新会话才认）。已经有内容的会话不动（下一句话以前重接，[reattach]）。
+ * 会话换掉它，让新的配置生效（核心改了配置以后下一个新会话才认）。已经有内容的会话等下一句话以前重接（[reattach]）；只有改了
+ * 模型的资料（窗口、输入类型）时，闲着的当场重接：状态行、「这个会话」里的窗口和百分比马上是新的，不用等下一句话。在跑的照旧等
+ * 这一轮完了、下一句话以前再重接。
  */
 fun Engine.backToChat() {
     scope.launch {
+        val facts = settings.consumeFactsChanged()
         if (!settings.consumeChanged()) return@launch
         val c = client ?: return@launch
-        val s = view.session
-        if (s.running || s.replaying) return@launch
-        if (view.transcript.isEmpty || s.status !is SessionStatus.Open) {
-            leave(c, view)
+        val chat = view
+        val s = chat.session
+        if (s.running || s.replaying || s.reverting) return@launch
+        if (chat.transcript.isEmpty || s.status !is SessionStatus.Open) {
+            leave(c, chat)
             openNew(c, s.cwd.ifEmpty { workDir() })
+        } else if (facts && chat.stale) {
+            val problem = reattach(c, chat)
+            if (problem != null) log("reattach on return failed: $problem")
+            if (chat === view) publish()
         }
     }
 }
