@@ -182,7 +182,8 @@ private fun rightCells(cell: UsageCell, replaying: Boolean, c: LmColors, onCompa
             replay?.let { add(RightCell(Keep.STATE, AnnotatedString(it))) }
             state?.let {
                 add(RightCell(Keep.STATE, buildAnnotatedString {
-                    withStyle(SpanStyle(color = c.error)) { append(it) }
+                    // 卡住的（超出窗口、压缩失败）红字；正在压缩是暗字（终端 usage_cell.rs：compacting 用 dim，stuck 才用 error）
+                    withStyle(SpanStyle(color = if (cell.state == ContextState.COMPACTING) c.dim else c.error)) { append(it) }
                     if (compact != null && onCompact != null) {
                         append(" ")
                         withLink(LinkAnnotation.Clickable("compact", TextLinkStyles(SpanStyle(color = c.accent, fontWeight = FontWeight.Medium))) { onCompact() }) { append(compact) }

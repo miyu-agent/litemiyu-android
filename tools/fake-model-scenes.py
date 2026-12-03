@@ -38,7 +38,7 @@
     SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
     SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
-    别的          说一句话结束；起标题的请求回一个短标题
+    别的          说一句话结束；起标题的请求回一个短标题；压缩上下文要的摘要慢慢回（约 6 秒，看「正在压缩」那一行）
 
 GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
 在 m1、m2 后面再给这么多个名字像真供应商的模型（测模型列表的搜索）。
@@ -522,6 +522,9 @@ def script(req):
     if scene is None:
         if "Write a title" in words:
             return text("场面演示")
+        if "Write a detailed summary of the conversation" in words:
+            # 压缩上下文时核心要的摘要：慢慢回（约 6 秒），截得到「正在压缩」那一行
+            return stream_text("之前的对话：用户试了几个场面🧪，助手看了工作目录、想了一下、回答了问题✅。没有没做完的事。", piece=3, gap=0.25) + [(delta({}, "stop", True), 0)]
         if "command-ended" in words and "慢慢回" in words:
             return stream_text("后台的命令做完了🐢 我慢慢核对一下：第一项没问题，第二项也没问题，第三项还要再看看，最后整体再过一遍，一切正常✅", piece=2, gap=0.45) + [(delta({}, "stop", True), 0)]
         if "command-ended" in words:

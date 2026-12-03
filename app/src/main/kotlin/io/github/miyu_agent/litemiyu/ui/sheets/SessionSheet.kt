@@ -120,7 +120,8 @@ private fun UsageSections(s: OpenSession) {
             ContextState.OVER -> stringResource(R.string.usage_over)
             ContextState.FAILED, ContextState.OTHER -> stringResource(R.string.usage_failed)
         }
-        state?.let { Text(it, color = c.error, style = SmallStyle) }
+        // 正在压缩是暗字，卡住的才红（同状态行，终端 usage_cell.rs）
+        state?.let { Text(it, color = if (cell.state == ContextState.COMPACTING) c.dim else c.error, style = SmallStyle) }
         ctx?.compactionLine?.let { Text(stringResource(R.string.usage_line, it.toString()), color = c.dim, style = SmallStyle) }
     }
 
