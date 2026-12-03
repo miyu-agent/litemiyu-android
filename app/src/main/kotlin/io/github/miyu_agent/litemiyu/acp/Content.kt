@@ -21,9 +21,13 @@ sealed interface ContentBlock {
         override fun toString(): String = "Image(mimeType=$mimeType, base64 ${data.length} chars, uri=$uri)"
     }
 
-    /** 指向一个文件或地址的链接。核心把它写成路径（`file://` 去掉）拼进这句话。 */
-    data class ResourceLink(val uri: String, val name: String) : ContentBlock {
-        override fun toJson(): JSONObject = jsonOf("type" to "resource_link", "uri" to uri, "name" to name)
+    /**
+     * 指向一个文件或地址的链接。发给核心时：核心把它写成路径（`file://` 去掉）拼进这句话。核心重放旧会话里用户发过的图时也用它
+     * （docs/01「载入旧会话时用户发过的图和文件」）：[mimeType] 是 `image/…`，[size] 是文件的字节数，文件已经不在了时没有 [size]。
+     */
+    data class ResourceLink(val uri: String, val name: String, val mimeType: String? = null, val size: Long? = null) : ContentBlock {
+        override fun toJson(): JSONObject =
+            jsonOf("type" to "resource_link", "uri" to uri, "name" to name, "mimeType" to mimeType, "size" to size)
     }
 
     /** 带着内容的文本资源。核心把地址和内容拼进这句话。 */
@@ -50,7 +54,7 @@ sealed interface ContentBlock {
                 }
                 "resource_link" -> {
                     val uri = o.str("uri")
-                    if (uri != null) ResourceLink(uri, o.str("name") ?: uri) else null
+                    if (uri != null) ResourceLink(uri, o.str("name") ?: uri, o.str("mimeType"), o.long("size")) else null
                 }
                 "resource" -> o.obj("resource")?.let { r ->
                     val uri = r.str("uri")

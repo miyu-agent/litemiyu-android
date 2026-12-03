@@ -46,7 +46,7 @@
     <string name="default_vision_note">对话模型不能看图时，由这个模型看图。</string>
     <string name="default_unset">未设置</string>
     <string name="default_vision_unset">不设置</string>
-    <string name="default_dangling">这家供应商已经不存在，请重新选择模型。</string>
+    <string name="default_dangling">这家供应商或者这个模型已经不存在，请重新选择模型。</string>
     <string name="default_dangling_long">现在的默认模型 %1$s 指向的供应商或模型已经不存在，请在下面重新选择。</string>
     <string name="no_models_to_pick">还没有可以选择的模型，请先添加供应商。</string>
     <string name="no_vision_models">没有能看图的模型。</string>

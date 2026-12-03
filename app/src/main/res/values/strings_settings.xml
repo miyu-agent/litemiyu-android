@@ -47,7 +47,7 @@
     <string name="default_vision_note">Looks at images when the chat model cannot.</string>
     <string name="default_unset">Not set</string>
     <string name="default_vision_unset">None</string>
-    <string name="default_dangling">This provider no longer exists. Choose the model again.</string>
+    <string name="default_dangling">This provider or model no longer exists. Choose the model again.</string>
     <string name="default_dangling_long">The current default %1$s points to a provider or model that no longer exists. Choose a model below.</string>
     <string name="no_models_to_pick">No model can be chosen yet. Add a provider first.</string>
     <string name="no_vision_models">None of the models can look at images.</string>

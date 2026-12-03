@@ -23,6 +23,9 @@
     <plurals name="attach_pictures_not_kept">
         <item quantity="other">%d 张图片（历史记录里不保留）</item>
     </plurals>
+    <plurals name="attach_pictures_gone">
+        <item quantity="other">%d 张图片已经不在了</item>
+    </plurals>
     <plurals name="attach_count">
         <item quantity="other">%d 个附件</item>
     </plurals>

@@ -26,7 +26,7 @@
     SCENE-CMD1    只有一条命令（有短标题）的一轮
     别的          说一句话结束；起标题的请求回一个短标题
 
-GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
+GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
 在 m1、m2 后面再给这么多个名字像真供应商的模型（测模型列表的搜索）。
 
 每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
@@ -44,12 +44,13 @@ EXTRA_MODELS = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 
 
 def model_ids():
-    """m1、m2，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
-    ids = ["m1", "m2"]
+    """m1、m2、opencode-go/deepseek-v4.1-flash，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
+    # 第三个是 fake-config.sh -l 配的长名字的模型：刷新模型列表（providers/refresh）以后它还在列表里，同真的供应商。
+    ids = ["m1", "m2", "opencode-go/deepseek-v4.1-flash"]
     families = ["deepseek", "qwen", "glm", "kimi", "llama", "mistral", "gemma", "gpt-oss", "minimax", "hunyuan"]
     sizes = ["mini", "flash", "pro", "max", "turbo"]
     k = 0
-    while len(ids) < 2 + EXTRA_MODELS:
+    while len(ids) < 3 + EXTRA_MODELS:
         fam = families[k % len(families)]
         size = sizes[(k // len(families)) % len(sizes)]
         ver = 1 + k // (len(families) * len(sizes))

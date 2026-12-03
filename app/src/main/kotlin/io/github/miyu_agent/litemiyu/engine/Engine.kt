@@ -190,15 +190,21 @@ class Engine(
         scope.launch {
             val c = client ?: return@launch
             val id = session.sessionId ?: return@launch
+            optionCalls++
             try {
                 val options = c.setConfigOption(id, configId, value)
-                session = session.copy(options = options)
+                if (session.sessionId == id) session = session.copy(options = options)
             } catch (e: Exception) {
                 session = session.copy(error = e.message ?: e.toString())
+            } finally {
+                optionCalls--
             }
             publish()
         }
     }
+
+    /** 在途的 session/set_config_option 有几个（[refreshModelFacts] 看它，免得把人刚换的模型换回去）。 */
+    internal var optionCalls = 0
 
     /** 回答确认：[optionId] 是核心给的选项；null 是拒绝（返回键）。 */
     fun answerPermission(id: Any, optionId: String?) = replies.answerPermission(id, optionId)

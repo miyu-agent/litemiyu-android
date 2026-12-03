@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
+import io.github.miyu_agent.litemiyu.media.Pic
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.media.FileChip
@@ -45,7 +47,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。带的图在气泡上面（一张大一点、多张排成格子，
- * 点了全屏看），带的文件是一个个小条（点了用别的应用打开、分享）。载入的历史里核心不重放图的，只画「N 张图片」的占位。
+ * 点了全屏看），带的文件是一个个小条（点了用别的应用打开、分享）。载入的历史里核心重放的图照文件画；文件已经不在了的画「图片已经不在了」
+ * 的占位；旧的核心不重放图的，画「N 张图片（历史记录里不保留）」。
  */
 @Composable
 fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
@@ -57,10 +60,12 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.End,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        when {
-            item.pictures.isNotEmpty() -> PictureGrid(item.pictures, Modifier.bubbleWidth(0.85f))
-            item.images > 0 -> PicturePlaceholder(item.images, Modifier.bubbleWidth(0.85f))
+        val pics = remember(item.pictures, item.inline) {
+            item.pictures.map { Pic.Path(it) } + item.inline.map { Pic.Inline(it.data, it.mimeType) }
         }
+        if (pics.isNotEmpty()) PictureGrid(pics, Modifier.bubbleWidth(0.85f))
+        if (item.missing > 0) PicturePlaceholder(item.missing, Modifier.bubbleWidth(0.85f), gone = true)
+        if (item.unknown > 0) PicturePlaceholder(item.unknown, Modifier.bubbleWidth(0.85f))
         for (f in item.files) FileChip(f.name, f.size, path = f.path, modifier = Modifier.bubbleWidth(0.85f), container = scheme.secondaryContainer)
         if (item.text.isNotEmpty()) {
             SelectionContainer(Modifier.bubbleWidth(0.85f)) {

@@ -54,6 +54,7 @@ import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
@@ -304,7 +305,7 @@ fun ChatScreen(
                 )
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
-                StatusLine(facts, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION })
             }
         }
     }

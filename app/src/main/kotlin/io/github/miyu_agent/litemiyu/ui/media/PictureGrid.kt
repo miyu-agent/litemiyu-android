@@ -30,15 +30,15 @@ import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 用户的话里的图（docs/02 第七节第 7 条）：一张时大一点、照原比例（宽最多 [ONE_WIDTH]，高在 [ONE_MIN]～[ONE_MAX] 之间）；
+ * 用户的话里的图（docs/02 第七节第 7 条；本机的文件，或者载入旧会话时核心带着数据重放的）：一张时大一点、照原比例（宽最多 [ONE_WIDTH]，高在 [ONE_MIN]～[ONE_MAX] 之间）；
  * 多张时排成格子（两张、四张一行两个，别的一行三个），每格是正方形、铺满。点了全屏看。
  */
 @Composable
-fun PictureGrid(paths: List<String>, modifier: Modifier = Modifier) {
+fun PictureGrid(pics: List<Pic>, modifier: Modifier = Modifier) {
     val open = LocalPictureViewer.current
     val description = stringResource(R.string.attach_picture)
-    if (paths.size == 1) {
-        val pic = Pic.Path(paths[0])
+    if (pics.size == 1) {
+        val pic = pics[0]
         val px = with(LocalDensity.current) { ONE_WIDTH.roundToPx() }
         val state = rememberPicture(pic, px)
         val ratio = (state as? PicState.Ready)?.bitmap?.let { it.width.toFloat() / it.height }
@@ -55,14 +55,13 @@ fun PictureGrid(paths: List<String>, modifier: Modifier = Modifier) {
         )
         return
     }
-    val perRow = if (paths.size == 2 || paths.size == 4) 2 else 3
+    val perRow = if (pics.size == 2 || pics.size == 4) 2 else 3
     val cell = if (perRow == 2) 116.dp else 84.dp
     val px = with(LocalDensity.current) { cell.roundToPx() }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        for (row in paths.chunked(perRow)) {
+        for (row in pics.chunked(perRow)) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (p in row) {
-                    val pic = Pic.Path(p)
+                for (pic in row) {
                     PictureView(
                         rememberPicture(pic, px),
                         description = description,
@@ -75,9 +74,12 @@ fun PictureGrid(paths: List<String>, modifier: Modifier = Modifier) {
     }
 }
 
-/** 载入的旧会话里核心不重放图（只说带过几张）：画占位「N 张图片」。 */
+/**
+ * 画不出来的图的占位：[gone] 为真是载入旧会话时核心说文件已经不在了（「N 张图片已经不在了」），否则是旧的核心不重放图、只说带过
+ * 几张（「N 张图片（历史记录里不保留）」）。
+ */
 @Composable
-fun PicturePlaceholder(count: Int, modifier: Modifier = Modifier) {
+fun PicturePlaceholder(count: Int, modifier: Modifier = Modifier, gone: Boolean = false) {
     val c = LocalLm.current
     Box(
         modifier
@@ -88,7 +90,7 @@ fun PicturePlaceholder(count: Int, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(MediaIcons.Image, null, tint = c.dim, modifier = Modifier.size(18.dp))
             Text(
-                "  " + pluralStringResource(R.plurals.attach_pictures_not_kept, count, count),
+                "  " + pluralStringResource(if (gone) R.plurals.attach_pictures_gone else R.plurals.attach_pictures_not_kept, count, count),
                 color = c.dim,
                 style = SmallStyle,
             )

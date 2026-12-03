@@ -24,6 +24,10 @@
         <item quantity="one">%d image (not kept in history)</item>
         <item quantity="other">%d images (not kept in history)</item>
     </plurals>
+    <plurals name="attach_pictures_gone">
+        <item quantity="one">Image no longer available</item>
+        <item quantity="other">%d images no longer available</item>
+    </plurals>
     <plurals name="attach_count">
         <item quantity="one">%d attachment</item>
         <item quantity="other">%d attachments</item>
