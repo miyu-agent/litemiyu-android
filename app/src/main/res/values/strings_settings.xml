@@ -42,15 +42,15 @@
     </plurals>
     <string name="default_models_header">Default models</string>
     <string name="default_chat">Default chat model</string>
-    <string name="default_vision">Default vision model</string>
+    <string name="default_vision">Default multimodal model</string>
     <string name="default_chat_note">Used when a session does not choose a model.</string>
-    <string name="default_vision_note">Looks at images when the chat model cannot.</string>
+    <string name="default_vision_note">Provides multimodal input when the chat model lacks it.</string>
     <string name="default_unset">Not set</string>
     <string name="default_vision_unset">None</string>
     <string name="default_dangling">This provider or model no longer exists. Choose the model again.</string>
     <string name="default_dangling_long">The current default %1$s points to a provider or model that no longer exists. Choose a model below.</string>
     <string name="no_models_to_pick">No model can be chosen yet. Add a provider first.</string>
-    <string name="no_vision_models">None of the models can look at images.</string>
+    <string name="no_vision_models">No multimodal models.</string>
 
     <!-- 添加供应商 -->
     <string name="catalog_loading">Getting the provider catalog…</string>
@@ -105,7 +105,7 @@
     <string name="test_connection">Test connection</string>
     <string name="refresh_models">Refresh models</string>
     <string name="no_models_yet">The model list has not been fetched yet. Test the connection or refresh the models.</string>
-    <string name="tag_images">images</string>
+    <string name="tag_images">multimodal</string>
     <string name="tag_custom">custom</string>
     <string name="tag_not_selectable">cannot be chosen</string>
     <string name="models_fetched_at">Model list fetched at %1$s</string>
