@@ -106,6 +106,7 @@ fun SessionDrawer(
                 stringResource(R.string.search_sessions),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 tag = "session_search",
+                tapToFocus = true,
             )
         }
         LazyColumn(Modifier.weight(1f).testTag("session_list")) {

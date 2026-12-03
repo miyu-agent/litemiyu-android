@@ -1,5 +1,15 @@
 package io.github.miyu_agent.litemiyu.ui
 
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -34,16 +44,22 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 长列表上面的搜索框（docs/02 第七节第 9 条）：圆角的浅底，左边放大镜，有字时右边一个清空的叉。边打字边筛（筛法在
  * [io.github.miyu_agent.litemiyu.engine.Search]）。
+ *
+ * [tapToFocus]：只有人点了才拿焦点（会话抽屉：抽屉打开时会把焦点移进抽屉里第一个能拿焦点的东西，不这样的话一打开抽屉就弹键盘）。
  */
 @Composable
-fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifier, tag: String = "search") {
+fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifier, tag: String = "search", tapToFocus: Boolean = false) {
     val c = LocalLm.current
+    var armed by remember { mutableStateOf(!tapToFocus) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(armed) { if (armed && tapToFocus) focus.requestFocus() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(22.dp))
+            .clickable(enabled = !armed) { armed = true }
             .padding(start = 14.dp, end = 4.dp),
     ) {
         Icon(LmIcons.Search, null, tint = c.dim, modifier = Modifier.size(18.dp))
@@ -55,7 +71,12 @@ fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifi
                 textStyle = BodyStyle.copy(color = c.text),
                 cursorBrush = SolidColor(c.accent),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                modifier = Modifier.fillMaxWidth().testTag(tag),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .focusProperties { canFocus = armed }
+                    .onFocusChanged { if (tapToFocus && !it.isFocused && armed && state.text.isEmpty()) armed = false }
+                    .testTag(tag),
             )
             if (state.text.isEmpty()) Text(hint, color = c.faint, style = BodyStyle, maxLines = 1)
         }
