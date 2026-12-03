@@ -33,6 +33,12 @@ object Anchor {
      */
     fun heldFloor(floor: Float, at: Float): Float = if (at < floor - 2) at else floor
 
+    /**
+     * 倒着排的列表（手机上贴着底排）里，「base」的那一行（清空的那一行；最老的那一行，内容不满一屏时靠上就是网页 [anchorAt] 里的 `0`）
+     * 要顶在视口最上面（留 [margin]），底下至少垫多高：它的上沿现在离视口下沿 [edge]，底下现在垫着 [pad]。已经顶到或者超过的不用垫（0）。
+     */
+    fun topPad(view: Float, margin: Float, edge: Float, pad: Float): Float = max(0f, view - margin - edge + pad)
+
     /** 视口停在 [top]，内容底下要垫多高才滚得到那里。停在顶上的用不着垫：内容不到一屏高时不该多出一截能滚的空白。 */
     fun padFor(top: Float, view: Float, natural: Float): Float = if (top > 0) max(0f, top + view - natural) else 0f
 

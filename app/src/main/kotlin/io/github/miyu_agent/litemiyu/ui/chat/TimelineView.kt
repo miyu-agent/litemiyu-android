@@ -136,7 +136,6 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, gro
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = Tl.Row)
-                .then(pin.modifier)
                 .clickable {
                     pin.pin()
                     onToggle()

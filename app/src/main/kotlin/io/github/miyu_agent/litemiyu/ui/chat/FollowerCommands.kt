@@ -66,12 +66,19 @@ fun Follower.forget() {
 /** 记下的位置多久不用就作废（撤回没成、核心没回）。 */
 private const val KEEP_FOR_NS = 15_000_000_000L
 
-/** 点开、收起：钉住被点的那一行（[Pinner]）的这一段时间里不对账，滚动交给它。 */
+/**
+ * 点开、收起：被点的那一行钉在原地（[measured] 里照最上面那一行钉，跟着的先拿垫的空白），[ms] 毫秒（乘动画时长系数，和展开、收起的
+ * 动画一样长）以后照在不在底下定跟不跟（网页 `toggled`）。还没滑完的定在原处（同人拖了一下），不一下跳过去。
+ */
 fun Follower.pinFor(ms: Long) {
-    pinUntil = System.nanoTime() + ms * 1_000_000L
+    pinUntil = System.nanoTime() + (ms * scale).toLong() * 1_000_000L
+    pinning = true
+    bridge += glide
+    if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
     glide = 0f
     vel = 0f
     write()
+    wake.trySend(Unit)
 }
 
 /** 「回到底部」。 */
@@ -124,6 +131,8 @@ fun Follower.detach() {
     padPx.intValue = pad
     expectHidden = 0f
     expectShown = 0f
+    carryTop = 0f
+    carryLow = 0f
     lastEdges.clear()
     lastView = 0
     imeLeft = 0

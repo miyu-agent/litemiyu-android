@@ -130,7 +130,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
                 }
                 return@Column
             }
-            StepRow(step, line, place, opened, canOpen, rolling, toggle, Modifier.onSizeChanged { rowH.intValue = it.height }.then(pin.modifier))
+            StepRow(step, line, place, opened, canOpen, rolling, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
             if (command != null) {
                 // 最多 8 行高（一行很长、折了几行的也算在里面），放不下的截掉；被截了行的写「⋮」（miyu-web `.tl-command`）
                 val maxH = with(LocalDensity.current) { (Tl.Command.lineHeight * StepLines.COMMAND_ROWS).toDp() }

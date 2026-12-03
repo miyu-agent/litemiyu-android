@@ -67,7 +67,8 @@ private fun Follower.frame(t: Long) {
     lastNanos = t
     MotionTrace.start("follower", "列表的位置")
     // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
-    if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && abs(bridge) >= 0.5f && !state.isScrollInProgress) {
+    // 滚的那一下里内容自己变了、还没交给对账的（[carryTop]）不算没主的
+    if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && carryTop == 0f && carryLow == 0f && abs(bridge) >= 0.5f && !state.isScrollInProgress) {
         if (follow) {
             glide += bridge
             bridge = 0f
@@ -83,9 +84,21 @@ private fun Follower.frame(t: Long) {
         // dispatchRawDelta 当场重排（forceRemeasure），对账在它里面就跑了：那一次挪的全算自己让它挪的（[dispatching]）
         dispatching = true
         remeasured = false
+        dispTop = 0f
+        dispLow = 0f
         val used = state.dispatchRawDelta(want)
         dispatching = false
-        if (!remeasured) expectHidden -= used
+        if (!remeasured) {
+            expectHidden -= used
+        } else {
+            // 滚出来的是 -used（倒着排：往前滚内容往下走）；量到的多出来的那一截交给下一次对账（[measured]）
+            carryTop += dispTop + used
+            carryLow += dispLow + used
+            if (abs(carryTop) >= 0.5f || abs(carryLow) >= 0.5f) nudge.intValue++ else {
+                carryTop = 0f
+                carryLow = 0f
+            }
+        }
         MotionTrace.frame("S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured")
         // 滚不动的那一截（到头了）：慢慢走过去
         val left = want - used
