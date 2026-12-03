@@ -163,7 +163,6 @@
     <string name="onboarding_title">Welcome to LiteMiyu</string>
     <string name="step_model">Model</string>
     <string name="step_files">Files</string>
-    <string name="step_theme">Color scheme</string>
     <string name="step_prompt">AI prompt</string>
     <string name="step_profile">Profile</string>
     <string name="step_preset">Preset</string>

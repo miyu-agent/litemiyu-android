@@ -160,7 +160,6 @@
     <string name="onboarding_title">欢迎使用 LiteMiyu</string>
     <string name="step_model">模型</string>
     <string name="step_files">文件</string>
-    <string name="step_theme">配色方案</string>
     <string name="step_prompt">AI 提示词</string>
     <string name="step_profile">用户身份</string>
     <string name="step_preset">选择预设</string>
