@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -32,19 +33,22 @@ import kotlin.math.exp
 import kotlin.math.min
 
 /**
- * 在想时那一行下面滚着显示的窗口（miyu-web `.tl-window` 和 `steps.js` 的 `roll`、`follow`）：最多 [Tl.THINK_ROWS] 行高，显示思考的
- * 末尾；来了新字，每一帧往底下追一截（指数逼近，时间常数 [Tl.ROLL_MS]），一阵阵来的字也是连着滑，不一下跳上去。
+ * 在想时那一行下面滚着显示的窗口（miyu-web `.tl-window` 和 `steps.js` 的 `roll`、`trim`、`follow`）：最多 [Tl.THINK_ROWS] 行高，显示
+ * 思考的末尾；来了新字，每一拍往底下追一截（指数逼近，时间常数 [Tl.ROLL_MS]），一阵阵来的字也是连着滑，不一下跳上去。
  *
- * 只画末尾那一截（够填满窗口、往上富余一倍）；位移在图层里做，拍子是共用的 [AnimClock]：追的那几拍只改这一块图层的位置，
- * 不重组、不重排、不重画字。刚露出来时直接在底。
+ * 只画末尾那一截（[windowStart]：开头隔一阵才往后挪一大截，不是每来一行就挪）；开头挪掉了多高，追的位置就补回多少（miyu-web
+ * `trim`），窗口里的字不跳。原来每来一行就从开头去掉一行、位置不补，字一行一行地直接跳上去（项目主人说「一抖一抖的」）。
+ * 位移在图层里做，拍子是共用的 [AnimClock]：追的那几拍只改这一块图层的位置，不重组、不重排、不重画字。刚露出来时直接在底。
  * 系统移除了动画时直接到底。字去掉 Markdown 的记号照纯文字画（窗口里每 50 毫秒换一次字，照 Markdown 排太费）。
  */
 @Composable
 fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
-    val tail = remember(text) { windowTail(text) }
+    val window = remember { Window() }
+    val tail = remember(text) { window.take(text.trim()) }
     val maxPx = with(LocalDensity.current) { (Tl.Think.lineHeight * Tl.THINK_ROWS).toPx() }
     val clock = if (reducedMotion()) null else animClock()
     val roll = remember { Roll() }
+    val measurer = rememberTextMeasurer()
     Text(
         tail,
         color = color,
@@ -53,6 +57,11 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
             .clipToBounds()
             .layout { m, c ->
                 val p = m.measure(c.copy(maxHeight = Constraints.Infinity))
+                // 开头挪掉的那几行有多高（同样的宽度、同样的字样，整行挪掉，所以和原来排在上面时一样高），位置补回去
+                window.dropped?.let { gone ->
+                    window.dropped = null
+                    if (gone.isNotEmpty()) roll.shift(measurer.measure(gone, Tl.Think, constraints = Constraints(maxWidth = if (c.hasBoundedWidth) c.maxWidth else p.width)).size.height.toFloat())
+                }
                 val h = min(p.height.toFloat(), maxPx).toInt()
                 val goal = (p.height - h).toFloat()
                 layout(p.width, h) {
@@ -62,10 +71,34 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
     )
 }
 
+/** 窗口画的是思考的哪一截：开头在哪（[windowStart]），刚从开头挪掉的那几行（等排版时量高、把位置补回去）。 */
+private class Window {
+    private var body = ""
+    private var start = -1
+
+    /** 开头刚挪掉的字（去掉了 Markdown 记号、不带末尾的换行）；排版时量完清掉。 */
+    var dropped: String? = null
+
+    /** 这一回要画的字。不是接着原来的字（换了一段）时从头算、不补位置。 */
+    fun take(text: String): String {
+        val from = if (start >= 0 && text.startsWith(body)) start else -1
+        val next = windowStart(text, from)
+        if (from >= 0 && next > from) dropped = StepLines.plainMarkdown(text.substring(from, next).removeSuffix("\n"))
+        body = text
+        start = next
+        return StepLines.plainMarkdown(text.substring(next))
+    }
+}
+
 /** 往底下追（指数逼近，时间常数 [Tl.ROLL_MS]）：每一拍在图层的 lambda 里算一次，不是状态，不引起重组。 */
 private class Roll {
     private var pos = -1f
     private var last = -1L
+
+    /** 开头挪掉了 [dy] 高：看着的那几行在新的排版里往上挪了这么多，位置跟着挪，看着不动。 */
+    fun shift(dy: Float) {
+        if (pos >= 0) pos = maxOf(0f, pos - dy)
+    }
 
     /** [now] 是这一拍的时间；为 null（移除了动画）或者刚露出来时直接到底。 */
     fun at(goal: Float, now: Long?): Float {
@@ -80,18 +113,39 @@ private class Roll {
     }
 }
 
-/** 窗口里画的那一截：末尾 2 倍行数的行、最多 1600 个字（一大段不换行的也不整段排），去掉 Markdown 的记号。 */
-internal fun windowTail(text: String): String {
-    val body = text.trim()
-    var at = body.length
-    for (n in 0 until Tl.THINK_ROWS * 2) {
-        if (at <= 0) break
-        at = body.lastIndexOf('\n', at - 1)
+/**
+ * 窗口从思考 [text] 的哪个位置画起（miyu-web `rollStart` 加 `trim`）：[from] 是现在的开头（-1 是刚露出来）。从开头到末尾不超过
+ * [rows] 的三倍行、不超过 [MAX_CHARS] 个字时不挪；超过了挪到只剩末尾 [rows] 的两倍行（挪在行首），一行特别长的再截到末尾
+ * [KEEP_CHARS] 个字。开头隔一阵才挪一次、一次挪一大截，挪掉的高度由窗口补回位置。
+ */
+internal fun windowStart(text: String, from: Int, rows: Int = Tl.THINK_ROWS): Int {
+    if (from in 0..text.length) {
+        val lines = text.count('\n', from)
+        if (lines < rows * 3 && text.length - from <= MAX_CHARS) return from
     }
-    var tail = if (at > 0) body.substring(at + 1) else body
-    if (tail.length > 1600) tail = tail.substring(tail.length - 1600)
-    return StepLines.plainMarkdown(tail)
+    var at = text.length
+    for (n in 0 until rows * 2) {
+        if (at <= 0) break
+        at = text.lastIndexOf('\n', at - 1)
+    }
+    var start = if (at > 0) at + 1 else 0
+    if (text.length - start > KEEP_CHARS) {
+        start = text.length - KEEP_CHARS
+        // 不劈开表情这类两个 char 的字
+        if (start < text.length && Character.isLowSurrogate(text[start])) start++
+    }
+    return maxOf(start, if (from in 0..text.length) from else 0)
 }
+
+private fun String.count(c: Char, from: Int): Int {
+    var n = 0
+    for (i in from until length) if (this[i] == c) n++
+    return n
+}
+
+/** 窗口里的字最多多少个才挪开头、挪了以后留多少（一大段不换行的也不整段排）。 */
+private const val MAX_CHARS = 2400
+private const val KEEP_CHARS = 1600
 
 /**
  * 点开的思考全文（miyu-web `thinkText`，项目主人 2026-10-29 选的「收敛版：同字号、暗色」）：照 Markdown，用回答的同一套画法，

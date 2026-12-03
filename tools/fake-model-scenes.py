@@ -26,6 +26,7 @@
     SCENE-CMD1    只有一条命令（有短标题）的一轮
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
+    SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
     别的          说一句话结束；起标题的请求回一个短标题
 
 GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
@@ -217,7 +218,13 @@ def hold_scene(scene, step):
     """量在跑时开销的几个场面，每个都在同一个样子上停约 40 秒（量的那一段落在里面）：
     SCENE-HOLDQ    先说一句，再 40 秒什么都不出（屏幕上只有运行状态行在动，同真机上「AI 在想下一步」）；
     SCENE-HOLDCMD  先说一句，再跑一条 sleep 25 的命令（运行状态行加一步在转、用时在走），之后说一句结束；
-    SCENE-HOLDTHINK 慢慢地想 40 秒（思考的字一直在滚、名字上有流光），再说一句。"""
+    SCENE-HOLDTHINK 慢慢地想 40 秒（思考的字一直在滚、名字上有流光），再说一句；
+    SCENE-ROLLTHINK 同 HOLDTHINK，但每一行都不一样（行号、长短不一，有的会折行）：一模一样的行录屏看不出窗口跳没跳。"""
+    if scene == "SCENE-ROLLTHINK":
+        topics = ["读一下配置文件", "看看 src/main 下面的目录结构，找出入口和几个主要的模块都在哪里", "跑一遍测试🧪",
+                  "核对日志里的报错", "想想要改哪几处，先改最小的那一处，再看看别的地方会不会受影响"]
+        think = "".join(f"第 {n} 步：{topics[n % len(topics)]}。\n" for n in range(1, 160))
+        return text("想好了。", think, thought_gap=0.1)
     if scene == "SCENE-HOLDQ":
         return stream_text("我先看看现在的情况，再决定下一步怎么做。\n", gap=0.05) + \
             [(delta({"role": "assistant", "content": ""}), 40.0)] + text("好了，看完了。")
@@ -422,7 +429,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -441,7 +448,7 @@ def script(req):
         return text("`date` 的输出：\n\n```\nThu Dec  3 18:17:24 JST 2026\n```\n\n第一行很长的一段：\n\n```\n"
                     "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/io/github/example/App.kt:42: warning: unused variable 🙂\n"
                     "second line\n```\n\n写了语言的：\n\n```kotlin\nfun main() = println(\"hi\")\n```\n")
-    if scene in ("SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK"):
+    if scene in ("SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK"):
         return hold_scene(scene, step)
     if scene == "SCENE-LONG":
         return text(long_markdown())
