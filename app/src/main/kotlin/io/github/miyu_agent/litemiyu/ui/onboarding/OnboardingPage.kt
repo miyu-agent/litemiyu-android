@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -211,8 +212,19 @@ private fun DoneStep(state: SettingsState, hub: SettingsHub) {
 @Composable
 private fun SummaryRow(label: String, value: String) {
     val c = LocalLm.current
+    // 名字（「默认对话模型」）先排、不缩；值占剩下的宽，靠右，长的（很长的供应商名/模型名）折成两行再省略。
+    // 原来是名字占剩下的宽：值很长时名字被挤成一列一个字。
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-        Text(label, color = c.dim, style = BodyStyle, modifier = Modifier.weight(1f))
-        Text(value, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, color = c.dim, style = BodyStyle, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
+        Text(
+            value,
+            color = c.text,
+            style = BodyStyle,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f),
+        )
     }
 }

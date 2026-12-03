@@ -72,7 +72,8 @@ fun PickRow(
                 color = c.text,
                 style = BodyStyle,
                 fontWeight = if (selected) FontWeight.Medium else null,
-                maxLines = 1,
+                // 模型名长（opencode-go/deepseek-v4.1-flash），大字体下一行放不下：折成两行，不在一行里把尾巴省掉（尾巴最能分辨）
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             val second = listOfNotNull(detail, note).joinToString(" · ")
