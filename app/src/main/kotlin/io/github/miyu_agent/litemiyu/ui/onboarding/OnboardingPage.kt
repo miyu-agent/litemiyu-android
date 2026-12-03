@@ -53,18 +53,22 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 默认用壁纸的颜色，给不出时用「简洁」，要改在「设置 › 外观」。
  *
  * 走过的步骤记在应用自己的记录里（[io.github.miyu_agent.litemiyu.platform.OnboardingProgress]）：中途退出再进来，从第一个没做过的
- * 开始，往后走时也跳过做过的（[OnboardingPlan]）。走完、退出都回对话页（[Navigator.home]）：回去时 App 调 Engine.backToChat，
+ * 开始；开始以后已经做过的这一趟不显示、不算进步数（[OnboardingPlan.plan]）。走完、退出都回对话页（[Navigator.home]）：回去时 App 调 Engine.backToChat，
  * 没说过话的会话换成新的，新的配置就生效了。
  */
 @Composable
 fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
     val progress = platform.onboarding
-    val steps = remember { OnboardingPlan.steps(theme = false) }
     val filesGranted by platform.files.granted.collectAsState()
     val modelReady = state.hasUsableModel && state.providers?.chat != null
-    var at by rememberSaveable {
-        mutableIntStateOf(OnboardingPlan.start(steps, OnboardingPlan.done(progress.seen, modelReady, filesGranted)))
+    // 这一趟走哪几步：进来的那一刻定下（[OnboardingPlan.plan]，跳过的不算进总数、编号连续），存成名字，重建界面以后照旧
+    val planned = rememberSaveable {
+        OnboardingPlan.plan(OnboardingPlan.steps(theme = false), OnboardingPlan.done(progress.seen, modelReady, filesGranted)).let { p ->
+            p.shown.joinToString(",") { it.name } + ";" + p.start
+        }
     }
+    val steps = remember(planned) { planned.substringBefore(';').split(',').map { OnbStep.valueOf(it) } }
+    var at by rememberSaveable { mutableIntStateOf(planned.substringAfter(';').toInt()) }
     DisposableEffect(Unit) {
         onDispose {
             hub.cancel()
@@ -80,7 +84,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             nav.home()
         } else {
             progress.markSeen(step)
-            at = OnboardingPlan.next(steps, at, OnboardingPlan.done(progress.seen, modelReady, filesGranted))
+            at = (at + 1).coerceAtMost(steps.lastIndex)
         }
     }
     // 最前面一页「开始引导」（docs/02 第八节第 3 条）：一句说明、一个「开始」，不算在步数里；第一步按返回回到这一页

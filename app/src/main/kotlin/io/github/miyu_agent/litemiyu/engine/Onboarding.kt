@@ -47,11 +47,22 @@ object OnboardingPlan {
     fun start(steps: List<OnbStep>, done: Set<OnbStep>): Int =
         steps.indexOfFirst { it !in done }.let { if (it < 0) steps.lastIndex else it }
 
-    /** 下一步：跳过做过的（中途退出再进来、或者模型这一步之后后面几步早就做过了）；没有了就是「完成」。 */
-    fun next(steps: List<OnbStep>, from: Int, done: Set<OnbStep>): Int {
-        for (k in from + 1 until steps.size) if (steps[k] !in done || steps[k] == OnbStep.DONE) return k
-        return steps.lastIndex
+    /** 这一趟引导显示哪几步、从第几步（[shown] 里的下标）开始。页头的「第几步，共几步」照 [shown] 数，编号连续。 */
+    data class Plan(val shown: List<OnbStep>, val start: Int)
+
+    /**
+     * 进来的那一刻定下这一趟走哪几步（之后不再变，编号不跳）：开始的那一步以前的照旧列着（上次走过的，能按返回回去看，页头打勾）；
+     * 开始以后已经做过的（文件权限早就给了、上次走过的几步）跳过、不算进总数；「完成」总在。往后一步一步走，不再跳。
+     * 例：文件权限已经给了 → 五步，最后是「第 5 步，共 5 步」；以前走完过、只是没有模型 → 模型、完成两步。
+     */
+    fun plan(steps: List<OnbStep>, done: Set<OnbStep>): Plan {
+        val from = start(steps, done)
+        val shown = steps.filterIndexed { k, s -> k <= from || s !in done || s == OnbStep.DONE }
+        return Plan(shown, shown.indexOf(steps[from]))
     }
+
+    /** 页头的编号：第几步（从 1 数）、共几步。 */
+    fun label(plan: List<*>, at: Int): Pair<Int, Int> = at + 1 to plan.size
 
     /**
      * 要不要提引导：没有能用的模型时提（判断来自核心）；有模型、但上次走到一半没走完（[seen] 不空、没 [finished]）也提，接着走。

@@ -9,7 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 首次引导的规矩（docs/02 第七节第 5 条）：有哪几步、从哪一步开始、往后跳过做过的、要不要提、模型怎么排、预设和用户身份。 */
+/** 首次引导的规矩（docs/02 第七节第 5 条）：有哪几步、从哪一步开始、跳过做过的（编号连续）、要不要提、模型怎么排、预设和用户身份。 */
 class OnboardingPlanTest {
     private val steps = OnboardingPlan.steps()
 
@@ -23,34 +23,73 @@ class OnboardingPlanTest {
         assertEquals(OnbStep.THEME, OnboardingPlan.steps(theme = true)[1])
     }
 
+    private fun plan(seen: Set<OnbStep>, modelReady: Boolean, filesGranted: Boolean) =
+        OnboardingPlan.plan(steps, OnboardingPlan.done(seen, modelReady, filesGranted))
+
+    /** 一趟里每一步的页头：「第几步，共几步」。 */
+    private fun labels(p: OnboardingPlan.Plan) = p.shown.indices.map { OnboardingPlan.label(p.shown, it) }
+
     @Test
     fun aFreshStartBeginsAtTheModel() {
-        val done = OnboardingPlan.done(emptySet(), modelReady = false, filesGranted = false)
-        assertEquals(0, OnboardingPlan.start(steps, done))
-        // 一步一步往后走。
-        assertEquals(1, OnboardingPlan.next(steps, 0, done))
-        assertEquals(steps.lastIndex, OnboardingPlan.next(steps, steps.lastIndex - 1, done))
+        val p = plan(emptySet(), modelReady = false, filesGranted = false)
+        assertEquals(steps, p.shown)
+        assertEquals(0, p.start)
+        assertEquals(listOf(1 to 6, 2 to 6, 3 to 6, 4 to 6, 5 to 6, 6 to 6), labels(p))
+    }
+
+    @Test
+    fun filesAlreadyGrantedIsLeftOutAndTheNumbersStayContinuous() {
+        // 真机上看到的：「所有文件访问」已经允许，原来第 4 步之后直接到「第 6 步，共 6 步」
+        val p = plan(emptySet(), modelReady = false, filesGranted = true)
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.DONE), p.shown)
+        assertEquals(listOf(1 to 5, 2 to 5, 3 to 5, 4 to 5, 5 to 5), labels(p))
+    }
+
+    @Test
+    fun walkedBeforeButNoModelIsOnlyTheModelAndDone() {
+        // 以前走完过引导，只是没配供应商：原来从第 1 步直接跳到第 6 步
+        val walked = setOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.FILES)
+        val p = plan(walked, modelReady = false, filesGranted = false)
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.DONE), p.shown)
+        assertEquals(0, p.start)
+        assertEquals(listOf(1 to 2, 2 to 2), labels(p))
+        // 模型以前跳过、几步走过一部分：没走过的照旧在
+        val some = plan(setOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE), modelReady = false, filesGranted = false)
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.PRESET, OnbStep.FILES, OnbStep.DONE), some.shown)
     }
 
     @Test
     fun comingBackHalfwayResumesAtTheFirstStepNotDone() {
-        // 上次接好了模型、走过提示词就退出了：从用户身份开始。
-        val done = OnboardingPlan.done(setOf(OnbStep.MODEL, OnbStep.PROMPT), modelReady = true, filesGranted = false)
-        assertEquals(steps.indexOf(OnbStep.PROFILE), OnboardingPlan.start(steps, done))
-        // 文件权限早就给了：预设之后直接到完成。
-        val granted = OnboardingPlan.done(setOf(OnbStep.PROMPT, OnbStep.PROFILE), modelReady = true, filesGranted = true)
-        assertEquals(steps.indexOf(OnbStep.DONE), OnboardingPlan.next(steps, steps.indexOf(OnbStep.PRESET), granted))
-        // 都做过了：从「完成」开始。
-        val all = OnboardingPlan.done(OnbStep.entries.toSet(), modelReady = true, filesGranted = true)
-        assertEquals(steps.lastIndex, OnboardingPlan.start(steps, all))
+        // 上次接好了模型、走过提示词就退出了：从用户身份开始，前面两步照旧列着（打勾，能按返回回去），编号接着数
+        val p = plan(setOf(OnbStep.MODEL, OnbStep.PROMPT), modelReady = true, filesGranted = false)
+        assertEquals(steps, p.shown)
+        assertEquals(steps.indexOf(OnbStep.PROFILE), p.start)
+        assertEquals(3 to 6, OnboardingPlan.label(p.shown, p.start))
+        // 文件权限早就给了：开始以后的「文件」不显示，预设之后就是完成
+        val granted = plan(setOf(OnbStep.PROMPT, OnbStep.PROFILE), modelReady = true, filesGranted = true)
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.DONE), granted.shown)
+        assertEquals(OnbStep.PRESET, granted.shown[granted.start])
+        assertEquals(listOf(4 to 5, 5 to 5), labels(granted).drop(3))
+        // 都做过了：只剩「完成」前面的照旧列着，从「完成」开始
+        val all = plan(OnbStep.entries.toSet(), modelReady = true, filesGranted = true)
+        assertEquals(OnbStep.DONE, all.shown[all.start])
+        assertEquals(steps.lastIndex, OnboardingPlan.start(steps, OnboardingPlan.done(OnbStep.entries.toSet(), true, true)))
     }
 
     @Test
-    fun theModelStepIsNotDoneWhileThereIsNoModelEvenIfSkippedBefore() {
-        val done = OnboardingPlan.done(setOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE), modelReady = false, filesGranted = false)
-        assertEquals(0, OnboardingPlan.start(steps, done))
-        // 接好模型以后往后跳过做过的两步。
-        assertEquals(steps.indexOf(OnbStep.PRESET), OnboardingPlan.next(steps, 0, done))
+    fun eachStepOnItsOwn() {
+        // 每一步各自在不在：只有那一步做过（在开始以后）的时候不显示；模型没接好时「模型」总在（哪怕以前跳过）
+        for (s in listOf(OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET)) {
+            val p = plan(setOf(s), modelReady = false, filesGranted = false)
+            assertEquals(steps - s, p.shown)
+            assertEquals(5, p.shown.size)
+        }
+        assertEquals(steps - OnbStep.FILES, plan(emptySet(), false, filesGranted = true).shown)
+        assertEquals(steps, plan(setOf(OnbStep.MODEL), modelReady = false, filesGranted = false).shown)
+        // 模型接好了、别的都没做：从提示词开始，模型那一步在前面（打勾）
+        val ready = plan(emptySet(), modelReady = true, filesGranted = false)
+        assertEquals(steps, ready.shown)
+        assertEquals(1, ready.start)
     }
 
     @Test

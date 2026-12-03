@@ -32,6 +32,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -45,7 +46,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 fun StepHeader(names: List<String>, at: Int) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val count = stringResource(R.string.step_count, at + 1, names.size)
+    val (n, of) = OnboardingPlan.label(names, at)
+    val count = stringResource(R.string.step_count, n, of)
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
