@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.AvailableCommand
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
 import io.github.miyu_agent.litemiyu.acp.Cost
 import io.github.miyu_agent.litemiyu.acp.FormField
@@ -54,6 +55,8 @@ data class OpenSession(
     val sessionUsage: SessionUsage? = null,
     /** 一次操作没成（换模型失败之类）给人看的一句；看过以后由界面调 [Engine.dismissError] 清掉。 */
     val error: String? = null,
+    /** 核心报告的可用命令（available_commands_update）：输入框打「/」时列出来。 */
+    val commands: List<AvailableCommand> = emptyList(),
 ) {
     val model: ConfigOption.Select?
         get() = options.firstOrNull { it.id == ConfigOption.MODEL } as? ConfigOption.Select

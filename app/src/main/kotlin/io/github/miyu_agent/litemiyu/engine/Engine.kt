@@ -1,11 +1,13 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.AvailableCommand
 import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 import io.github.miyu_agent.litemiyu.acp.StopReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -115,6 +117,8 @@ class Engine(
 
     /** 列表里显示着的、界面发的图（换会话、清空列表时交给 [discard] 删掉）。 */
     private val shownPictures = ArrayList<String>()
+    /** 最近一次核心报告的可用命令和是哪个会话的（[openNew] 拿到会话编号以前就到了的也不丢）。 */
+    private var commandsSeen: Pair<String, List<AvailableCommand>>? = null
 
     /** 这一轮发出时用的模型（脚注写它）。 */
     private var turnModel: String? = null
@@ -264,7 +268,9 @@ class Engine(
         publish()
         session = try {
             val s = c.newSession(cwd)
-            session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions)
+            // 核心回了新建以后才报命令；万一先到了（那时还不认这个会话编号），从 commandsSeen 补上
+            session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions,
+                commands = commandsSeen?.takeIf { it.first == s.sessionId }?.second.orEmpty())
         } catch (e: RpcException) {
             // 核心开不成会话时回 -32603：没有能用的模型（没配，或者配置读不了）；cwd 不对回 -32602。
             val status = if (e.code == RpcException.INTERNAL_ERROR) SessionStatus.NoModel(e.message.orEmpty())
@@ -281,7 +287,7 @@ class Engine(
         clearTranscript()
         // 用量是上一个会话的，换会话时清掉（重放里核心会再报这个会话的）。
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
-            running = false, compacting = false, usage = null, sessionUsage = null)
+            running = false, compacting = false, usage = null, sessionUsage = null, commands = emptyList())
         showQueue()
         publish()
         try {
@@ -298,11 +304,14 @@ class Engine(
 
     private fun handle(event: AcpEvent) {
         when (event) {
-            is AcpEvent.Update -> if (event.sessionId == session.sessionId) {
-                val changed = Updates.apply(event.update, transcript, wallClock)
-                if (changed != null) session = changed(session)
-                // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。
-                if (!session.replaying) throttle.poke()
+            is AcpEvent.Update -> {
+                (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
+                if (event.sessionId == session.sessionId) {
+                    val changed = Updates.apply(event.update, transcript, wallClock)
+                    if (changed != null) session = changed(session)
+                    // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。
+                    if (!session.replaying) throttle.poke()
+                }
             }
             is AcpEvent.PromptFinished -> if (event.sessionId == session.sessionId) {
                 val e = event.error
@@ -336,21 +345,6 @@ class Engine(
         afterTurn(outcome)
     }
 
-    /** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
-    internal suspend fun refreshTitle(c: AcpClient) {
-        try {
-            val list = c.listSessions()
-            _sessions.value = list.sessions
-            val title = list.sessions.firstOrNull { it.sessionId == session.sessionId }?.title
-            if (title != null && title != session.title) {
-                session = session.copy(title = title)
-                publish()
-            }
-        } catch (e: Exception) {
-            log("session/list failed: $e")
-        }
-    }
-
     private fun onDisconnected() {
         disconnected = true
         settings.disconnected()
@@ -374,7 +368,7 @@ class Engine(
         if (_core.value is CoreStatus.Exited || disconnected) _core.value = CoreStatus.Exited(code, tail)
     }
 
-    private fun publish() {
+    internal fun publish() {
         val items = transcript.snapshot()
         val prev = _open.value
         val tail = items.lastOrNull()

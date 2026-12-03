@@ -29,8 +29,10 @@ internal object Updates {
                 return { it.copy(compacting = u.status == CompactionStatus.IN_PROGRESS) }
             is SessionUpdate.ConfigOptionUpdate -> return { it.copy(options = u.configOptions) }
             is SessionUpdate.SessionInfoUpdate -> return { s -> u.title?.let { s.copy(title = it) } ?: s }
-            // 斜杠命令的列表、执行计划（核心不发）、认不得的：对话页用不上。
-            is SessionUpdate.AvailableCommandsUpdate, is SessionUpdate.Plan, is SessionUpdate.Unknown -> Unit
+            // 斜杠命令的列表：输入框打「/」时列出来（docs/02 第八节第 7 条）
+            is SessionUpdate.AvailableCommandsUpdate -> return { it.copy(commands = u.commands) }
+            // 执行计划（核心不发）、认不得的：对话页用不上。
+            is SessionUpdate.Plan, is SessionUpdate.Unknown -> Unit
         }
         return null
     }

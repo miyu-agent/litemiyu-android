@@ -26,7 +26,6 @@
     <!-- 空会话、没有模型、核心的状态 -->
     <string name="empty_hint">Ask a question, or describe what you want done.</string>
     <string name="work_dir">Working directory</string>
-    <string name="change_work_dir">Change the working directory</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="no_model">No model is available yet</string>
@@ -101,8 +100,6 @@
     <string name="no_model_why">LiteMiyu needs a model provider to answer. Add a provider and choose a default chat model in Settings to get started.</string>
     <string name="details">Details</string>
     <string name="hide_details">Hide details</string>
-    <!-- 排着的那一行末尾（miyu-web pulse 包的 withdraw） -->
-    <string name="withdraw_short">Withdraw</string>
     <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
     <string name="pulse_waiting">Waiting for your answer</string>
     <!-- 长按链接的菜单 -->

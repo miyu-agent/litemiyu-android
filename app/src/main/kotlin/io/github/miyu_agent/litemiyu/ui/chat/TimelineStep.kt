@@ -1,5 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.graphicsLayer
+import io.github.miyu_agent.litemiyu.media.shownPictures
+import io.github.miyu_agent.litemiyu.ui.media.PictureThumb
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
@@ -29,7 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
@@ -76,7 +79,9 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     }
     val rolling = thought && place.segmentLive && !opened && step.text.isNotBlank()
     val command = if (place.bare) null else StepLines.commandLines(step)
-    val thumb = !opened && step.kind == StepKind.READ && StepLines.isImage(step.path) && step.status == StepStatus.DONE
+    // 读图片的那一步、工具结果里带图的：收着时下面一排小图，点开全屏（照 miyu-web 的读图片：`Read · 路径 · image W×H` 下面一张小图）
+    val pics = remember(step) { step.shownPictures() }
+    val thumb = !opened && pics.isNotEmpty()
     val below = command != null || rolling || opened || thumb
     val rowH = remember { mutableIntStateOf(0) }
     val fadeIn = remember { MutableTransitionState(!place.fresh).apply { targetState = true } }
@@ -124,7 +129,11 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             if (rolling) {
                 ThinkWindow(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, top = 2.dp, bottom = 2.dp).clickable(onClick = toggle))
             }
-            if (thumb) LocalThumb(step.path!!, 96.dp, Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 4.dp))
+            if (thumb) {
+                Row(Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (p in pics) PictureThumb(p, maxWidth = 120.dp, maxHeight = 80.dp, description = step.path?.substringAfterLast('/'))
+                }
+            }
             AnimatedVisibility(
                 opened,
                 enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
@@ -183,13 +192,15 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
         }
         if (subject != null) {
             Sep(soft)
+            // 读、写、编辑的那个文件还在：点路径出「用其他应用打开」「分享」，路径下面一条细虚线表示能点（同正文里的文件路径）
+            val file = rememberOpenableFile(step)
             Text(
                 subject.first,
                 color = soft,
                 style = if (subject.second) Tl.Mono else Tl.Soft,
                 maxLines = 1,
                 overflow = if (subject.second && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f, fill = false).then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
             )
         }
         when (val s = line.said) {
@@ -209,7 +220,8 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
                 PeekTail(peek, tc.think, Modifier.weight(1f, fill = false))
             }
         }
-        if (opened && canOpen) Chevron(true, tc.soft, Modifier.padding(start = 6.dp))
+        // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
+        if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         Spacer(Modifier.weight(1f))
         Status(step, place.spinning, soft)
     }
@@ -249,18 +261,20 @@ fun Sep(color: Color) {
     Text("·", color = color, style = Tl.Soft, modifier = Modifier.padding(horizontal = 5.dp))
 }
 
-/** 小箭头：收着朝右，开着朝下（转 90°，160 毫秒）。 */
+/**
+ * 小箭头：收着朝右，开着朝下（转 90°，160 毫秒）。[shown] 为假时透明（占着位置，出来、消失只换透明度，那一行的字不挪）。
+ */
 @Composable
-fun Chevron(open: Boolean, color: Color, modifier: Modifier = Modifier) {
+fun Chevron(open: Boolean, color: Color, modifier: Modifier = Modifier, shown: Boolean = true) {
     val still = reducedMotion()
     val angle = animateFloatAsState(if (open) 90f else 0f, tween(if (still) 0 else 160), label = "chevron")
-    Icon(TlIcons.Chevron, null, tint = color, modifier = modifier.size(11.dp).rotate(angle.value))
+    val fade = animateFloatAsState(if (shown) 1f else 0f, tween(if (still) 0 else 160), label = "chevron-alpha")
+    Icon(TlIcons.Chevron, null, tint = color, modifier = modifier.size(11.dp).graphicsLayer { alpha = fade.value; rotationZ = angle.value })
 }
 
 private fun hasDetail(step: Step): Boolean =
     step.text.isNotEmpty() || step.diffs.isNotEmpty() || step.refusal != null ||
-        StepLines.commandLines(step)?.more == true ||
-        (step.kind == StepKind.READ && StepLines.isImage(step.path) && step.status == StepStatus.DONE)
+        StepLines.commandLines(step)?.more == true || step.shownPictures().isNotEmpty()
 
 private fun nameRes(n: StepName): Int = when (n) {
     StepName.THINKING -> R.string.step_thinking

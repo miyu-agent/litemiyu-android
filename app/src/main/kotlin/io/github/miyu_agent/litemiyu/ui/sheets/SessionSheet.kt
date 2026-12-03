@@ -50,6 +50,7 @@ fun SessionSheet(
     onJump: (key: String) -> Unit,
     onDismiss: () -> Unit,
     noFileAccess: Boolean = false,
+    canChangeDir: Boolean = false,
     onPickDir: () -> Unit = {},
     onGrantFiles: () -> Unit = {},
 ) {
@@ -67,13 +68,17 @@ fun SessionSheet(
 
             Section(stringResource(R.string.work_dir))
             Text(s.cwd, color = c.text, style = SmallStyle)
-            // 更换工作目录、授权文件访问（docs/02 第八节第 2 条：从空会话挪到这里）
+            // 更换工作目录、授权文件访问（docs/02 第八节第 2 条：从空会话挪到这里）；和输入框「＋」菜单里的是同一套：
+            // 换目录是在新的目录里开一个新会话，只有空会话能换（说过话的灰着、写原因）
             Row {
-                TextButton(onClick = onPickDir, modifier = Modifier.testTag("change_work_dir")) { Text(stringResource(R.string.change_work_dir)) }
+                TextButton(onClick = onPickDir, enabled = canChangeDir, modifier = Modifier.testTag("change_work_dir")) {
+                    Text(stringResource(R.string.attach_change_dir))
+                }
                 if (noFileAccess) {
                     TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) { Text(stringResource(R.string.files_grant_all)) }
                 }
             }
+            if (!canChangeDir) Text(stringResource(R.string.attach_change_dir_locked), color = c.dim, style = SmallStyle)
             if (noFileAccess) Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle)
 
             UsageSections(s)

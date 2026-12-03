@@ -126,7 +126,8 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onT
                 Text(title, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
             Text(rest, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            Chevron(expanded, tc.soft.copy(alpha = 0.55f), Modifier.padding(start = 6.dp))
+            // 收着不画箭头（miyu-web 悬停才露，手机没有悬停）；展开以后朝下露着（`.tl-segment.is-open > .tl-summary > .tl-chevron`）
+            Chevron(expanded, tc.soft, Modifier.padding(start = 6.dp), shown = expanded)
         }
     }
 }

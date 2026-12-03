@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpOffset
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -46,6 +48,11 @@ fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Mo
         return
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // 行内代码里能点的文件路径：下面画一条细虚线（[dashesUnder]）
+    val files = remember(text) {
+        text.getLinkAnnotations(0, text.length).filter { (it.item as? LinkAnnotation.Url)?.url?.startsWith(FILE_LINK) == true }.map { it.start until it.end }
+    }
+    val dash = LocalLm.current.faint
     var menu by remember { mutableStateOf<Pair<String, Offset>?>(null) }
     val copy = rememberCopier()
     val uri = LocalUriHandler.current
@@ -56,22 +63,24 @@ fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Mo
             color = color,
             style = style,
             onTextLayout = { layout = it },
-            modifier = Modifier.pointerInput(text) {
-                awaitEachGesture {
-                    // 先看（不拦）：按在链接上、按住不放够长按的时长才算；点一下照常交给链接
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    val url = layout?.let { urlAt(text, it, down.position) } ?: return@awaitEachGesture
-                    val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
-                    if (up != null) return@awaitEachGesture
-                    menu = url to down.position
-                    // 长按了链接：这一下后面的移动、松开都拦下，不再选字、不再当成点
-                    while (true) {
-                        val e = awaitPointerEvent(PointerEventPass.Initial)
-                        e.changes.forEach { it.consume() }
-                        if (e.changes.none { it.pressed }) break
+            modifier = Modifier
+                .drawBehind { if (files.isNotEmpty()) layout?.let { dashesUnder(it, files, dash) } }
+                .pointerInput(text) {
+                    awaitEachGesture {
+                        // 先看（不拦）：按在链接上、按住不放够长按的时长才算；点一下照常交给链接
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        val url = layout?.let { urlAt(text, it, down.position) } ?: return@awaitEachGesture
+                        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation(PointerEventPass.Initial) }
+                        if (up != null) return@awaitEachGesture
+                        menu = url to down.position
+                        // 长按了链接：这一下后面的移动、松开都拦下，不再选字、不再当成点
+                        while (true) {
+                            val e = awaitPointerEvent(PointerEventPass.Initial)
+                            e.changes.forEach { it.consume() }
+                            if (e.changes.none { it.pressed }) break
+                        }
                     }
-                }
-            },
+                },
         )
         val m = menu
         DropdownMenu(
@@ -83,7 +92,7 @@ fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Mo
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.copy_link)) },
                 onClick = {
-                    m?.let { copy(it.first) }
+                    m?.let { copy(it.first.removePrefix(FILE_LINK)) }
                     menu = null
                 },
                 modifier = Modifier.testTag("link_copy"),

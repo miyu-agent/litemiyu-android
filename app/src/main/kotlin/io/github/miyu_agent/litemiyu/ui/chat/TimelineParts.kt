@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.graphics.BitmapFactory
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,38 +9,23 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.util.Locale
 
 /** 用时的写法（miyu-web `lib/format.js`）。 */
@@ -142,35 +128,3 @@ private fun gather(t: Float): Pair<Float, Float> {
 }
 
 private fun smooth(x: Float): Float = x * x * (3 - 2 * x)
-
-/**
- * 读图片的一步下面的小图：照本地的路径按显示的大小降采样解码（只读这一个文件，读不了的不画）。
- * [max] 是最长边多少。
- */
-@Composable
-fun LocalThumb(path: String, max: Dp, modifier: Modifier = Modifier) {
-    val px = with(LocalDensity.current) { max.roundToPx() }
-    val bitmap by produceState<ImageBitmap?>(null, path, px) {
-        value = withContext(Dispatchers.IO) { decodeScaled(path, px) }
-    }
-    val b = bitmap ?: return
-    Box(modifier) {
-        Image(
-            b,
-            null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.widthIn(max = max).heightIn(max = max).clip(RoundedCornerShape(6.dp)),
-        )
-    }
-}
-
-private fun decodeScaled(path: String, max: Int): ImageBitmap? = runCatching {
-    val f = File(path)
-    if (!f.isFile) return@runCatching null
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    BitmapFactory.decodeFile(path, bounds)
-    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching null
-    var sample = 1
-    while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= max) sample *= 2
-    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
-}.getOrNull()

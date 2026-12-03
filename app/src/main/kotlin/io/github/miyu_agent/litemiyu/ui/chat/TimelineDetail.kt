@@ -1,5 +1,8 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.foundation.layout.Arrangement
+import io.github.miyu_agent.litemiyu.media.shownPictures
+import io.github.miyu_agent.litemiyu.ui.media.PictureThumb
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,7 +29,6 @@ import io.github.miyu_agent.litemiyu.engine.FileDiff
 import io.github.miyu_agent.litemiyu.engine.Step
 import io.github.miyu_agent.litemiyu.engine.StepKind
 import io.github.miyu_agent.litemiyu.engine.StepLines
-import io.github.miyu_agent.litemiyu.engine.StepStatus
 import io.github.miyu_agent.litemiyu.engine.Subject
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -54,8 +56,9 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     if (output.isNotEmpty() && step.refusal == null && (diffs == null || failed)) {
         sections += { Section(stringResource(R.string.tl_result), output, if (failed) c.error else tc.text) }
     }
-    if (step.kind == StepKind.READ && StepLines.isImage(step.path) && step.status == StepStatus.DONE) {
-        sections += { LocalThumb(step.path!!, 240.dp) }
+    val pics = step.shownPictures()
+    if (pics.isNotEmpty()) {
+        sections += { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { for (p in pics) PictureThumb(p, maxWidth = 280.dp, maxHeight = 240.dp) } }
     }
     if (sections.isEmpty()) return
     Column(

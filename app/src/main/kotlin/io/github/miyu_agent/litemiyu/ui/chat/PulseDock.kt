@@ -1,5 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -14,18 +16,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,7 @@ import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.Pulse
 import io.github.miyu_agent.litemiyu.engine.PulseWords
 import io.github.miyu_agent.litemiyu.engine.Queued
+import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
@@ -120,7 +123,7 @@ fun PulseDock(
     }
 }
 
-/** 排着的一条：「↳ 这句话」，换行压成空格，放不下截掉；行末一个暗的「撤回」（手机没有悬停，一直露着）。 */
+/** 排着的一条：「↳ 这句话」，换行压成空格，放不下截掉；带着附件的写几个；行末一个暗的撤回图标。点这一行撤回到输入框。 */
 @Composable
 private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
     val c = LocalLm.current
@@ -145,7 +148,8 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
                 modifier = Modifier.padding(start = 8.dp).testTag("queued_attach"),
             )
         }
-        Text(stringResource(R.string.withdraw_short), color = c.faint, style = QueueStyle.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 10.dp))
+        // 撤回：一个小图标（手机没有悬停，一直露着；miyu-web 悬停时露「撤回」两个字）
+        Icon(LmIcons.Undo, stringResource(R.string.withdraw), tint = c.faint, modifier = Modifier.padding(start = 10.dp).size(16.dp))
     }
 }
 
