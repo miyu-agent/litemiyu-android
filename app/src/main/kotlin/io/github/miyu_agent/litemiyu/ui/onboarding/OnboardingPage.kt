@@ -32,8 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
@@ -45,6 +43,7 @@ import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
+import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -212,19 +211,9 @@ private fun DoneStep(state: SettingsState, hub: SettingsHub) {
 @Composable
 private fun SummaryRow(label: String, value: String) {
     val c = LocalLm.current
-    // 名字（「默认对话模型」）先排、不缩；值占剩下的宽，靠右，长的（很长的供应商名/模型名）折成两行再省略。
-    // 原来是名字占剩下的宽：值很长时名字被挤成一列一个字。
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-        Text(label, color = c.dim, style = BodyStyle, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
-        Text(
-            value,
-            color = c.text,
-            style = BodyStyle,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
+    // 名字在上、值在下（值是「供应商/模型」，可以很长）：一行并排时，值一长要么把名字挤成一列一个字，要么把最后的模型名省掉。
+    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        Text(label, color = c.dim, style = SmallStyle)
+        Text(value, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium)
     }
 }
