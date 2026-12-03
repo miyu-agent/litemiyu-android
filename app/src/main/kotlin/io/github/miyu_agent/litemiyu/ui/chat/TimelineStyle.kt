@@ -1,0 +1,145 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import android.provider.Settings
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import io.github.miyu_agent.litemiyu.ui.theme.Mono
+
+/**
+ * 时间线的尺寸、颜色、动画（照 miyu-web `styles/timeline.css`，手机上的换算见 h26 的 port-notes）：没有底色和框，几行小一号、
+ * 暗一点的字，左边一列小图标，一根细竖线穿过图标那一列。颜色不新定，从主题已有的角色混。
+ */
+object Tl {
+    /** 左边一列（图标那一列）多宽、图标多大、图标后面空多少、细节缩进多少、一行多高。 */
+    val Col = 18.dp
+    val Icon = 14.dp
+    val Gap = 4.dp
+    val Indent = 26.dp
+    val Row = 30.dp
+
+    /** 一段展开、收起（`fold_ms`）和一步展开、收起（`step_ms`）多长；新来的一步、收起那一行的字淡入多长。 */
+    const val FOLD_MS = 380
+    const val STEP_MS = 320
+    const val FADE_MS = 450
+
+    /** 流光、呼吸一圈多长；转圈一圈多长。 */
+    const val SHIMMER_MS = 1600
+    const val SPIN_MS = 900
+
+    /** 在想时滚着的窗口最多几行（miyu-web 是 10 行，手机竖屏放 8 行）、追到底的时间常数（`roll_ms`）。 */
+    const val THINK_ROWS = 8
+    const val ROLL_MS = 180f
+
+    /** miyu-web 的 `--tl-ease`。 */
+    val Ease = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
+
+    /** 一行的字：600 粗（`--timeline-font`）；对象、那一小段 400 粗。 */
+    val Base = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
+    val Soft = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal)
+    val Mono = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 19.sp)
+
+    /** 用时：等宽的小字。 */
+    val Time = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 11.5.sp, lineHeight = 19.sp)
+
+    /** 命令写在那一行下面：等宽、小字，行高 1.7。 */
+    val Command = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 20.sp)
+
+    /** 在想时的窗口、思考的全文：400 粗、行高 1.6。 */
+    val Think = TextStyle(fontSize = 13.sp, lineHeight = 21.sp, fontWeight = FontWeight.Normal)
+
+    /** 细节里的小标签（「参数」「结果」）。 */
+    val Label = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
+
+    /** 细节里的等宽字。 */
+    val Pre = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 19.sp)
+}
+
+/** 时间线的几种颜色：照 miyu-web 从正文色和底色现混（`--tl-soft` 62%、`--tl-think` 74%）。 */
+@Immutable
+data class TlColors(val text: Color, val soft: Color, val think: Color, val rail: Color, val faint: Color, val bodyBg: Color, val bodyLine: Color)
+
+@Composable
+fun tlColors(): TlColors {
+    val c = LocalLm.current
+    val bg = MaterialTheme.colorScheme.background
+    return remember(c, bg) {
+        TlColors(
+            text = c.text,
+            soft = lerp(bg, c.text, 0.62f),
+            think = lerp(bg, c.text, 0.74f),
+            rail = lerp(bg, c.text, 0.16f),
+            faint = c.faint,
+            bodyBg = c.text.copy(alpha = 0.05f),
+            bodyLine = c.text.copy(alpha = 0.12f),
+        )
+    }
+}
+
+/** 系统的「移除动画」（开发者选项、无障碍里的「移除动画」都把这个比例设成 0）：为真时动画都直接到位。 */
+@Composable
+fun reducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
+
+/**
+ * 流光（miyu-web `tl-shimmer`：字的颜色是一道「字色 30% → 强调色 50% → 字色 70%」的渐变，1.6 秒从右扫到左）。时间线里「正在思考」
+ * 的名字和输入框上面的运行状态行共用这一个。动画值只在画的时候读（不重组、不重排）；[on] 为假或者系统移除了动画时照原样画字。
+ */
+fun Modifier.shimmer(on: Boolean, base: Color, accent: Color): Modifier = if (!on) this else composed {
+    if (reducedMotion()) return@composed this
+    val t = rememberInfiniteTransition("shimmer")
+    val phase = t.animateFloat(0f, 1f, infiniteRepeatable(tween(Tl.SHIMMER_MS, easing = LinearEasing), RepeatMode.Restart), "phase")
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        // 渐变两倍宽，从 0 移到 -1 倍宽（background-size: 200%，background-position 0 → -200%）
+        val w = size.width * 2
+        val x = -phase.value * w + size.width
+        val brush = Brush.linearGradient(
+            0f to base, 0.3f to base, 0.5f to accent, 0.7f to base, 1f to base,
+            start = Offset(x - w / 2, 0f), end = Offset(x + w / 2, 0f),
+        )
+        drawRect(brush, blendMode = BlendMode.SrcIn)
+    }
+}
+
+/** 呼吸（miyu-web `tl-breathe`：1.6 秒一圈，中间透明度到 0.35）：只改图层的透明度。 */
+fun Modifier.breathe(on: Boolean): Modifier = if (!on) this else composed {
+    if (reducedMotion()) return@composed this
+    val t = rememberInfiniteTransition("breathe")
+    val a = t.animateFloat(1f, 0.35f, infiniteRepeatable(tween(Tl.SHIMMER_MS / 2, easing = LinearEasing), RepeatMode.Reverse), "alpha")
+    graphicsLayer { alpha = a.value }
+}
+
+/** 对话页上普通字体的小字（冻结提示、排队的那一行）。 */
+val LabelStyle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp)
+
+/** 正文里其余的小字（提示、出错的那一句）。 */
+val SmallStyle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)

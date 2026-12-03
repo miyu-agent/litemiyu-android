@@ -149,6 +149,8 @@
     <string name="license_core_note">核心提交 %1$s 的 THIRD-PARTY-LICENSES.txt</string>
     <string name="license_webpki">webpki-roots</string>
     <string name="license_webpki_note">版本 %1$s，核心在 Android 上使用的 Mozilla 根证书。CDLA-Permissive-2.0</string>
+    <string name="license_lucide_note">对话时间线里的图标，和 miyu-web 用的同一套。ISC</string>
+    <string name="license_lucide">Lucide</string>
     <string name="license_deps">应用用到的库</string>
     <string name="license_deps_note">Jetpack Compose、Kotlin 协程、Kotlin 标准库和它们依赖的库</string>
     <string name="license_apache">Apache 许可证 2.0</string>
