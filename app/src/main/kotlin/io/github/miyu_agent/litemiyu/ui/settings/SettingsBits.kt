@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -48,12 +49,14 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 设置的一页：顶栏（返回、标题）和下面能滚的内容。和对话页同一套：背景、限宽 720dp 居中、顶栏 56dp、正文左右 16dp。
  * [scroll] 为假时内容自己管滚动（长列表用 LazyColumn）。返回键和顶栏的返回都走 [onBack]（有没保存的改动时页面自己先问）。
+ * [backArrow] 为假时顶栏不画返回的箭头（前面没有页的，例如首次引导的「开始引导」），标题和正文左对齐；返回键照旧走 [onBack]。
  */
 @Composable
 fun SettingsPage(
     title: String,
     onBack: () -> Unit,
     scroll: Boolean = true,
+    backArrow: Boolean = true,
     actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -69,8 +72,12 @@ fun SettingsPage(
     ) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                    Icon(LmIcons.Back, stringResource(R.string.back), tint = c.text)
+                if (backArrow) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
+                        Icon(LmIcons.Back, stringResource(R.string.back), tint = c.text)
+                    }
+                } else {
+                    Spacer(Modifier.width(16.dp))
                 }
                 Text(
                     title,

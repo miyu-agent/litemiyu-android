@@ -91,7 +91,8 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
         if (intro) nav.home() else if (at > 0) at-- else intro = true
     }
     val names = steps.map { stepName(it) }
-    SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false) {
+    // 「开始引导」前面没有页：左上角不画返回的箭头（系统的返回键照旧回对话页）
+    SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false, backArrow = !intro) {
         if (intro) {
             StepScaffold(StepButtons(onSkip = null, onNext = { intro = false }, nextLabel = R.string.onb_begin)) {
                 StepTitle(stringResource(R.string.onb_intro_title), stringResource(R.string.onb_intro_sub))
