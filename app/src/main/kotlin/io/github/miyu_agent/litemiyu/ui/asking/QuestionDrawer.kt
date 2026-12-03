@@ -120,6 +120,7 @@ internal fun QuestionDrawer(
             Modifier
         },
         top = if (paged) ({ Pager(qs, s, sep, goTo) }) else null,
+        head = if (!review && q != null) ({ QuestionHead(q.question) }) else null,
         foot = {
             QuietButton(stringResource(R.string.ask_cancel), "ask_cancel", onCancel)
             val primary = stringResource(if (paged) R.string.ask_next else R.string.ask_submit)

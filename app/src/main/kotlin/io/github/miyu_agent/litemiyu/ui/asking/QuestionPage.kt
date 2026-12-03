@@ -1,5 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.asking
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,7 +54,7 @@ import io.github.miyu_agent.litemiyu.engine.AskState
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 一道题（miyu-web `questionPage`）：问题（粗）、选项一行一个（编号、标题、推荐的标记、暗色的说明、有文字画的下面一块等宽字）、
+ * 一道题（miyu-web `questionPage`）：问题（粗，[QuestionHead] 钉在上面）、选项一行一个（编号、标题、推荐的标记、暗色的说明、有文字画的下面一块等宽字）、
  * 最后一项「输入其他答案」、下面「添加补充」。没有选项的题直接是一个框（点了才弹键盘）。
  */
 @Composable
@@ -66,14 +68,6 @@ internal fun QuestionPage(
 ) {
     val c = LocalLm.current
     val t = s.tab
-    Text(
-        q.question,
-        style = AskLook.Question,
-        color = c.text,
-        modifier = Modifier
-            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
-            .testTag("ask_question"),
-    )
     if (freeText) {
         Box(Modifier.padding(horizontal = 8.dp)) {
             EditBox("o$t", drafts["o$t"] ?: s.custom[t], stringResource(R.string.ask_edit_hint), "ask_free", focusNow = false, onChange = { act.draft("o$t", it) }, onDone = act.saveOther)
@@ -157,6 +151,28 @@ private fun NotesRow(s: AskState, drafts: Map<String, String>, editing: Edit?, a
         }
     }
 }
+
+/**
+ * 问题（粗）：钉在抽屉上面，选项在下面滚（终端放不下时钉着问题）。问题本身最高 [QUESTION_LINES] 行，再长的在这一块里自己滚。
+ */
+@Composable
+internal fun QuestionHead(text: String) {
+    val c = LocalLm.current
+    val max = with(LocalDensity.current) { (AskLook.Question.lineHeight * QUESTION_LINES).toDp() }
+    val scroll = rememberScrollState()
+    Box(
+        Modifier
+            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+            .heightIn(max = max)
+            .verticalScroll(scroll)
+            .testTag("ask_question"),
+    ) {
+        Text(text, style = AskLook.Question, color = c.text)
+    }
+}
+
+/** 问题钉在上面时最高几行（再长在这一块里滚）。 */
+private const val QUESTION_LINES = 4
 
 /** 「确认」页（两道题及以上）：一道一行「短名：回答」，没答的红色「未回答」；「提交」在右下角（没答的那道交空的）。 */
 @Composable

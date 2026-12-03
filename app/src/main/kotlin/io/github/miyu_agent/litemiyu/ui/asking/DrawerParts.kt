@@ -67,13 +67,15 @@ internal object AskLook {
 internal fun accentSoft(): Color = LocalLm.current.accent.copy(alpha = 0.14f)
 
 /**
- * 抽屉的框：和输入框同一个容器色、大圆角；[top] 钉在上面（几道题时的「第几题」），[foot] 钉在下面（取消、提交），中间的 [body] 自己滚。
+ * 抽屉的框：和输入框同一个容器色、大圆角；[top] 钉在上面（几道题时的「第几题」），[head] 接着钉在下面（问题：终端放不下时钉着问题），
+ * [foot] 钉在下面（取消、提交），中间的 [body] 自己滚。
  * 最高约屏幕的一半；键盘弹出来时照剩下的高度的六成，正在打字的那一行和抽屉都看得见。
  */
 @Composable
 internal fun DrawerFrame(
     modifier: Modifier = Modifier,
     top: (@Composable () -> Unit)? = null,
+    head: (@Composable () -> Unit)? = null,
     foot: @Composable RowScope.() -> Unit,
     body: @Composable ColumnScope.() -> Unit,
 ) {
@@ -91,6 +93,7 @@ internal fun DrawerFrame(
             .testTag("asking"),
     ) {
         top?.invoke()
+        head?.invoke()
         Column(
             Modifier
                 .weight(1f, fill = false)
