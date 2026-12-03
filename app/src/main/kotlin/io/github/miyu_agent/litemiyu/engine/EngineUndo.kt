@@ -1,0 +1,203 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.AcpEvent
+import io.github.miyu_agent.litemiyu.acp.ContentBlock
+import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.StopReason
+import io.github.miyu_agent.litemiyu.acp.UndoResult
+import kotlinx.coroutines.launch
+
+// Engine 里撤回一轮的那几样（docs/01「撤回一轮」，docs/02 第十一节）：重新生成、编辑、撤回上一轮、刚发出去就打断。
+// 都只动这一个会话；撤完以前这个会话里发的话排着（[OpenSession.reverting]）。和 Engine.kt 是一个东西，只是分开放。
+
+/**
+ * 撤回以后要放回输入框的（编辑、撤回上一轮、刚发就打断）：字、还在的图（本机文件）、文件；[lostPictures] 是没法放回去的图（文件已经
+ * 不在了、没存成文件的）。[filesTouched]：撤掉的几轮里 AI 写过、改过文件或者执行过命令（撤回不会把文件改回去）；[jobs] 是一起停掉的后台任务。
+ */
+data class TakenBack(
+    val sessionId: String,
+    val text: String,
+    val pictures: List<String>,
+    val files: List<SentFile>,
+    val lostPictures: Int,
+    val filesTouched: Boolean,
+    val jobs: Int,
+)
+
+/** 撤回、重新生成没成，或者重新生成时有图没带上：页面上说一句（[message] 是核心的原话）。 */
+sealed interface UndoNote {
+    val sessionId: String
+
+    data class Failed(override val sessionId: String, val message: String) : UndoNote
+
+    /** 重新生成：[lost] 张图已经不在了，没有带上。[filesTouched]、[jobs] 同 [TakenBack]。 */
+    data class Redone(override val sessionId: String, val lost: Int, val filesTouched: Boolean, val jobs: Int) : UndoNote
+}
+
+/** 重新生成正在看的会话的最后一轮：撤回它，把开它的那句话（字和图）原样再发一次。 */
+fun Engine.redo() {
+    scope.launch {
+        val chat = view
+        val last = chat.transcript.snapshot().lastOrNull { it is ChatItem.User } as? ChatItem.User ?: return@launch
+        revert(chat, last.turn ?: return@launch) { result, gone ->
+            val back = spoken(result.prompt)
+            _undoNotes.tryEmit(UndoNote.Redone(chat.id.orEmpty(), back.lost, touchedFiles(gone), result.jobs))
+            startTurn(chat, back.text, back.attachments, back.inline, back.lost)
+        }
+    }
+}
+
+/** 编辑正在看的会话里 [key] 那一句：撤回到它之前（它和它后面的全部撤掉），字和附件放回输入框（[takenBack]）。 */
+fun Engine.edit(key: String) {
+    scope.launch {
+        val chat = view
+        val item = chat.transcript.snapshot().firstOrNull { it.key == key } as? ChatItem.User ?: return@launch
+        revert(chat, item.turn ?: return@launch) { result, gone -> giveBack(chat, result, gone) }
+    }
+}
+
+/** 撤回正在看的会话的上一轮（终端 `/undo`）：那句话放回输入框。 */
+fun Engine.undoLast() {
+    scope.launch {
+        val chat = view
+        revert(chat, null) { result, gone -> giveBack(chat, result, gone) }
+    }
+}
+
+/**
+ * session/prompt 的回答到了：记下轮号，收尾。停下时还没有任何输出的那一轮（[Chat.takeBack]）不画「已中断」，撤掉它、话放回输入框
+ * （终端 `app/takeback.rs`、miyu-web `takeBackIfEnded`）；撤不成的照平常画「已中断」。
+ */
+internal fun Engine.promptFinished(chat: Chat, event: AcpEvent.PromptFinished) {
+    val turn = event.turn
+    turn?.let(chat.transcript::markTurn)
+    val e = event.error
+    val outcome = when {
+        e != null -> TurnOutcome.Failed(e.message.orEmpty(), e.dataString("class"))
+        event.stopReason == StopReason.CANCELLED -> TurnOutcome.Cancelled
+        event.stopReason == StopReason.MAX_TURN_REQUESTS -> TurnOutcome.StepLimit
+        else -> TurnOutcome.Done
+    }
+    val back = chat.takeBack && !chat.turnOutput && outcome == TurnOutcome.Cancelled && turn != null
+    chat.takeBack = false
+    if (!back) return finishTurn(chat, outcome)
+    // 先占着（撤完以前发的话排着），再收尾：收尾时不画「已中断」，免得闪一下
+    chat.session = chat.session.copy(reverting = true)
+    finishTurn(chat, outcome, draw = false)
+    scope.launch {
+        chat.session = chat.session.copy(reverting = false)
+        val ok = revert(chat, turn) { result, gone -> giveBack(chat, result, gone) }
+        if (!ok) {
+            chat.transcript.finishTurn(TurnOutcome.Cancelled, chat.turnModel)
+            if (chat === view) throttle.flushNow()
+        }
+    }
+}
+
+/**
+ * 撤回会话 [chat] 的第 [turn] 轮和它后面的（null：最后一轮），成了从开那一轮的那句话起去掉，再做 [then]。一轮在跑、正在撤的不做。
+ * 没成的说一句（[UndoNote.Failed]），交回 false。
+ */
+private suspend fun Engine.revert(chat: Chat, turn: Long?, then: suspend (UndoResult, List<ChatItem>) -> Unit): Boolean {
+    val c = client ?: return false
+    val id = chat.id ?: return false
+    if (chat.session.running || chat.session.reverting) return false
+    chat.session = chat.session.copy(reverting = true)
+    if (chat === view) throttle.flushNow()
+    val result = try {
+        c.undo(id, turn)
+    } catch (e: RpcException) {
+        _undoNotes.tryEmit(UndoNote.Failed(id, e.message.orEmpty()))
+        null
+    } catch (e: Exception) {
+        log("undo failed: $e")
+        _undoNotes.tryEmit(UndoNote.Failed(id, e.message ?: e.toString()))
+        null
+    }
+    chat.session = chat.session.copy(reverting = false)
+    if (result == null) {
+        if (chat === view) throttle.flushNow()
+        drain(chat)
+        return false
+    }
+    val items = chat.transcript.snapshot()
+    val from = UndoCut.from(items, result.turns.firstOrNull())
+    val gone = from?.let(chat.transcript::dropFrom).orEmpty()
+    if (chat === view) throttle.flushNow()
+    markChanged()
+    then(result, gone)
+    // 撤完以前排着的话接着发（重新生成的那一句已经发出去了的，这里什么都不做）
+    drain(chat)
+    return true
+}
+
+/** 撤掉的话交给页面放回输入框（不在看的会话放进它的草稿）。 */
+private fun Engine.giveBack(chat: Chat, result: UndoResult, gone: List<ChatItem>) {
+    val back = spoken(result.prompt)
+    val id = chat.id ?: return
+    _takenBack.tryEmit(
+        TakenBack(
+            id,
+            back.text,
+            back.attachments.filterIsInstance<Attachment.Picture>().map { it.path },
+            back.attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) },
+            back.lost + back.inline.size,
+            touchedFiles(gone),
+            result.jobs,
+        ),
+    )
+}
+
+/** 撤回的回答里那句话（形状同重放）：字、还在的图和文件做成附件、带数据的图、已经不在的图的张数。 */
+internal class Spoken(val text: String, val attachments: List<Attachment>, val inline: List<ToolPicture>, val lost: Int)
+
+internal fun spoken(prompt: List<ContentBlock>, exists: (String) -> Boolean = { java.io.File(it).isFile }): Spoken {
+    val text = StringBuilder()
+    val attachments = ArrayList<Attachment>()
+    val inline = ArrayList<ToolPicture>()
+    var lost = 0
+    for (b in prompt) {
+        when (b) {
+            is ContentBlock.Text -> text.append(b.text)
+            is ContentBlock.Image -> inline += ToolPicture(b.data, b.mimeType)
+            is ContentBlock.ResourceLink -> {
+                val path = FileUris.path(b.uri)
+                val image = b.mimeType?.startsWith("image/") == true
+                when {
+                    image && (path == null || b.size == null || !exists(path)) -> lost++
+                    image -> attachments += Attachment.Picture(-1, path!!, b.mimeType, 0, 0, b.size!!)
+                    path != null -> attachments += Attachment.File(-1, path, b.name, b.size ?: -1)
+                }
+            }
+            is ContentBlock.Resource, is ContentBlock.Unknown -> Unit
+        }
+    }
+    return Spoken(text.toString(), attachments, inline, lost)
+}
+
+/** 撤掉的几轮里 AI 写过、改过文件，或者执行过命令（撤回不会把它们做过的改回去）。 */
+internal fun touchedFiles(gone: List<ChatItem>): Boolean = gone.any { item ->
+    item is ChatItem.Steps && item.steps.any {
+        (it.kind == StepKind.EDIT || it.kind == StepKind.COMMAND) && !it.preparing && it.status != StepStatus.REFUSED
+    }
+}
+
+/** 撤回以后从哪一行去掉（纯函数，测试用）。 */
+internal object UndoCut {
+    /**
+     * 开第 [turn] 轮的那一句的 key：轮号对得上的那一句；对不上（斜杠命令开的一轮没有轮号）的，从最后一句往前，轮号是空的或者不比
+     * [turn] 小的都算在撤掉的里面，取最前面的那一句。[turn] 是 null、一句都对不上的是 null。
+     */
+    fun from(items: List<ChatItem>, turn: Long?): String? {
+        if (turn == null) return null
+        val users = items.filterIsInstance<ChatItem.User>()
+        users.firstOrNull { it.turn == turn }?.let { return it.key }
+        var key: String? = null
+        for (u in users.asReversed()) {
+            val t = u.turn
+            if (t != null && t < turn) break
+            key = u.key
+        }
+        return key
+    }
+}

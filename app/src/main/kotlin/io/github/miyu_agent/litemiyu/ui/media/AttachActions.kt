@@ -93,6 +93,7 @@ fun AttachPlus(
     showGrant: Boolean,
     onGrant: () -> Unit,
     modifier: Modifier = Modifier,
+    onUndoLast: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     val description = stringResource(R.string.attach_add)
@@ -115,6 +116,7 @@ fun AttachPlus(
             onChangeDir = onChangeDir,
             showGrant = showGrant,
             onGrant = onGrant,
+            onUndoLast = onUndoLast,
         )
     }
 }

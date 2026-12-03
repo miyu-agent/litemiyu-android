@@ -7,7 +7,6 @@ import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import io.github.miyu_agent.litemiyu.acp.SessionUpdate
-import io.github.miyu_agent.litemiyu.acp.StopReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,6 +108,12 @@ class Engine(
     val ended: SharedFlow<TurnEnd> = _ended.asSharedFlow()
     internal val _beat = MutableStateFlow(0L)
 
+    // 撤回（EngineUndo.kt）：放回输入框的话、要说一句的（撤不成、重新生成时图没带上）。
+    internal val _takenBack = MutableSharedFlow<TakenBack>(extraBufferCapacity = 8)
+    val takenBack: SharedFlow<TakenBack> = _takenBack.asSharedFlow()
+    internal val _undoNotes = MutableSharedFlow<UndoNote>(extraBufferCapacity = 8)
+    val undoNotes: SharedFlow<UndoNote> = _undoNotes.asSharedFlow()
+
     /** 有新内容的时刻（任何一个会话；最多一秒换一次）：一轮在跑时唤醒锁看它。 */
     val beat: StateFlow<Long> = _beat.asStateFlow()
 
@@ -179,6 +184,8 @@ class Engine(
         val c = client ?: return
         val chat = chatOf(sessionId) ?: return
         if (!chat.session.running) return
+        // 还没有任何输出、没有排着的话、是你说的话开的一轮：结束以后撤掉它，话放回输入框（终端、miyu-web 同一条）
+        chat.takeBack = !chat.turnOutput && chat.wokeTurn == null && queues.of(sessionId).isEmpty
         replies.cancelSession(sessionId)
         runCatching { c.cancel(sessionId) }.onFailure { log("cancel failed: $it") }
     }
@@ -252,7 +259,7 @@ class Engine(
             return
         }
         val settingsVersion = init.agentCapabilities.settingsVersion
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion)
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, init.agentCapabilities.undoVersion != null)
         settings.connected(settingsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd)
@@ -274,18 +281,9 @@ class Engine(
                 if (chat === view && !chat.session.replaying) throttle.poke()
                 beatNow()
             }
-            is AcpEvent.PromptFinished -> chatOf(event.sessionId)?.let { chat ->
-                val e = event.error
-                finishTurn(
-                    chat,
-                    when {
-                        e != null -> TurnOutcome.Failed(e.message.orEmpty(), e.dataString("class"))
-                        event.stopReason == StopReason.CANCELLED -> TurnOutcome.Cancelled
-                        event.stopReason == StopReason.MAX_TURN_REQUESTS -> TurnOutcome.StepLimit
-                        else -> TurnOutcome.Done
-                    },
-                )
-            }
+            is AcpEvent.PromptFinished -> chatOf(event.sessionId)?.let { promptFinished(it, event) }
+            is AcpEvent.Woke -> woke(event)
+            is AcpEvent.Retry -> chatOf(event.sessionId)?.let { retried(it, event.note) }
             is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
@@ -297,22 +295,12 @@ class Engine(
         }
     }
 
-    /**
-     * 核心对一个不在内存里的会话发来了东西（例如核心自己开的一轮：后台命令、子代理的回报）：先收下（不丢），
-     * 记着这一份不全，切过去时照常 session/load。
-     */
-    private fun adopt(sid: String): Chat {
-        val chat = Chat(wallClock)
-        chat.session = OpenSession(status = SessionStatus.Open, sessionId = sid)
-        chat.reload = true
-        chats[sid] = chat
-        return chat
-    }
-
-    internal fun finishTurn(chat: Chat, outcome: TurnOutcome) {
+    /** 一轮结束了：脚注、标记、排着的话。[draw] 为假时不画脚注（要撤掉的那一轮，[promptFinished]）。 */
+    internal fun finishTurn(chat: Chat, outcome: TurnOutcome, draw: Boolean = true) {
         if (!chat.session.running) return
-        chat.transcript.finishTurn(outcome, chat.turnModel)
-        chat.session = chat.session.copy(running = false)
+        if (draw) chat.transcript.finishTurn(outcome, chat.turnModel)
+        chat.wokeTurn = null
+        chat.session = chat.session.copy(running = false, retry = null)
         if (none { it.session.running }) stopHeartbeat()
         if (chat === view) throttle.flushNow()
         turnEnded(chat, outcome)
@@ -329,7 +317,8 @@ class Engine(
                 chat.transcript.abandonRunning()
                 chat.transcript.finishTurn(TurnOutcome.CoreExited, chat.turnModel)
             }
-            chat.session = chat.session.copy(running = false, replaying = false, compacting = false)
+            chat.session = chat.session.copy(running = false, replaying = false, compacting = false, retry = null, reverting = false)
+            chat.wokeTurn = null
             chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }
             // 新起的核心里这些会话都还没打开：用到时照编号载入。
             chat.reload = true

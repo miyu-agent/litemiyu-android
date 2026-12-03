@@ -53,6 +53,7 @@ import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.Pulse
 import io.github.miyu_agent.litemiyu.engine.PulseWords
 import io.github.miyu_agent.litemiyu.engine.Queued
+import io.github.miyu_agent.litemiyu.engine.RetryState
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.delay
@@ -79,6 +80,7 @@ fun PulseDock(
     onWithdraw: (Queued) -> Unit,
     onSendNow: () -> Unit,
     startedAt: Long? = null,
+    retry: RetryState? = null,
 ) {
     val held = queue.held
     val shown = running || !queue.isEmpty
@@ -95,7 +97,7 @@ fun PulseDock(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
                 Box(Modifier.weight(1f)) {
                     when {
-                        running -> PulseLine(items, live, asking, startedAt)
+                        running -> PulseLine(items, live, asking, startedAt, retry)
                         held != null -> Text(
                             stringResource(
                                 when (held) {
@@ -165,7 +167,7 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
  * 这一轮开始的时刻照 Engine 记的 [startedAt]（OpenSession.turnStartedAt）。
  */
 @Composable
-private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>, startedAt: Long?) {
+private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>, startedAt: Long?, retry: RetryState?) {
     val c = LocalLm.current
     val context = LocalContext.current
     val lang = LocalConfiguration.current.locales[0].language
@@ -196,6 +198,9 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     var word by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf(TlTime.job(0)) }
     var since by remember { mutableStateOf<Long?>(null) }
+    // 重试（miyu-web `pulse/line.js` 的 `retryLine`）：还在等的倒数，到点以后写「重试 3/8：原话」
+    val retryNow by rememberUpdatedState(retry)
+    var retryWait by remember { mutableStateOf<String?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -207,6 +212,8 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
                 if (pulse.shown != since) since = pulse.shown
                 val t = TlTime.job(ran)
                 if (t != clock) clock = t
+                val r = retryNow?.takeIf { it.due > now }?.let { TlTime.job(((it.due - now + 999) / 1000) * 1000) }
+                if (r != retryWait) retryWait = r
                 delay(TICK_MS)
             }
         }
@@ -226,8 +233,23 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         // 间距照 miyu-web `.pulse-clock` 的 0.4em（13sp 的字约 5dp）
         Spacer(Modifier.width(5.dp))
         Text(clock, color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
+        if (retry != null) {
+            val wait = retryWait
+            Text(
+                if (wait != null) stringResource(R.string.retry_wait, wait, retry.attempt, retry.limit, retry.message.flat())
+                else stringResource(R.string.retry_now, retry.attempt, retry.limit, retry.message.flat()),
+                color = tc.soft,
+                style = PulseStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).testTag("pulse_retry"),
+            )
+        }
     }
 }
+
+/** 换行、连着的空白压成一个空格（只有一行，放不下的截掉）。 */
+private fun String.flat(): String = replace(Regex("\\s+"), " ").trim()
 
 /** 在进行的那一段里出过几件事（新来的一步、一步做完）。 */
 private fun liveBeat(live: State<ChatItem?>): Int {

@@ -73,10 +73,12 @@ class Transcript(private val clock: () -> Long) {
         files: List<SentFile> = emptyList(),
         inline: List<ToolPicture> = emptyList(),
         missing: Int = 0,
+        coreTurn: Long? = null,
     ) {
         val count = maxOf(images, pictures.size + inline.size + missing)
         val last = items.lastOrNull()
-        if (!live && last is ChatItem.User && answer == null && segment == null) {
+        // 重放时同一轮的几块轮号相同；轮号不同的是下一句（两句之间没有回答也分开画）
+        if (!live && last is ChatItem.User && answer == null && segment == null && (coreTurn == null || last.turn == null || last.turn == coreTurn)) {
             // 重放时同一句话分成几段来的（字、一张一条的图），并到一起。
             items[items.size - 1] = last.copy(
                 text = last.text + text,
@@ -85,17 +87,66 @@ class Transcript(private val clock: () -> Long) {
                 files = last.files + files,
                 inline = last.inline + inline,
                 missing = last.missing + missing,
+                turn = last.turn ?: coreTurn,
             )
             return
         }
+        newTurn(if (live) clock() else null)
+        items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing, coreTurn))
+    }
+
+    /** 核心交来界面发的这一轮的轮号（session/prompt 的回答）：记在开这一轮的那一句上。 */
+    fun markTurn(coreTurn: Long) {
+        val at = turnStart.takeIf { it >= 0 && turnStartedAt != null } ?: return
+        val u = items.getOrNull(at) as? ChatItem.User ?: return
+        if (u.turn == null) items[at] = u.copy(turn = coreTurn)
+    }
+
+    /** 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。 */
+    fun wokeTurn(lines: List<String>) {
+        newTurn(clock())
+        items.add(ChatItem.Woke("w$turn", lines))
+    }
+
+    /** 撤回以后：从 [key] 那一行（开那一轮的那一句）起往后全部去掉，交回去掉的几行（找不到这一行的交回空的）。只在没有一轮在跑时调。 */
+    fun dropFrom(key: String): List<ChatItem> {
+        val at = items.indexOfFirst { it.key == key }
+        if (at < 0) return emptyList()
+        closeLive()
+        val gone = ArrayList(items.subList(at, items.size))
+        while (items.size > at) items.removeAt(items.size - 1)
+        val left = items.mapTo(HashSet()) { it.key }
+        stepHome.values.removeAll { it !in left }
+        newTurn(null, start = -1)
+        lastFooterKey = null
+        return gone
+    }
+
+    /** 开新的一轮（[started] 是界面看着开始的时刻，载入的历史是 null）。 */
+    private fun newTurn(started: Long?, start: Int = items.size) {
         closeLive()
         turn++
         piece = 0
-        turnStartedAt = if (live) clock() else null
-        turnStart = items.size
+        turnStartedAt = started
+        turnStart = start
         turnAnswer.setLength(0)
         earlyUsage = null
-        items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing))
+    }
+
+    /** 准备了、没变成正式一步的（核心报 `discarded`）：从时间线上去掉；那一段因此空了的整段去掉。 */
+    fun discardStep(id: String) {
+        val seg = segment
+        if (seg != null && seg.removeAll { it.id == id }) {
+            stepHome.remove(id)
+            segmentDirty = true
+            if (seg.isEmpty() && segmentIndex == items.size - 1) items.removeAt(segmentIndex).also { segment = null; thought = null }
+            return
+        }
+        val home = stepHome.remove(id) ?: return
+        val at = items.indexOfLast { it.key == home }
+        val item = items.getOrNull(at) as? ChatItem.Steps ?: return
+        val left = item.steps.filterNot { it.id == id }
+        if (left.isEmpty()) items.removeAt(at) else items[at] = item.copy(steps = left)
     }
 
     fun messageChunk(text: String) {
@@ -261,12 +312,8 @@ class Transcript(private val clock: () -> Long) {
         stepHome.clear()
         asked.clear()
         cancelledAsks.clear()
+        newTurn(null, start = -1)
         turn = 0
-        piece = 0
-        turnStartedAt = null
-        turnStart = -1
-        turnAnswer.setLength(0)
-        earlyUsage = null
         lastFooterKey = null
     }
 

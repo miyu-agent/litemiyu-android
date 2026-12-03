@@ -37,9 +37,18 @@ object Steps {
                 arg = argOf(c.name, input),
                 pictures = pictures(c.content),
                 asked = askedOf(c.name, input),
+                preparing = preparingOf(c.raw) == true,
             ),
         )
     }
+
+    /** `_meta.litemiyu.preparing`（docs/01「核心经 ACP 补报的几样」第一节）；没带的是 null。 */
+    private fun preparingOf(raw: JSONObject): Boolean? = lm(raw)?.opt("preparing") as? Boolean
+
+    private fun lm(raw: JSONObject): JSONObject? = (raw.opt("_meta") as? JSONObject)?.opt("litemiyu") as? JSONObject
+
+    /** 准备了、没有变成正式一步的（`_meta.litemiyu.discarded`）。 */
+    fun discarded(u: SessionUpdate.ToolCallUpdate): Boolean = lm(u.raw)?.opt("discarded") == true
 
     private fun argOf(tool: String?, input: JSONObject?): String? =
         StepLines.argOf(tool)?.let { input?.optStringOrNull(it) }
@@ -63,6 +72,7 @@ object Steps {
             arg = new.arg ?: old.arg,
             pictures = new.pictures.ifEmpty { old.pictures },
             asked = new.asked ?: old.asked,
+            preparing = new.preparing,
         ),
     )
 
@@ -72,6 +82,9 @@ object Steps {
         val status = status(u.status) ?: old.status
         val text = u.content?.let(::texts)
         val diffs = u.content?.let(::diffs)
+        val preparing = preparingOf(u.raw) ?: old.preparing
+        // 准备完了、开始跑：用时从这一刻算（准备用了多久那一行自己写过了）
+        val started = if (old.preparing && !preparing) now else old.startedAt
         return refine(
             old.copy(
                 kind = if (u.name != null || u.kind != null) kindOf(u.name ?: old.tool, u.kind) else old.kind,
@@ -87,6 +100,8 @@ object Steps {
                 arg = argOf(u.name ?: old.tool, input) ?: old.arg,
                 pictures = u.content?.let(::pictures)?.takeIf { it.isNotEmpty() } ?: old.pictures,
                 asked = askedOf(u.name ?: old.tool, input) ?: old.asked,
+                preparing = preparing,
+                startedAt = started,
             ),
         )
     }
@@ -174,7 +189,9 @@ data class Tally(
     val doers: Int get() = commands + edits + tools + agents + messages + sessionMessages
 
     companion object {
-        fun of(steps: List<Step>, now: Long): Tally {
+        fun of(all: List<Step>, now: Long): Tally {
+            // 还在准备的那一步不算（终端收起那一行也不数它）
+            val steps = if (all.any { it.preparing }) all.filterNot { it.preparing } else all
             var commands = 0
             var edits = 0
             var tools = 0

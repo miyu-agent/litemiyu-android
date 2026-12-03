@@ -57,6 +57,14 @@ data class AgentCapabilities(
     val mcpSse: Boolean,
     val settingsVersion: Int?,
     val usageVersion: Int? = null,
+    /** `_meta.litemiyu.undo`：撤回一轮（`_litemiyu/session/undo`），回答和重放带轮号（docs/01「撤回一轮」）。 */
+    val undoVersion: Int? = null,
+    /** `_meta.litemiyu.preparing`：模型开始写工具调用时就报「准备……」那一步（docs/01「核心经 ACP 补报的几样」第一节）。 */
+    val preparingVersion: Int? = null,
+    /** `_meta.litemiyu.woke`：核心自己开的一轮有开始、结束的通知（同上第二节）。 */
+    val wokeVersion: Int? = null,
+    /** `_meta.litemiyu.retry`：重试的进度（同上第三节）。 */
+    val retryVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -64,6 +72,7 @@ data class AgentCapabilities(
             val prompt = c.obj("promptCapabilities") ?: JSONObject()
             val sessions = c.obj("sessionCapabilities") ?: JSONObject()
             val mcp = c.obj("mcpCapabilities") ?: JSONObject()
+            val lm = c.obj("_meta")?.obj("litemiyu")
             return AgentCapabilities(
                 loadSession = c.bool("loadSession") == true,
                 image = prompt.bool("image") == true,
@@ -75,8 +84,12 @@ data class AgentCapabilities(
                 deleteSession = sessions.present("delete"),
                 mcpHttp = mcp.bool("http") == true,
                 mcpSse = mcp.bool("sse") == true,
-                settingsVersion = c.obj("_meta")?.obj("litemiyu")?.int("settings"),
-                usageVersion = c.obj("_meta")?.obj("litemiyu")?.int("usage"),
+                settingsVersion = lm?.int("settings"),
+                usageVersion = lm?.int("usage"),
+                undoVersion = lm?.int("undo"),
+                preparingVersion = lm?.int("preparing"),
+                wokeVersion = lm?.int("woke"),
+                retryVersion = lm?.int("retry"),
             )
         }
     }

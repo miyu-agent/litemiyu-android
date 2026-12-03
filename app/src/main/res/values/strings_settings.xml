@@ -152,7 +152,7 @@
     <string name="license_core_note">THIRD-PARTY-LICENSES.txt from the core at commit %1$s</string>
     <string name="license_webpki">webpki-roots</string>
     <string name="license_webpki_note">Version %1$s, the Mozilla root certificates the core uses on Android. CDLA-Permissive-2.0</string>
-    <string name="license_lucide_note">Icons in the conversation timeline, the same set miyu-web uses. ISC</string>
+    <string name="license_lucide_note">Icons in the conversation timeline and the buttons under messages, the same set miyu-web uses. ISC</string>
     <string name="license_lucide">Lucide</string>
     <string name="license_deps">Libraries used by the app</string>
     <string name="license_deps_note">Jetpack Compose, Kotlin coroutines, the Kotlin standard library and their dependencies</string>

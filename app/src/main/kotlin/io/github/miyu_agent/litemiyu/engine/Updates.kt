@@ -3,6 +3,7 @@ package io.github.miyu_agent.litemiyu.engine
 import io.github.miyu_agent.litemiyu.acp.CompactionStatus
 import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.SessionUpdate
+import io.github.miyu_agent.litemiyu.acp.turnOf
 
 /** 一条 session/update 并进消息列表；改的是会话本身（用量、配置项、标题）的，交回怎么改它。 */
 internal object Updates {
@@ -14,9 +15,10 @@ internal object Updates {
         when (u) {
             is SessionUpdate.AgentMessageChunk -> (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text) }
             is SessionUpdate.AgentThoughtChunk -> (u.content as? ContentBlock.Text)?.let { t.thoughtChunk(it.text) }
-            is SessionUpdate.UserMessageChunk -> replayedUser(u.content, t)
+            is SessionUpdate.UserMessageChunk -> replayedUser(u.content, t, turnOf(u.raw))
             is SessionUpdate.ToolCall -> t.toolCall(Steps.fromCall(u, clock()))
-            is SessionUpdate.ToolCallUpdate ->
+            // 准备了、没变成正式一步的（这一次请求要重试、被停下）：去掉那一行（终端也不留）
+            is SessionUpdate.ToolCallUpdate -> if (Steps.discarded(u)) t.discardStep(u.toolCallId) else
                 t.toolUpdate(u.toolCallId, { Steps.apply(it, u, clock()) }, { Steps.fromUpdate(u, clock()) })
             is SessionUpdate.Notice -> t.notice(listOfNotNull(u.title, u.description).joinToString("\n"))
             is SessionUpdate.UsageUpdate -> {
@@ -41,17 +43,17 @@ internal object Updates {
      * 是 `image/…`，没有 `size` 的是文件已经不在了）；别的 `mimeType` 的是文件；没有文件的图（应急模式贴的）是带数据的图片块。
      * 同一句话分成几块来的，[Transcript.userMessage] 并成一个气泡。
      */
-    private fun replayedUser(c: ContentBlock, t: Transcript) {
+    private fun replayedUser(c: ContentBlock, t: Transcript, turn: Long?) {
         when (c) {
-            is ContentBlock.Text -> t.userMessage(c.text)
-            is ContentBlock.Image -> t.userMessage("", inline = listOf(ToolPicture(c.data, c.mimeType)))
+            is ContentBlock.Text -> t.userMessage(c.text, coreTurn = turn)
+            is ContentBlock.Image -> t.userMessage("", inline = listOf(ToolPicture(c.data, c.mimeType)), coreTurn = turn)
             is ContentBlock.ResourceLink -> {
                 val path = FileUris.path(c.uri)
                 when {
                     c.mimeType?.startsWith("image/") != true ->
-                        t.userMessage("", files = listOf(SentFile(c.name, path ?: c.uri, c.size ?: -1)))
-                    path == null || c.size == null -> t.userMessage("", missing = 1)
-                    else -> t.userMessage("", pictures = listOf(path))
+                        t.userMessage("", files = listOf(SentFile(c.name, path ?: c.uri, c.size ?: -1)), coreTurn = turn)
+                    path == null || c.size == null -> t.userMessage("", missing = 1, coreTurn = turn)
+                    else -> t.userMessage("", pictures = listOf(path), coreTurn = turn)
                 }
             }
             is ContentBlock.Resource, is ContentBlock.Unknown -> Unit

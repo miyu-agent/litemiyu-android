@@ -23,6 +23,11 @@ data class StepLine(
     val removed: Int,
     /** 出错、被拦下：图标换成出错的，整行用错误色。 */
     val failed: Boolean,
+    /**
+     * 模型还在写这一步（[Step.preparing]）：名字写成「准备{名字}」（终端 `text.prepare`），图标那一格转圈、后面走表（一位小数，
+     * miyu-web `is-preparing`），没有对象、结果；认不得的工具 [label] 是核心给的「准备……」原话。
+     */
+    val preparing: Boolean = false,
 )
 
 /** 次要的信息。 */
@@ -96,6 +101,9 @@ object StepLines {
         }
         val bad = failed(step)
         val face = faces[step.tool] ?: kindFace(step.kind)
+        if (step.preparing) {
+            return StepLine(face?.icon ?: StepIcon.TOOL, face?.name, step.title.ifBlank { step.tool.orEmpty() }, false, null, null, 0, 0, false, preparing = true)
+        }
         val icon = if (bad) StepIcon.FAILED else face?.icon ?: StepIcon.TOOL
         val said = if (step.status == StepStatus.REFUSED) Said.NotRun else null
         if (face == null) {

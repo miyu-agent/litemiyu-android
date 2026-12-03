@@ -61,6 +61,7 @@ import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.retryLoad
 import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.undoLast
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
@@ -182,7 +183,11 @@ fun ChatScreen(
 
     // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
     val animClock = LocalAnimClock.current ?: rememberAnimClock()
+    // 复制、编辑、重做（docs/02 第十一节）；撤回以后放回来的话（下面一行）
+    val turnActions = rememberTurnActions(engine, s, core)
+    TakeBackEffect(engine, s.sessionId, input, attacher, typeAgain)
     CompositionLocalProvider(
+        LocalTurnActions provides turnActions,
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
         LocalUriHandler provides uris,
@@ -275,6 +280,7 @@ fun ChatScreen(
                                 }
                             },
                             startedAt = s.turnStartedAt,
+                            retry = s.retry,
                             onSendNow = {
                                 haptics.press()
                                 engine.sendNow()
@@ -327,6 +333,7 @@ fun ChatScreen(
                                     onChangeDir = onPickDir,
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
+                                    onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty()) engine::undoLast else null,
                                 )
                             }
                         },
@@ -344,7 +351,8 @@ fun ChatScreen(
                 })
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
-                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION })
+                val compact = remember(engine) { { engine.send("/compact"); Unit } }
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION }, onCompact = compact)
             }
         }
     }
@@ -386,9 +394,7 @@ private suspend fun jumpTo(state: LazyListState, index: Int) {
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
-
 private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())
-
 private const val SHEET_NONE = 0
 private const val SHEET_MODEL = 1
 private const val SHEET_SESSION = 2

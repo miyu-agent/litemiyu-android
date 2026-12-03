@@ -10,8 +10,11 @@ import io.github.miyu_agent.litemiyu.acp.SessionUsage
 sealed interface CoreStatus {
     data object Starting : CoreStatus
 
-    /** 握过手了。[version] 是核心报的版本，[settings] 是核心带的设置扩展的版本（不带的是 null）。 */
-    data class Ready(val name: String?, val version: String?, val settings: Int? = null) : CoreStatus
+    /**
+     * 握过手了。[version] 是核心报的版本，[settings] 是核心带的设置扩展的版本（不带的是 null），[undo]：核心能撤回一轮
+     * （`_meta.litemiyu.undo`，「重新生成」「编辑」「撤回上一轮」看它）。
+     */
+    data class Ready(val name: String?, val version: String?, val settings: Int? = null, val undo: Boolean = false) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
     data class Exited(val code: Int?, val stderrTail: List<String>) : CoreStatus
@@ -65,6 +68,10 @@ data class OpenSession(
     val error: String? = null,
     /** 核心报告的可用命令（available_commands_update）：输入框打「/」时列出来。 */
     val commands: List<AvailableCommand> = emptyList(),
+    /** 核心在重试这一轮的请求（`_litemiyu/session/retry`）：运行状态行写出来；又出字了、这一轮结束了就是 null。 */
+    val retry: RetryState? = null,
+    /** 在撤回（「重新生成」「编辑」「撤回上一轮」、刚发就打断）：撤完以前发的话排着，两排按钮藏起来。 */
+    val reverting: Boolean = false,
 ) {
     val model: ConfigOption.Select?
         get() = options.firstOrNull { it.id == ConfigOption.MODEL } as? ConfigOption.Select
@@ -75,6 +82,12 @@ data class OpenSession(
     val modelOption: SelectOption?
         get() = model?.let { m -> m.options.firstOrNull { it.value == m.currentValue } }
 }
+
+/**
+ * 在等着重试：第 [attempt] 次、这一类错最多 [limit] 次，[message] 是出错的原话（终端那一句去掉「重试 3/8：」），[due] 是到点重试的时刻
+ * （墙上时间，毫秒），[line] 是核心写好的终端那一句。
+ */
+data class RetryState(val attempt: Int, val limit: Int, val message: String, val due: Long, val line: String)
 
 /** 等人回答的确认和提问。[id] 是核心起的请求编号。 */
 sealed interface Pending {

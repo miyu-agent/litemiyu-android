@@ -29,9 +29,30 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
         scope.launch {
             engine.ended.collect { end -> attention.ended(end, visibility.foreground.value)?.let(::post) }
         }
+        // 「任务完成」的正文是会话标题：新会话第一轮做完时核心还没起好标题，起好了（session/list 里有了）把那一条换成新标题，不再响一次
+        scope.launch {
+            engine.sessions.collect { list ->
+                for (info in list) {
+                    val e = titled[info.sessionId] ?: continue
+                    val title = info.title ?: continue
+                    // 人已经划掉了的不再发回来
+                    if (title != e.text && showing(info.sessionId, e)) post(e.copy(text = title), quiet = true)
+                }
+            }
+        }
     }
 
-    private fun post(e: Attention.Event) {
+    private fun showing(tag: String, e: Attention.Event): Boolean = try {
+        app.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+            .any { it.tag == tag && it.id == Notices.idFor(e.kind) }
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    /** 发出去、还没收掉的「任务完成」（会话编号 → 那一条），标题跟着换用。只在主线程上改。 */
+    private val titled = HashMap<String, Attention.Event>()
+
+    private fun post(e: Attention.Event, quiet: Boolean = false) {
         val nm = NotificationManagerCompat.from(app)
         if (!nm.areNotificationsEnabled()) {
             log("notice not posted (notifications are off): ${e.kind}")
@@ -39,8 +60,9 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
         }
         try {
             // 一个会话一组（标签是会话编号）：别的会话的通知不换掉这一条；同一个会话后来的换掉前面的
-            nm.notify(e.sessionId, Notices.idFor(e.kind), Notices.attention(app, e))
+            nm.notify(e.sessionId, Notices.idFor(e.kind), Notices.attention(app, e, quiet))
             posted += e.sessionId
+            e.sessionId?.let { if (e.kind == Attention.Kind.DONE) titled[it] = e else titled.remove(it) }
             log("notice posted: ${e.kind}")
         } catch (_: SecurityException) {
             log("notice not posted (no permission): ${e.kind}")
@@ -58,5 +80,6 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
             nm.cancel(tag, Notices.ID_ENDED)
         }
         posted.clear()
+        titled.clear()
     }
 }

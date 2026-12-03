@@ -3,6 +3,10 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -77,6 +81,31 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
                         .background(scheme.secondaryContainer, BubbleShape)
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                 )
+            }
+        }
+        // 复制、编辑（miyu-web 气泡右下角下面那一排）：往上收一点，贴着气泡
+        UserActions(item, Modifier.layout { m, c ->
+            val p = m.measure(c)
+            val up = 4.dp.roundToPx()
+            layout(p.width, (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+        })
+    }
+}
+
+/**
+ * 核心自己开的一轮打头的那一行（终端「● 后台命令完成 · 睡三秒 · 3s」，字是核心写好的）：暗色的小字，前面一个圆点对着时间线的图标那一列。
+ */
+@Composable
+fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
+    val c = LocalLm.current
+    Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("woke_${item.key}")) {
+        for (line in item.lines) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(6.dp).background(c.dim, CircleShape))
+                }
+                Spacer(Modifier.width(8.dp))
+                Text(line, color = c.dim, style = SmallStyle)
             }
         }
     }

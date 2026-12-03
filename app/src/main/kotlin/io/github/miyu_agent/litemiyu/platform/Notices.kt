@@ -76,7 +76,7 @@ object Notices {
     }
 
     /** 「需要你回应、任务完成」渠道的一条：标题说是什么事，正文是命令、问题、会话标题或者出错的原因。点了回到那个会话。 */
-    fun attention(context: Context, e: Attention.Event): Notification {
+    fun attention(context: Context, e: Attention.Event, quiet: Boolean = false): Notification {
         val title = context.getString(
             when (e.kind) {
                 Attention.Kind.PERMISSION -> R.string.notice_permission
@@ -93,6 +93,8 @@ object Notices {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(context, e.sessionId))
             .setAutoCancel(true)
+            // 只换标题的那一次（[AttentionNotifier]）不再响、不再弹
+            .setOnlyAlertOnce(quiet)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setCategory(
                 if (e.kind == Attention.Kind.DONE || e.kind == Attention.Kind.FAILED) NotificationCompat.CATEGORY_STATUS
