@@ -11,12 +11,19 @@
 
     <!-- 输入框和状态行 -->
     <string name="input_hint">Message LiteMiyu</string>
-    <string name="input_wait">You can send after this reply finishes</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
+    <plurals name="queue_header">
+        <item quantity="one">%d message queued · sent after this reply</item>
+        <item quantity="other">%d messages queued · sent one by one after this reply</item>
+    </plurals>
+    <string name="queue_held_failed">The last reply failed, so the queued messages weren\'t sent</string>
+    <string name="queue_held_stopped">You stopped the reply, so the queued messages weren\'t sent</string>
+    <string name="queue_held_exited">LiteMiyu\'s core exited, so the queued messages weren\'t sent</string>
+    <string name="send_now">Send now</string>
+    <string name="withdraw">Withdraw to the input box</string>
     <string name="to_bottom">Jump to bottom</string>
     <string name="choose_model">Choose a model</string>
-    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
     <string name="compacting">Compacting context</string>
     <string name="replaying">Loading the history…</string>
 
@@ -26,7 +33,7 @@
     <string name="change_work_dir">Change the working directory</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
-    <string name="no_model">No model is configured yet</string>
+    <string name="no_model">No model is available yet</string>
     <string name="go_to_settings">Go to settings</string>
     <string name="opening_session">Opening the session…</string>
     <string name="open_failed">Couldn\'t open a session: %1$s</string>
@@ -38,8 +45,6 @@
     <string name="dismiss">Dismiss</string>
 
     <!-- 回答里的代码块 -->
-    <string name="code_label">code %1$s</string>
-    <string name="code_label_plain">code</string>
     <string name="copy">Copy</string>
     <string name="copy_message">Copy this message</string>
 
@@ -51,30 +56,6 @@
     <string name="expand_steps">Show the steps</string>
     <string name="collapse_steps">Hide the steps</string>
     <string name="output_omitted">%1$d line(s) omitted</string>
-    <plurals name="summary_ran">
-        <item quantity="one">Ran %d command</item>
-        <item quantity="other">Ran %d commands</item>
-    </plurals>
-    <plurals name="summary_used">
-        <item quantity="one">Used %d tool</item>
-        <item quantity="other">Used %d tools</item>
-    </plurals>
-    <plurals name="summary_made">
-        <item quantity="one">Made %d edit</item>
-        <item quantity="other">Made %d edits</item>
-    </plurals>
-    <plurals name="summary_edits">
-        <item quantity="one">%d edit</item>
-        <item quantity="other">%d edits</item>
-    </plurals>
-    <plurals name="summary_tools">
-        <item quantity="one">%d tool</item>
-        <item quantity="other">%d tools</item>
-    </plurals>
-    <plurals name="summary_thoughts">
-        <item quantity="one">%d thought</item>
-        <item quantity="other">%d thoughts</item>
-    </plurals>
     <plurals name="summary_errors">
         <item quantity="one">%d err</item>
         <item quantity="other">%d err</item>
@@ -88,7 +69,7 @@
 
     <!-- 「这个会话」 -->
     <string name="context">Context</string>
-    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="context_value">%1$s / %2$s (%3$s%%)</string>
     <string name="usage">Usage</string>
     <string name="spent">Spent %1$s</string>
     <string name="usage_unreported">Not reported by the core yet</string>
@@ -117,4 +98,11 @@
     <string name="just_now">just now</string>
     <string name="settings_title">Settings</string>
     <string name="back">Back</string>
+    <string name="clear_search">Clear the search</string>
+    <string name="search_empty">No matches</string>
+    <string name="search_models">Search models</string>
+    <string name="search_sessions">Search sessions</string>
+    <string name="no_model_why">LiteMiyu needs a model provider to answer. Add a provider and choose a default chat model in Settings to get started.</string>
+    <string name="details">Details</string>
+    <string name="hide_details">Hide details</string>
 </resources>

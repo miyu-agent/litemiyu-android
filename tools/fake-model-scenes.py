@@ -16,20 +16,40 @@
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
+    SCENE-REAL    照真模型的一轮（2026-12-03 真机上 deepseek 的样子）：先说一句，再连着读工作目录（绝对路径）、跑命令、
+                  思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
     别的          说一句话结束；起标题的请求回一个短标题
 
-GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）。
+GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
+在 m1、m2 后面再给这么多个名字像真供应商的模型（测模型列表的搜索）。
 
 每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
 
-    fake-model-scenes.py <端口> <请求日志>
+    fake-model-scenes.py <端口> <请求日志> [模型个数]
 """
 import http.server
+import os
 import json
 import sys
 import time
 
 PORT, LOG = int(sys.argv[1]), sys.argv[2]
+EXTRA_MODELS = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+
+
+def model_ids():
+    """m1、m2，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
+    ids = ["m1", "m2"]
+    families = ["deepseek", "qwen", "glm", "kimi", "llama", "mistral", "gemma", "gpt-oss", "minimax", "hunyuan"]
+    sizes = ["mini", "flash", "pro", "max", "turbo"]
+    k = 0
+    while len(ids) < 2 + EXTRA_MODELS:
+        fam = families[k % len(families)]
+        size = sizes[(k // len(families)) % len(sizes)]
+        ver = 1 + k // (len(families) * len(sizes))
+        ids.append(f"{fam}-v{ver}.{k % 3}-{size}")
+        k += 1
+    return ids
 
 
 def scene_file(msgs):
@@ -88,6 +108,12 @@ def long_markdown():
 
 这一段说明 `section_{n}` 是怎么工作的。**粗体**、*斜体*、`行内代码` 和 [一个链接](https://example.com/{n}) 都在同一行里。
 A longer English sentence follows so that the line wraps on a phone screen and the layout has to break it in the middle 🚀.
+
+### {n}.1 三级标题：步骤
+
+#### 四级标题：细节
+
+路径一长就要折行：`/storage/emulated/0/LiteMiyu/projects/demo-{n}/src/main/kotlin/io/github/example/App.kt`。
 
 - 第一项：读取配置
 - 第二项：处理 **{n * 10}** 个文件
@@ -178,6 +204,47 @@ def longrun_scene(msgs, words, step):
 LONGRUN_START = {}
 
 
+def cwd_of(msgs):
+    """核心写给模型的工作目录（`<env … cwd="…"/>`，在系统提示或者用户那一条里）。"""
+    import re
+    for m in msgs:
+        hit = re.search(r'cwd=\\?"([^"\\]+)', said(m))
+        if hit:
+            return hit.group(1)
+    return "/storage/emulated/0/LiteMiyu"
+
+
+NOTES = "# Rust 学习计划\n\n- [ ] 安装 Rust 工具链（rustup），跑通第一个 `cargo new`\n- [ ] 掌握所有权、借用与生命周期\n" \
+        "- [ ] 学会结构体、枚举、`Option` / `Result`\n- [ ] 练习 trait、泛型和集合（`Vec`、`HashMap`）\n" \
+        "- [ ] 了解异步与测试：`cargo test`、`tokio`\n"
+
+
+def real_scene(msgs, step):
+    """照真模型：先一句话，再一串工具（路径都是绝对路径），中间思考，最后一段带格式的总结。"""
+    cwd = cwd_of(msgs)
+    # 重复演时 notes.md 已经在了（写入会被核心拒：没读过的已有文件），每次起一个新名字，这一轮里沿用同一个。
+    name = scene_file(msgs)
+    name = os.path.basename(name) if "/" in name else f"notes-{name.split('-')[-1].split('.')[0]}.md"
+    pause = [(delta({"role": "assistant", "content": ""}), 1.2)]
+    if step == 0:
+        return stream_text("我先看看当前文件夹里有什么，然后再建笔记文件。\n", gap=0.05) + pause + call(1, "read", {"file_path": cwd})
+    if step == 1:
+        return pause + call(2, "shell", {"command": "sleep 3 && date", "description": "查看今天的日期"})
+    if step == 2:
+        think = stream_text("文件夹是空的。先建 notes.md，写 5 条 Rust 的待办，再用 cat 核对一遍。",
+                            "reasoning_content", piece=6, gap=0.12)
+        return think + call(3, "write", {"file_path": f"{cwd}/{name}", "content": NOTES})
+    if step == 3:
+        return pause + call(4, "shell", {"command": f"cat {cwd}/{name} && ls -la {cwd}", "description": "核对笔记和文件夹"})
+    return text(
+        "都完成了：\n\n"
+        f"1. **当前文件夹**：`{cwd}` 原来是空的。\n"
+        f"2. **已创建 `{name}`**，内容为 5 项 Rust 学习待办：\n\n"
+        "```markdown\n" + NOTES + "```\n\n"
+        "3. **今天的日期**：`date` 输出为 `Thu Dec  3 09:16:19 JST 2026`，即 **2026 年 12 月 3 日，星期四**。\n\n"
+        "需要我按这个顺序帮你展开某一项的学习要点，或者把某项换成你更关心的方向吗？\n")
+
+
 def said(msg):
     content = msg.get("content")
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
@@ -197,7 +264,7 @@ def scene_and_step(msgs):
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -214,6 +281,8 @@ def script(req):
         return text("好的，收到了🙂")
     if scene == "SCENE-LONG":
         return text(long_markdown())
+    if scene == "SCENE-REAL":
+        return real_scene(msgs, step)
     if scene == "SCENE-THINK":
         # 思考出得慢一点（约 4 秒），界面上看得到「思考中」。
         return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。",
@@ -280,7 +349,7 @@ class H(http.server.BaseHTTPRequestHandler):
             req = {}
         msgs = req.get("messages") or [{}]
         with open(LOG, "a") as out:
-            out.write(json.dumps({"t": time.time(), "model": req.get("model"), "last": msgs[-1]},
+            out.write(json.dumps({"t": time.time(), "model": req.get("model"), "cwd": cwd_of(msgs), "last": msgs[-1]},
                                  ensure_ascii=False) + "\n")
         events = script(req)
         if events in ("SCENE-500", "SCENE-429"):
@@ -314,12 +383,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_GET(self):  # noqa: N802
-        # 取模型列表（核心加供应商、刷新模型时调 GET <base_url>/models）：OpenAI 的形状，两个模型。
+        # 取模型列表（核心加供应商、刷新模型时调 GET <base_url>/models）：OpenAI 的形状，两个模型（或者再多给一些）。
         if self.path.split("?")[0].endswith("/models"):
             with open(LOG, "a") as f:
                 f.write(json.dumps({"GET": self.path}) + "\n")
-            body = json.dumps({"object": "list", "data": [{"id": "m1", "object": "model"},
-                                                          {"id": "m2", "object": "model"}]}).encode()
+            body = json.dumps({"object": "list", "data": [{"id": m, "object": "model"} for m in model_ids()]}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

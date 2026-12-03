@@ -9,12 +9,18 @@
     <string name="untitled">新会话</string>
 
     <string name="input_hint">给 LiteMiyu 发消息</string>
-    <string name="input_wait">这一轮回答结束以后才能发送</string>
     <string name="send">发送</string>
     <string name="stop">停止</string>
+    <plurals name="queue_header">
+        <item quantity="other">排队中 %d 条 · 这一轮结束后依次发出</item>
+    </plurals>
+    <string name="queue_held_failed">上一轮出错了，排着的消息没有发出去</string>
+    <string name="queue_held_stopped">这一轮被停下了，排着的消息没有发出去</string>
+    <string name="queue_held_exited">LiteMiyu 的核心退出了，排着的消息没有发出去</string>
+    <string name="send_now">立即发送</string>
+    <string name="withdraw">撤回到输入框</string>
     <string name="to_bottom">回到底部</string>
     <string name="choose_model">选择模型</string>
-    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
     <string name="compacting">正在压缩上下文</string>
     <string name="replaying">正在载入历史…</string>
 
@@ -23,7 +29,7 @@
     <string name="change_work_dir">更改工作目录</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
-    <string name="no_model">还没有配置模型</string>
+    <string name="no_model">还没有可用的模型</string>
     <string name="go_to_settings">去设置</string>
     <string name="opening_session">正在打开会话…</string>
     <string name="open_failed">无法打开会话：%1$s</string>
@@ -34,8 +40,6 @@
     <string name="restart">重新启动</string>
     <string name="dismiss">关闭</string>
 
-    <string name="code_label">code %1$s</string>
-    <string name="code_label_plain">code</string>
     <string name="copy">复制</string>
     <string name="copy_message">复制这条消息</string>
 
@@ -46,24 +50,6 @@
     <string name="expand_steps">展开步骤</string>
     <string name="collapse_steps">收起步骤</string>
     <string name="output_omitted">已省略 %1$d 行</string>
-    <plurals name="summary_ran">
-        <item quantity="other">执行了 %d 条命令</item>
-    </plurals>
-    <plurals name="summary_used">
-        <item quantity="other">使用了 %d 个工具</item>
-    </plurals>
-    <plurals name="summary_made">
-        <item quantity="other">编辑了 %d 处</item>
-    </plurals>
-    <plurals name="summary_edits">
-        <item quantity="other">%d 处编辑</item>
-    </plurals>
-    <plurals name="summary_tools">
-        <item quantity="other">%d 个工具</item>
-    </plurals>
-    <plurals name="summary_thoughts">
-        <item quantity="other">%d 次思考</item>
-    </plurals>
     <plurals name="summary_errors">
         <item quantity="other">%d 个错误</item>
     </plurals>
@@ -74,7 +60,7 @@
     <string name="core_exited_turn">核心在这一轮回答结束前退出了</string>
 
     <string name="context">上下文</string>
-    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="context_value">%1$s / %2$s（%3$s%%）</string>
     <string name="usage">用量</string>
     <string name="spent">花费 %1$s</string>
     <string name="usage_unreported">核心还没有报告</string>
@@ -101,4 +87,11 @@
     <string name="just_now">刚才</string>
     <string name="settings_title">设置</string>
     <string name="back">返回</string>
+    <string name="clear_search">清空搜索</string>
+    <string name="search_empty">没有符合的</string>
+    <string name="search_models">搜索模型</string>
+    <string name="search_sessions">搜索会话</string>
+    <string name="no_model_why">LiteMiyu 要接上一家模型供应商才能回答。在设置里添加供应商、选好默认的对话模型就可以开始了。</string>
+    <string name="details">详情</string>
+    <string name="hide_details">收起详情</string>
 </resources>

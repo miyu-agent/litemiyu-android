@@ -49,16 +49,49 @@
     <string name="bg_title">保持后台运行</string>
     <string name="menu_bg_note">电池优化、系统的后台设置、通知</string>
     <string name="core_exited_why">如果当时 LiteMiyu 在后台，这多半是系统的后台限制结束了它。</string>
-    <string name="bg_why">为了省电，Android 会限制不在屏幕上的应用，有的系统还会结束它们在后台的进程。一轮回答进行时，LiteMiyu 会显示「LiteMiyu 正在工作」的通知，让系统知道它在做你交代的事；但有的系统仍然会结束它。下面这些设置能让这种情况少发生。</string>
+    <string name="bg_why">为了省电，Android 会限制不在屏幕上的应用。有的系统会把在后台的应用整个暂停，正在跑的任务要等你回到应用才接着跑；有的会结束它的进程。一轮回答进行时，LiteMiyu 会显示「LiteMiyu 正在工作」的通知，让系统知道它在做你交代的事；但在很多手机上，还需要在系统设置里允许它在后台运行。</string>
     <string name="bg_battery">电池优化</string>
     <string name="bg_battery_ok">LiteMiyu 已经不受电池优化限制。</string>
     <string name="bg_battery_note">LiteMiyu 现在受电池优化限制，在后台时系统可能会让它停下。</string>
     <string name="bg_battery_button">不限制 LiteMiyu</string>
-    <string name="bg_vendor">系统的其他设置</string>
-    <string name="bg_vendor_note">有的手机厂商另外加了「自启动」「后台高耗电」「后台活动」之类的开关，各家的名字不一样。请在系统设置的应用管理里找到 LiteMiyu，把这些开关打开。</string>
+    <string name="bg_vendor">应用信息</string>
+    <string name="bg_vendor_note">有的手机厂商另外加了「自启动」「后台高耗电」「后台活动」之类的开关，各家的名字不一样。可以先从 LiteMiyu 的「应用信息」页找起。</string>
     <string name="bg_notify">通知</string>
     <string name="bg_notify_on">已经允许发通知。任务需要你回应、任务完成时，LiteMiyu 会告诉你。</string>
     <string name="bg_notify_off">没有允许发通知。LiteMiyu 照常工作，但是任务需要你回应、任务完成时没法告诉你。</string>
     <string name="bg_notify_button">通知设置</string>
     <string name="bg_no_page">这台设备上找不到这个设置页。</string>
+    <string name="bg_this_phone">这台手机</string>
+    <string name="bg_vendor_what">放行以后，LiteMiyu 不在屏幕上时也能接着工作，不会被系统暂停或者结束。代价是在后台会多耗一点电。</string>
+    <string name="bg_vendor_generic">在系统的电池或者应用管理里找到 LiteMiyu，允许它在后台运行。</string>
+    <string name="bg_other_brands">其他品牌的手机</string>
+    <string name="bg_brands">各品牌手机的设置</string>
+    <string name="bg_brands_note">vivo、荣耀、华为、小米、OPPO</string>
+    <string name="bg_hint_section">提示</string>
+    <string name="bg_hint_off">回答在后台被暂停过时不再提示</string>
+    <!-- 在后台被系统暂停过 -->
+    <plurals name="freeze_seconds">
+        <item quantity="other">%d 秒</item>
+    </plurals>
+    <plurals name="freeze_minutes">
+        <item quantity="other">%d 分钟</item>
+    </plurals>
+    <string name="freeze_paused">这一轮在后台被系统暂停了大约 %1$s。</string>
+    <string name="freeze_why">要让任务在后台继续运行，需要在系统设置里允许 LiteMiyu 在后台运行。</string>
+    <string name="freeze_help">怎么设置</string>
+    <string name="freeze_ok">知道了</string>
+    <!-- 保持后台运行：各家的放行路径（照实测或者官方说明；查不到确切说法的不写路径） -->
+    <string name="bg_v_vivo">vivo / iQOO</string>
+    <string name="bg_v_vivo_steps">打开「设置」，进入「电池」\n「后台耗电管理」\n「LiteMiyu」\n选「允许后台高耗电」</string>
+    <string name="bg_v_vivo_source">在 vivo Y78t（Android 13）上实测：默认的「智能控制后台耗电」下，回到桌面约 10 秒后 LiteMiyu 就被系统暂停；改成这一项以后，任务在后台照常跑完。vivo 海外官方页面给 Funtouch OS 3.0 及以上的说法也是这一路。</string>
+    <string name="bg_v_honor">荣耀</string>
+    <string name="bg_v_honor_steps">打开「设置」，进入「应用」\n「应用启动管理」\n关掉 LiteMiyu 的「自动管理」\n打开「允许自启动」「允许关联启动」「允许后台活动」</string>
+    <string name="bg_v_honor_source">来源：荣耀官方的支持页面（honor.com），页面上写着不涉及系统版本。还没有在荣耀手机上实测过。</string>
+    <string name="bg_v_huawei">华为</string>
+    <string name="bg_v_huawei_source">来源：华为官方的支持页面（consumer.huawei.com），适用 EMUI 11～16 和 HarmonyOS 5 以下；HarmonyOS 5 及以上没有找到官方的说法。还没有在华为手机上实测过。</string>
+    <string name="bg_v_huawei_steps">打开「设置」，搜索并进入「应用启动管理」\n关掉 LiteMiyu 的「自动管理」\n在弹出的对话框里打开「允许后台活动」</string>
+    <string name="bg_v_xiaomi">小米 / Redmi</string>
+    <string name="bg_v_xiaomi_source">没能核对到小米官方支持页面的原文，这里不写具体路径。</string>
+    <string name="bg_v_oppo">OPPO / 一加 / realme</string>
+    <string name="bg_v_oppo_source">没有找到 OPPO、一加官方的说法，这里不写具体路径。</string>
 </resources>

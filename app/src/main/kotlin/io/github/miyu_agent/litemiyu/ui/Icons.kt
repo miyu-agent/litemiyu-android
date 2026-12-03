@@ -116,9 +116,35 @@ object LmIcons {
         moveTo(4f, 4f); lineTo(20f, 20f)
     }
 
+    /** 搜索：放大镜。 */
+    val Search = icon("search") {
+        moveTo(17f, 10.5f)
+        arcToRelative(6.5f, 6.5f, 0f, true, true, -13f, 0f)
+        arcToRelative(6.5f, 6.5f, 0f, true, true, 13f, 0f)
+        close()
+        moveTo(15.5f, 15.5f); lineTo(20f, 20f)
+    }
+
     val Close = icon("close") {
         moveTo(6f, 6f); lineTo(18f, 18f)
         moveTo(18f, 6f); lineTo(6f, 18f)
+    }
+
+    /** 撤回：向左回转的箭头。 */
+    val Undo = icon("undo") {
+        moveTo(9f, 14f); lineTo(4f, 9f); lineTo(9f, 4f)
+        moveTo(4f, 9f); lineTo(14.5f, 9f)
+        arcToRelative(5.5f, 5.5f, 0f, false, true, 0f, 11f)
+        lineTo(11f, 20f)
+    }
+
+    /** 排队：一个时钟。 */
+    val Clock = icon("clock") {
+        moveTo(21f, 12f)
+        arcToRelative(9f, 9f, 0f, true, true, -18f, 0f)
+        arcToRelative(9f, 9f, 0f, true, true, 18f, 0f)
+        close()
+        moveTo(12f, 7f); lineTo(12f, 12f); lineTo(15.5f, 14f)
     }
 
     /** 附件：回形针。 */

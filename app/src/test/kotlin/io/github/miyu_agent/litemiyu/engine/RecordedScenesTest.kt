@@ -95,6 +95,15 @@ class RecordedScenesTest {
         assertEquals(listOf(1, 2, 1, 1, 0), listOf(tally.commands, tally.edits, tally.tools, tally.thoughts, tally.errors))
         assertEquals(5 to 1, tally.added to tally.removed)
         assertEquals("打印 300 行", tally.commandTitle)
+        // 一轮结束以后这一段标成「这一轮结束了」（界面上自动收起）。
+        assertEquals(false, segment.turnRunning)
+        // 每一步那一行：思考、命令（短标题、命令本身）、写入、编辑、读取（相对于工作目录的路径、加减的行数）。
+        val lines = s.map { StepLines.of(it, "/data/local/tmp/lma/h7rec/work") }
+        assertEquals(listOf(StepIcon.THINK, StepIcon.COMMAND, StepIcon.WRITE, StepIcon.EDIT, StepIcon.READ), lines.map { it.icon })
+        assertEquals(listOf(StepName.THOUGHT, null, StepName.WRITE, StepName.EDIT, StepName.READ), lines.map { it.name })
+        assertEquals("打印 300 行", lines[1].label)
+        assertEquals(Subject.Text("scene-demo.txt", true), lines[2].subject)
+        assertEquals(listOf(0 to 0, 0 to 0, 3 to 0, 2 to 1, 0 to 0), lines.map { it.added to it.removed })
         // 回答在时间线后面，最后是脚注。
         assertTrue(items[2] is ChatItem.Answer)
         assertTrue(items.filterIsInstance<ChatItem.Answer>().none { it.live })

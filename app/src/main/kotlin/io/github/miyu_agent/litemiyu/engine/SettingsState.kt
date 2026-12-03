@@ -28,6 +28,8 @@ data class SettingsState(
     val rejected: Map<String, String> = emptyMap(),
     /** 上一个操作的结果（页面显示一次，看过调 [SettingsHub.clearNote]）。 */
     val note: Note? = null,
+    /** 跑完了几个操作（不算只读的）：页面记下点按钮时的数，变大了就是这一次的操作跑完了（成没成看 [note]、[rejected]）。 */
+    val opsDone: Int = 0,
 ) {
     /** 配置文件读不懂的原因（这时设置页只能看）。 */
     val broken: String? get() = providers?.broken ?: itemsBroken
@@ -77,8 +79,11 @@ sealed interface Note {
     /** 存了自己的提示词；[reset] 为真是恢复成了内置的。 */
     data class PromptSaved(val reset: Boolean) : Note
 
-    /** 首次引导：加上、测试通过、设成了默认对话模型（`供应商/模型`）。 */
-    data class Connected(val provider: Provider, val model: String, val detail: String) : Note
+    /**
+     * 首次引导：加上、测试通过了（还没设默认的对话模型，由人接着选）。[tested] 是核心测试时用的模型编号（不带供应商），
+     * 核心没给的是 null。
+     */
+    data class Connected(val provider: Provider, val tested: String?, val detail: String) : Note
 
     /** 没成：[message] 是核心给人看的话。[cancelled] 是人取消的（不算出错，界面不必提示）。 */
     data class Failed(val op: Op, val target: String?, val message: String, val cancelled: Boolean = false) : Note

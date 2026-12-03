@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,15 +11,21 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,56 +36,39 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
-import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import io.github.miyu_agent.litemiyu.ui.theme.Mono
-import java.util.Date
 
-/** 用户的话：左边一条强调色的竖线，没有气泡；长按可以选中复制。 */
+/** 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。 */
 @Composable
 fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
-    val c = LocalLm.current
+    val scheme = MaterialTheme.colorScheme
     SelectionContainer(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .drawBehind {
-                val w = 3.dp.toPx()
-                drawLine(c.accent, Offset(w / 2, 0f), Offset(w / 2, size.height), w)
-            }
-            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+            .bubbleWidth(0.85f),
     ) {
-        Text(item.text + if (item.images > 0) "  🖼×${item.images}" else "", color = c.text, style = BodyStyle)
+        Text(
+            item.text + if (item.images > 0) "  🖼×${item.images}" else "",
+            color = scheme.onSecondaryContainer,
+            style = BodyStyle,
+            modifier = Modifier
+                .background(scheme.secondaryContainer, BubbleShape)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+        )
     }
 }
 
-/** 一轮的脚注：小字、暗色；时间、模型、用时；没有正常结束的写原因。 */
-@Composable
-fun FooterView(item: ChatItem.Footer, modifier: Modifier = Modifier) {
-    val c = LocalLm.current
-    val context = LocalContext.current
-    val time = DateFormat.getTimeFormat(context).format(Date(item.endedAt))
-    val parts = listOfNotNull(time, item.model, item.elapsedMs?.let(Format::elapsed))
-    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        when (val o = item.outcome) {
-            TurnOutcome.Done -> Unit
-            TurnOutcome.Cancelled -> Outcome(stringResource(R.string.interrupted), c.warn)
-            TurnOutcome.StepLimit -> Outcome(stringResource(R.string.step_limit), c.warn)
-            TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
-            is TurnOutcome.Failed -> Outcome(stringResource(R.string.failed, o.message), c.error)
-        }
-        Text(parts.joinToString(" · "), color = c.faint, fontFamily = Mono, fontSize = 12.sp)
-    }
+/** 量出来的宽不超过可用宽度的 [fraction]，靠右放。 */
+private fun Modifier.bubbleWidth(fraction: Float) = layout { measurable, constraints ->
+    val max = (constraints.maxWidth * fraction).toInt()
+    val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = max))
+    layout(constraints.maxWidth, p.height) { p.place(constraints.maxWidth - p.width, 0) }
 }
 
-@Composable
-private fun Outcome(text: String, color: androidx.compose.ui.graphics.Color) {
-    SelectionContainer {
-        Text(text, color = color, style = SmallStyle, modifier = Modifier.padding(bottom = 4.dp))
-    }
-}
+private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
 
 /** 核心发来的提示。 */
 @Composable
@@ -113,7 +101,7 @@ fun EmptySession(
         Text(
             cwd,
             color = c.dim,
-            style = MonoStyle,
+            style = SmallStyle,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .heightIn(min = 48.dp)
@@ -135,17 +123,31 @@ fun EmptySession(
 @Composable
 fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
+    // 核心的原话是终端上的说法（「run 'litemiyu config'」），不直接摆出来；想看的点「详情」。
+    var showDetail by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.no_model), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (detail.isNotBlank()) {
-            Text(detail, color = c.dim, style = SmallStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        }
-        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.padding(top = 20.dp).testTag("go_settings")) {
+        Text(stringResource(R.string.no_model), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.no_model_why),
+            color = c.dim,
+            style = BodyStyle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("go_settings")) {
             Text(stringResource(R.string.go_to_settings))
+        }
+        if (detail.isNotBlank()) {
+            TextButton(onClick = { showDetail = !showDetail }, modifier = Modifier.padding(top = 8.dp).testTag("no_model_detail")) {
+                Text(stringResource(if (showDetail) R.string.hide_details else R.string.details))
+            }
+            if (showDetail) {
+                Text(detail, color = c.faint, style = SmallStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
+            }
         }
     }
 }

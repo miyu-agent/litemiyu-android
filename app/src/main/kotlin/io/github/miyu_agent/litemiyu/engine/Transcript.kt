@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
 
 /**
@@ -36,6 +37,18 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
     private var turnStartedAt: Long? = null
 
+    /** 这一轮用户那句话在 items 里的位置（一轮结束时把这一轮的时间线标成「这一轮结束了」）。 */
+    private var turnStart = -1
+
+    /** 这一轮回答的原文（几段回答之间空一行），「复制」用。 */
+    private val turnAnswer = StringBuilder()
+
+    /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
+    private var earlyUsage: TurnUsage? = null
+
+    /** 上一轮界面发起的、已经结束的那一轮的脚注（它的用量在 session/prompt 的回答之后才到，这时排队的下一轮可能已经开始了）。 */
+    private var lastFooterKey: String? = null
+
     val isEmpty: Boolean get() = items.isEmpty()
 
     /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
@@ -50,6 +63,9 @@ class Transcript(private val clock: () -> Long) {
         turn++
         piece = 0
         turnStartedAt = if (live) clock() else null
+        turnStart = items.size
+        turnAnswer.setLength(0)
+        earlyUsage = null
         items.add(ChatItem.User("u$turn", text, images))
     }
 
@@ -125,10 +141,50 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
     fun finishTurn(outcome: TurnOutcome, model: String?) {
         closeLive()
+        // 这一轮的时间线：「这一轮还在跑」改成结束（界面上自动收起）。只换这几行，别的行原样。
+        if (turnStart >= 0) {
+            for (k in turnStart until items.size) {
+                val row = items[k]
+                if (row is ChatItem.Steps && row.turnRunning) items[k] = row.copy(turnRunning = false)
+            }
+        }
         val started = turnStartedAt ?: return
         val now = clock()
-        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome))
+        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome, earlyUsage, turnAnswer.toString()))
+        lastFooterKey = if (earlyUsage == null) "f$turn" else null
+        earlyUsage = null
         turnStartedAt = null
+    }
+
+    /**
+     * 核心交来一轮的用量（一轮结束时那条 usage_update 的 `turn`）。核心 42127e6 起它在 session/prompt 的回答之后到，归到刚拿到
+     * 回答的那一轮：放进那一轮的脚注。排着队的下一轮可能已经开始了（B-6），所以先看刚结束的那一轮的脚注还空着没有。
+     * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；更早的核心在一轮结束以前就发，先记着。
+     */
+    fun turnUsage(usage: TurnUsage) {
+        if (turn == 0) return
+        val last = lastFooterKey
+        lastFooterKey = null
+        if (last != null) {
+            val at = items.indexOfLast { it.key == last }
+            val f = items.getOrNull(at) as? ChatItem.Footer
+            if (f != null && f.usage == null) {
+                items[at] = f.copy(usage = usage)
+                return
+            }
+        }
+        if (turnStartedAt != null) {
+            earlyUsage = usage
+            return
+        }
+        val key = "f$turn"
+        val at = items.indexOfLast { it.key == key }
+        if (at >= 0) {
+            items[at] = (items[at] as ChatItem.Footer).copy(usage = usage)
+            return
+        }
+        closeLive()
+        items.add(ChatItem.Footer(key, null, usage.model, null, TurnOutcome.Done, usage, turnAnswer.toString()))
     }
 
     /** 这一轮还在进行时，正在进行的工具调用（核心退出了）都算失败。 */
@@ -154,6 +210,10 @@ class Transcript(private val clock: () -> Long) {
         turn = 0
         piece = 0
         turnStartedAt = null
+        turnStart = -1
+        turnAnswer.setLength(0)
+        earlyUsage = null
+        lastFooterKey = null
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
@@ -169,7 +229,7 @@ class Transcript(private val clock: () -> Long) {
         segment = seg
         segmentKey = "t$turn.${piece++}"
         segmentIndex = items.size
-        items.add(ChatItem.Steps(segmentKey, emptyList(), true))
+        items.add(ChatItem.Steps(segmentKey, emptyList(), true, turnRunning = turnStartedAt != null))
         return seg
     }
 
@@ -190,8 +250,10 @@ class Transcript(private val clock: () -> Long) {
     }
 
     private fun closeAnswer() {
-        if (answer == null) return
+        val a = answer ?: return
         materializeAnswer(live = false)
+        if (turnAnswer.isNotEmpty()) turnAnswer.append("\n\n")
+        turnAnswer.append(a.text().trim())
         answer = null
     }
 
@@ -210,7 +272,7 @@ class Transcript(private val clock: () -> Long) {
             val k = steps.size - 1
             steps[k] = steps[k].copy(text = t.toString())
         }
-        items[segmentIndex] = ChatItem.Steps(segmentKey, steps, live)
+        items[segmentIndex] = old.copy(steps = steps, live = live)
         segmentDirty = false
     }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.em
 import io.github.miyu_agent.litemiyu.markdown.Inline
 import io.github.miyu_agent.litemiyu.ui.theme.LmColors
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -32,7 +33,9 @@ fun buildInlines(inlines: List<Inline>, c: LmColors): AnnotatedString = buildAnn
                 is Inline.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { add(i.children) }
                 is Inline.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { add(i.children) }
                 is Inline.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { add(i.children) }
-                is Inline.Code -> withStyle(SpanStyle(fontFamily = Mono, color = c.code, background = c.panel)) {
+                // 行内代码：和正文同色、底色很淡、字小一点（一段里好几处时不花）；span 里的 em 乘的是这一段的字号，不受最外层
+                // em 的那个缺陷影响（见 MdStyles.headingStyle）。
+                is Inline.Code -> withStyle(SpanStyle(fontFamily = Mono, fontSize = 0.9.em, background = c.panel)) {
                     append(i.text)
                 }
                 is Inline.Link -> {

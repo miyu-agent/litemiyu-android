@@ -94,8 +94,8 @@ class SettingsHub(
     }
 
     /**
-     * 加一家（联网）。[connect] 为真时（首次引导）：加上以后测试连接，通过了把这一家的第一个能选的模型设成默认对话模型，
-     * 结果是 [Note.Connected]；没通过是 [Note.Tested]。
+     * 加一家（联网）。[connect] 为真时（首次引导）：加上以后测试连接，通过了是 [Note.Connected]（默认的对话模型由人接着选，
+     * 不替人定），没通过是 [Note.Tested]。
      */
     fun add(provider: NewProvider, connect: Boolean = false) = run(Op.ADD, null, write = true) { api ->
         val p = api.add(provider).also { onWritten() }
@@ -104,7 +104,7 @@ class SettingsHub(
     }
 
     /**
-     * 首次引导里测试没通过以后再试一次（联网）：[key] 不是 null 时先换上新的密钥，再测试连接；通过了照 [add] 的 connect 设默认对话模型。
+     * 首次引导里测试没通过以后再试一次（联网）：[key] 不是 null 时先换上新的密钥，再测试连接；结果同 [add] 的 connect。
      */
     fun connect(id: String, key: Secret?) = run(Op.TEST, id, write = true) { api ->
         val p = if (key != null) {
@@ -122,7 +122,11 @@ class SettingsHub(
         connectTo(api, p)
     }
 
-    /** 测试 [p] 的连接；通过了把它的一个能选的模型设成默认对话模型（[Note.Connected]），没通过是 [Note.Tested]。 */
+    /**
+     * 测试 [p] 的连接。通过了、这一家有能选的模型：[Note.Connected]，带着核心测试时用的那个模型（[ConnectionTest.model]，
+     * 核心 4888a74 成功时也给 null），默认的对话模型由人在列表里选（docs/02 第七节第 5 条：不再替人直接定）。
+     * 没通过、或者通过了却一个能选的模型都没有：[Note.Tested]。
+     */
     private suspend fun connectTo(api: SettingsApi, p: Provider) {
         update { it.copy(busy = Busy(Op.TEST, p.id)) }
         val t = api.test(p.id, null)
@@ -130,22 +134,15 @@ class SettingsHub(
             update { it.copy(note = Note.Tested(p.id, t)) }
             return
         }
-        // 测试会顺便存下取到的模型列表：加的时候没取到的，这时可能有了。
-        val models = if (p.models.any { it.selectable }) p.models else {
-            reloadQuietly(api)
-            _state.value.providers?.providers?.firstOrNull { it.id == p.id }?.models.orEmpty()
-        }
-        // 回答里有 model（核心测试时用的那个）就用它；核心 3f729aa 成功时也给 null，这时取这一家第一个能选的模型。
-        val model = models.firstOrNull { it.selectable && it.id == t.model } ?: models.firstOrNull { it.selectable }
-        if (model == null) {
+        // 测试会顺便存下取到的模型列表：重读一次，有能选的模型就用列表里最新的样子，没有再看加、改时核心回的那一份。
+        reloadQuietly(api)
+        val listed = _state.value.providers?.providers?.firstOrNull { it.id == p.id }
+        val now = listOfNotNull(listed, p).firstOrNull { q -> q.models.any { it.selectable } }
+        if (now == null) {
             update { it.copy(note = Note.Tested(p.id, t)) }
             return
         }
-        val chat = "${p.id}/${model.id}"
-        api.defaultModels(chat = Patch.Set(chat))
-        onWritten()
-        reloadQuietly(api)
-        update { it.copy(note = Note.Connected(p, chat, t.detail)) }
+        update { it.copy(note = Note.Connected(now, t.model, t.detail)) }
     }
 
     /** 改一家（联网：改完重取模型列表）。 */
@@ -196,6 +193,22 @@ class SettingsHub(
         val item = api.set(key, value).also { onWritten() }
         update { s ->
             s.copy(items = s.items?.map { if (it.key == key) item else it }, rejected = s.rejected - key)
+        }
+    }
+
+    /**
+     * 一次改几项设置（首次引导里的用户身份）：一项一项交，都在这一个操作里（同一时刻只跑一个操作，分开调的话后面的不接）。
+     * 核心拒绝的记进 [SettingsState.rejected]，别的照交。
+     */
+    fun setMany(values: Map<String, Any?>) = run(Op.SETTING, null, write = true) { api ->
+        for ((key, value) in values) {
+            try {
+                val item = api.set(key, value).also { onWritten() }
+                update { s -> s.copy(items = s.items?.map { if (it.key == key) item else it }, rejected = s.rejected - key) }
+            } catch (e: RpcException) {
+                log("settings set failed: ${e.code} ${(e as? SettingsException)?.reasonCode}")
+                update { it.copy(rejected = it.rejected + (key to e.message.orEmpty())) }
+            }
         }
     }
 
@@ -301,7 +314,7 @@ class SettingsHub(
                 }
                 if (onFail != null) onFail("") else update { it.copy(note = Note.Failed(op, target, "", cancelled = true)) }
             }
-            update { it.copy(busy = null) }
+            update { it.copy(busy = null, opsDone = it.opsDone + 1) }
         }
     }
 

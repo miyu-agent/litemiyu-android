@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 一轮下面的那一行、输入框下面的状态行、「这个会话」里的用量。照终端的原话（litemiyu2 resources/tui/text/en.json 的 usage_cell、status）。 -->
+<resources>
+    <string name="usage_failed">Context compaction failed</string>
+    <string name="usage_over">Context exceeds the window</string>
+    <string name="usage_hit">Cache hits</string>
+    <string name="usage_cost">Spent</string>
+    <string name="usage_total">%1$s tokens in all</string>
+    <string name="usage_split">in %1$s · out %2$s</string>
+    <string name="usage_cache">cache read %1$s · cache write %2$s</string>
+    <string name="usage_line">auto at %1$s%%</string>
+    <string name="usage_speed">%1$s tok/s</string>
+    <string name="usage_compaction">Compaction</string>
+    <string name="turn_details">Show this reply\'s details</string>
+    <string name="copy_answer">Copy this reply</string>
+    <string name="copied">Copied</string>
+    <string name="session_usage_open">Show this session\'s usage</string>
+</resources>

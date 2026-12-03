@@ -16,16 +16,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.markdown.MdBlock
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-
-/** 正文的字：跟随系统的字体缩放（sp）。 */
-val BodyStyle = TextStyle(fontSize = 15.sp, lineHeight = 22.sp)
 
 /**
  * 一块 Markdown。块是不可变的值：同一块再交进来（同一个实例）时 Compose 跳过它，不重排。
@@ -37,19 +32,12 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
     val color = if (muted) c.dim else c.text
     when (block) {
         is MdBlock.Paragraph -> Text(rememberInlines(block.inlines), modifier, color = color, style = BodyStyle)
+        // 字号见 headingStyle（一律 sp）；颜色和正文一样，靠字号、粗细分层次。
         is MdBlock.Heading -> Text(
             rememberInlines(block.inlines),
-            modifier.padding(top = 4.dp),
-            color = if (muted) c.dim else c.heading,
-            fontWeight = FontWeight.Bold,
-            style = BodyStyle.copy(
-                fontSize = when (block.level) {
-                    1 -> 1.3.em
-                    2 -> 1.15.em
-                    else -> 1.em
-                },
-                lineHeight = 1.4.em,
-            ),
+            modifier,
+            color = color,
+            style = headingStyle(block.level),
         )
         is MdBlock.Code -> CodeView(block, modifier)
         is MdBlock.ListBlock -> ListView(block, modifier, color, muted)
@@ -60,7 +48,7 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
                     .fillMaxHeight()
                     .background(c.faint),
             )
-            Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (b in block.blocks) MarkdownBlock(b, muted = true)
             }
         }
@@ -72,9 +60,11 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
 @Composable
 private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, muted: Boolean) {
     val c = LocalLm.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((k, item) in list.items.withIndex()) {
+            // 圆点、编号和这一项第一行的字对齐基线（不是顶对齐：第一块是标题、代码时也对得上）；圆点画大一号，不然看着像个句点。
             Row {
+                val bullet = list.start == null && item.task == null
                 val mark = when {
                     item.task == true -> "☑"
                     item.task == false -> "☐"
@@ -83,14 +73,17 @@ private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, 
                 }
                 Text(
                     mark,
-                    color = if (list.start != null) color else c.accent,
-                    style = BodyStyle,
-                    modifier = Modifier.widthIn(min = 22.dp).padding(end = 6.dp),
+                    color = if (bullet) c.accent else color,
+                    style = if (bullet) BulletStyle else BodyStyle,
+                    modifier = Modifier.alignByBaseline().widthIn(min = 22.dp).padding(end = 6.dp),
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.alignByBaseline(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for (b in item.blocks) MarkdownBlock(b, muted = muted)
                 }
             }
         }
     }
 }
+
+/** 无序列表的圆点：比正文大一号、加粗（行高和正文一样，不把这一行撑高）。 */
+private val BulletStyle = BodyStyle.copy(fontSize = (BODY_SP * 1.35f).sp, fontWeight = FontWeight.Bold)

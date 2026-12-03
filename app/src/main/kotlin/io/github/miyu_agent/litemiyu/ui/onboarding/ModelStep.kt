@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.onboarding
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -14,80 +15,174 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.acp.Patch
+import io.github.miyu_agent.litemiyu.acp.Provider
 import io.github.miyu_agent.litemiyu.engine.CatalogLoad
 import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.Op
+import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.settings.BusyButton
 import io.github.miyu_agent.litemiyu.ui.settings.KeyField
+import io.github.miyu_agent.litemiyu.ui.settings.ModelChoiceList
 import io.github.miyu_agent.litemiyu.ui.settings.NewChoice
 import io.github.miyu_agent.litemiyu.ui.settings.Outcome
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderForm
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPicker
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsGate
-import io.github.miyu_agent.litemiyu.ui.settings.rememberKeyState
 import io.github.miyu_agent.litemiyu.ui.settings.Working
+import io.github.miyu_agent.litemiyu.ui.settings.rememberKeyState
 import io.github.miyu_agent.litemiyu.ui.settings.secretOrNull
 
 /**
- * 首次引导的第二步：接一个模型。复用设置里添加供应商的那一套（[ProviderPicker]、[ProviderForm]）；提交以后核心加上、测试连接，
- * 通过了把这一家的一个模型设成默认对话模型（[SettingsHub.add] 的 connect）。测试没通过：显示核心的话，可以换一个密钥再试
- * （[SettingsHub.connect]），也可以换一家（这一家已经加上了，留在设置里）。
+ * 首次引导的「模型」一步：接一家供应商，再选默认的对话模型（docs/02 第七节第 5 条）。
+ * 接：复用设置里添加供应商的那一套（[ProviderPicker]、[ProviderForm]）；提交以后核心加上、测试连接（[SettingsHub.add] 的 connect）。
+ * 测试没通过：显示核心的话，可以换一个密钥再试（[SettingsHub.connect]），也可以换一家（这一家已经加上了，留在设置里）。
+ * 通过了：列出这一家能选的模型（[ModelChoiceList]），核心测试时用的那个排最前、预先选中；核心没说用的哪个就不预选。
+ * 人选了点「下一步」才设成默认的对话模型。已经有能用的供应商、只差默认模型的（上次走到这里退出了），直接从选模型开始。
  */
 @Composable
-fun ModelStep(state: SettingsState, hub: SettingsHub, modifier: Modifier) {
+fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Boolean, onNext: () -> Unit) {
     var choice by remember { mutableStateOf<NewChoice?>(null) }
+    // 人点了「换一家」：已经接好的模型先不管，回到选供应商。
+    var another by rememberSaveable { mutableStateOf(false) }
     // 测试没通过的那一次：换密钥再试的时候结果还没回来，页面停在「再试」上。
     var failed by remember { mutableStateOf<Note.Tested?>(null) }
-    LaunchedEffect(state.note) { (state.note as? Note.Tested)?.takeIf { !it.result.ok }?.let { failed = it } }
+    // 测试通过的那一次：设默认模型时核心的回答会清掉 Note.Connected，这里留着，页面停在选模型上。
+    var connected by remember { mutableStateOf<Note.Connected?>(null) }
+    LaunchedEffect(state.note) {
+        when (val n = state.note) {
+            is Note.Tested -> if (!n.result.ok) failed = n
+            is Note.Connected -> connected = n
+            else -> Unit
+        }
+    }
     LaunchedEffect(state.supported) { if (state.supported == true && state.catalog == CatalogLoad.Idle) hub.loadCatalog() }
-    Column(modifier) {
-        SettingsGate(state) { readOnly ->
-            val note = state.note
-            val c = choice
-            when {
-                note is Note.Connected -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                    StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub))
-                    Outcome(stringResource(R.string.connected, note.provider.name, note.model), ok = true)
-                    if (note.detail.isNotEmpty()) Outcome(note.detail, ok = true)
-                }
-                failed != null -> Retry(failed!!, state, hub) {
-                    hub.clearNote()
-                    failed = null
-                    choice = null
-                }
-                c == null -> ProviderPicker(
-                    state,
-                    configured = state.providers?.providers.orEmpty().mapNotNull { it.catalog }.toSet(),
-                    onRetry = { hub.loadCatalog(refresh = true) },
-                    onPick = {
-                        hub.clearNote()
-                        choice = it
-                    },
-                    modifier = Modifier.fillMaxSize(),
-                    header = { item { StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub)) } },
-                )
-                else -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ProviderForm(
-                        c,
-                        busy = state.busy?.op == Op.ADD || state.busy?.op == Op.TEST,
-                        enabled = !readOnly && state.busy == null,
-                        submitLabel = stringResource(R.string.test_and_use),
-                        error = (note as? Note.Failed)?.takeIf { !it.cancelled }?.message,
-                        onSubmit = { hub.add(it, connect = true) },
-                    )
-                    if (state.busy?.op == Op.TEST) Working(stringResource(R.string.testing))
-                    TextButton(onClick = { choice = null; hub.clearNote() }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                        Text(stringResource(R.string.choose_another))
+    val note = state.note
+    // 要选模型的那一家：刚测试通过的；或者已经有能用的、还没设默认模型的（上次停在这里）。
+    // 测试没通过、正在填表的时候不跳到选模型（没通过的那一家也可能算「能用」：能用只是说配置推得出地址和接口）。
+    val pending = connected?.provider ?: if (!modelReady && !another && failed == null && choice == null) {
+        state.providers?.providers?.firstOrNull { p -> p.usable && p.models.any { it.selectable } }
+    } else null
+    val toOther: () -> Unit = {
+        hub.clearNote()
+        connected = null
+        failed = null
+        choice = null
+        another = true
+    }
+    when {
+        pending != null -> PickModel(pending, connected?.tested, state, hub, onNext, onOther = toOther)
+        modelReady && !another -> StepScaffold(StepButtons(onSkip = null, onNext = onNext)) {
+            StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub))
+            Outcome(stringResource(R.string.onb_pick_saved, state.providers?.chat.orEmpty()), ok = true)
+            TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp).testTag("choose_another")) {
+                Text(stringResource(R.string.choose_another))
+            }
+        }
+        else -> StepScaffold(StepButtons(onSkip = onNext), scroll = false) {
+            Column(Modifier.fillMaxSize()) {
+                SettingsGate(state) { readOnly ->
+                    val c = choice
+                    when {
+                        failed != null -> Retry(failed!!, state, hub, onOther = toOther)
+                        c == null -> ProviderPicker(
+                            state,
+                            configured = state.providers?.providers.orEmpty().mapNotNull { it.catalog }.toSet(),
+                            onRetry = { hub.loadCatalog(refresh = true) },
+                            onPick = {
+                                hub.clearNote()
+                                choice = it
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                            header = { item { StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub)) } },
+                        )
+                        else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                            ProviderForm(
+                                c,
+                                busy = state.busy?.op == Op.ADD || state.busy?.op == Op.TEST,
+                                enabled = !readOnly && state.busy == null,
+                                submitLabel = stringResource(R.string.test_and_use),
+                                error = (note as? Note.Failed)?.takeIf { !it.cancelled }?.message,
+                                onSubmit = {
+                                    another = false
+                                    hub.add(it, connect = true)
+                                },
+                            )
+                            if (state.busy?.op == Op.TEST) Working(stringResource(R.string.testing))
+                            TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text(stringResource(R.string.choose_another))
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * 选默认的对话模型：这一家能选的模型，[tested]（核心测试时用的）排最前、预先选中。点「下一步」设成默认（`models/default`）、
+ * 设好了再往下走。
+ */
+@Composable
+private fun ColumnScope.PickModel(
+    p: Provider,
+    tested: String?,
+    state: SettingsState,
+    hub: SettingsHub,
+    onNext: () -> Unit,
+    onOther: () -> Unit,
+) {
+    val models = remember(p, tested) { OnboardingPlan.orderModels(p.models, tested) }
+    var picked by rememberSaveable(p.id) { mutableStateOf(tested?.takeIf { t -> models.any { it.id == t } }) }
+    // 点「下一步」时跑完了几个操作；变大了就是设完了（核心回了、列表重读过），设成了再往下走；没成的留在这一步，写出核心的话。
+    var waitFrom by remember { mutableStateOf<Int?>(null) }
+    val saving = waitFrom != null
+    val busy = state.busy?.op == Op.DEFAULTS
+    LaunchedEffect(state.opsDone) {
+        val from = waitFrom ?: return@LaunchedEffect
+        if (state.opsDone <= from) return@LaunchedEffect
+        waitFrom = null
+        if (state.providers?.chat == "${p.id}/$picked") onNext()
+    }
+    StepScaffold(
+        StepButtons(
+            onSkip = onNext,
+            onNext = {
+                val m = picked ?: return@StepButtons
+                waitFrom = state.opsDone
+                hub.setDefaults(chat = Patch.Set("${p.id}/$m"))
+            },
+            nextEnabled = picked != null,
+            busy = busy || saving,
+        ),
+        scroll = false,
+    ) {
+        ModelChoiceList(
+            p.id,
+            models,
+            selected = picked,
+            tested = tested,
+            testedNote = stringResource(R.string.onb_tested_model),
+            enabled = !busy,
+            onPick = { picked = it },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            StepTitle(stringResource(R.string.onb_pick_title), stringResource(R.string.onb_pick_sub))
+            Outcome(pluralStringResource(R.plurals.onb_connected, models.size, models.size, p.name), ok = true)
+            (state.note as? Note.Failed)?.takeIf { it.op == Op.DEFAULTS }?.let { Outcome(it.message, ok = false) }
+            TextButton(onClick = onOther, modifier = Modifier.padding(horizontal = 8.dp).testTag("choose_another")) {
+                Text(stringResource(R.string.choose_another))
             }
         }
     }

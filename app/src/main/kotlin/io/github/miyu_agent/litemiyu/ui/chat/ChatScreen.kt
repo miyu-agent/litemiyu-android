@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
@@ -43,6 +44,8 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
+import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -65,6 +68,7 @@ fun ChatScreen(
     onBackgroundHelp: () -> Unit = {},
 ) {
     val s by engine.open.collectAsState()
+    val queue by engine.queue.collectAsState()
     val core by engine.core.collectAsState()
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
@@ -116,7 +120,7 @@ fun ChatScreen(
                     status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
                     // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                     s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                    s.items.isNotEmpty() -> MessageList(s.items, s.running, listState, open)
+                    s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
                     core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                     status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                     else -> EmptySession(s.cwd, noFileAccess, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
@@ -134,6 +138,19 @@ fun ChatScreen(
                 )
             }
             banner()
+            QueueBar(
+                queue,
+                running = s.running,
+                onWithdraw = { q ->
+                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
+                    scope.launch {
+                        val text = engine.withdraw(q.id) ?: return@launch
+                        val now = input.text.toString()
+                        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                    }
+                },
+                onSendNow = engine::sendNow,
+            )
             Composer(
                 input = input,
                 running = s.running,
@@ -141,7 +158,9 @@ fun ChatScreen(
                 onSend = { if (engine.send(input.text.toString().trim())) input.clearText() },
                 onStop = engine::cancel,
             )
-            StatusLine(s, onModel = { sheet = SHEET_MODEL })
+            // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
+            val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
+            StatusLine(facts, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
         }
     }
 

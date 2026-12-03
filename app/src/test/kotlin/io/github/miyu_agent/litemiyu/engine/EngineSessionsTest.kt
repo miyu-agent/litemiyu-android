@@ -207,9 +207,13 @@ class EngineSessionsTest {
             peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-ok"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
             peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("connected") { it.note is Note.Connected && it.busy == null }
+            // 人在列表里选了默认的对话模型（B-7 起不替人设）。
+            engine.settings.setDefaults(chat = io.github.miyu_agent.litemiyu.acp.Patch.Set("custom/m1"))
             peer.answer(peer.expect("_litemiyu/models/default"), Walk.record("walk", "models_default-chat"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
-            awaitSettings("connected") { it.note is Note.Connected }
+            awaitSettings("default set") { it.busy == null && it.opsDone >= 2 }
             engine.backToChat()
             val new = peer.expect("session/new")
             peer.result(new.get("id"), JSONObject().put("sessionId", "works").put("configOptions", EngineHarness.OPTIONS))

@@ -60,6 +60,7 @@ fun Engine.deleteSession(id: String) {
         val current = id == session.sessionId
         if (current && session.running) return@launch
         if (current) close(c, id)
+        queues.drop(id)
         try {
             c.deleteSession(id)
         } catch (e: Exception) {
@@ -76,13 +77,14 @@ fun Engine.refreshSessions() {
 }
 
 /**
- * 首次引导：核心带设置扩展、配置读得懂、没有一家能用的供应商（[SettingsState.hasUsableModel]，判断来自核心）时，
- * 这个进程里第一次问交回 true，之后都是 false。页面在主线程上调。
+ * 首次引导：核心带设置扩展、配置读得懂，并且没有一家能用的供应商（[SettingsState.hasUsableModel]，判断来自核心）、或者上次
+ * 引导走到一半（[seen] 是走过的步骤，[finished] 是走完了，[OnboardingPlan.shouldOffer]）时，这个进程里第一次问交回 true，
+ * 之后都是 false。页面在主线程上调。
  */
-fun Engine.offerOnboarding(state: SettingsState): Boolean {
+fun Engine.offerOnboarding(state: SettingsState, seen: Set<OnbStep> = emptySet(), finished: Boolean = false): Boolean {
     if (onboardingOffered || state.supported != true || state.providers == null) return false
     onboardingOffered = true
-    return state.broken == null && !state.hasUsableModel
+    return state.broken == null && OnboardingPlan.shouldOffer(state.hasUsableModel, seen, finished)
 }
 
 /**

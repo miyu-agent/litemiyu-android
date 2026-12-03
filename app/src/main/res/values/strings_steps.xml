@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 时间线的步骤：工具的叫法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/human/basesystem/en.json 的 name、text/en.json）。 -->
+<resources>
+    <string name="step_thinking">Thinking</string>
+    <string name="step_thought">Thought</string>
+    <string name="step_run">Run</string>
+    <string name="step_read">Read</string>
+    <string name="step_write">Write</string>
+    <string name="step_edit">Edit</string>
+    <string name="step_history">History</string>
+    <string name="step_subagent">Subagent</string>
+    <string name="step_jobs">Background jobs</string>
+    <string name="step_message">Message</string>
+    <string name="step_load_tools">Load tools</string>
+    <string name="step_sessions">List sessions</string>
+    <string name="step_usage">Usage</string>
+    <string name="step_ask">Ask</string>
+    <string name="step_packages">View packages</string>
+    <string name="step_package">Manage packages</string>
+    <string name="step_send_message">Cross-session message</string>
+    <string name="step_schedule">Schedule</string>
+    <string name="step_not_run">Not run</string>
+    <string name="step_status_running">Running</string>
+    <string name="step_status_done">Done</string>
+    <string name="step_status_failed">Failed</string>
+    <string name="step_show_detail">Show the details</string>
+    <string name="step_output">Output</string>
+    <plurals name="steps_done">
+        <item quantity="one">Completed %d step</item>
+        <item quantity="other">Completed %d steps</item>
+    </plurals>
+</resources>

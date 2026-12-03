@@ -24,16 +24,20 @@ object Steps {
                 title = c.title,
                 command = input?.optStringOrNull("command"),
                 description = input?.optStringOrNull("description"),
-                path = c.locations.firstOrNull()?.path,
+                path = c.locations.firstOrNull()?.path ?: input?.optStringOrNull("file_path"),
                 status = status,
                 text = text.orEmpty(),
                 diffs = diffs(c.content),
                 refusal = null,
                 startedAt = now,
                 endedAt = if (status.ended()) now else null,
+                arg = argOf(c.name, input),
             ),
         )
     }
+
+    private fun argOf(tool: String?, input: JSONObject?): String? =
+        StepLines.argOf(tool)?.let { input?.optStringOrNull(it) }
 
     /** 同一个编号又来一次 tool_call（先报了 pending 的精简版，后来又报全的）：给了的格子换掉。 */
     fun mergeCall(old: Step, new: Step): Step = refine(
@@ -48,6 +52,7 @@ object Steps {
             text = new.text.ifEmpty { old.text },
             diffs = new.diffs.ifEmpty { old.diffs },
             endedAt = new.endedAt ?: old.endedAt,
+            arg = new.arg ?: old.arg,
         ),
     )
 
@@ -64,11 +69,12 @@ object Steps {
                 title = u.title ?: old.title,
                 command = input?.optStringOrNull("command") ?: old.command,
                 description = input?.optStringOrNull("description") ?: old.description,
-                path = u.locations?.firstOrNull()?.path ?: old.path,
+                path = u.locations?.firstOrNull()?.path ?: old.path ?: input?.optStringOrNull("file_path"),
                 status = status,
                 text = text ?: old.text,
                 diffs = if (diffs.isNullOrEmpty()) old.diffs else diffs,
                 endedAt = if (status.ended()) old.endedAt ?: now else null,
+                arg = argOf(u.name ?: old.tool, input) ?: old.arg,
             ),
         )
     }

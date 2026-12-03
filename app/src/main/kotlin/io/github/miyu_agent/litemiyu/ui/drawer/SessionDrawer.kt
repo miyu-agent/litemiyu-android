@@ -1,5 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.drawer
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.NoMatch
+import io.github.miyu_agent.litemiyu.engine.Search
 import android.content.Context
 import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -20,6 +24,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +65,14 @@ fun SessionDrawer(
 ) {
     val c = LocalLm.current
     var armed by remember { mutableStateOf<String?>(null) }
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
+    // 改了搜索的字：「再点一次删除」的那一项不算了。
+    LaunchedEffect(query) { armed = null }
+    val untitled = stringResource(R.string.untitled)
+    val searching = Search.shown(sessions.size)
+    // 按标题筛（没有标题的按「新会话」）。会话少了、搜索框不显示时不筛。
+    val shown = if (searching) Search.filter(sessions, query) { listOf(it.title ?: untitled) } else sessions
     ModalDrawerSheet {
         Text(
             "LiteMiyu",
@@ -87,7 +100,17 @@ fun SessionDrawer(
             style = SmallStyle,
             modifier = Modifier.padding(start = 28.dp, top = 12.dp, bottom = 4.dp),
         )
+        if (searching) {
+            SearchField(
+                search,
+                stringResource(R.string.search_sessions),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                tag = "session_search",
+                tapToFocus = true,
+            )
+        }
         LazyColumn(Modifier.weight(1f).testTag("session_list")) {
+            if (sessions.isNotEmpty() && shown.isEmpty()) item { NoMatch() }
             if (sessions.isEmpty()) {
                 item {
                     Text(
@@ -98,7 +121,7 @@ fun SessionDrawer(
                     )
                 }
             }
-            items(sessions, key = { it.sessionId }) { s ->
+            items(shown, key = { it.sessionId }) { s ->
                 SessionRow(
                     s,
                     current = s.sessionId == current,

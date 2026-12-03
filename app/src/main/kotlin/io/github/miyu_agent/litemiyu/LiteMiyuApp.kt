@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu
 
 import android.app.Application
+import android.os.SystemClock
 import android.util.Log
 import java.io.File
 import io.github.miyu_agent.litemiyu.acp.Implementation
@@ -12,9 +13,11 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
+import io.github.miyu_agent.litemiyu.platform.HintPrefs
 import io.github.miyu_agent.litemiyu.platform.Visibility
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.platform.NotifyAccess
+import io.github.miyu_agent.litemiyu.platform.OnboardingProgress
 import io.github.miyu_agent.litemiyu.platform.WorkKeeper
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
@@ -54,13 +57,15 @@ class LiteMiyuApp : Application() {
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this))
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this))
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
             resolveDir = workDirs::resolve,
             clientInfo = Implementation("litemiyu-android", "LiteMiyu", BuildConfig.VERSION_NAME),
             log = { Log.i(TAG, it) },
+            realtime = SystemClock::elapsedRealtime,
+            isForeground = { visibility.foreground.value },
         )
         engine.start()
         followFileAccess(files, workDirs)

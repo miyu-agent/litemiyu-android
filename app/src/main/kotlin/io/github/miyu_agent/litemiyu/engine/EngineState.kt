@@ -4,6 +4,7 @@ import io.github.miyu_agent.litemiyu.acp.ConfigOption
 import io.github.miyu_agent.litemiyu.acp.Cost
 import io.github.miyu_agent.litemiyu.acp.FormField
 import io.github.miyu_agent.litemiyu.acp.SelectOption
+import io.github.miyu_agent.litemiyu.acp.SessionUsage
 
 /** 核心进程的状态。 */
 sealed interface CoreStatus {
@@ -49,6 +50,8 @@ data class OpenSession(
     val compacting: Boolean = false,
     val options: List<ConfigOption> = emptyList(),
     val usage: Usage? = null,
+    /** 核心的会话累计（用量明细扩展；旧的核心没有，界面照 [usage] 显示能拿到的数）。 */
+    val sessionUsage: SessionUsage? = null,
     /** 一次操作没成（换模型失败之类）给人看的一句；看过以后由界面调 [Engine.dismissError] 清掉。 */
     val error: String? = null,
 ) {

@@ -42,7 +42,7 @@ data class ClientCapabilities(
  * 核心在 initialize 回答里声明的能力。
  *
  * [settingsVersion] 是 `agentCapabilities._meta.litemiyu.settings`：有它才能用设置扩展方法（docs/01-设置扩展方法.md）；
- * 没有的是 null。
+ * 没有的是 null。[usageVersion] 是 `_meta.litemiyu.usage`：核心在 `usage_update` 里带用量明细（[UsageMeta]）。
  */
 data class AgentCapabilities(
     val loadSession: Boolean,
@@ -56,6 +56,7 @@ data class AgentCapabilities(
     val mcpHttp: Boolean,
     val mcpSse: Boolean,
     val settingsVersion: Int?,
+    val usageVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -75,6 +76,7 @@ data class AgentCapabilities(
                 mcpHttp = mcp.bool("http") == true,
                 mcpSse = mcp.bool("sse") == true,
                 settingsVersion = c.obj("_meta")?.obj("litemiyu")?.int("settings"),
+                usageVersion = c.obj("_meta")?.obj("litemiyu")?.int("usage"),
             )
         }
     }

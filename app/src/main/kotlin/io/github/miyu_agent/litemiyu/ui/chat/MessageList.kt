@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -34,8 +36,10 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
+import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -48,6 +52,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun MessageList(
     items: List<ChatItem>,
+    live: StateFlow<ChatItem.Answer?>,
+    cwd: String,
     running: Boolean,
     state: LazyListState,
     open: SnapshotStateMap<String, Boolean>,
@@ -65,7 +71,15 @@ fun MessageList(
     }
     // 倒着排时，新的一行插在第 0 行，LazyColumn 会照 key 认住原来看着的那一行，看起来就不跟了：在下一次排版前要求
     // 停在第 0 行。
-    SideEffect { if (follow) state.requestScrollToItem(0) }
+    // 只在底部多出一行时要（正在长的那一行变高时，倒着排的列表本来就贴着底部，不用每次都要）。
+    val bottomKey = items.lastOrNull()?.key
+    val seen = remember { arrayOfNulls<String>(1) }
+    SideEffect {
+        if (bottomKey != seen[0]) {
+            seen[0] = bottomKey
+            if (follow) state.requestScrollToItem(0)
+        }
+    }
     // 一轮在跑、还没有在长的那一行（刚发出去、核心在重试）：底部放一行转动的标记。
     val waiting = running && items.lastOrNull().let { last ->
         !(last is ChatItem.Answer && last.live) && !(last is ChatItem.Steps && last.live)
@@ -88,7 +102,7 @@ fun MessageList(
                 key = { items[n - 1 - it].key },
                 contentType = { items[n - 1 - it]::class },
             ) { i ->
-                ItemView(items[n - 1 - i], open)
+                ItemView(items[n - 1 - i], live, cwd, open)
             }
         }
         if (awayFromBottom) {
@@ -121,30 +135,44 @@ private fun WaitingRow() {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 28.dp, vertical = 12.dp),
     ) {
-        Spinner()
+        Spinner(Modifier.size(16.dp))
         Text(
-            " " + stringResource(R.string.thinking) + " · " + Format.seconds(now - start),
+            "  " + stringResource(R.string.thinking) + " · " + Format.seconds(now - start),
             color = LocalLm.current.dim,
-            style = SmallStyle,
+            style = LabelStyle,
         )
     }
 }
 
+/** 正在长的那一块：读 [live]（Engine 流式时只换它），key 对上了用它的块；只有这一行跟着重组、重排。 */
 @Composable
-private fun ItemView(item: ChatItem, open: SnapshotStateMap<String, Boolean>) {
+private fun LiveAnswer(item: ChatItem.Answer, live: StateFlow<ChatItem.Answer?>, modifier: Modifier) {
+    val latest by live.collectAsState()
+    val block = latest?.takeIf { it.key == item.key }?.block ?: item.block
+    Box(modifier) { MarkdownBlock(block) }
+}
+
+@Composable
+private fun ItemView(item: ChatItem, live: StateFlow<ChatItem.Answer?>, cwd: String, open: SnapshotStateMap<String, Boolean>) {
     when (item) {
         is ChatItem.User -> UserMessage(item, Modifier.padding(top = 8.dp))
-        is ChatItem.Answer -> SelectionContainer(
-            Modifier
+        is ChatItem.Answer -> {
+            val (top, bottom) = blockSpacing(item.block)
+            val m = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 5.dp),
-        ) {
-            MarkdownBlock(item.block)
+                .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom)
+            // 正在长的那一块不放进 SelectionContainer：可选中的字每次排版都要多做一遍选区的登记和位置的跟踪，流式时
+            // 每 50 毫秒一次；长完了再包上，可以长按复制。
+            if (item.live) {
+                LiveAnswer(item, live, m)
+            } else {
+                SelectionContainer(m) { MarkdownBlock(item.block) }
+            }
         }
-        is ChatItem.Steps -> StepsView(item, open)
-        is ChatItem.Footer -> FooterView(item)
+        is ChatItem.Steps -> StepsView(item, cwd, open)
+        is ChatItem.Footer -> TurnFooter(item)
         is ChatItem.Notice -> NoticeView(item)
     }
 }
