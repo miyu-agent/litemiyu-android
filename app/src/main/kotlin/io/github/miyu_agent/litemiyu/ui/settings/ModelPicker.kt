@@ -42,10 +42,19 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 选模型的一行（设置里选默认模型、首次引导和添加供应商以后选默认模型共用）：左边单选的圆点，名字，名字下面一行暗色的编号
- * （和名字一样时不写）或者别的说明（[note]）。整行能点，高度不小于 56dp。
+ * （和名字一样时不写）或者别的说明（[note]），右边暗着写 [tags]（[modelTags]）。整行能点，高度不小于 56dp。
  */
 @Composable
-fun PickRow(name: String, detail: String?, selected: Boolean, enabled: Boolean, tag: String, note: String? = null, onPick: () -> Unit) {
+fun PickRow(
+    name: String,
+    detail: String?,
+    selected: Boolean,
+    enabled: Boolean,
+    tag: String,
+    note: String? = null,
+    tags: List<String> = emptyList(),
+    onPick: () -> Unit,
+) {
     val c = LocalLm.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -69,6 +78,8 @@ fun PickRow(name: String, detail: String?, selected: Boolean, enabled: Boolean, 
             val second = listOfNotNull(detail, note).joinToString(" · ")
             if (second.isNotEmpty()) Text(second, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        // 「图」「自定义」（[modelTags]）：同供应商页，靠右暗着写
+        if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = c.dim, style = SmallStyle, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
@@ -113,6 +124,7 @@ fun ModelChoiceList(
                 enabled = enabled,
                 tag = "pick_$providerId/${m.id}",
                 note = testedNote?.takeIf { m.id == tested },
+                tags = modelTags(m),
             ) { onPick(m.id) }
         }
     }
@@ -148,7 +160,9 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub) {
         if (shown.isEmpty()) NoMatch()
     }
     for (m in shown) {
-        PickRow(m.name, m.id.takeIf { it != m.name }, picked == m.id, busy == null, "pick_${p.id}/${m.id}") { picked = m.id }
+        PickRow(m.name, m.id.takeIf { it != m.name }, picked == m.id, busy == null, "pick_${p.id}/${m.id}", tags = modelTags(m)) {
+            picked = m.id
+        }
     }
     (state.note as? Note.Failed)?.takeIf { it.op == Op.DEFAULTS }?.let { Outcome(it.message, ok = false) }
     BusyButton(

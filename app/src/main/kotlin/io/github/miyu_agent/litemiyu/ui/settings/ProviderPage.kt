@@ -204,11 +204,7 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, custo
     SectionLabel(pluralText(R.plurals.model_count, p.models.size))
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
     for (m in p.models) {
-        val tags = listOfNotNull(
-            stringResource(R.string.tag_images).takeIf { m.images },
-            stringResource(R.string.tag_custom).takeIf { m.custom },
-            stringResource(R.string.tag_not_selectable).takeIf { !m.selectable },
-        )
+        val tags = modelTags(m)
         val open = editable && m.facts != null
         Column(
             Modifier
