@@ -73,4 +73,8 @@
     <string name="tl_created">Created</string>
     <!-- 「/clear」以后那一行（terminal resources/tui/text/en.json "cleared"） -->
     <string name="context_cleared">Context cleared</string>
+    <!-- 照终端 resources/tui/text compaction.done、failed；miyu-web notes.compacting_wait -->
+    <string name="context_compacted">Context compacted: %1$s → %2$s tokens</string>
+    <string name="compaction_failed">Compaction failed: %1$s</string>
+    <string name="compacting_wait">Compacting context…</string>
 </resources>

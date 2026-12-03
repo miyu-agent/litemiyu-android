@@ -17,4 +17,12 @@
     <string name="usage_compact">压缩</string>
     <string name="retry_wait">" · %1$s 后重试 %2$d/%3$d：%4$s"</string>
     <string name="retry_now">" · 重试 %1$d/%2$d：%3$s"</string>
+    <!-- 编辑（终端 text.editing「编辑上一条 · Esc 取消」，miyu-web said.cancel）、撤回以后（终端 undo.*，miyu-web commands.undone） -->
+    <string name="editing_said">正在编辑这一句</string>
+    <string name="edit_cancel">取消</string>
+    <string name="undone">已撤回</string>
+    <string name="undone_stopped">已停止 %1$d 个任务</string>
+    <string name="undo_restore">恢复</string>
+    <string name="undo_compactions">已撤回压缩，上下文恢复到压缩前</string>
+    <string name="undo_clears">已撤回清空，上下文恢复到清空前</string>
 </resources>

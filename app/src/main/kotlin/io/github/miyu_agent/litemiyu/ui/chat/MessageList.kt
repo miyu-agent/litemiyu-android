@@ -38,6 +38,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.engine.Compacting
+import io.github.miyu_agent.litemiyu.engine.Restorable
 import io.github.miyu_agent.litemiyu.ui.asking.AskRecordView
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.LocalStreaming
@@ -64,6 +66,9 @@ fun MessageList(
     follower: Follower,
     open: SnapshotStateMap<String, Boolean>,
     modifier: Modifier = Modifier,
+    compacting: Compacting? = null,
+    restorable: Restorable? = null,
+    onRestore: () -> Unit = {},
 ) {
     val state = follower.state
     val scope = rememberCoroutineScope()
@@ -91,7 +96,7 @@ fun MessageList(
     SideEffect {
         if (bottomKey != follower.lastBottom) {
             follower.lastBottom = bottomKey
-            if (sent != null) follower.sent()
+            if (sent != null) follower.sent(sent)
             // 看着的时候来的「上下文已清空」：那一行顶到最上面（载入的历史不算）
             val last = items.lastOrNull()
             if (newKey != null && last is ChatItem.Notice && last.cleared) follower.toTop(last.key)
@@ -99,6 +104,7 @@ fun MessageList(
         }
     }
     follower.marginPx = with(LocalDensity.current) { Follower.PIN_MARGIN_DP.dp.toPx() }
+    follower.pinMarginPx = with(LocalDensity.current) { PINNED_DP.dp.toPx() }
     // 在写的那段正文（最后连着的几块回答的第一块）：长过视口时停在它的第一行（Follower 第 3 条）
     follower.reply = replyStart(items)
     // 开始下一步了（最底下换成在进行的一段时间线）：停住着的回到底下接着跟
@@ -124,8 +130,14 @@ fun MessageList(
                 item(key = Follower.PAD_KEY) {
                     Box(Modifier.fillMaxWidth().layout { _, c -> layout(c.maxWidth, follower.padPx.intValue + 1) {} })
                 }
-                if (waiting) {
+                // 在压缩上下文：正文末尾那一行（[CompactingRow]）代替三个球；压完换成结果那一行
+                if (compacting != null) {
+                    item(key = "compacting") { CompactingRow(compacting) }
+                } else if (waiting) {
                     item(key = "waiting") { WaitingRow() }
+                } else if (restorable != null) {
+                    // 撤回以后：「已撤回 · 恢复」（[UndoneRow]），开了新的一轮就没了
+                    item(key = "undone") { UndoneRow(restorable, enabled = !running, onRestore = onRestore) }
                 }
                 val n = items.size
                 items(
@@ -138,6 +150,8 @@ fun MessageList(
                 }
             }
         }
+        // 往上翻时顶上钉着这一段对应的你说的话（[PinnedSaid]），点了跳回去
+        PinnedSaid(items, follower, onJump = { key -> scope.launch { follower.jumpTo(items, key) } }, Modifier.align(Alignment.TopCenter))
         // 「回到底部」：出现、消失时缩放加淡入淡出。
         val motion = Motion.on()
         AnimatedVisibility(

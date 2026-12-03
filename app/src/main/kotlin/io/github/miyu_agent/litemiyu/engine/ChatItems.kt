@@ -60,9 +60,20 @@ sealed interface ChatItem {
         val answer: String = "",
     ) : ChatItem
 
-    /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
-    /** 一行系统说明；[cleared] 是「上下文已清空」（[SlashNotice]：画成绿点那一行，对话区把它顶到最上面）。 */
-    data class Notice(override val key: String, val text: String, val cleared: Boolean = false) : ChatItem
+    /**
+     * 一行系统说明：核心发来的提示（没接上的 MCP 服务之类，[NoticeKind.PLAIN]），`/compact`、`/clear` 的结果和自动压缩的结果
+     * （[SlashNotice]，docs/02 第十四节第 1 条）。[text] 是核心的原话（压缩失败的是原因）；压缩完了的带压缩前后的 token 数。
+     */
+    data class Notice(
+        override val key: String,
+        val text: String,
+        val kind: NoticeKind = NoticeKind.PLAIN,
+        val before: Long? = null,
+        val after: Long? = null,
+    ) : ChatItem {
+        /** 「上下文已清空」：对话区把它顶到最上面（miyu-web `follow.js` 的 `toTop`）。 */
+        val cleared: Boolean get() = kind == NoticeKind.CLEARED
+    }
 
     /**
      * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），
@@ -145,3 +156,10 @@ data class FileDiff(val path: String, val lines: List<DiffLine>, val added: Int,
 data class DiffLine(val kind: DiffKind, val text: String)
 
 enum class DiffKind { ADDED, REMOVED, SAME }
+
+/**
+ * 一行系统说明是哪一种（画法照终端 `transcript/compaction.rs` 和 miyu-web `compactedNote`）：[PLAIN] 核心的提示（黄字）；[INFO] 没有执行的
+ * （「没有执行：……」，暗字）；[CLEARED]、[COMPACTED] 绿点那一行（字照终端 `compaction.cleared`、`compaction.done`）；[FAILED] 压缩、清空没成
+ * （红字，核心的原话）；[COMPACT_FAILED] 自动压缩没成（红字，「压缩失败：原因」）。
+ */
+enum class NoticeKind { PLAIN, INFO, CLEARED, COMPACTED, FAILED, COMPACT_FAILED }

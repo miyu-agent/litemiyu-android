@@ -22,7 +22,7 @@ fun Engine.newSession(cwd: String? = null) {
         val c = client ?: return@launch
         val dir = cwd?.let(resolveDir) ?: workDir()
         val s = view.session
-        if (s.status == SessionStatus.Open && !s.running && view.transcript.isEmpty && s.cwd == dir) return@launch
+        if (s.status == SessionStatus.Open && !s.running && view.transcript.isEmpty && !view.spoke && s.title == null && s.cwd == dir) return@launch
         leave(c, view)
         openNew(c, dir)
         trim()
@@ -37,7 +37,7 @@ fun Engine.defaultDirChanged(from: String) {
     scope.launch {
         val c = client ?: return@launch
         val s = view.session
-        if (s.running || s.replaying || !view.transcript.isEmpty || s.cwd != from) return@launch
+        if (s.running || s.replaying || !view.transcript.isEmpty || view.spoke || s.cwd != from) return@launch
         val dir = workDir()
         if (dir == from) return@launch
         leave(c, view)
@@ -284,11 +284,14 @@ internal fun Engine.publishView() {
     showFreeze()
 }
 
-/** 离开会话 [chat]：一句话都没说过的（空闲、开着）关掉并删掉（见文件开头）；别的留着，接着跑、接着开着。 */
+/**
+ * 离开会话 [chat]：一句话都没说过的（空闲、开着）关掉并删掉（见文件开头）；别的留着，接着跑、接着开着。说过话、后来撤光了的（[Chat.spoke]、
+ * 有标题的）照终端留着：日志还在，能恢复，标题照旧（终端撤回不改标题）。
+ */
 private suspend fun Engine.leave(c: AcpClient, chat: Chat) {
     val id = chat.id ?: return
     val s = chat.session
-    if (!chat.transcript.isEmpty || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
+    if (chat.spoke || s.title != null || !chat.transcript.isEmpty || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
     try {
         c.closeSession(id)
     } catch (e: Exception) {

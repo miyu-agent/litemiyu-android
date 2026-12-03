@@ -36,12 +36,13 @@ import kotlin.math.roundToInt
  *    [GLIDE_TAU_MS]，目标变了从当前的位置、速度接着追）；一段时间线收起时（[folding]）上面的内容要往下走的那一截一开始就照收完的样子
  *    算好，和收起的动画同时开始、同样长、同一条曲线走过去（不先垫满空白再追着收起走）。一轮结束还垫着的空白，收起走完以后在 [RELEASE_MS] 里收掉。
  * 2. 清空上下文（[toTop]，`base`）：「上下文已清空」那一行顶到视口最上面，之后从它下面接着排，排满一屏以后照常跟；收空白不越过它。
- * 3. **正文长过视口停住**（[reply]）：在写的那段正文的第一行顶到视口最上面（留 [PIN_MARGIN_DP]）就不再跟，人从头往下读；停住以后上面
+ * 3. **正文长过视口停住**（[reply]）：在写的那段正文的第一行顶到视口最上面（留 [pinMarginPx]：顶上钉着的那句话的高）就不再跟，人从头往下读；停住以后上面
  *    变短它也钉着；开始下一步（[stepped]）回到最底下接着跟；一段只停一次，人滚过的不动。
  * 4. 点开、收起：被点的那一行留在原地（[Pinner]；这一段时间不对账，[pinFor]）。
  * 5. 人滚上去就钉住（看着的那几行不被新内容推走，[hold]），真的滚回底才接着跟（[Anchor.followAfter]）；只有手指拖、甩算人滚的。
  *    发出一句话回到最底下（[sent]）。
- * 6. 重做、编辑（[keep]、[arrived]、[forget]）：口子留着，按钮下一个帮手做。
+ * 6. 重做、编辑（[keep]、[sent]、[land]、[forget]）：记住那一句在屏幕上的位置，撤掉的空出来的地方垫着、视口不退，重发的那一句排出来的
+ *    那一帧就放回同一个位置（底下的空白垫高或者收矮），这一轮结束以后垫着的照常收。
  * 7. 换会话、载入：直接到位（[reset]；第一次排版没有对比的就不动）。
  * 手机上多出来的键盘：跟着的时候底边跟着键盘走（视口变矮先吃掉垫的空白）；钉着的时候钉的那一行不动。
  * 系统「移除动画」时都直接到位。只要还有没走完的就每一帧走（跟屏幕的帧率，不走 [AnimClock]）；走完了一帧都不多画。
@@ -64,8 +65,11 @@ class Follower(val state: LazyListState) {
     /** 上面多排出来的一截（像素）：内容往下滑的时候上沿不露空。 */
     var extendPx = 0
 
-    /** 正文停住时第一行上面留多少（像素）。 */
+    /** 清空的那一行顶上去时上面留多少（像素）。 */
     var marginPx = 0f
+
+    /** 正文停住时第一行上面留多少（像素）：顶上钉着的那句话（[PinnedSaid]）连下面空的一截那么高，不被它盖住（终端 `first_row`）。 */
+    var pinMarginPx = 0f
 
     /** 系统「移除动画」没开。 */
     var motion = true
@@ -97,7 +101,10 @@ class Follower(val state: LazyListState) {
     internal var pinKey: Any? = null
     internal val pinned = HashSet<Any>()
     internal var baseKey: Any? = null
+    /** 重做、编辑记下的那一句的位置（[keep]）、什么时候记的、重发的那一句（[sent] 以后，[land] 照它放）。 */
     internal var kept: Float? = null
+    internal var keptAt = 0L
+    internal var arriving: Any? = null
     internal var dragFrom: Pair<Int, Int>? = null
     internal var scale = 1f
     internal var dispatching = false
@@ -175,6 +182,7 @@ class Follower(val state: LazyListState) {
                 items.firstOrNull { it.key == k.first }?.let { hold(k.second - view + it.edge()) }
                 if (busy()) wake.trySend(Unit)
             }
+            land(items, view)
             write()
             return
         }
@@ -213,8 +221,31 @@ class Follower(val state: LazyListState) {
                 hold(ext)
             }
         }
+        land(items, view)
         write()
         if (busy()) wake.trySend(Unit)
+    }
+
+    /**
+     * 重发的那一句（[arriving]）排出来了：这一帧就把它放到记下的位置（[kept]）。差的那一截换成底下垫的空白（要往上的垫高，要往下的收矮，
+     * 最多收到 0），这一帧先用位移补上、看着已经在那里，下一帧排版换过去；还没滑完的一起算进来，不再滑。
+     */
+    internal fun land(items: List<LazyListItemInfo>, view: Int) {
+        val want = kept ?: return
+        val key = arriving ?: return
+        val row = items.firstOrNull { it.key == key } ?: return
+        kept = null
+        arriving = null
+        if (!motion) return
+        bridge += glide
+        glide = 0f
+        vel = 0f
+        val top = view - row.edge() + bridge
+        val d = top - want
+        val grow = if (d > 0) d else max(d, -padGoal.toFloat())
+        padGoal += grow.roundToInt()
+        bridge -= grow
+        MotionTrace.frame("K land key=$key top=${top.roundToInt()} want=${want.roundToInt()} grow=${grow.roundToInt()}")
     }
 
     /**
@@ -249,7 +280,7 @@ class Follower(val state: LazyListState) {
             val start = items.firstOrNull { it.key == r.first }?.let { natural - (it.edge() - padLayout) }
             // 照「贴底时视口在哪」判断长没长过视口（不算垫着的空白）：一段收起留下的空白不让一段放得下的正文停住
             // （h37 实测：放得下的回答停住以后，一轮结束底下留着一截空白、露着「回到底部」）
-            val p = Anchor.pinAt(natural - view, start, marginPx)
+            val p = Anchor.pinAt(natural - view, start, pinMarginPx)
             if (p.pinned) {
                 target = p.top
                 pinNow = true

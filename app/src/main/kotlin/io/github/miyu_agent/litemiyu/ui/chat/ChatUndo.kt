@@ -11,23 +11,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
+import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.TakenBack
 import io.github.miyu_agent.litemiyu.engine.TurnRules
 import io.github.miyu_agent.litemiyu.engine.UndoNote
-import io.github.miyu_agent.litemiyu.engine.edit
 import io.github.miyu_agent.litemiyu.engine.redo
 import io.github.miyu_agent.litemiyu.media.Attacher
 import java.io.File
 
-/** 这一刻的两排按钮（[TurnActions]）：核心能撤回、这个会话没在跑、没在撤时才能编辑、重做。 */
+/**
+ * 这一刻的两排按钮（[TurnActions]）：核心能撤回、这个会话没在跑、没在撤时能编辑、重做。正在编辑一句时（[Editor]）没有「重做」（发出去的是
+ * 改过的那一句），点别的一句的「编辑」换成编辑那一句。重做以前记住那一句的位置，重发的落回原处（跟随器的 `keep`）。
+ */
 @Composable
-fun rememberTurnActions(engine: Engine, s: OpenSession, core: CoreStatus): TurnActions {
+fun rememberTurnActions(engine: Engine, s: OpenSession, core: CoreStatus, editor: Editor, follower: Follower): TurnActions {
     val undo = (core as? CoreStatus.Ready)?.undo == true
     val enabled = undo && !s.running && !s.reverting && !s.replaying
-    return remember(s.items, undo, enabled) {
-        TurnActions(undo, enabled, TurnRules.editable(s.items), TurnRules.redoFooter(s.items), onEdit = { engine.edit(it.key) }, onRedo = { engine.redo() })
+    val editing = s.editing?.key
+    return remember(s.items, undo, enabled, editing, editor, follower) {
+        val redo = TurnRules.redoFooter(s.items).takeIf { editing == null }
+        val last = s.items.lastOrNull { it is ChatItem.User }?.key
+        TurnActions(undo, enabled, TurnRules.editable(s.items), redo, onEdit = editor::start, onRedo = {
+            last?.let(follower::keep)
+            engine.redo()
+        }, editing = editing)
     }
 }
 
@@ -37,7 +46,15 @@ fun rememberTurnActions(engine: Engine, s: OpenSession, core: CoreStatus): TurnA
  * 撤掉的几轮里 AI 改过文件、跑过命令的，第一次说一句「文件不会被还原」（只说一次，记在应用自己的设置里）。
  */
 @Composable
-fun TakeBackEffect(engine: Engine, sessionId: String?, input: TextFieldState, attacher: Attacher?, typeAgain: () -> Unit) {
+fun TakeBackEffect(
+    engine: Engine,
+    sessionId: String?,
+    input: TextFieldState,
+    attacher: Attacher?,
+    typeAgain: () -> Unit,
+    restoreRow: Boolean,
+    onUndoFailed: () -> Unit,
+) {
     val context = LocalContext.current
     val current = androidx.compose.runtime.rememberUpdatedState(sessionId)
     LaunchedEffect(engine) {
@@ -54,13 +71,17 @@ fun TakeBackEffect(engine: Engine, sessionId: String?, input: TextFieldState, at
                 engine.drafts.put(back.sessionId, text, had?.attachments.orEmpty())
             }
             say(context, back.lostPictures, R.plurals.undo_pictures_lost)
-            noteUndone(context, back.filesTouched, back.jobs)
+            // 停了几个任务写在正文底下「已撤回」那一行里的，不再另弹（一个状态只说一遍）
+            noteUndone(context, back.filesTouched, if (restoreRow) 0 else back.jobs)
         }
     }
     LaunchedEffect(engine) {
         engine.undoNotes.collect { n ->
             when (n) {
-                is UndoNote.Failed -> if (n.message.isNotBlank()) Toast.makeText(context, n.message, Toast.LENGTH_LONG).show()
+                is UndoNote.Failed -> {
+                    onUndoFailed()
+                    if (n.message.isNotBlank()) Toast.makeText(context, n.message, Toast.LENGTH_LONG).show()
+                }
                 is UndoNote.Redone -> {
                     say(context, n.lost, R.plurals.redo_pictures_lost)
                     noteUndone(context, n.filesTouched, n.jobs)

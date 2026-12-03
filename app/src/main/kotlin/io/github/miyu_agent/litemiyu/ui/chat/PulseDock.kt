@@ -75,14 +75,17 @@ fun PulseDock(
     onSendNow: () -> Unit,
     startedAt: Long? = null,
     retry: RetryState? = null,
+    editing: Boolean = false,
+    onCancelEdit: () -> Unit = {},
 ) {
     val held = queue.held
-    val shown = running || !queue.isEmpty
+    // 正在编辑一句（[Editor]）：最下面一行「正在编辑这一句 · 取消」，同排着的话一家；发出去时这一叠接着变成运行状态行，不收起再出来
+    val shown = running || !queue.isEmpty || editing
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
     Unfold(shown, "dock", Modifier.testTag("pulse")) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
+            if (running || held != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
                 Box(Modifier.weight(1f)) {
                     when {
                         running -> PulseLine(items, live, asking, startedAt, retry)
@@ -112,7 +115,28 @@ fun PulseDock(
                 }
             }
             queue.items.forEachIndexed { k, q -> QueuedRow(q, Modifier.testTag("queued_$k")) { onWithdraw(q) } }
+            if (editing) EditingRow(onCancelEdit)
         }
+    }
+}
+
+/** 正在编辑一句：「✎ 正在编辑这一句」，右边「取消」（同「立即发送」的样子）。终端输入框上沿「编辑上一条 · Esc 取消」。 */
+@Composable
+private fun EditingRow(onCancel: () -> Unit) {
+    val c = LocalLm.current
+    val tc = tlColors()
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).testTag("editing")) {
+        Icon(StepIcons.Edit, null, tint = c.faint, modifier = Modifier.padding(end = 6.dp).size(14.dp))
+        Text(stringResource(R.string.editing_said), color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(
+            stringResource(R.string.edit_cancel),
+            color = c.accent,
+            style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onCancel)
+                .padding(start = 12.dp, top = 6.dp, bottom = 6.dp)
+                .testTag("edit_cancel"),
+        )
     }
 }
 

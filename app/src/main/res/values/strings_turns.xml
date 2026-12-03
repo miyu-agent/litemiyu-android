@@ -19,4 +19,12 @@
     <string name="usage_compact">Compact</string>
     <string name="retry_wait">" · Retrying in %1$s %2$d/%3$d: %4$s"</string>
     <string name="retry_now">" · Retry %1$d/%2$d: %3$s"</string>
+    <!-- 编辑（终端 text.editing「Editing your last message · Esc to cancel」，miyu-web said.cancel）、撤回以后（终端 undo.*，miyu-web commands.undone） -->
+    <string name="editing_said">Editing this message</string>
+    <string name="edit_cancel">Cancel</string>
+    <string name="undone">Undone</string>
+    <string name="undone_stopped">Stopped %1$d task(s)</string>
+    <string name="undo_restore">Bring it back</string>
+    <string name="undo_compactions">Undid a compaction: the context is back to before it</string>
+    <string name="undo_clears">Undid a clear: the context is back to before it</string>
 </resources>

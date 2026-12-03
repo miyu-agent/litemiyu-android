@@ -112,10 +112,14 @@ internal suspend fun Engine.startTurn(
     val pictures = attachments.filterIsInstance<Attachment.Picture>().map { it.path }
     val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
     chat.shownPictures += pictures
-    chat.transcript.userMessage(text, live = true, pictures = pictures, files = files, inline = inline, missing = lost)
+    // 核心列出来的斜杠命令（/compact、/clear）：不画你的那句话，结果画成一行系统说明（[SlashNotice]）
+    val command = attachments.isEmpty() && inline.isEmpty() && SlashNotice.isCommand(text, chat.session.commands)
+    chat.transcript.userMessage(text, live = true, pictures = pictures, files = files, inline = inline, missing = lost, command = command)
     chat.turnOutput = false
     chat.takeBack = false
-    chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null)
+    chat.spoke = true
+    // 开了新的一轮：之前的撤回不能恢复了（核心的规矩，docs/01 第九节）
+    chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null, restorable = null)
     touch(chat)
     if (chat === view) throttle.flushNow()
     markChanged()

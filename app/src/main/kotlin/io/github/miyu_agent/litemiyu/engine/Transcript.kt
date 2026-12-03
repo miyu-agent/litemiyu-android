@@ -1,5 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.ReplayTimes
+import io.github.miyu_agent.litemiyu.acp.SlashResult
 import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
 
@@ -12,59 +14,56 @@ import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
  * @param clock 墙上时间（毫秒），记每一步的开始、结束。
  */
 class Transcript(private val clock: () -> Long) {
-    private val items = ArrayList<ChatItem>()
-    private var turn = 0
+    internal val items = ArrayList<ChatItem>()
+    internal var turn = 0
     private var piece = 0
-    private var notices = 0
+    internal var notices = 0
 
     /** 正在增长的回答：它的块占 items 的 [answerStart] 到末尾。 */
-    private var answer: MarkdownStream? = null
+    internal var answer: MarkdownStream? = null
     private var answerKey = ""
     private var answerStart = 0
 
     /** 正在进行的那一段时间线在 items 里的位置；步子先放在 [segment] 里，取快照时才做成 [ChatItem.Steps]。 */
-    private var segment: ArrayList<Step>? = null
+    internal var segment: ArrayList<Step>? = null
     private var segmentKey = ""
     private var segmentIndex = -1
     private var segmentDirty = false
 
-    /** 正在攒的思考（[segment] 的最后一步）。 */
+    /** 正在攒的思考（[segment] 的最后一步）；载入的历史带着想完的时刻的记在 [thoughtEnd]。 */
     private var thought: StringBuilder? = null
+    private var thoughtEnd: Long? = null
 
     /** 前面几段里的工具调用：编号 → 那一段的 key（工具的结果可能晚到）。 */
-    private val stepHome = HashMap<String, String>()
+    internal val stepHome = HashMap<String, String>()
 
     /** 已经留了记录的提问（ask_user 那一步的编号）。 */
     private val asked = HashSet<String>()
 
     /** 人取消了的提问（核心把它交成「每道都没答」，记录照「取消了」写）。 */
-    private val cancelledAsks = HashSet<String>()
-
-    fun askCancelled(id: String) {
-        cancelledAsks += id
-    }
+    internal val cancelledAsks = HashSet<String>()
 
     /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
-    private var turnStartedAt: Long? = null
+    internal var turnStartedAt: Long? = null
 
     /** 这一轮用户那句话在 items 里的位置（一轮结束时把这一轮的时间线标成「这一轮结束了」）。 */
-    private var turnStart = -1
+    internal var turnStart = -1
 
     /** 这一轮回答的原文（几段回答之间空一行），「复制」用。 */
-    private val turnAnswer = StringBuilder()
+    internal val turnAnswer = StringBuilder()
 
     /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
     private var earlyUsage: TurnUsage? = null
 
     /**
-     * 这一轮是「/clear」（[SlashNotice]）：不画你的那句话、不画回答和收尾行，核心回的字攒在这里，一轮结束时换成一行系统说明。
-     * [slashDone] 是上一个这样的轮（它后来的用量不加收尾行）。
+     * 这一轮是一条斜杠命令（[SlashNotice]：`/compact`、`/clear`）：不画你的那句话、不画回答和收尾行；没带结果标记的字攒在这里，一轮结束时
+     * 换成一行系统说明（[flushSlash]）。[slashDone] 是上一个这样的轮（它后来的用量不加收尾行）。
      */
-    private var slash: StringBuilder? = null
-    private var slashDone = -1
+    internal var slash: StringBuilder? = null
+    internal var slashDone = -1
 
     /** 上一轮界面发起的、已经结束的那一轮的脚注（它的用量在 session/prompt 的回答之后才到，这时排队的下一轮可能已经开始了）。 */
-    private var lastFooterKey: String? = null
+    internal var lastFooterKey: String? = null
 
     val isEmpty: Boolean get() = items.isEmpty()
 
@@ -81,6 +80,7 @@ class Transcript(private val clock: () -> Long) {
         inline: List<ToolPicture> = emptyList(),
         missing: Int = 0,
         coreTurn: Long? = null,
+        command: Boolean = false,
     ) {
         val count = maxOf(images, pictures.size + inline.size + missing)
         val last = items.lastOrNull()
@@ -99,18 +99,11 @@ class Transcript(private val clock: () -> Long) {
             return
         }
         newTurn(if (live) clock() else null)
-        if (count == 0 && files.isEmpty() && SlashNotice.isClear(text)) {
+        if (command) {
             slash = StringBuilder()
             return
         }
         items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing, coreTurn))
-    }
-
-    /** 核心交来界面发的这一轮的轮号（session/prompt 的回答）：记在开这一轮的那一句上。 */
-    fun markTurn(coreTurn: Long) {
-        val at = turnStart.takeIf { it >= 0 && turnStartedAt != null } ?: return
-        val u = items.getOrNull(at) as? ChatItem.User ?: return
-        if (u.turn == null) items[at] = u.copy(turn = coreTurn)
     }
 
     /** 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。 */
@@ -119,22 +112,8 @@ class Transcript(private val clock: () -> Long) {
         items.add(ChatItem.Woke("w$turn", lines))
     }
 
-    /** 撤回以后：从 [key] 那一行（开那一轮的那一句）起往后全部去掉，交回去掉的几行（找不到这一行的交回空的）。只在没有一轮在跑时调。 */
-    fun dropFrom(key: String): List<ChatItem> {
-        val at = items.indexOfFirst { it.key == key }
-        if (at < 0) return emptyList()
-        closeLive()
-        val gone = ArrayList(items.subList(at, items.size))
-        while (items.size > at) items.removeAt(items.size - 1)
-        val left = items.mapTo(HashSet()) { it.key }
-        stepHome.values.removeAll { it !in left }
-        newTurn(null, start = -1)
-        lastFooterKey = null
-        return gone
-    }
-
     /** 开新的一轮（[started] 是界面看着开始的时刻，载入的历史是 null）。 */
-    private fun newTurn(started: Long?, start: Int = items.size) {
+    internal fun newTurn(started: Long?, start: Int = items.size) {
         closeLive()
         flushSlash()
         turn++
@@ -162,7 +141,9 @@ class Transcript(private val clock: () -> Long) {
         if (left.isEmpty()) items.removeAt(at) else items[at] = item.copy(steps = left)
     }
 
-    fun messageChunk(text: String) {
+    /** 回答的一段字；带着 `/compact`、`/clear` 的结果标记（[notice]）的画成一行系统说明（[slashResult]）。 */
+    fun messageChunk(text: String, notice: SlashResult? = null) {
+        if (notice != null) return slashResult(text, notice)
         if (text.isEmpty()) return
         slash?.let {
             it.append(text)
@@ -179,23 +160,26 @@ class Transcript(private val clock: () -> Long) {
         a.append(text)
     }
 
-    fun thoughtChunk(text: String) {
+    /** 思考的一段字；载入的历史带着时刻的（[times]，docs/01 第七节）照它记起止，写用时。 */
+    fun thoughtChunk(text: String, times: ReplayTimes? = null) {
         if (text.isEmpty()) return
         closeAnswer()
         val seg = openSegment()
         val t = thought
+        times?.endedAt?.let { thoughtEnd = it }
         if (t != null) {
             t.append(text)
         } else {
             thought = StringBuilder(text)
-            val now = clock()
-            seg.add(Step("${segmentKey}.th${seg.size}", StepKind.THOUGHT, null, "", null, null, null, StepStatus.RUNNING, "", emptyList(), null, now, null, timed = turnStartedAt != null))
+            val at = times?.startedAt ?: clock()
+            val timed = turnStartedAt != null || times?.startedAt != null
+            seg.add(Step("${segmentKey}.th${seg.size}", StepKind.THOUGHT, null, "", null, null, null, StepStatus.RUNNING, "", emptyList(), null, at, null, timed = timed))
         }
         segmentDirty = true
     }
 
-    /** 一个工具调用开始了（[step] 由 [Steps.fromCall] 做好）。同一个编号再来一次的照更新办。 */
-    fun toolCall(step: Step) {
+    /** 一个工具调用开始了（[step] 由 [Steps.fromCall] 做好；载入的历史带着时刻的 [timed]）。同一个编号再来一次的照更新办。 */
+    fun toolCall(step: Step, timed: Boolean = false) {
         if (stepHome.containsKey(step.id) || segment?.any { it.id == step.id } == true) {
             update(step.id) { Steps.mergeCall(it, step) }
             return
@@ -203,7 +187,7 @@ class Transcript(private val clock: () -> Long) {
         closeAnswer()
         val seg = openSegment()
         closeThought()
-        seg.add(if (turnStartedAt == null) step.copy(timed = false) else step)
+        seg.add(if (turnStartedAt == null && !timed) step.copy(timed = false) else step)
         stepHome[step.id] = segmentKey
         segmentDirty = true
     }
@@ -212,13 +196,6 @@ class Transcript(private val clock: () -> Long) {
     fun toolUpdate(id: String, change: (Step) -> Step, orNew: () -> Step) {
         if (!update(id, change)) toolCall(orNew())
         recordAsk(id)
-    }
-
-    /** 编号是 [id] 的那一步（在进行的那一段、前面几段里找）；抽屉照 ask_user 那一步的参数补选项的说明。 */
-    fun step(id: String): Step? {
-        segment?.firstOrNull { it.id == id }?.let { return it }
-        val home = stepHome[id] ?: return null
-        return (items.lastOrNull { it.key == home } as? ChatItem.Steps)?.steps?.firstOrNull { it.id == id }
     }
 
     /**
@@ -253,16 +230,13 @@ class Transcript(private val clock: () -> Long) {
         return true
     }
 
-    fun notice(text: String) {
-        closeLive()
-        items.add(ChatItem.Notice("n${notices++}", text))
-    }
-
     /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
     fun finishTurn(outcome: TurnOutcome, model: String?) {
         closeLive()
         if (slash != null) {
-            flushSlash()
+            // 命令没回结果就出错了的（核心回了错误）：写出原因；被停下的照终端不说话
+            if (outcome is TurnOutcome.Failed && slashDone != turn && slash?.isBlank() == true) slash?.append(outcome.message)
+            flushSlash(failed = outcome is TurnOutcome.Failed)
             turnStartedAt = null
             return
         }
@@ -341,25 +315,8 @@ class Transcript(private val clock: () -> Long) {
         slashDone = -1
     }
 
-    /** 「/clear」的结果：一行系统说明（miyu-web `compactedNote`、终端「上下文已清空」），不跟收尾行。载入的历史没有一轮的结束，下一句话来、取快照时放。 */
-    private fun flushSlash() {
-        val said = slash ?: return
-        slash = null
-        slashDone = turn
-        val text = said.toString().trim()
-        if (text.isNotEmpty()) items.add(ChatItem.Notice("c$turn", text, cleared = SlashNotice.isCleared(text)))
-    }
-
-    /** 这一轮还没有脚注时已经出了的回答（导出用，[Export]）；最后一行已经是脚注的是空的。 */
-    fun pendingAnswer(): String {
-        if (items.lastOrNull() is ChatItem.Footer) return ""
-        val now = answer?.text()?.trim().orEmpty()
-        return listOf(turnAnswer.toString(), now).filter { it.isNotBlank() }.joinToString("\n\n")
-    }
-
     /** 不可变的一份。没变的行是同一个实例。 */
     fun snapshot(): List<ChatItem> {
-        if (turnStartedAt == null) flushSlash()
         materializeSegment(live = true)
         materializeAnswer(live = true)
         return ArrayList(items)
@@ -379,8 +336,9 @@ class Transcript(private val clock: () -> Long) {
         val t = thought ?: return
         val seg = segment ?: return
         val k = seg.indexOfLast { it.kind == StepKind.THOUGHT }
-        if (k >= 0) seg[k] = seg[k].copy(text = t.toString(), status = StepStatus.DONE, endedAt = clock())
+        if (k >= 0) seg[k] = seg[k].copy(text = t.toString(), status = StepStatus.DONE, endedAt = thoughtEnd ?: clock())
         thought = null
+        thoughtEnd = null
         segmentDirty = true
     }
 
@@ -399,7 +357,7 @@ class Transcript(private val clock: () -> Long) {
         answer = null
     }
 
-    private fun closeLive() {
+    internal fun closeLive() {
         closeAnswer()
         closeSegment()
     }

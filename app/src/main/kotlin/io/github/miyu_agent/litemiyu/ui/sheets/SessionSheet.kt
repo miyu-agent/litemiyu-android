@@ -35,7 +35,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 「这个会话」（顶栏 ⋯、状态行的用量那一格打开）：关于这个会话的信息——工作目录、上下文、用量（终端界面右边那一栏）。
- * 跳转消息、文件修改在输入框「＋」的菜单里（docs/02 第十二节第 5 条）。
+ * 跳转消息、文件修改在输入框「＋」的菜单里（docs/02 第十四节第 5 条）。
  * 用量：核心带用量明细时照它写上下文、token 的明细、花费；旧的核心只有上下文的 token 数和窗口、花费。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

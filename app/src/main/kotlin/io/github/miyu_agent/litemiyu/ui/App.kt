@@ -107,10 +107,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val actions = remember(engine, core, copyId) {
         SessionActions(
             rename = if ((core as? CoreStatus.Ready)?.rename == true) ({ id, how -> engine.rename(id, how) }) else null,
-            export = { id ->
-                if (id != engine.open.value.sessionId) engine.switchTo(id)
-                exporting = id
-            },
+            // 导出别的会话不切过去（miyu-web 不切）：Engine 在后台载入它那一份
+            export = { id -> exporting = id },
             copyId = copyId,
         )
     }

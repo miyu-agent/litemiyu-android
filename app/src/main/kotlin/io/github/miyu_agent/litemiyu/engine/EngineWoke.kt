@@ -19,10 +19,11 @@ internal fun Engine.woke(event: AcpEvent.Woke) {
         if (chat.session.running) return
         chat.transcript.wokeTurn(note.causes.map { it.line.ifEmpty { it.title } })
         chat.wokeTurn = note.turn
+        chat.spoke = true
         chat.turnOutput = false
         chat.takeBack = false
         chat.turnModel = chat.session.model?.currentValue
-        chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null)
+        chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null, restorable = null)
         touch(chat)
         startHeartbeat()
         markChanged()

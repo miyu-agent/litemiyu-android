@@ -39,19 +39,11 @@ class TurnActions(
     val redoFooter: String?,
     val onEdit: (ChatItem.User) -> Unit,
     val onRedo: () -> Unit,
+    /** 正在编辑的那一句（[Editor]）：它下面的按钮藏起来（占着地方，不跳），气泡描一圈强调色。 */
+    val editing: String? = null,
 )
 
 val LocalTurnActions = compositionLocalOf<TurnActions?> { null }
-
-/**
- * 编辑、重做以后那一句落回原位（miyu-web `follow.js` 的 `keep`）的口子：点了以前先交出那一句的 key。滚动和跟随由对话页的跟随器管，
- * 它合进来以前这里什么都不做（帮手三十七在重做）。
- */
-fun interface KeepPlace {
-    fun keep(key: String)
-}
-
-val LocalKeepPlace = compositionLocalOf { KeepPlace { } }
 
 /** 你说的一句下面靠右的一排：复制（有字的）、编辑（能撤的）。手机上没有悬停，一直露着（miyu-web 触屏同样）。 */
 @Composable
@@ -61,15 +53,15 @@ fun UserActions(item: ChatItem.User, modifier: Modifier = Modifier) {
     val edit = actions != null && actions.undo && item.key in actions.editable
     if (item.text.isEmpty() && !edit) return
     val copy = rememberCopier()
-    val keep = LocalKeepPlace.current
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    // 正在编辑这一句：这一排藏起来、地方留着（miyu-web `.is-editing .user-actions`）
+    val hidden = actions?.editing == item.key
+    Row(modifier.fillMaxWidth().alpha(if (hidden) 0f else 1f), horizontalArrangement = Arrangement.End) {
         if (item.text.isNotEmpty()) {
-            ActionButton(StepIcons.Copy, stringResource(R.string.said_copy), "said_copy_${item.key}") { copy(item.text) }
+            ActionButton(StepIcons.Copy, stringResource(R.string.said_copy), "said_copy_${item.key}", !hidden) { copy(item.text) }
         }
         if (edit) {
-            val on = actions.enabled
-            ActionButton(StepIcons.Edit, stringResource(R.string.said_edit), "said_edit_${item.key}", on, Modifier.alpha(if (on) 1f else 0f)) {
-                keep.keep(item.key)
+            val on = actions.enabled && !hidden
+            ActionButton(StepIcons.Edit, stringResource(R.string.said_edit), "said_edit_${item.key}", on, Modifier.alpha(if (actions.enabled) 1f else 0f)) {
                 actions.onEdit(item)
             }
         }

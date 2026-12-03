@@ -62,4 +62,8 @@
     <string name="tl_created">新建</string>
     <!-- 「/clear」以后那一行（终端 resources/tui/text/zh.json 的 cleared） -->
     <string name="context_cleared">上下文已清空</string>
+    <!-- 照终端 resources/tui/text compaction.done、failed；miyu-web notes.compacting_wait -->
+    <string name="context_compacted">上下文已压缩：%1$s → %2$s token</string>
+    <string name="compaction_failed">压缩失败：%1$s</string>
+    <string name="compacting_wait">正在压缩上下文…</string>
 </resources>

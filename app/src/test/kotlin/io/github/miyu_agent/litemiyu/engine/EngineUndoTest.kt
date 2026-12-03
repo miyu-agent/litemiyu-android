@@ -99,45 +99,123 @@ class EngineUndoTest {
     }
 
     @Test
-    fun editTheLastWordsPutsThemBackWithPictures() = harness { _ ->
+    fun undoLastPutsTheWordsBackWithPicturesAndCanBeRestored() = harness { _ ->
+        extraCaps = mapOf("undo" to 1, "restore" to 1)
         val peer = open()
         val backs = Recorder(engine._takenBack)
+        val restored = Recorder(engine._restored)
         talk(peer, "看这张图🖼️", "猫🐱", 5)
         val pic = tmp.newFile("cat.png").apply { writeBytes(byteArrayOf(9)) }
-        val key = users(engine.open.value).last().key
-        engine.edit(key)
+        engine.undoLast()
         val undo = peer.expect("_litemiyu/session/undo")
-        assertEquals(5, undo.getJSONObject("params").getInt("turn"))
-        peer.result(undo.get("id"), undoReply("[5]", """[{"text":"看这张图🖼️","type":"text"},{"mimeType":"image/png","name":"cat.png","size":1,"type":"resource_link","uri":"file://${pic.path}"}]"""))
+        assertFalse(undo.getJSONObject("params").has("turn"))
+        peer.result(undo.get("id"), json("""{"prompt":[{"text":"看这张图🖼️","type":"text"},{"mimeType":"image/png","name":"cat.png","size":1,"type":"resource_link","uri":"file://${pic.path}"}],"turns":[5],"undid":{"clears":0,"compactions":1,"jobs":2}}"""))
         val back = backs.next()
-        assertEquals(EngineHarness.SID, back.sessionId)
         assertEquals("看这张图🖼️", back.text)
         assertEquals(listOf(pic.path), back.pictures)
-        assertFalse(back.filesTouched)
         val s = awaitOpen("gone") { it.items.isEmpty() && !it.reverting }
-        assertFalse(s.running)
+        // 撤回以后能恢复：那一行写停了几个任务、撤了几次压缩
+        assertEquals(Restorable(jobs = 2, compactions = 1, clears = 0, putBack = "看这张图🖼️"), s.restorable)
+        engine.restore()
+        val r = peer.expect("_litemiyu/session/restore")
+        peer.result(r.get("id"), json("""{"turn":5,"more":false}"""))
+        // 核心不另发通知：重新载入画回来
+        val load = peer.expect("session/load")
+        peer.update("""{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"看这张图🖼️"},"_meta":{"litemiyu":{"turn":5}}}""")
+        peer.update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"猫🐱"}}""")
+        peer.result(load.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS))
+        val again = awaitOpen("restored") { it.items.any { i -> i is ChatItem.User && i.turn == 5L } && !it.replaying }
+        assertNull(again.restorable)
+        assertEquals("看这张图🖼️", restored.next().putBack)
+    }
+
+    @Test
+    fun aNewTurnEndsTheChanceToRestoreAndRefusalsAreSaid() = harness { _ ->
+        extraCaps = mapOf("undo" to 1, "restore" to 1)
+        val peer = open()
+        val notes = Recorder(engine._undoNotes)
+        talk(peer, "第一句😀", "一", 2)
+        engine.undoLast()
+        peer.result(peer.expect("_litemiyu/session/undo").get("id"), undoReply("[2]", """[{"text":"第一句😀","type":"text"}]"""))
+        awaitOpen("undone") { it.restorable != null }
+        talk(peer, "换个说法🍎", "好", 7)
+        assertNull(engine.open.value.restorable)
+        // 核心说没有可恢复的（别处又说了话）：说核心的原话，那一行拿掉
+        engine.undoLast()
+        peer.result(peer.expect("_litemiyu/session/undo").get("id"), undoReply("[7]", """[{"text":"换个说法🍎","type":"text"}]"""))
+        awaitOpen("undone2") { it.restorable != null }
+        engine.restore()
+        val r = peer.expect("_litemiyu/session/restore")
+        peer.error(r.get("id"), -32600, "没有可恢复的撤回", json("""{"reason":"nothing_to_unrevert"}"""))
+        assertEquals("没有可恢复的撤回", (notes.next() as UndoNote.Failed).message)
+        awaitOpen("row gone") { it.restorable == null && !it.reverting }
+    }
+
+    @Test
+    fun editingAsksNothingUntilSentAndCancelChangesNothing() = harness { _ ->
+        val peer = open()
+        talk(peer, "第一句😀", "一", 2)
+        talk(peer, "第二句🍎", "二", 5)
+        val second = users(engine.open.value)[1]
+        val got = kotlinx.coroutines.runBlocking { engine.startEdit(second.key, "没发的草稿📝", emptyList()) }
+        assertEquals("第二句🍎", got?.text)
+        val s = awaitOpen("editing") { it.editing != null }
+        assertEquals(Editing(second.key, 5, "没发的草稿📝", emptyList()), s.editing)
+        // 点了编辑什么都不撤
+        peer.expectNothing()
+        val e = kotlinx.coroutines.runBlocking { engine.cancelEdit() }
+        assertEquals("没发的草稿📝", e?.beforeText)
+        val after = awaitOpen("cancelled") { it.editing == null }
+        assertEquals(listOf("第一句😀", "第二句🍎"), users(after).map { it.text })
         peer.expectNothing()
     }
 
     @Test
-    fun editAnEarlierSentenceTakesBackEverythingAfterIt() = harness { _ ->
+    fun sendingAnEditTakesBackFromThatSentenceThenSendsTheNewWords() = harness { _ ->
         val peer = open()
-        val backs = Recorder(engine._takenBack)
+        val notes = Recorder(engine._undoNotes)
         talk(peer, "第一句😀", "一", 2)
         talk(peer, "第二句🍎", "二", 5, tool = true)
         talk(peer, "第三句🚀", "三", 9)
         val second = users(engine.open.value)[1]
-        engine.edit(second.key)
+        kotlinx.coroutines.runBlocking { engine.startEdit(second.key, "", emptyList()) }
+        var ok: Boolean? = null
+        val job = Thread { ok = kotlinx.coroutines.runBlocking { engine.sendEdit("第二句改过了🍊", emptyList()) } }.apply { start() }
         val undo = peer.expect("_litemiyu/session/undo")
         assertEquals(5, undo.getJSONObject("params").getInt("turn"))
         peer.result(undo.get("id"), undoReply("[5, 9]", """[{"text":"第二句🍎","type":"text"}]""", jobs = 1))
-        val back = backs.next()
-        assertEquals("第二句🍎", back.text)
-        assertTrue(back.filesTouched)
-        assertEquals(1, back.jobs)
-        val s = awaitOpen("cut") { it.items.none { i -> i is ChatItem.User && i.text == "第三句🚀" } }
+        val p = peer.expect("session/prompt")
+        assertEquals("第二句改过了🍊", p.getJSONObject("params").getJSONArray("prompt").getJSONObject(0).getString("text"))
+        job.join(3000)
+        assertEquals(true, ok)
+        val s = awaitOpen("resent") { it.running }
+        assertNull(s.editing)
+        assertEquals(listOf("第一句😀", "第二句改过了🍊"), users(s).map { it.text })
+        val note = notes.next() as UndoNote.Redone
+        assertTrue(note.filesTouched)
+        assertEquals(1, note.jobs)
+        peer.result(p.get("id"), json("""{"stopReason":"end_turn","_meta":{"litemiyu":{"turn":12}}}"""))
+        awaitOpen("done") { !it.running }
+    }
+
+    @Test
+    fun aRefusedEditSendsNothingAndKeepsEditing() = harness { _ ->
+        val peer = open()
+        val notes = Recorder(engine._undoNotes)
+        talk(peer, "第一句😀", "一", 2)
+        val first = users(engine.open.value)[0]
+        kotlinx.coroutines.runBlocking { engine.startEdit(first.key, "", emptyList()) }
+        var ok: Boolean? = null
+        val job = Thread { ok = kotlinx.coroutines.runBlocking { engine.sendEdit("改过的🍊", emptyList()) } }.apply { start() }
+        val undo = peer.expect("_litemiyu/session/undo")
+        peer.error(undo.get("id"), -32600, "还在忙", json("""{"reason":"busy"}"""))
+        job.join(3000)
+        assertEquals(false, ok)
+        assertEquals("还在忙", (notes.next() as UndoNote.Failed).message)
+        val s = awaitOpen("kept") { !it.reverting }
+        assertEquals(first.key, s.editing?.key)
         assertEquals(listOf("第一句😀"), users(s).map { it.text })
-        assertTrue(s.items.last() is ChatItem.Footer)
+        peer.expectNothing()
     }
 
     @Test
@@ -185,7 +263,7 @@ class EngineUndoTest {
         val backs = Recorder(engine._takenBack)
         talk(peer, "甲：第一句😀", "一", 2)
         val a = EngineHarness.SID
-        engine.edit(users(engine.open.value).last().key)
+        engine.undoLast()
         val undo = peer.expect("_litemiyu/session/undo")
         // 撤回在路上时切到另一个会话：回答到了只动甲，放回的话记在甲名下
         engine.newSession()

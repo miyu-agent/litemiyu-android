@@ -19,6 +19,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -54,6 +59,17 @@ fun FileDiffPage(path: String, cwd: String, items: List<ChatItem>, onDismiss: ()
         is Subject.Text -> r.text
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // 整屏的对话框是另一个窗口：状态栏、导航栏的图标照页面的明暗（浅色主题下原来是白的、看不清，h45 截图 s02）
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+        SideEffect {
+            window?.let { w ->
+                WindowCompat.getInsetsController(w, w.decorView).apply {
+                    isAppearanceLightStatusBars = light
+                    isAppearanceLightNavigationBars = light
+                }
+            }
+        }
         Column(
             DialogTags
                 .fillMaxSize()

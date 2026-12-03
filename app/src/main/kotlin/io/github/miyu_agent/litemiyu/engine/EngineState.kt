@@ -21,6 +21,8 @@ sealed interface CoreStatus {
         val undo: Boolean = false,
         /** 核心能给会话改名（`_meta.litemiyu.rename`，docs/01 第五节）：会话菜单、「这个会话」里的「重命名」看它。 */
         val rename: Boolean = false,
+        /** 核心能恢复撤回（`_meta.litemiyu.restore`，docs/01 第九节）：撤回以后那一行「恢复」看它。 */
+        val restore: Boolean = false,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
@@ -66,7 +68,8 @@ data class OpenSession(
     val turnStartedAt: Long? = null,
     /** 载入会话时历史还在重放。 */
     val replaying: Boolean = false,
-    val compacting: Boolean = false,
+    /** 在压缩上下文（`compaction_update` 的 `in_progress` 到结束；`/compact` 的到结果那一段到了为止）。 */
+    val compacting: Compacting? = null,
     val options: List<ConfigOption> = emptyList(),
     val usage: Usage? = null,
     /** 核心的会话累计（用量明细扩展；旧的核心没有，界面照 [usage] 显示能拿到的数）。 */
@@ -82,6 +85,10 @@ data class OpenSession(
      * 两排按钮藏起来。
      */
     val reverting: Boolean = false,
+    /** 正在编辑你说过的一句（终端 `/edit`，docs/02 第十四节第 2 条）：发送时才撤回。 */
+    val editing: Editing? = null,
+    /** 刚撤回、还能恢复（终端 `/restore` 的条件，docs/01 第九节）：正文底下「已撤回 · 恢复」那一行；开了新的一轮就是 null。 */
+    val restorable: Restorable? = null,
 ) {
     val model: ConfigOption.Select?
         get() = options.firstOrNull { it.id == ConfigOption.MODEL } as? ConfigOption.Select
@@ -92,6 +99,20 @@ data class OpenSession(
     val modelOption: SelectOption?
         get() = model?.let { m -> m.options.firstOrNull { it.value == m.currentValue } }
 }
+
+/**
+ * 正在编辑 [key] 那一句（核心的轮号 [turn]）。[beforeText]、[beforeFiles] 是开始编辑以前输入框里没发的字和附件：取消、发出去以后放回去。
+ */
+data class Editing(val key: String, val turn: Long, val beforeText: String, val beforeFiles: List<Attachment>)
+
+/**
+ * 撤回以后还能恢复：[jobs] 一起停了几个后台任务，[compactions]、[clears] 一起撤了几次压缩、清空（终端撤回那一行的说明）；[putBack] 是放回
+ * 输入框的那句话（恢复时框里还是这句、没动过的，一并收回，miyu-web `/restore`）。
+ */
+data class Restorable(val jobs: Int = 0, val compactions: Int = 0, val clears: Int = 0, val putBack: String = "")
+
+/** 一次压缩：[manual] 是 `/compact`（画进度那一行），别的是自动压缩（绿点「正在压缩上下文…」）。 */
+data class Compacting(val manual: Boolean)
 
 /**
  * 在等着重试：第 [attempt] 次、这一类错最多 [limit] 次，[message] 是出错的原话（终端那一句去掉「重试 3/8：」），[due] 是到点重试的时刻

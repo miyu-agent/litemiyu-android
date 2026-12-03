@@ -69,6 +69,8 @@ data class AgentCapabilities(
     val modelsVersion: Int? = null,
     /** `_meta.litemiyu.rename`：会话改名（`_litemiyu/session/rename`；docs/01 第五节）。 */
     val renameVersion: Int? = null,
+    /** `_meta.litemiyu.restore`：恢复撤回（`_litemiyu/session/restore`，docs/01 第九节）。 */
+    val restoreVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -96,6 +98,7 @@ data class AgentCapabilities(
                 retryVersion = lm?.int("retry"),
                 modelsVersion = lm?.int("models"),
                 renameVersion = lm?.int("rename"),
+                restoreVersion = lm?.int("restore"),
             )
         }
     }

@@ -142,12 +142,23 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         if (ok) scope.launch { copy(item.uri, item.name, item.cwd) }
     }
 
-    /** 去掉一格（编好的图、拷过去的文件一起删掉）。 */
+    /**
+     * 去掉一格（编好的图、拷过去的文件一起删掉）。撤回、编辑时放回来的文件（[putBackFiles]）是发过的话里的那一份，会话的记录还指着它：
+     * 只从附件区拿掉，不删文件。
+     */
     fun remove(id: Long) {
         val hit = _drafts.value.firstOrNull { it.id == id } ?: return
         _drafts.update { list -> list.filterNot { it.id == id } }
-        if (hit is Draft.Ready) scope.launch { store.discard(hit.attachment) }
+        if (hit is Draft.Ready && hit.attachment.path !in sentFiles) scope.launch { store.discard(hit.attachment) }
     }
+
+    /** 附件区全部拿掉（取消编辑时，[remove] 的规矩）。 */
+    fun clear() {
+        for (d in _drafts.value) remove(d.id)
+    }
+
+    /** 放回来的、发过的话里的文件（[remove] 不删它们）。 */
+    private val sentFiles = java.util.Collections.synchronizedSet(HashSet<String>())
 
     /** 发出去：交回都做好了的附件，附件区清空（文件不删：发出去的话里还要显示、还要读）。还有在做的交回 null。 */
     fun take(): List<Attachment>? {
@@ -165,6 +176,7 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
     /** 撤回以后放回来的文件（已经在会话工作目录的 `附件/` 里，不再拷）：放回附件区。 */
     fun putBackFiles(files: List<io.github.miyu_agent.litemiyu.engine.SentFile>) {
         if (files.isEmpty()) return
+        sentFiles += files.map { it.path }
         _drafts.update { now -> now + files.map { Draft.Ready(Attachment.File(ids.getAndIncrement(), it.path, it.name, it.size)) } }
     }
 

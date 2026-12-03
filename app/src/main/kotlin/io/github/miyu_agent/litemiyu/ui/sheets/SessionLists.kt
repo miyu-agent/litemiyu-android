@@ -35,7 +35,7 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-// 输入框「＋」菜单里的两样额外功能（docs/02 第十二节第 5 条）：跳转消息（终端 `/jump`、侧栏「跳转消息」）、文件修改（终端「文件修改」）。
+// 输入框「＋」菜单里的两样额外功能（docs/02 第十四节第 5 条）：跳转消息（终端 `/jump`、侧栏「跳转消息」）、文件修改（终端「文件修改」）。
 // 各是一个底部面板，原来在「这个会话」面板里。
 
 /** 跳转消息：你说过的每一句一行（第一行），点了跳过去。 */

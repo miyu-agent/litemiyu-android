@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +72,9 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
         if (item.missing > 0) PicturePlaceholder(item.missing, Modifier.bubbleWidth(0.85f), gone = true)
         if (item.unknown > 0) PicturePlaceholder(item.unknown, Modifier.bubbleWidth(0.85f))
         for (f in item.files) FileChip(f.name, f.size, path = f.path, modifier = Modifier.bubbleWidth(0.85f), container = scheme.secondaryContainer)
+        // 正在编辑这一句（[Editor]）：气泡描一圈强调色（miyu-web 编辑时那一句换成带焦点阴影的框；这里字在输入框里改，正文里只标出来，
+        // 描边画在气泡里面，不改大小、不推别的行）
+        val editing = LocalTurnActions.current?.editing == item.key
         if (item.text.isNotEmpty()) {
             SelectionContainer(Modifier.bubbleWidth(0.85f)) {
                 Text(
@@ -79,6 +83,7 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
                     style = BodyStyle,
                     modifier = Modifier
                         .background(scheme.secondaryContainer, BubbleShape)
+                        .then(if (editing) Modifier.border(1.5.dp, LocalLm.current.accent, BubbleShape).testTag("editing_${item.key}") else Modifier)
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                 )
             }
@@ -119,32 +124,6 @@ private fun Modifier.bubbleWidth(fraction: Float) = layout { measurable, constra
 }
 
 private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
-
-/** 核心发来的提示。 */
-@Composable
-fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
-    if (item.cleared) {
-        ClearedNote(modifier)
-        return
-    }
-    Text(item.text, color = LocalLm.current.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-}
-
-/**
- * 「上下文已清空」那一行（miyu-web `.note` 和 `compactedNote`：和时间线收起那一行一个样子，前面一个绿点；字照终端 `cleared`）：
- * 左边和时间线的图标那一列对齐，点不开。
- */
-@Composable
-private fun ClearedNote(modifier: Modifier) {
-    val tc = tlColors()
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().heightIn(min = Tl.Row).padding(horizontal = 16.dp, vertical = 2.dp).testTag("context_cleared"),
-    ) {
-        Text("●", color = LocalLm.current.good, style = Tl.Base, modifier = Modifier.padding(end = 8.dp))
-        Text(stringResource(R.string.context_cleared), color = tc.soft, style = Tl.Base)
-    }
-}
 
 /** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */
 @Composable

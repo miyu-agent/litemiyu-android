@@ -5,7 +5,9 @@ import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.StopReason
 import io.github.miyu_agent.litemiyu.acp.UndoResult
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // Engine 里撤回一轮的那几样（docs/01「撤回一轮」，docs/02 第十二节）：重新生成、编辑、撤回上一轮、刚发出去就打断。
 // 都只动这一个会话；撤完以前这个会话里发的话排着（[OpenSession.reverting]）。和 Engine.kt 是一个东西，只是分开放。
@@ -47,14 +49,86 @@ fun Engine.redo() {
     }
 }
 
-/** 编辑正在看的会话里 [key] 那一句：撤回到它之前（它和它后面的全部撤掉），字和附件放回输入框（[takenBack]）。 */
-fun Engine.edit(key: String) {
-    scope.launch {
-        val chat = view
-        val item = chat.transcript.snapshot().firstOrNull { it.key == key } as? ChatItem.User ?: return@launch
-        revert(chat, item.turn ?: return@launch) { result, gone -> giveBack(chat, result, gone) }
+/**
+ * 开始编辑正在看的会话里 [key] 那一句（终端 `/edit`：框里改、发送时才撤回，docs/02 第十四节第 2 条）：只记下来，什么都不撤。
+ * [beforeText]、[beforeFiles] 是这时输入框里没发的草稿；已经在编辑别的一句的，留着最早的那一份草稿。交回这一句（字和附件由页面放进
+ * 输入框），没有轮号、一轮在跑的交回 null。
+ */
+suspend fun Engine.startEdit(key: String, beforeText: String, beforeFiles: List<Attachment>): ChatItem.User? = withContext(dispatcher) {
+    val chat = view
+    if (chat.session.running || chat.session.reverting) return@withContext null
+    val item = chat.transcript.snapshot().firstOrNull { it.key == key } as? ChatItem.User ?: return@withContext null
+    val turn = item.turn ?: return@withContext null
+    val was = chat.session.editing
+    chat.session = chat.session.copy(editing = Editing(key, turn, was?.beforeText ?: beforeText, was?.beforeFiles ?: beforeFiles))
+    publish()
+    item
+}
+
+/** 取消编辑：什么都不变，交回开始编辑以前的草稿（页面放回输入框）。 */
+suspend fun Engine.cancelEdit(): Editing? = withContext(dispatcher) {
+    val chat = view
+    val e = chat.session.editing ?: return@withContext null
+    chat.session = chat.session.copy(editing = null)
+    publish()
+    e
+}
+
+/**
+ * 编辑好了发出去：先撤回到那一句之前（它和它后面的），成了再把改过的 [text]、[attachments] 当一句新的发出去；撤掉的几轮改过文件、停了
+ * 任务的照重做说一句（[UndoNote.Redone]）。撤不成的（核心回错，说核心的原话）交回 false，什么都不变，页面把字放回框里。
+ * 一轮在跑（核心自己开的一轮）时照样问核心，核心说「在忙」。
+ */
+suspend fun Engine.sendEdit(text: String, attachments: List<Attachment>): Boolean = withContext(dispatcher) {
+    val chat = view
+    val e = chat.session.editing ?: return@withContext false
+    revert(chat, e.turn, evenBusy = true) { result, gone ->
+        chat.session = chat.session.copy(editing = null)
+        _undoNotes.tryEmit(UndoNote.Redone(chat.id.orEmpty(), 0, touchedFiles(gone), result.jobs))
+        // 这一轮开始了就交回（不等它答完）：当场跑到发出去那一下
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { startTurn(chat, text, attachments) }
     }
 }
+
+/**
+ * 恢复最近一次撤回（终端 `/restore`，docs/01 第九节）：成了重新载入这个会话画回来（核心不另发通知），撤回时放回输入框的那句话交给页面
+ * （[Restored]：框里还是它、没动过的一并收回）；核心说还能再恢复的，那一行留着。不成的说核心的原话，不能恢复了的那一行拿掉。
+ */
+fun Engine.restore() {
+    scope.launch {
+        val c = client ?: return@launch
+        val chat = view
+        val id = chat.id ?: return@launch
+        val was = chat.session.restorable ?: return@launch
+        if (chat.session.running || chat.session.reverting) return@launch
+        chat.session = chat.session.copy(reverting = true)
+        publish()
+        val r = try {
+            c.restore(id)
+        } catch (e: RpcException) {
+            _undoNotes.tryEmit(UndoNote.Failed(id, e.message.orEmpty()))
+            if (e.dataString("reason") == "nothing_to_unrevert") chat.session = chat.session.copy(restorable = null)
+            null
+        } catch (e: Exception) {
+            log("restore failed: $e")
+            _undoNotes.tryEmit(UndoNote.Failed(id, e.message ?: e.toString()))
+            null
+        }
+        chat.session = chat.session.copy(reverting = false)
+        if (r == null) {
+            publish()
+            return@launch
+        }
+        _restored.tryEmit(Restored(id, was.putBack))
+        load(c, chat, id, chat.session.cwd)
+        if (r.more) chat.session = chat.session.copy(restorable = Restorable())
+        if (chat === view) publish()
+        drain(chat)
+    }
+}
+
+/** 恢复成了（[Engine.restore]）：撤回时放回输入框的是 [putBack]。 */
+data class Restored(val sessionId: String, val putBack: String)
 
 /** 撤回正在看的会话的上一轮（终端 `/undo`）：那句话放回输入框。 */
 fun Engine.undoLast() {
@@ -98,10 +172,10 @@ internal fun Engine.promptFinished(chat: Chat, event: AcpEvent.PromptFinished) {
  * 撤回会话 [chat] 的第 [turn] 轮和它后面的（null：最后一轮），成了从开那一轮的那句话起去掉，再做 [then]。一轮在跑、正在撤的不做。
  * 没成的说一句（[UndoNote.Failed]），交回 false。
  */
-private suspend fun Engine.revert(chat: Chat, turn: Long?, then: suspend (UndoResult, List<ChatItem>) -> Unit): Boolean {
+private suspend fun Engine.revert(chat: Chat, turn: Long?, evenBusy: Boolean = false, then: suspend (UndoResult, List<ChatItem>) -> Unit): Boolean {
     val c = client ?: return false
     val id = chat.id ?: return false
-    if (chat.session.running || chat.session.reverting) return false
+    if ((chat.session.running && !evenBusy) || chat.session.reverting) return false
     chat.session = chat.session.copy(reverting = true)
     if (chat === view) throttle.flushNow()
     val result = try {
@@ -131,10 +205,14 @@ private suspend fun Engine.revert(chat: Chat, turn: Long?, then: suspend (UndoRe
     return true
 }
 
-/** 撤掉的话交给页面放回输入框（不在看的会话放进它的草稿）。 */
+/** 撤掉的话交给页面放回输入框（不在看的会话放进它的草稿）；撤回以后能恢复（[Restorable]，核心能恢复的）。 */
 private fun Engine.giveBack(chat: Chat, result: UndoResult, gone: List<ChatItem>) {
     val back = spoken(result.prompt)
     val id = chat.id ?: return
+    if ((_core.value as? CoreStatus.Ready)?.restore == true) {
+        chat.session = chat.session.copy(restorable = Restorable(result.jobs, result.compactions, result.clears, back.text))
+        if (chat === view) publish()
+    }
     _takenBack.tryEmit(
         TakenBack(
             id,

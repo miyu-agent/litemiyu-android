@@ -3,6 +3,10 @@ package io.github.miyu_agent.litemiyu.engine
 import io.github.miyu_agent.litemiyu.acp.CompactionStatus
 import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.SessionUpdate
+import io.github.miyu_agent.litemiyu.acp.ReplayTimes
+import io.github.miyu_agent.litemiyu.acp.compactionMetaOf
+import io.github.miyu_agent.litemiyu.acp.replayTimesOf
+import io.github.miyu_agent.litemiyu.acp.slashResultOf
 import io.github.miyu_agent.litemiyu.acp.turnOf
 
 /** 一条 session/update 并进消息列表；改的是会话本身（用量、配置项、标题）的，交回怎么改它。 */
@@ -13,21 +17,32 @@ internal object Updates {
 
     fun apply(u: SessionUpdate, t: Transcript, clock: () -> Long): ((OpenSession) -> OpenSession)? {
         when (u) {
-            is SessionUpdate.AgentMessageChunk -> (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text) }
-            is SessionUpdate.AgentThoughtChunk -> (u.content as? ContentBlock.Text)?.let { t.thoughtChunk(it.text) }
+            is SessionUpdate.AgentMessageChunk -> {
+                val notice = slashResultOf(u.raw)
+                (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text, notice) }
+                // `/compact` 的结果到了：进度那一行换成结果那一行（同一刻，不先空一下）
+                if (notice != null) return { it.copy(compacting = null) }
+            }
+            // 载入的历史带着时刻的（docs/01 第七节）：步骤照样写用时（终端重开会话一样）
+            is SessionUpdate.AgentThoughtChunk -> (u.content as? ContentBlock.Text)?.let { t.thoughtChunk(it.text, replayTimesOf(u.raw)) }
             is SessionUpdate.UserMessageChunk -> replayedUser(u.content, t, turnOf(u.raw))
-            is SessionUpdate.ToolCall -> t.toolCall(Steps.fromCall(u, clock()))
+            is SessionUpdate.ToolCall -> {
+                val at = replayTimesOf(u.raw)?.startedAt
+                t.toolCall(Steps.fromCall(u, at ?: clock()), timed = at != null)
+            }
             // 准备了、没变成正式一步的（这一次请求要重试、被停下）：去掉那一行（终端也不留）
-            is SessionUpdate.ToolCallUpdate -> if (Steps.discarded(u)) t.discardStep(u.toolCallId) else
-                t.toolUpdate(u.toolCallId, { Steps.apply(it, u, clock()) }, { Steps.fromUpdate(u, clock()) })
+            is SessionUpdate.ToolCallUpdate -> if (Steps.discarded(u)) t.discardStep(u.toolCallId) else {
+                val times = replayTimesOf(u.raw)
+                val now = times?.endedAt ?: clock()
+                t.toolUpdate(u.toolCallId, { Steps.apply(it, u, now).timedBy(times) }, { Steps.fromUpdate(u, times?.startedAt ?: now).timedBy(times) })
+            }
             is SessionUpdate.Notice -> t.notice(listOfNotNull(u.title, u.description).joinToString("\n"))
             is SessionUpdate.UsageUpdate -> {
                 u.meta?.turn?.let(t::turnUsage)
                 val session = u.meta?.session
                 return { it.copy(usage = Usage(u.used, u.size, u.cost), sessionUsage = session ?: it.sessionUsage) }
             }
-            is SessionUpdate.CompactionUpdate ->
-                return { it.copy(compacting = u.status == CompactionStatus.IN_PROGRESS) }
+            is SessionUpdate.CompactionUpdate -> return compaction(u, t)
             is SessionUpdate.ConfigOptionUpdate -> return { it.copy(options = u.configOptions) }
             // 改了名（核心 AD-40）：去掉了的先空着，界面写「未命名会话」，随后照 session/list 换成第一句话（[Engine.refreshTitle]）
             is SessionUpdate.SessionInfoUpdate -> return { s -> if (u.titleCleared) s.copy(title = null) else u.title?.let { s.copy(title = it) } ?: s }
@@ -37,6 +52,23 @@ internal object Updates {
             is SessionUpdate.Plan, is SessionUpdate.Unknown -> Unit
         }
         return null
+    }
+
+    /** 重放的这一步带着开始的时刻：照它算用时（[Step.timed]）。 */
+    private fun Step.timedBy(times: ReplayTimes?): Step = times?.startedAt?.let { copy(startedAt = it, timed = true) } ?: this
+
+    /**
+     * 压缩的进度（docs/01 第八节）：开始了画进度那一行；自动压缩的结果画一行（压完了、没成），和进度那一行的消失是同一刻；`/compact` 的
+     * 结果照它那一段带标记的回答画（[Transcript.messageChunk]），进度那一行留到那时（停下的这一轮结束时收掉）。
+     */
+    private fun compaction(u: SessionUpdate.CompactionUpdate, t: Transcript): (OpenSession) -> OpenSession {
+        val m = compactionMetaOf(u.raw)
+        when (u.status) {
+            CompactionStatus.IN_PROGRESS -> return { it.copy(compacting = Compacting(m.manual)) }
+            CompactionStatus.COMPLETED -> if (!m.manual) t.compactionNote(NoticeKind.COMPACTED, before = m.before, after = m.after)
+            CompactionStatus.FAILED -> if (!m.manual) t.compactionNote(NoticeKind.COMPACT_FAILED, u.error.orEmpty())
+        }
+        return { if (m.manual && u.status != CompactionStatus.CANCELLED) it else it.copy(compacting = null) }
     }
 
     /**

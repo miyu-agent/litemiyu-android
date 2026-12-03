@@ -6,11 +6,15 @@ import kotlin.math.roundToInt
 
 // [Follower] 收到的指令（文件超过 400 行拆出来的）：发出了一句、开始下一步、清空、重做、点开收起、回到底部、跳转、切走切回。
 
-/** 发出了一句：回到最底下跟着；垫的空白先给这句话填，剩下的收掉。 */
-fun Follower.sent() {
+/**
+ * 发出了一句（[key] 是它那一行）：回到最底下跟着；垫的空白先给这句话填，剩下的收掉。重做、编辑记下了位置的（[keep]）：这一句落回那个位置
+ * （排出来的那一帧就放好，[land]），垫着的留着，这一轮结束以后照常收（miyu-web `arrived`）。
+ */
+fun Follower.sent(key: Any) {
     follow = true
     pinKey = null
-    if (kept == null) releaseAt = System.nanoTime()
+    if (kept != null && System.nanoTime() - keptAt > KEEP_FOR_NS) kept = null
+    if (kept == null) releaseAt = System.nanoTime() else arriving = key
     wake.trySend(Unit)
 }
 
@@ -35,25 +39,32 @@ fun Follower.toTop(key: Any) {
     pinKey = null
 }
 
-/** 重做开始：记住那一句（看着的上沿离视口上沿 [topPx]），撤掉的空出来的地方垫着。 */
-fun Follower.keep(topPx: Float) {
-    kept = topPx
+/**
+ * 重做、编辑以后发出去以前（miyu-web `follow.js` 的 `keep`）：记住 [key] 那一句在屏幕上的位置（上沿离视口上沿多远），撤掉的内容空出来的
+ * 地方垫着、视口不退；重发的那一句来了落回同一个位置（[sent]、[land]）。那一句不在屏幕上的不记（照常回到最底下）。
+ */
+fun Follower.keep(key: Any) {
+    val info = state.layoutInfo
+    val row = info.visibleItemsInfo.firstOrNull { it.key == key }
+    val view = info.viewportEndOffset - info.viewportStartOffset - extendPx
+    arriving = null
+    // 那一句在屏幕上（上沿在视口里）才记；滚到视口外面的（多排出来的那一截里）不记，发出去照常回到最底下
+    kept = row?.let { view - (it.offset + it.size) + shown.floatValue }?.takeIf { it >= 0f && it < view }
+    keptAt = System.nanoTime()
+    if (kept == null) return
     follow = true
     pinKey = null
+    MotionTrace.frame("K keep key=$key top=${kept?.roundToInt()}")
 }
 
-/** 重做没发成。 */
+/** 重做、编辑没发成。 */
 fun Follower.forget() {
     kept = null
+    arriving = null
 }
 
-/** 重发的那一句来了（看着的上沿离视口上沿 [topPx]）：放回原来的位置。 */
-fun Follower.arrived(topPx: Float) {
-    val want = kept ?: return
-    kept = null
-    hold(topPx - want)
-    wake.trySend(Unit)
-}
+/** 记下的位置多久不用就作废（撤回没成、核心没回）。 */
+private const val KEEP_FOR_NS = 15_000_000_000L
 
 /** 点开、收起：钉住被点的那一行（[Pinner]）的这一段时间里不对账，滚动交给它。 */
 fun Follower.pinFor(ms: Long) {
@@ -131,9 +142,12 @@ internal fun Follower.stopMotion() {
     write()
 }
 
+/** 正文末尾、消息底下多出来的一行（三个球、压缩的进度、撤回以后那一行）的 key：最多同时有一行。 */
+internal val TAIL_ROWS = setOf("waiting", "compacting", "undone")
+
 /** 跳到 [key] 那一条（[items] 是会话的消息）：倒着排，第 0 行是垫空白的那一行，三个点那一行在的时候再多一行。 */
 suspend fun Follower.jumpTo(items: List<io.github.miyu_agent.litemiyu.engine.ChatItem>, key: String) {
     val at = items.indexOfFirst { it.key == key }
     if (at < 0) return
-    jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key == "waiting" }) 1 else 0))
+    jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key in TAIL_ROWS }) 1 else 0))
 }

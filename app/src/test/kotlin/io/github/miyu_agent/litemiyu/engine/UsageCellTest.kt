@@ -78,7 +78,7 @@ class UsageCellTest {
         assertEquals(0.5f, cell.ring!!.ratio, 1e-6f)
         assertTrue(cell.parts.isEmpty())
         assertEquals(Cost(0.01, "USD"), cell.legacyCost)
-        assertEquals(ContextState.COMPACTING, UsageCell.of(old.copy(compacting = true)).state)
+        assertEquals(ContextState.COMPACTING, UsageCell.of(old.copy(compacting = Compacting(manual = true))).state)
         assertEquals(ContextState.OVER, UsageCell.of(OpenSession(usage = Usage(130_000, 128_000, null))).state)
         assertTrue(UsageCell.of(OpenSession()).isEmpty)
         // 是 0 的段不显示。

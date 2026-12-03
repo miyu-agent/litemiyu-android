@@ -113,6 +113,8 @@ class Engine(
     val takenBack: SharedFlow<TakenBack> = _takenBack.asSharedFlow()
     internal val _undoNotes = MutableSharedFlow<UndoNote>(extraBufferCapacity = 8)
     val undoNotes: SharedFlow<UndoNote> = _undoNotes.asSharedFlow()
+    internal val _restored = MutableSharedFlow<Restored>(extraBufferCapacity = 8)
+    val restored: SharedFlow<Restored> = _restored.asSharedFlow()
 
     // 改名的结果（EngineRename.kt）：界面弹一句
     internal val renameNotesFlow = MutableSharedFlow<RenameNote>(extraBufferCapacity = 8)
@@ -264,7 +266,7 @@ class Engine(
         }
         val settingsVersion = init.agentCapabilities.settingsVersion
         val caps = init.agentCapabilities
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null)
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd)
@@ -305,7 +307,7 @@ class Engine(
         if (!chat.session.running) return
         if (draw) chat.transcript.finishTurn(outcome, chat.turnModel)
         chat.wokeTurn = null
-        chat.session = chat.session.copy(running = false, retry = null)
+        chat.session = chat.session.copy(running = false, retry = null, compacting = null)
         if (none { it.session.running }) stopHeartbeat()
         if (chat === view) throttle.flushNow()
         turnEnded(chat, outcome)
@@ -322,7 +324,7 @@ class Engine(
                 chat.transcript.abandonRunning()
                 chat.transcript.finishTurn(TurnOutcome.CoreExited, chat.turnModel)
             }
-            chat.session = chat.session.copy(running = false, replaying = false, compacting = false, retry = null, reverting = false)
+            chat.session = chat.session.copy(running = false, replaying = false, compacting = null, retry = null, reverting = false)
             chat.wokeTurn = null
             chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }
             // 新起的核心里这些会话都还没打开：用到时照编号载入。

@@ -7,6 +7,9 @@ import org.json.JSONObject
 /** `_meta.litemiyu.turn`（session/prompt 的回答、出错的 `error.data`、重放的 user_message_chunk 里）；没有的是 null。 */
 internal fun turnOf(o: JSONObject?): Long? = o?.obj("_meta")?.obj("litemiyu")?.long("turn")
 
+/** `_litemiyu/session/restore` 的回答：恢复的那一轮的轮号，[more] 是还能不能再恢复一次。 */
+data class RestoreResult(val turn: Long?, val more: Boolean)
+
 /**
  * `_litemiyu/session/undo` 的回答：撤掉的几轮的轮号（从早到晚）、头一轮开头你说的话（内容块，形状同重放）、一起撤掉的压缩、清空、
  * 停掉的后台任务的个数。

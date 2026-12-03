@@ -107,7 +107,7 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
 
 /**
  * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。上面是附件（图片、拍照、文件），
- * 一条细线下面是额外的功能：跳转消息、文件修改（docs/02 第十二节第 5 条，从「这个会话」面板挪过来）、能撤回时（[onUndoLast]）
+ * 一条细线下面是额外的功能：跳转消息、文件修改（docs/02 第十四节第 5 条，从「这个会话」面板挪过来）、能撤回时（[onUndoLast]）
  * 「撤回上一轮」、更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。
  * 以后别的功能也往这里加。
  */
@@ -129,7 +129,7 @@ fun AttachMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        // 不抢焦点（docs/02 第十一节第 6 条）：键盘开着时点「＋」键盘不收，输入框的焦点和打了的字都不动；本来没开的也不弹出来。
+        // 不抢焦点（docs/02 第十一节第 15 条）：键盘开着时点「＋」键盘不收，输入框的焦点和打了的字都不动；本来没开的也不弹出来。
         // 点别处照旧收起菜单（非焦点的弹窗收得到窗口外面的点击）；返回键由 [AttachPlus] 收。
         properties = PopupProperties(focusable = false),
         shape = RoundedCornerShape(16.dp),

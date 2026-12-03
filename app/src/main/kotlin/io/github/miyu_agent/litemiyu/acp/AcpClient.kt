@@ -168,6 +168,15 @@ class AcpClient(
         return decode(UNDO) { UndoResult.parse(resultObject(UNDO, rpc.request(UNDO, params))) }
     }
 
+    /** 恢复最近一次撤回（docs/01 第九节）：交回恢复的那一轮的轮号、还能不能再恢复一次。 */
+    suspend fun restore(sessionId: String): RestoreResult {
+        val params = JSONObject().put("sessionId", sessionId)
+        return decode(RESTORE) {
+            val o = resultObject(RESTORE, rpc.request(RESTORE, params))
+            RestoreResult(o.long("turn"), o.bool("more") == true)
+        }
+    }
+
     /** 发任意请求，交回原样的 result（给这里还没做类型的扩展方法用）。 */
     suspend fun call(method: String, params: JSONObject?): Any? = rpc.request(method, params)
 
@@ -217,6 +226,7 @@ class AcpClient(
     companion object {
         const val PROTOCOL_VERSION = 1
         const val UNDO = "_litemiyu/session/undo"
+        const val RESTORE = "_litemiyu/session/restore"
         const val WOKE = "_litemiyu/session/woke"
         const val RETRY = "_litemiyu/session/retry"
     }

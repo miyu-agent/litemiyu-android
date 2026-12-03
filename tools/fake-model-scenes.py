@@ -33,6 +33,8 @@
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
+    SCENE-BGSLOW  同 SCENE-BG，叫醒的那一轮回得慢（约 15 秒），截得到它在跑的样子（运行状态行、停止键）
+    SCENE-OVER    说一句，报的用量是 15 万 token 的输入（超过 128k 的窗口），看「上下文超出窗口」和「压缩」
     SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
     SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
@@ -85,8 +87,13 @@ def scene_file(msgs):
     return f"scene-demo-{int(time.time() * 1000) % 10_000_000}.txt"
 
 
+# 这一次请求报的输入 token 数（SCENE-OVER 改它，[script] 每次先放回 1200）
+PROMPT_TOKENS = [1200]
+
+
 def usage():
-    return {"prompt_tokens": 1200, "completion_tokens": 30, "total_tokens": 1230}
+    p = PROMPT_TOKENS[0]
+    return {"prompt_tokens": p, "completion_tokens": 30, "total_tokens": p + 30}
 
 
 def delta(d, finish=None, with_usage=False):
@@ -500,7 +507,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-BG", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-BGSLOW", "SCENE-BG", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -511,13 +518,23 @@ def script(req):
     msgs = req.get("messages") or []
     scene, step, words = scene_and_step(msgs)
     last = msgs[-1] if msgs else {}
+    PROMPT_TOKENS[0] = 150_000 if scene == "SCENE-OVER" else 1200
     if scene is None:
         if "Write a title" in words:
             return text("场面演示")
+        if "command-ended" in words and "慢慢回" in words:
+            return stream_text("后台的命令做完了🐢 我慢慢核对一下：第一项没问题，第二项也没问题，第三项还要再看看，最后整体再过一遍，一切正常✅", piece=2, gap=0.45) + [(delta({}, "stop", True), 0)]
         if "command-ended" in words:
             # 慢一点出字（约 3 秒）：看得到叫醒的一轮在跑（运行状态行、停止键）
             return stream_text("后台的命令做完了，输出是「完成🎉」。我再核对一下结果，一切正常✅", piece=3, gap=0.25) + [(delta({}, "stop", True), 0)]
         return text("好的，收到了🙂")
+    if scene == "SCENE-OVER":
+        return text("这一次的输入有 15 万 token，超过了窗口📏")
+    if scene == "SCENE-BGSLOW":
+        if step == 0:
+            return stream_text("我把它放到后台去跑。\n", gap=0.03) + call(
+                1, "shell", {"command": "sleep 3; echo 慢慢回🐢", "run_in_background": True, "description": "睡三秒😴"})
+        return text("已经放到后台了，做完会自己报回来⏳")
     if scene == "SCENE-BG":
         if step == 0:
             return stream_text("我把它放到后台去跑。\n", gap=0.03) + call(

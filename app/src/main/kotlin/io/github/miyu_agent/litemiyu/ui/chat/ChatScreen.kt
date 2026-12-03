@@ -3,8 +3,6 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import io.github.miyu_agent.litemiyu.ui.Haptics
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -35,8 +33,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -60,13 +56,11 @@ import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.retryLoad
-import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.restore
 import io.github.miyu_agent.litemiyu.engine.undoLast
-import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
 import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
-import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
 import android.widget.Toast
@@ -158,7 +152,7 @@ fun ChatScreen(
     val confirming = pending.any { it is Pending.Permission }
     LaunchedEffect(confirming) { if (confirming && settings.items == null) engine.settings.loadItems() }
     val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
-    // 带着图时要知道这个会话当前的模型看不看得了图（providers/list 的 images、vision，核心给的；docs/02 第十二节第 8 条）：每次带上图、
+    // 带着图时要知道这个会话当前的模型看不看得了图（providers/list 的 images、vision，核心给的；docs/02 第十四节第 8 条）：每次带上图、
     // 换了模型都让核心刷新这一家的资料再重读（原来只在第一次带图时取一次，之后一直用那一份：目录后来取到了、换了模型都不跟）
     val current = s.model?.currentValue
     LaunchedEffect(hasPictures, current) {
@@ -193,8 +187,12 @@ fun ChatScreen(
     // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
     val animClock = LocalAnimClock.current ?: rememberAnimClock()
     // 复制、编辑、重做（docs/02 第十二节）；撤回以后放回来的话（下面一行）
-    val turnActions = rememberTurnActions(engine, s, core)
-    TakeBackEffect(engine, s.sessionId, input, attacher, typeAgain)
+    // 编辑你说过的一句（[Editor]，终端 /edit：框里改、发送时才撤回、能取消）
+    val editor = rememberEditor(engine, s.editing != null, input, attacher, follower, typeAgain)
+    val turnActions = rememberTurnActions(engine, s, core, editor, follower)
+    val restore = (core as? CoreStatus.Ready)?.restore == true
+    TakeBackEffect(engine, s.sessionId, input, attacher, typeAgain, restoreRow = restore, onUndoFailed = follower::forget)
+    RestoredEffect(engine, s.sessionId, input)
     val justOpened = rememberJustOpened(s.sessionId)
     CompositionLocalProvider(
         LocalTurnActions provides turnActions,
@@ -253,7 +251,10 @@ fun ChatScreen(
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
                                 // 换了会话整个列表重建（直接到位、没有进场的过渡），跟随器和列表的位置是那个会话自己的
-                                s.items.isNotEmpty() -> key(view) { MessageList(s.items, engine.live, s.cwd, s.running, follower, open) }
+                                s.items.isNotEmpty() -> key(view) { MessageList(
+                                    s.items, engine.live, s.cwd, s.running, follower, open, compacting = s.compacting,
+                                    restorable = s.restorable.takeIf { restore }, onRestore = engine::restore,
+                                ) }
                                 core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                                 status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                                 // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
@@ -271,44 +272,10 @@ fun ChatScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                        // 提示条：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）；运行状态行和排着的话自己有长出、收回的过渡
-                        // 高度照一段收起的时长和曲线（docs/02 第十一节第 2 条）；问通知的那一条等一轮结束的过渡都停了才出来（App）
-                        // 换了会话：提示条、运行状态行照那个会话现在的样子直接到位，不放出现、收起的过渡（docs/02 第十一节第 10 条）
-                        val motion = Motion.on()
-                        key(s.sessionId) {
-                            Column(
-                                Modifier
-                                    .then(if (motion) Modifier.animateContentSize(tween(Tl.FOLD_MS, easing = Tl.Ease)) else Modifier)
-                                    .then(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier),
-                            ) { banner() }
-                            PulseDock(
-                                running = s.running,
-                                items = s.items,
-                                live = engine.live,
-                                asking = engine.pending,
-                                queue = queue,
-                                onWithdraw = { q ->
-                                    haptics.press()
-                                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
-                                    scope.launch {
-                                        val back = engine.withdraw(q.id) ?: return@launch
-                                        val text = back.text
-                                        val now = input.text.toString()
-                                        if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
-                                        attacher?.restore(back.attachments)
-                                        typeAgain()
-                                    }
-                                },
-                                startedAt = s.turnStartedAt,
-                                retry = s.retry,
-                                onSendNow = {
-                                    haptics.press()
-                                    engine.sendNow()
-                                    focusManager.clearFocus()
-                                    keyboard?.hide()
-                                },
-                            )
-                        }
+                        ChatDock(engine, s, queue, input, attacher, editor, banner, typeAgain, onSendNow = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        })
                         if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove)
                     }
                     CommandOverlay(
@@ -334,8 +301,13 @@ fun ChatScreen(
                         onSend = {
                             haptics.press()
                             val files = attacher?.take()
+                            val editing = s.editing
                             if (files == null && attacher != null) {
                                 Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                            } else if (editing != null) {
+                                // 编辑好了：发送时才撤回，撤不成的字放回框里（[Editor.send]）
+                                editor.send(input.text.toString().trim(), files.orEmpty(), editing)
+                                input.clearText()
                             } else if (engine.send(input.text.toString().trim(), files.orEmpty())) {
                                 input.clearText()
                             } else {
@@ -354,7 +326,7 @@ fun ChatScreen(
                                     onChangeDir = onPickDir,
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
-                                    onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty()) engine::undoLast else null,
+                                    onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty() && s.editing == null) engine::undoLast else null,
                                     onJump = { sheet = SHEET_JUMP },
                                     onEdits = { sheet = SHEET_EDITS },
                                 )

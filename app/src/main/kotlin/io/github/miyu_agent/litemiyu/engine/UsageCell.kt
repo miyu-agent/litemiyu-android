@@ -37,7 +37,7 @@ data class UsageCell(
             val window = ctx?.window ?: s.usage?.size
             val line = ctx?.compactionLine
             val state = ctx?.state
-                ?: if (s.compacting) ContextState.COMPACTING
+                ?: if (s.compacting != null) ContextState.COMPACTING
                 else if (window != null && window > 0 && used > window) ContextState.OVER
                 else null
             // 没用过的、不知道窗口多大的（docs/02 第八节第 4 条：核心不知道模型的窗口时照样发 token 的明细）：圆环不画，别的照显示
