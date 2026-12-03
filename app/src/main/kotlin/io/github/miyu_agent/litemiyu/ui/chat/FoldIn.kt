@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,3 +54,14 @@ fun AfterSettle(content: @Composable () -> Unit) {
 
 /** 对话页上这个会话刚画出来的那一帧为真（ChatScreen 给）：这时候在的东西直接到位，不当成新到的。 */
 val LocalJustOpened = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(false) }
+
+/** 这个会话刚画出来的那一帧（切过来、载入、从别的页面回来）为真，下一帧变假：等过渡停下才出来的提示这时直接出来（[AfterSettle]）。 */
+@Composable
+fun rememberJustOpened(sessionId: String?): State<Boolean> {
+    val opened = remember(sessionId) { mutableStateOf(true) }
+    LaunchedEffect(sessionId) {
+        withFrameNanos { }
+        opened.value = false
+    }
+    return opened
+}

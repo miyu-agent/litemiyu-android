@@ -56,6 +56,13 @@ class Transcript(private val clock: () -> Long) {
     /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
     private var earlyUsage: TurnUsage? = null
 
+    /**
+     * 这一轮是「/clear」（[SlashNotice]）：不画你的那句话、不画回答和收尾行，核心回的字攒在这里，一轮结束时换成一行系统说明。
+     * [slashDone] 是上一个这样的轮（它后来的用量不加收尾行）。
+     */
+    private var slash: StringBuilder? = null
+    private var slashDone = -1
+
     /** 上一轮界面发起的、已经结束的那一轮的脚注（它的用量在 session/prompt 的回答之后才到，这时排队的下一轮可能已经开始了）。 */
     private var lastFooterKey: String? = null
 
@@ -89,17 +96,27 @@ class Transcript(private val clock: () -> Long) {
             return
         }
         closeLive()
+        flushSlash()
         turn++
         piece = 0
         turnStartedAt = if (live) clock() else null
         turnStart = items.size
         turnAnswer.setLength(0)
         earlyUsage = null
+        slash = null
+        if (count == 0 && files.isEmpty() && SlashNotice.isClear(text)) {
+            slash = StringBuilder()
+            return
+        }
         items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing))
     }
 
     fun messageChunk(text: String) {
         if (text.isEmpty()) return
+        slash?.let {
+            it.append(text)
+            return
+        }
         var a = answer
         if (a == null) {
             closeSegment()
@@ -193,6 +210,11 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
     fun finishTurn(outcome: TurnOutcome, model: String?) {
         closeLive()
+        if (slash != null) {
+            flushSlash()
+            turnStartedAt = null
+            return
+        }
         // 这一轮的时间线：「这一轮还在跑」改成结束（界面上自动收起）。只换这几行，别的行原样。
         if (turnStart >= 0) {
             for (k in turnStart until items.size) {
@@ -214,7 +236,7 @@ class Transcript(private val clock: () -> Long) {
      * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；更早的核心在一轮结束以前就发，先记着。
      */
     fun turnUsage(usage: TurnUsage) {
-        if (turn == 0) return
+        if (turn == 0 || turn == slashDone) return
         val last = lastFooterKey
         lastFooterKey = null
         if (last != null) {
@@ -268,10 +290,22 @@ class Transcript(private val clock: () -> Long) {
         turnAnswer.setLength(0)
         earlyUsage = null
         lastFooterKey = null
+        slash = null
+        slashDone = -1
+    }
+
+    /** 「/clear」的结果：一行系统说明（miyu-web `compactedNote`、终端「上下文已清空」），不跟收尾行。载入的历史没有一轮的结束，下一句话来、取快照时放。 */
+    private fun flushSlash() {
+        val said = slash ?: return
+        slash = null
+        slashDone = turn
+        val text = said.toString().trim()
+        if (text.isNotEmpty()) items.add(ChatItem.Notice("c$turn", text, cleared = SlashNotice.isCleared(text)))
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
     fun snapshot(): List<ChatItem> {
+        if (turnStartedAt == null) flushSlash()
         materializeSegment(live = true)
         materializeAnswer(live = true)
         return ArrayList(items)

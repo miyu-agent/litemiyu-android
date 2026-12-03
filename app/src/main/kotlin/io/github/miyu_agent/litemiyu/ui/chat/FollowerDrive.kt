@@ -1,0 +1,132 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+// [Follower] 的走表那一半（文件超过 400 行拆出来的）：看人的手、每一帧把还没走完的走一截。
+
+/** 走表、看人的手：页面在的时候一直挂着，没事做时睡着。 */
+suspend fun Follower.drive() = coroutineScope {
+    launch {
+        state.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) {
+                // 人往上滚就算离开（`leave`）：不跟，停住的正文交给人；还没滑完的定在原处，换成真的滚动或者真的空白
+                follow = false
+                pinKey = null
+                dragFrom = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+                bridge += glide
+                if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
+                glide = 0f
+                vel = 0f
+                release = null
+                releaseAt = -1L
+                fold = null
+                write()
+                wake.trySend(Unit)
+            }
+        }
+    }
+    launch {
+        snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
+            if (scrolling) return@collect
+            val from = dragFrom
+            dragFrom = null
+            if (from == null) {
+                // 不是人滚的（回到底部、跳转）：停下时照在不在底下定
+                follow = atBottom()
+                return@collect
+            }
+            // 人滚的：往底滚、到了底才接着跟（`followAfter`）；倒着排时 index、offset 变小是往底走
+            val now = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+            val down = now.first < from.first || (now.first == from.first && now.second < from.second)
+            follow = Anchor.followAfter(follow, if (down) 2f else -2f, atBottom())
+        }
+    }
+    while (true) {
+        wake.receive()
+        lastNanos = -1L
+        while (busy()) {
+            scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            withFrameNanos { frame(it) }
+        }
+        MotionTrace.stop("follower")
+    }
+}
+
+private fun Follower.frame(t: Long) {
+    val dt = if (lastNanos < 0) 16f else (t - lastNanos) / 1_000_000f
+    lastNanos = t
+    MotionTrace.start("follower", "列表的位置")
+    // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
+    if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && abs(bridge) >= 0.5f && !state.isScrollInProgress) {
+        if (follow) {
+            glide += bridge
+            bridge = 0f
+        } else {
+            scrollAsk = bridge
+        }
+    }
+    // 补位换成真的：滚动（钉着的、停住的）、空白变高变矮
+    if (scrollAsk != 0f) {
+        val want = scrollAsk
+        scrollAsk = 0f
+        // 倒着排：正的是让内容往下走（离开底）
+        // dispatchRawDelta 当场重排（forceRemeasure），对账在它里面就跑了：那一次挪的全算自己让它挪的（[dispatching]）
+        dispatching = true
+        remeasured = false
+        val used = state.dispatchRawDelta(want)
+        dispatching = false
+        if (!remeasured) expectHidden -= used
+        MotionTrace.frame("S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured")
+        // 滚不动的那一截（到头了）：慢慢走过去
+        val left = want - used
+        if (abs(left) >= 0.5f && motion) {
+            glide += left
+            bridge -= left
+        }
+    }
+    if (padGoal < 0) padGoal = 0
+    if (padGoal != pad) {
+        expectHidden += (padGoal - pad).toFloat()
+        pad = padGoal
+    }
+    // 收垫着的空白：看得出来的往下滑（miyu-web `release`：先快后慢，三次方）
+    if (releaseAt in 0..t && follow) {
+        if (release == null) release = Follower.Release(pad, t)
+        releaseAt = -1L
+    }
+    release?.let { r ->
+        if (!follow) {
+            release = null
+        } else {
+            val k = if (scale <= 0f || !motion) 1f else ((t - r.start) / 1_000_000f / (Follower.RELEASE_MS * scale)).coerceIn(0f, 1f)
+            val next = min(pad, max(basePad, (r.from * (1 - k) * (1 - k) * (1 - k)).roundToInt()))
+            if (next != pad) {
+                expectShown += (next - pad).toFloat()
+                pad = next
+                padGoal = next
+            }
+            if (k >= 1f || pad <= basePad) release = null
+        }
+    }
+    if (padPx.intValue != pad) padPx.intValue = pad
+    // 键盘在动：还没滑完的在排版那一步照键盘的进度缩（[measured]），这里不走
+    if ((ime?.left() ?: 0) > 0 || fold?.let { System.nanoTime() < it.end } == true) {
+        // 键盘在动、一段在收：还没滑的先不走（键盘的照键盘的进度缩，收着的收完再走）
+        vel = 0f
+    } else if (glide != 0f || vel != 0f) {
+        val at = Spring.step(glide, vel, 0f, dt, if (scale <= 0f || !motion) 0f else Follower.GLIDE_TAU_MS * scale)
+        glide = at.pos
+        vel = at.vel
+    }
+    write()
+}

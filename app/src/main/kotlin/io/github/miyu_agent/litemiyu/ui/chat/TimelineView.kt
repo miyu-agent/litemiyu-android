@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -64,11 +65,16 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
     val shown = remember(item.key) { MutableTransitionState(expanded) }
     // 自己收起（开口、一轮结束；人没点过）：告诉跟随器，往上退的那一截跟着收起走（docs/02 第十一节）
     val follower = LocalPinner.current?.follower
-    if (shown.currentState && !expanded && shown.targetState && userOpen == null) follower?.folding()
+    // 步骤那一块现在多高（收起时净变矮多少要它）
+    val bodyPx = remember(item.key) { IntArray(1) }
+    val summaryPx = with(LocalDensity.current) { Tl.Row.toPx() }
+    val autoFold = shown.currentState && !expanded && shown.targetState && userOpen == null
+    // 净变矮 = 收掉的步骤 - 同一刻长出来的摘要那一行（它和收起同一个过渡，[Summary] 的 grow）
+    if (autoFold) follower?.folding(bodyPx[0] - summaryPx)
     shown.targetState = expanded
     TraceTransition("fold-${item.key}", "这一段的高度", shown)
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("steps_${item.key}")) {
-        if (finished) Summary(item, expanded, fresh = item.turnRunning, onToggle = fold)
+        if (finished) Summary(item, expanded, fresh = item.turnRunning, grow = autoFold, onToggle = fold)
         AnimatedVisibility(
             shown,
             enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Top) + fadeIn(tween(ms)),
@@ -81,7 +87,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
             val spinning = if (awaiting) -1 else active
             val bareAll = finished && steps.size == 1 && userOpen != null
             val now = System.currentTimeMillis()
-            Column {
+            Column(Modifier.onSizeChanged { bodyPx[0] = it.height }) {
                 for ((k, step) in steps.withIndex()) {
                     val place = StepPlace(
                         first = k == 0,
@@ -105,7 +111,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
  * 小箭头只在展开时露着、朝下。字变了淡入一次（[fresh]：这次在跑的轮）。只一行：放不下先截短标题，再从末尾截整行（[SummaryFit]）。
  */
 @Composable
-private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onToggle: () -> Unit) {
+private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, grow: Boolean, onToggle: () -> Unit) {
     val tc = tlColors()
     val c = LocalLm.current
     val line = remember(item.steps) { SummaryLine.of(item.steps, System.currentTimeMillis()) }
@@ -114,11 +120,17 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onT
     val words = summaryWords(line)
     val title = line.cells.first().takeIf { it.kind == Kind.TITLE }?.text
     val rest = remember(words, line, c, color, title) { restOf(words, line, c, title != null) }
-    val shown = remember(item.key) { MutableTransitionState(!fresh).apply { targetState = true } }
-    val ms = if (reducedMotion()) 0 else Tl.FADE_MS
+    val shown = remember(item.key) { MutableTransitionState(!(fresh || grow)).apply { targetState = true } }
+    // 和下面那一段的收起同时出来的（[grow]）：高度照收起的时长和曲线从 0 长出来，两样的净变化是同一条曲线（docs/02 第十一节第 3 条）；
+    // 这一行自己不滑
+    val grows = remember(item.key) { grow }
+    val still = reducedMotion()
+    val ms = if (still) 0 else Tl.FADE_MS
+    val enter = fadeIn(tween(ms, easing = Tl.Ease)).let {
+        if (grows) it + expandVertically(tween(if (still) 0 else Tl.FOLD_MS, easing = Tl.Ease), expandFrom = Alignment.Top) else it
+    }
     val pin = rememberPinTarget()
-    // 只淡入：和下面那一段的收起是同一个过渡，这一行自己不滑
-    AnimatedVisibility(shown, enter = fadeIn(tween(ms, easing = Tl.Ease))) {
+    AnimatedVisibility(shown, enter = enter) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier

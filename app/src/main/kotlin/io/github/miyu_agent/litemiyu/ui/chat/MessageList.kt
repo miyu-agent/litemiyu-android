@@ -79,7 +79,7 @@ fun MessageList(
         if (follower.lastBottom != null) follower.lastBottom = bottomKey
         Unit
     }
-    LaunchedEffect(follower) { follower.run() }
+    LaunchedEffect(follower) { follower.drive() }
     LaunchedEffect(follower, running) { follower.turn(running) }
     DisposableEffect(follower) { onDispose { follower.detach() } }
     // 底下新多出来一行：跟着的时候排到底。倒着排时新的一行插在第 0 行，LazyColumn 会照 key 认住原来看着的那一行，看起来就不跟了。
@@ -92,6 +92,9 @@ fun MessageList(
         if (bottomKey != follower.lastBottom) {
             follower.lastBottom = bottomKey
             if (sent != null) follower.sent()
+            // 看着的时候来的「上下文已清空」：那一行顶到最上面（载入的历史不算）
+            val last = items.lastOrNull()
+            if (newKey != null && last is ChatItem.Notice && last.cleared) follower.toTop(last.key)
             follower.newBottom()
         }
     }

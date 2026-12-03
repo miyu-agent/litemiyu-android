@@ -94,7 +94,27 @@ private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, b
 /** 核心发来的提示。 */
 @Composable
 fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
+    if (item.cleared) {
+        ClearedNote(modifier)
+        return
+    }
     Text(item.text, color = LocalLm.current.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+}
+
+/**
+ * 「上下文已清空」那一行（miyu-web `.note` 和 `compactedNote`：和时间线收起那一行一个样子，前面一个绿点；字照终端 `cleared`）：
+ * 左边和时间线的图标那一列对齐，点不开。
+ */
+@Composable
+private fun ClearedNote(modifier: Modifier) {
+    val tc = tlColors()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().heightIn(min = Tl.Row).padding(horizontal = 16.dp, vertical = 2.dp).testTag("context_cleared"),
+    ) {
+        Text("●", color = LocalLm.current.good, style = Tl.Base, modifier = Modifier.padding(end = 8.dp))
+        Text(stringResource(R.string.context_cleared), color = tc.soft, style = Tl.Base)
+    }
 }
 
 /** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */

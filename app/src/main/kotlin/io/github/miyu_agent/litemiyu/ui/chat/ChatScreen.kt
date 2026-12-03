@@ -29,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -187,12 +186,7 @@ fun ChatScreen(
 
     // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
     val animClock = LocalAnimClock.current ?: rememberAnimClock()
-    // 这个会话刚画出来的那一帧（切过来、载入、从别的页面回来）：等过渡停下才出来的提示直接出来（[AfterSettle]）
-    val justOpened = remember(s.sessionId) { mutableStateOf(true) }
-    LaunchedEffect(s.sessionId) {
-        withFrameNanos { }
-        justOpened.value = false
-    }
+    val justOpened = rememberJustOpened(s.sessionId)
     CompositionLocalProvider(
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
@@ -380,9 +374,7 @@ fun ChatScreen(
             s,
             onJump = { key ->
                 sheet = SHEET_NONE
-                val at = s.items.indexOfFirst { it.key == key }
-                // 倒着排：第 0 行是垫空白的那一行，三个点那一行在的时候再多一行
-                if (at >= 0) scope.launch { follower.jump(s.items.size - at + (if (follower.state.layoutInfo.visibleItemsInfo.any { it.key == "waiting" }) 1 else 0)) }
+                scope.launch { follower.jumpTo(s.items, key) }
             },
             onDismiss = { sheet = SHEET_NONE },
             noFileAccess = noFileAccess,

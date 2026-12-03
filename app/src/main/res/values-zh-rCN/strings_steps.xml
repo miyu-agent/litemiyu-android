@@ -60,4 +60,6 @@
     <string name="tl_result">结果</string>
     <string name="tl_changed">修改</string>
     <string name="tl_created">新建</string>
+    <!-- 「/clear」以后那一行（终端 resources/tui/text/zh.json 的 cleared） -->
+    <string name="context_cleared">上下文已清空</string>
 </resources>

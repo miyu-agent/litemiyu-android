@@ -1,0 +1,139 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.compose.foundation.gestures.scrollBy
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+// [Follower] 收到的指令（文件超过 400 行拆出来的）：发出了一句、开始下一步、清空、重做、点开收起、回到底部、跳转、切走切回。
+
+/** 发出了一句：回到最底下跟着；垫的空白先给这句话填，剩下的收掉。 */
+fun Follower.sent() {
+    follow = true
+    pinKey = null
+    if (kept == null) releaseAt = System.nanoTime()
+    wake.trySend(Unit)
+}
+
+/** 开始下一步了（思考、调工具）：停住着、人没滚过的，回到最底下接着跟。 */
+fun Follower.stepped() {
+    if (pinKey == null) return
+    pinKey = null
+    follow = true
+    state.requestScrollToItem(0)
+}
+
+/** 底下多出新的一行：跟着的时候排到第 0 行（倒着排的列表照 key 认住原来那一行，不要求的话就不跟了）。 */
+fun Follower.newBottom() {
+    if (follow) state.requestScrollToItem(0)
+}
+
+/** 清空了上下文：那一行（[key]）顶到视口最上面，之后从它下面接着排。 */
+fun Follower.toTop(key: Any) {
+    baseKey = key
+    baseFresh = true
+    follow = true
+    pinKey = null
+}
+
+/** 重做开始：记住那一句（看着的上沿离视口上沿 [topPx]），撤掉的空出来的地方垫着。 */
+fun Follower.keep(topPx: Float) {
+    kept = topPx
+    follow = true
+    pinKey = null
+}
+
+/** 重做没发成。 */
+fun Follower.forget() {
+    kept = null
+}
+
+/** 重发的那一句来了（看着的上沿离视口上沿 [topPx]）：放回原来的位置。 */
+fun Follower.arrived(topPx: Float) {
+    val want = kept ?: return
+    kept = null
+    hold(topPx - want)
+    wake.trySend(Unit)
+}
+
+/** 点开、收起：钉住被点的那一行（[Pinner]）的这一段时间里不对账，滚动交给它。 */
+fun Follower.pinFor(ms: Long) {
+    pinUntil = System.nanoTime() + ms * 1_000_000L
+    glide = 0f
+    vel = 0f
+    write()
+}
+
+/** 「回到底部」。 */
+suspend fun Follower.toBottom() {
+    stopMotion()
+    follow = true
+    pinKey = null
+    state.animateScrollToItem(0)
+}
+
+/** 跳到倒着数第 [index] 行，让它停在看得见的区域的最上面。 */
+suspend fun Follower.jump(index: Int) {
+    stopMotion()
+    follow = false
+    state.scrollToItem(index)
+    val info = state.layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
+    val room = info.viewportEndOffset - info.viewportStartOffset - extendPx - item.size
+    if (room > 0) state.scrollBy(-room.toFloat())
+}
+
+/**
+ * 列表画出来了（这个会话第一次、切回来、从别的页面回来）：直接到位。这一轮已经结束了的，垫着的空白直接收掉（不在眼前放一段收起），
+ * 一轮在不在跑记下来（[turn] 不把它当成「刚结束」）。
+ */
+fun Follower.attach(running: Boolean) {
+    this.running = running
+    if (!running) {
+        pad = 0
+        padGoal = 0
+        padPx.intValue = 0
+    }
+}
+
+/**
+ * 列表不画了（换到别的会话、离开对话页）：没走完的直接走到头，对账的参照清掉（回来以后第一帧没有对比、直接到位）。跟着不跟、
+ * 停住在哪一段、哪几段停过、垫着的空白、列表的位置都留着：这是这个会话自己的（[SessionView]）。
+ */
+fun Follower.detach() {
+    // 不在跟的：记下最上面看得见的那一行离视口上沿多远（[measured] 回来的第一帧照它放）
+    val top = state.layoutInfo.visibleItemsInfo.maxByOrNull { it.index }
+    keepTop = if (!follow && top != null && lastView > 0) top.key to (lastView - top.edge() + shown.floatValue) else null
+    stopMotion()
+    if (padGoal < 0) padGoal = 0
+    pad = padGoal
+    padPx.intValue = pad
+    expectHidden = 0f
+    expectShown = 0f
+    lastEdges.clear()
+    lastView = 0
+    imeLeft = 0
+    ime = null
+    pinUntil = 0L
+    fold = null
+    dragFrom = null
+}
+
+/** 量的时候记的一段（[MotionTrace]）。 */
+fun Follower.describe(): String = "y=${shown.floatValue.roundToInt()} glide=${glide.roundToInt()} bridge=${bridge.roundToInt()} pad=$pad follow=$follow pin=${pinKey != null}"
+
+internal fun Follower.stopMotion() {
+    glide = 0f
+    vel = 0f
+    bridge = 0f
+    scrollAsk = 0f
+    release = null
+    releaseAt = -1L
+    write()
+}
+
+/** 跳到 [key] 那一条（[items] 是会话的消息）：倒着排，第 0 行是垫空白的那一行，三个点那一行在的时候再多一行。 */
+suspend fun Follower.jumpTo(items: List<io.github.miyu_agent.litemiyu.engine.ChatItem>, key: String) {
+    val at = items.indexOfFirst { it.key == key }
+    if (at < 0) return
+    jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key == "waiting" }) 1 else 0))
+}

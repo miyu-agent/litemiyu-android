@@ -59,7 +59,8 @@ sealed interface ChatItem {
     ) : ChatItem
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
-    data class Notice(override val key: String, val text: String) : ChatItem
+    /** 一行系统说明；[cleared] 是「上下文已清空」（[SlashNotice]：画成绿点那一行，对话区把它顶到最上面）。 */
+    data class Notice(override val key: String, val text: String, val cleared: Boolean = false) : ChatItem
 
     /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
     data class Asked(override val key: String, val record: AskRecord) : ChatItem
