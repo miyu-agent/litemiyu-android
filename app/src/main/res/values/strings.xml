@@ -37,8 +37,6 @@
     <string name="dismiss">Dismiss</string>
 
     <!-- 回答里的代码块 -->
-    <string name="code_label">code %1$s</string>
-    <string name="code_label_plain">code</string>
     <string name="copy">Copy</string>
     <string name="copy_message">Copy this message</string>
 

@@ -33,8 +33,6 @@
     <string name="restart">重新启动</string>
     <string name="dismiss">关闭</string>
 
-    <string name="code_label">code %1$s</string>
-    <string name="code_label_plain">code</string>
     <string name="copy">复制</string>
     <string name="copy_message">复制这条消息</string>
 

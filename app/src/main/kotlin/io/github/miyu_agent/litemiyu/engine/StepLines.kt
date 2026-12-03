@@ -16,6 +16,11 @@ data class StepLine(
     /** 写入、修改成了的加、删行数（没有的是 0）。 */
     val added: Int,
     val removed: Int,
+    /**
+     * 为真时这一行分成两行：上面是说明（模型给命令写的短标题），下面是命令本身。手机的宽度放不下「说明 + 命令」挤在一行，
+     * 挤在一起时命令被省略得只剩几个字（2026-12-03 真机上「cat…ate」）。
+     */
+    val stacked: Boolean = false,
 )
 
 /** 次要的信息。 */
@@ -86,7 +91,8 @@ object StepLines {
             return StepLine(StepIcon.TOOL, null, step.title.ifBlank { step.tool.orEmpty() }, null, added, removed)
         }
         return when (face.name) {
-            // 命令：模型写了短标题的，说明写短标题（终端「执行命令有短标题的只写短标题」），次要的信息是命令本身。
+            // 命令：模型写了短标题的，说明写短标题（终端「执行命令有短标题的只写短标题」），命令本身另起一行；没写的一行
+            // 「执行命令 命令」。
             StepName.RUN -> {
                 val command = step.command ?: step.title.removePrefix("Run ").takeIf { step.title.startsWith("Run ") }
                 StepLine(
@@ -96,6 +102,7 @@ object StepLines {
                     command?.let { Subject.Text(firstLine(it), mono = true) },
                     0,
                     0,
+                    stacked = step.description != null && command != null,
                 )
             }
             StepName.READ, StepName.WRITE, StepName.EDIT ->

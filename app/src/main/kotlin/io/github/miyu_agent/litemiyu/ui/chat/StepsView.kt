@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Step
+import io.github.miyu_agent.litemiyu.engine.StepIcon
 import io.github.miyu_agent.litemiyu.engine.StepKind
 import io.github.miyu_agent.litemiyu.engine.StepLines
 import io.github.miyu_agent.litemiyu.engine.StepName
@@ -159,31 +160,41 @@ private fun StepRow(segment: String, step: Step, cwd: String, open: SnapshotStat
         ) {
             Icon(StepIcons.of(line.icon), null, tint = tint, modifier = Modifier.size(IconSize))
             Spacer(Modifier.width(10.dp))
-            Text(
-                label,
-                color = c.text,
-                style = LabelStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 168.dp),
-            )
             val subject = when (val s = line.subject) {
                 null -> null
                 Subject.WorkDir -> stringResource(R.string.work_dir) to false
                 is Subject.Text -> s.text to s.mono
             }
-            if (subject != null) {
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    subject.first,
-                    color = c.dim,
-                    style = if (subject.second) SubjectMono else SubjectStyle,
-                    maxLines = 1,
-                    overflow = if (subject.second) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+            // 命令放不下时从末尾省略（命令的开头最有用）；路径从中间省略（文件名在末尾）。
+            val cut = if (subject?.second == true && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis
+            if (line.stacked && subject != null) {
+                // 有短标题的命令：上面一行说明，下面一行命令（等宽、小一号、暗一点）。
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(label, color = c.text, style = LabelStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(subject.first, color = c.dim, style = SubjectMono, maxLines = 1, overflow = cut)
+                }
             } else {
-                Spacer(Modifier.weight(1f))
+                Text(
+                    label,
+                    color = c.text,
+                    style = LabelStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 168.dp),
+                )
+                if (subject != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        subject.first,
+                        color = c.dim,
+                        style = if (subject.second) SubjectMono else SubjectStyle,
+                        maxLines = 1,
+                        overflow = cut,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
             }
             if (line.added + line.removed > 0) {
                 Text("  +${line.added}", color = c.added, style = SubjectMono, maxLines = 1)

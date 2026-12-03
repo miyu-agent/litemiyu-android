@@ -23,7 +23,7 @@ import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/** 代码块：上面一行「code 语言」和复制键，下面等宽、横向可滚、长的限高；不做语法高亮。 */
+/** 代码块：上面一行语言名和复制键，下面等宽、横向可滚、长的限高；不做语法高亮。 */
 @Composable
 fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
     val c = LocalLm.current
@@ -34,11 +34,8 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
             .background(c.panel, RoundedCornerShape(6.dp)),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
-            Text(
-                code.language?.let { stringResource(R.string.code_label, it) } ?: stringResource(R.string.code_label_plain),
-                color = c.dim,
-                fontSize = 12.sp,
-            )
+            // 只写语言名；没写语言的不写标签，只留复制键。
+            code.language?.let { Text(it, color = c.dim, fontSize = 12.sp) }
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { copy(code.text) }) {
                 Icon(LmIcons.Copy, stringResource(R.string.copy), tint = c.dim, modifier = Modifier.size(18.dp))

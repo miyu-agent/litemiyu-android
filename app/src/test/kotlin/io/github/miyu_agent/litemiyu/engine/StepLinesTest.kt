@@ -1,7 +1,9 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** 一步那一行写什么：叫法、次要的信息（路径相对于工作目录）、加减的行数。 */
@@ -39,9 +41,16 @@ class StepLinesTest {
         assertEquals("看看文件夹", titled.label)
         assertEquals(text("ls -la …"), titled.subject)
         assertEquals(StepIcon.COMMAND, titled.icon)
+        // 有短标题的分两行：说明一行、命令一行。
+        assertTrue(titled.stacked)
         val bare = StepLines.of(step("shell", StepKind.COMMAND, command = "date"), cwd)
         assertEquals(StepName.RUN, bare.name)
         assertEquals(text("date"), bare.subject)
+        assertFalse(bare.stacked)
+        // 只有短标题、没有命令的（规范的对端没给 rawInput）只写说明，一行。
+        val noCommand = StepLines.of(step("shell", StepKind.COMMAND, description = "看看文件夹"), cwd)
+        assertNull(noCommand.subject)
+        assertFalse(noCommand.stacked)
     }
 
     @Test
@@ -52,6 +61,7 @@ class StepLinesTest {
         assertEquals(StepIcon.WRITE, write.icon)
         assertEquals(text("notes.md"), write.subject)
         assertEquals(7 to 0, write.added to write.removed)
+        assertFalse(write.stacked)
         // 没写成的不写加减。
         val failed = StepLines.of(step("edit", StepKind.EDIT, StepStatus.FAILED, path = "$cwd/notes.md", diffs = listOf(diff)), cwd)
         assertEquals(StepName.EDIT, failed.name)
