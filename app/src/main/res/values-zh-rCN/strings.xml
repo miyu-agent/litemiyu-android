@@ -29,7 +29,7 @@
     <string name="change_work_dir">更改工作目录</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
-    <string name="no_model">还没有配置模型</string>
+    <string name="no_model">还没有可用的模型</string>
     <string name="go_to_settings">去设置</string>
     <string name="opening_session">正在打开会话…</string>
     <string name="open_failed">无法打开会话：%1$s</string>
@@ -91,4 +91,7 @@
     <string name="search_empty">没有符合的</string>
     <string name="search_models">搜索模型</string>
     <string name="search_sessions">搜索会话</string>
+    <string name="no_model_why">LiteMiyu 要接上一家模型供应商才能回答。在设置里添加供应商、选好默认的对话模型就可以开始了。</string>
+    <string name="details">详情</string>
+    <string name="hide_details">收起详情</string>
 </resources>

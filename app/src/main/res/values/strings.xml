@@ -33,7 +33,7 @@
     <string name="change_work_dir">Change the working directory</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
-    <string name="no_model">No model is configured yet</string>
+    <string name="no_model">No model is available yet</string>
     <string name="go_to_settings">Go to settings</string>
     <string name="opening_session">Opening the session…</string>
     <string name="open_failed">Couldn\'t open a session: %1$s</string>
@@ -102,4 +102,7 @@
     <string name="search_empty">No matches</string>
     <string name="search_models">Search models</string>
     <string name="search_sessions">Search sessions</string>
+    <string name="no_model_why">LiteMiyu needs a model provider to answer. Add a provider and choose a default chat model in Settings to get started.</string>
+    <string name="details">Details</string>
+    <string name="hide_details">Hide details</string>
 </resources>

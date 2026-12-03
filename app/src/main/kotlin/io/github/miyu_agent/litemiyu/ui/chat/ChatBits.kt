@@ -12,12 +12,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -118,17 +123,31 @@ fun EmptySession(
 @Composable
 fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
+    // 核心的原话是终端上的说法（「run 'litemiyu config'」），不直接摆出来；想看的点「详情」。
+    var showDetail by rememberSaveable { mutableStateOf(false) }
     Column(
         modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.no_model), color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        if (detail.isNotBlank()) {
-            Text(detail, color = c.dim, style = SmallStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
-        }
-        OutlinedButton(onClick = onOpenSettings, modifier = Modifier.padding(top = 20.dp).testTag("go_settings")) {
+        Text(stringResource(R.string.no_model), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            stringResource(R.string.no_model_why),
+            color = c.dim,
+            style = BodyStyle,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("go_settings")) {
             Text(stringResource(R.string.go_to_settings))
+        }
+        if (detail.isNotBlank()) {
+            TextButton(onClick = { showDetail = !showDetail }, modifier = Modifier.padding(top = 8.dp).testTag("no_model_detail")) {
+                Text(stringResource(if (showDetail) R.string.hide_details else R.string.details))
+            }
+            if (showDetail) {
+                Text(detail, color = c.faint, style = SmallStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp))
+            }
         }
     }
 }
