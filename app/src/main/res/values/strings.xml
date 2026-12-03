@@ -78,10 +78,6 @@
     <string name="effort">Thinking effort</string>
 
     <!-- 确认和提问 -->
-    <string name="question_title">Questions</string>
-    <string name="own_answer">Your own answer</string>
-    <string name="choose_any">Choose any</string>
-    <string name="submit">Submit</string>
     <string name="skip">Skip</string>
 
     <!-- 会话抽屉 -->

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 确认和提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 zh（键盘的按键提示手机上不用）。 -->
+<resources>
+    <string name="ask_other">输入其他答案</string>
+    <string name="ask_custom">自定义：%1$s</string>
+    <string name="ask_notes_label">补充</string>
+    <string name="ask_notes_add">添加补充</string>
+    <string name="ask_edit_hint">输入内容</string>
+    <string name="ask_notes_hint">输入补充的内容</string>
+    <string name="ask_review_tab">确认</string>
+    <string name="ask_unanswered">未回答</string>
+    <string name="ask_submit">提交</string>
+    <string name="ask_next">下一题</string>
+    <string name="ask_save">保存</string>
+    <string name="ask_cancel">取消</string>
+    <string name="ask_recommended">推荐</string>
+    <string name="ask_page">%1$d/%2$d</string>
+    <string name="ask_prev_page">上一题</string>
+    <string name="ask_next_page">下一题</string>
+    <string name="ask_answer_sep">、</string>
+    <string name="ask_label_sep">：</string>
+    <string name="ask_auto_deny">%1$s 后自动拒绝</string>
+    <string name="ask_exec_untitled">运行命令</string>
+    <string name="ask_stop_title">停止这一轮？</string>
+    <string name="ask_stop_question">AI 收不到回答，这一轮会停止。</string>
+    <string name="ask_stop_approval">这一步不会执行，这一轮会停止。</string>
+    <string name="ask_stop">停止</string>
+    <string name="ask_keep">继续回答</string>
+    <string name="ask_cancelled_question">提问已取消</string>
+    <string name="ask_notes_line">补充：%1$s</string>
+</resources>

@@ -217,7 +217,7 @@ class EngineTest {
         assertEquals(listOf("q1", "q2", "q3"), q.questions.map { it.field })
         assertEquals("q1_other", q.questions[0].other)
         assertEquals(listOf(false, true, false), q.questions.map { it.multiple })
-        assertEquals(emptyList<String>(), q.questions[2].choices)
+        assertEquals(emptyList<String>(), q.questions[2].options.map { it.label })
         engine.answerQuestion(q.id, mapOf("q1" to "绿", "q2" to listOf("日志", "通知"), "q3" to "小米🙂"))
         val form = peer.next().getJSONObject("result")
         assertEquals("accept", form.getString("action"))

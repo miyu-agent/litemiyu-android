@@ -54,6 +54,10 @@ import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.AskTimer
+import io.github.miyu_agent.litemiyu.engine.Pending
+import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
+import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
@@ -103,6 +107,7 @@ fun ChatScreen(
     onBackgroundHelp: () -> Unit = {},
     attacher: Attacher? = null,
     sharedRoot: String? = null,
+    sessionsOpen: Boolean = false,
 ) {
     val s by engine.open.collectAsState()
     val queue by engine.queue.collectAsState()
@@ -138,6 +143,10 @@ fun ChatScreen(
     // 提供给下面的值要是同一个实例：static 的 CompositionLocal 换了值，整个下面都要重组（流式时每 50 毫秒）。
     val openViewer: (Pic) -> Unit = remember { { viewing = it } }
     val settings by engine.settings.state.collectAsState()
+    val pending by engine.pending.collectAsState()
+    // 确认的倒计时要核心配置的等多久（litemiyu/settings 里的 permission.confirm.timeout）：有确认在等、还没取过就取一次
+    val confirming = pending.any { it is Pending.Permission }
+    LaunchedEffect(confirming) { if (confirming && settings.items == null) engine.settings.loadItems() }
     val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
     // 带着图时要知道当前的模型看不看得了图（providers/list 的 images、vision，核心给的）：还没取过就取一次。
     LaunchedEffect(hasPictures) { if (hasPictures && settings.providers == null) engine.settings.loadProviders() }
@@ -269,40 +278,53 @@ fun ChatScreen(
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = if (attacher != null) 52.dp else 4.dp, end = 60.dp, bottom = 6.dp),
                     )
                 }
-                Composer(
-                    input = input,
-                    running = s.running,
-                    canSend = canSend,
-                    attached = drafts.isNotEmpty(),
-                    hint = hint,
-                    focus = inputFocus,
-                    onSend = {
-                        haptics.press()
-                        val files = attacher?.take()
-                        if (files == null && attacher != null) {
-                            Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
-                        } else if (engine.send(input.text.toString().trim(), files.orEmpty())) {
-                            input.clearText()
-                        } else {
-                            attacher?.restore(files.orEmpty())
-                        }
-                    },
-                    onStop = {
-                        haptics.press()
-                        engine.cancel()
-                    },
-                    leading = {
-                        if (attacher != null) {
-                            AttachPlus(
-                                rememberAttachActions(attacher, s.cwd),
-                                canChangeDir = canChangeDir,
-                                onChangeDir = onPickDir,
-                                showGrant = noFileAccess,
-                                onGrant = onGrantFiles,
-                            )
-                        }
-                    },
-                )
+                // 确认、提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
+                AskSlot(pending.firstOrNull(), composer = {
+                    Composer(
+                        input = input,
+                        running = s.running,
+                        canSend = canSend,
+                        attached = drafts.isNotEmpty(),
+                        hint = hint,
+                        focus = inputFocus,
+                        onSend = {
+                            haptics.press()
+                            val files = attacher?.take()
+                            if (files == null && attacher != null) {
+                                Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                            } else if (engine.send(input.text.toString().trim(), files.orEmpty())) {
+                                input.clearText()
+                            } else {
+                                attacher?.restore(files.orEmpty())
+                            }
+                        },
+                        onStop = {
+                            haptics.press()
+                            engine.cancel()
+                        },
+                        leading = {
+                            if (attacher != null) {
+                                AttachPlus(
+                                    rememberAttachActions(attacher, s.cwd),
+                                    canChangeDir = canChangeDir,
+                                    onChangeDir = onPickDir,
+                                    showGrant = noFileAccess,
+                                    onGrant = onGrantFiles,
+                                )
+                            }
+                        },
+                    )
+                }, drawer = { p ->
+                    AskingDrawer(
+                        p,
+                        timeoutSec = AskTimer.timeoutOf(settings.items),
+                        // 会话列表开着时返回键是收起它（App 的），不是取消
+                        backEnabled = !sessionsOpen,
+                        onQuestion = { id, content -> haptics.press(); engine.answerQuestion(id, content) },
+                        onPermission = { id, option -> haptics.press(); engine.answerPermission(id, option) },
+                        onStop = { haptics.press(); engine.cancel() },
+                    )
+                })
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
                 StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION })

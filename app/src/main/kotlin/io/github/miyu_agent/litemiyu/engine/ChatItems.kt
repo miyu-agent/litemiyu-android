@@ -60,6 +60,9 @@ sealed interface ChatItem {
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
     data class Notice(override val key: String, val text: String) : ChatItem
+
+    /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
+    data class Asked(override val key: String, val record: AskRecord) : ChatItem
 }
 
 /** 一轮是怎么结束的。 */
@@ -109,6 +112,8 @@ data class Step(
      * 「1 ms」「0.0s」是假的，界面不写用时。
      */
     val timed: Boolean = true,
+    /** ask_user 问的题（那一步的参数）：抽屉补选项的说明、答完以后的记录照它（[AskRecords]）。别的工具是 null。 */
+    val asked: List<AskedQuestion>? = null,
 )
 
 /** 工具结果里的一张图：[data] 是 base64。 */

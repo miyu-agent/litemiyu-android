@@ -10,7 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.SideEffect
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
-import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.engine.backToChat
 import io.github.miyu_agent.litemiyu.engine.deleteSession
 import io.github.miyu_agent.litemiyu.engine.dismissFreeze
@@ -48,8 +46,6 @@ import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
-import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
-import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -66,7 +62,6 @@ import kotlinx.coroutines.launch
 fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val pending by engine.pending.collectAsState()
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
     val openFlow = remember(engine) { engine.open.map { AppFacts(it.sessionId, it.running, it.cwd) }.distinctUntilChanged() }
@@ -145,6 +140,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                             ChatScreen(
                                 engine,
                                 onOpenDrawer = { scope.launch { drawer.open() } },
+                                sessionsOpen = drawer.isOpen,
                                 onOpenSettings = { nav.push(Page.Providers) },
                                 // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
                                 noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
@@ -172,19 +168,6 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
             }
             SideEffect { depthBefore[0] = nav.depth }
         }
-        // 确认、提问的面板：出现时从下面升上来、遮罩淡入，答完淡出（[Motion.SHORT] 毫秒）。
-        AnimatedContent(
-            targetState = pending.firstOrNull(),
-            contentKey = { it?.id },
-            transitionSpec = { panelTransition(motion) },
-            label = "panel",
-        ) { p ->
-            when (p) {
-                is Pending.Permission -> PermissionPanel(p) { engine.answerPermission(p.id, it) }
-                is Pending.Question -> QuestionPanel(p) { engine.answerQuestion(p.id, it) }
-                null -> Unit
-            }
-        }
     }
 }
 
@@ -196,12 +179,6 @@ private fun pageTransition(forward: Boolean, on: Boolean): ContentTransform {
     } else {
         fadeIn(tween(ms / 2)) togetherWith (slideOutHorizontally(tween(ms)) { it / 6 } + fadeOut(tween(ms)))
     }.apply { targetContentZIndex = if (forward) 1f else 0f }
-}
-
-private fun panelTransition(on: Boolean): ContentTransform {
-    if (!on) return EnterTransition.None togetherWith ExitTransition.None
-    val ms = Motion.SHORT
-    return (fadeIn(tween(ms)) + slideInVertically(tween(ms)) { it / 8 }) togetherWith fadeOut(tween(ms * 2 / 3))
 }
 
 /** App 这一层要的会话状态。 */

@@ -15,6 +15,11 @@
     SCENE-SDRM    两条会被核心拦下的、删共享存储的命令（rm -rf /sdcard/Download、rm -rf /storage/emulated/0/*）
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
+    SCENE-ASK1    照真模型的样子：先想一下、读一下工作目录，再 ask_user 问一道单选（带推荐、每项有说明），答了以后接着跑一条命令、再总结
+    SCENE-ASKMULTI  一道多选（每项有说明）
+    SCENE-ASKTEXT 一道没有选项的题（只能自己写）
+    SCENE-ASKBIG  一道选项很多（9 项）、问题和说明都很长、有两项带文字画的单选
+    SCENE-ASK3    三道题一起问：单选（带推荐）、多选、没有选项，题头都写了
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
     SCENE-IMAGES  复述这一句收到了什么：几张图（类型、字节数、宽高）、看不了图时核心换成的占位那一句、内嵌的文件和给的路径
     SCENE-PICS    图片的一轮：命令在工作目录里生成一张 PNG 图表（绝对路径）、读工具读它（核心不发图，只给路径）、
@@ -164,6 +169,49 @@ QUESTIONS = {"questions": [
     {"question": "要哪些功能？", "header": "功能", "multiSelect": True,
      "options": [{"label": "日志"}, {"label": "通知"}, {"label": "导出"}]},
     {"question": "给这个项目起个名字", "header": "名字"},
+]}
+
+# 照真模型（deepseek 这一类）问人的样子：问题写得完整，选项短，说明一句话，推荐写在选项的字里。
+ASK_ONE = {"questions": [
+    {"question": "待办事项要存在哪里？我倾向于 SQLite，单文件、不用另装服务，以后要多人共用再换。", "header": "存储方式",
+     "options": [
+         {"label": "SQLite (Recommended)", "description": "单文件数据库，放在项目目录里，零配置；适合本地的小工具"},
+         {"label": "JSON 文件", "description": "最简单，直接读写一个 todos.json；数据多了以后会慢"},
+         {"label": "PostgreSQL", "description": "功能最全，但要另装、另启动一个服务，手机上不方便"},
+     ]},
+]}
+
+ASK_MULTI = {"questions": [
+    {"question": "命令行工具要支持哪些子命令？可以多选，没选的先不做。", "header": "子命令", "multiSelect": True,
+     "options": [
+         {"label": "add", "description": "添加一条待办，可以带截止日期"},
+         {"label": "list", "description": "列出待办，默认只列没做完的"},
+         {"label": "done", "description": "把一条标记为完成"},
+         {"label": "export", "description": "导出成 Markdown 或者 CSV"},
+     ]},
+]}
+
+ASK_TEXT = {"questions": [
+    {"question": "这个项目叫什么名字？会用在命令名和 README 的标题里，最好是小写的英文。", "header": "项目名"},
+]}
+
+ASK_BIG = {"questions": [
+    {"question": "界面用哪个 UI 框架来写？这个决定会影响后面所有的页面、打包的大小和以后能不能在桌面上跑。"
+                 "我列了常见的几种，各自的取舍写在说明里；如果你心里已经有别的选择，选最后一项自己写。", "header": "UI 框架",
+     "options": [
+         {"label": "Jetpack Compose (Recommended)", "description": "Android 官方的声明式 UI，和 Kotlin 一起用最顺；"
+          "不用另外的运行时，安装包最小；缺点是只能在 Android 上（桌面要另外用 Compose Multiplatform）",
+          "preview": "@Composable\nfun TodoRow(todo: Todo) {\n    Row { Checkbox(todo.done, null); Text(todo.title) }\n}"},
+         {"label": "Android View（XML 布局）", "description": "老办法，资料最多，但是写起来啰嗦，状态要自己同步到界面上"},
+         {"label": "Flutter", "description": "一套代码跑 Android、iOS、桌面；要带 Dart 运行时和 Skia，安装包会大 4～8 MB",
+          "preview": "class TodoRow extends StatelessWidget {\n  Widget build(c) => Row(children: [Checkbox(...), Text(t)]);\n}"},
+         {"label": "React Native", "description": "用 JavaScript 写，生态大；要带 JS 引擎，冷启动慢一些"},
+         {"label": "Kotlin Multiplatform + Compose", "description": "共用逻辑和界面，桌面也能跑；构建配置最复杂"},
+         {"label": "WebView 包一个网页", "description": "最快出东西，但不像原生应用，离线和性能都差一截"},
+         {"label": "Qt for Android", "description": "C++ 写，适合已经有 Qt 代码的项目；工具链很重"},
+         {"label": "Godot", "description": "游戏引擎，做普通表单界面不合适，列出来只是对比"},
+         {"label": "先不定，做个命令行版本", "description": "先把核心的增删改查做完，界面以后再说"},
+     ]},
 ]}
 
 BIG_COMMAND = 'i=1; while [ $i -le 300 ]; do echo "第 $i 行 output line $i 🙂"; i=$((i+1)); done'
@@ -403,7 +451,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -457,6 +505,22 @@ def script(req):
         if step == 0:
             return call(1, "shell", {"command": "ls /no-such-dir-scene", "description": "列出不存在的目录"})
         return text("命令失败了：目录不存在。")
+    if scene == "SCENE-ASK1":
+        if step == 0:
+            return call(1, "shell", {"command": "ls -la /storage/emulated/0/LiteMiyu", "description": "看看工作目录里有什么"})
+        if step == 1:
+            return call(2, "ask_user", ASK_ONE)
+        if step == 2:
+            return call(3, "shell", {"command": "mkdir -p todo-cli/src && cd todo-cli && touch src/main.py README.md && ls -R",
+                                     "description": "建项目的目录"})
+        return text("好的，用你选的方式。项目的目录已经建好了：\n\n- `todo-cli/src/main.py`\n- `todo-cli/README.md`\n\n你的回答：\n\n```\n"
+                    + said(msgs[-3])[:600] + "\n```")
+    if scene in ("SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK3"):
+        if step == 0:
+            asked = {"SCENE-ASKMULTI": ASK_MULTI, "SCENE-ASKTEXT": ASK_TEXT, "SCENE-ASKBIG": ASK_BIG,
+                     "SCENE-ASK3": {"questions": ASK_ONE["questions"] + ASK_MULTI["questions"] + ASK_TEXT["questions"]}}[scene]
+            return call(1, "ask_user", asked)
+        return text("收到，照你的回答来做。\n\n```\n" + said(last)[:800] + "\n```")
     if scene == "SCENE-ASK":
         if step == 0:
             return call(1, "ask_user", QUESTIONS)
