@@ -93,6 +93,8 @@ fun AttachPlus(
     onChangeDir: () -> Unit,
     showGrant: Boolean,
     onGrant: () -> Unit,
+    onJump: () -> Unit,
+    onEdits: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -118,6 +120,8 @@ fun AttachPlus(
             onChangeDir = onChangeDir,
             showGrant = showGrant,
             onGrant = onGrant,
+            onJump = onJump,
+            onEdits = onEdits,
         )
     }
 }

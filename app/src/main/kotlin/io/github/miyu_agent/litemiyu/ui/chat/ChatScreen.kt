@@ -66,8 +66,6 @@ import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
 import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
 import io.github.miyu_agent.litemiyu.ui.Motion
-import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
-import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
 import android.widget.Toast
@@ -81,6 +79,7 @@ import io.github.miyu_agent.litemiyu.ui.media.FileActions
 import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
 import io.github.miyu_agent.litemiyu.engine.Attachment
 import io.github.miyu_agent.litemiyu.engine.VisionHint
+import io.github.miyu_agent.litemiyu.engine.providerOf
 import io.github.miyu_agent.litemiyu.engine.send
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Pic
@@ -158,8 +157,14 @@ fun ChatScreen(
     val confirming = pending.any { it is Pending.Permission }
     LaunchedEffect(confirming) { if (confirming && settings.items == null) engine.settings.loadItems() }
     val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
-    // 带着图时要知道当前的模型看不看得了图（providers/list 的 images、vision，核心给的）：还没取过就取一次。
-    LaunchedEffect(hasPictures) { if (hasPictures && settings.providers == null) engine.settings.loadProviders() }
+    // 带着图时要知道这个会话当前的模型看不看得了图（providers/list 的 images、vision，核心给的；docs/02 第十二节第 8 条）：每次带上图、
+    // 换了模型都让核心刷新这一家的资料再重读（原来只在第一次带图时取一次，之后一直用那一份：目录后来取到了、换了模型都不跟）
+    val current = s.model?.currentValue
+    LaunchedEffect(hasPictures, current) {
+        if (!hasPictures) return@LaunchedEffect
+        if (settings.providers == null) engine.settings.loadProviders()
+        current?.let(::providerOf)?.let { engine.settings.refreshQuietly(listOf(it)) }
+    }
     val visionHint = if (hasPictures) VisionHint.of(s.model?.currentValue, settings.providers) else VisionHint.None
     val mdImages = remember(s.cwd, sharedRoot, attacher) {
         attacher?.let { a -> MdImages(s.cwd, listOfNotNull(s.cwd, sharedRoot), a.web, a::loadWeb) }
@@ -343,6 +348,8 @@ fun ChatScreen(
                                     onChangeDir = onPickDir,
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
+                                    onJump = { sheet = SHEET_JUMP },
+                                    onEdits = { sheet = SHEET_EDITS },
                                 )
                             }
                         },
@@ -368,33 +375,19 @@ fun ChatScreen(
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
 
-    when (sheet) {
-        SHEET_MODEL -> ModelSheet(s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onDismiss = { sheet = SHEET_NONE })
-        SHEET_SESSION -> SessionSheet(
-            s,
-            onJump = { key ->
-                sheet = SHEET_NONE
-                scope.launch { follower.jumpTo(s.items, key) }
-            },
-            onDismiss = { sheet = SHEET_NONE },
-            noFileAccess = noFileAccess,
-            canChangeDir = canChangeDir,
-            onPickDir = {
-                sheet = SHEET_NONE
-                onPickDir()
-            },
-            onGrantFiles = {
-                sheet = SHEET_NONE
-                onGrantFiles()
-            },
-        )
-    }
+    ChatSheets(
+        sheet,
+        s,
+        onPick = { k, v -> haptics.tick(); engine.setOption(k, v) },
+        onJump = { key -> scope.launch { follower.jumpTo(s.items, key) } },
+        onClose = { sheet = SHEET_NONE },
+        noFileAccess = noFileAccess,
+        canChangeDir = canChangeDir,
+        onPickDir = onPickDir,
+        onGrantFiles = onGrantFiles,
+    )
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
 private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())
-
-private const val SHEET_NONE = 0
-private const val SHEET_MODEL = 1
-private const val SHEET_SESSION = 2

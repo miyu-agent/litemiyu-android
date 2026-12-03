@@ -108,9 +108,9 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
 }
 
 /**
- * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。现在是图片、拍照、文件、
- * 更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。
- * 以后别的功能也往这里加。
+ * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。上面是附件（图片、拍照、文件），
+ * 一条细线下面是额外的功能：跳转消息、文件修改（docs/02 第十二节第 5 条，从「这个会话」面板挪过来）、更换工作目录（[canChangeDir]
+ * 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。以后别的功能也往这里加。
  */
 @Composable
 fun AttachMenu(
@@ -123,6 +123,8 @@ fun AttachMenu(
     onChangeDir: () -> Unit,
     showGrant: Boolean,
     onGrant: () -> Unit,
+    onJump: () -> Unit,
+    onEdits: () -> Unit,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -138,6 +140,8 @@ fun AttachMenu(
         Item(R.string.attach_camera, MediaIcons.Camera, "attach_camera") { onDismiss(); onCamera() }
         Item(R.string.attach_files, MediaIcons.File, "attach_files") { onDismiss(); onFiles() }
         HorizontalDivider(color = LocalLm.current.faint.copy(alpha = 0.3f), modifier = Modifier.padding(vertical = 4.dp))
+        Item(R.string.jump_to, MediaIcons.Jump, "menu_jump") { onDismiss(); onJump() }
+        Item(R.string.changed_files, MediaIcons.Edits, "menu_edits") { onDismiss(); onEdits() }
         Item(
             R.string.attach_change_dir,
             MediaIcons.Folder,

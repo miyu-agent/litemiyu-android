@@ -102,4 +102,21 @@ object MediaIcons {
         moveTo(8.2f, 10.8f); lineTo(15.8f, 6.2f)
         moveTo(8.2f, 13.2f); lineTo(15.8f, 17.8f)
     }
+
+    /** 跳转消息：三行字，第一行前面一个往上的箭头。 */
+    val Jump = icon("jump") {
+        moveTo(6f, 9f); lineTo(6f, 4f)
+        moveTo(3.5f, 6.5f); lineTo(6f, 4f); lineTo(8.5f, 6.5f)
+        moveTo(11f, 6f); lineTo(20f, 6f)
+        moveTo(4f, 13f); lineTo(20f, 13f)
+        moveTo(4f, 19f); lineTo(16f, 19f)
+    }
+
+    /** 文件修改：一支笔。 */
+    val Edits = icon("edits") {
+        moveTo(4f, 20f); lineTo(4.8f, 16.2f); lineTo(15.5f, 5.5f)
+        arcToRelative(2f, 2f, 0f, false, true, 2.8f, 0f); lineTo(18.5f, 5.7f)
+        arcToRelative(2f, 2f, 0f, false, true, 0f, 2.8f); lineTo(7.8f, 19.2f); close()
+        moveTo(13.5f, 7.5f); lineTo(16.5f, 10.5f)
+    }
 }

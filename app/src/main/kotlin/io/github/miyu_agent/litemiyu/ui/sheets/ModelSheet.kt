@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
-import io.github.miyu_agent.litemiyu.ui.theme.selectChipColors
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.miyu_agent.litemiyu.ui.settings.PickRow
@@ -9,8 +8,6 @@ import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.engine.Search
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
@@ -54,7 +50,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * - 选了模型：核心回来的新模型没有思考程度可选就关面板；有的留着让人选档位（miyu-web 的菜单选了不关，那是电脑上的浮层、
  *   点别处就收；手机上的面板要往下拖才收，2026-12-03 协调者定）。
  */
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
@@ -102,29 +98,8 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
                 }
             }
         }
-        val effort = s.effort
-        if (effort != null) {
-            Text(
-                stringResource(R.string.effort),
-                color = c.dim,
-                style = SmallStyle,
-                modifier = Modifier.padding(start = 20.dp, top = 12.dp),
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-            ) {
-                for (o in effort.options) {
-                    FilterChip(
-                        selected = o.value == effort.currentValue,
-                        onClick = { onPick(ConfigOption.EFFORT, o.value) },
-                        label = { Text(o.name) },
-                        colors = selectChipColors(),
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("effort_${o.value}"),
-                    )
-                }
-            }
-        }
+        // 思考程度：一行，点开选（[EffortRow]，照 miyu-web 模型菜单）
+        s.effort?.let { EffortRow(it, onPick) }
         Spacer(Modifier.height(16.dp))
     }
 }
