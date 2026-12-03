@@ -260,6 +260,7 @@ class Engine(
             is AcpEvent.Update -> {
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
                 val chat = chatOf(event.sessionId) ?: adopt(event.sessionId)
+                if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
                 val changed = Updates.apply(event.update, chat.transcript, wallClock)
                 if (changed != null) {
                     val before = chat.session.title
@@ -326,7 +327,6 @@ class Engine(
                 chat.transcript.finishTurn(TurnOutcome.CoreExited, chat.turnModel)
             }
             chat.session = chat.session.copy(running = false, replaying = false, compacting = false)
-            chat.sendNowAfterCancel = false
             chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }
             // 新起的核心里这些会话都还没打开：用到时照编号载入。
             chat.reload = true

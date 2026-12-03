@@ -5,20 +5,14 @@ data class Queued(val id: Long, val text: String, val attachments: List<Attachme
 
 /**
  * 当前会话排着队的话（docs/02 第七节第 4 条）：AI 回答的时候发的话排在这里，这一轮结束后一次发一条。
- * [held] 不是 null：上一轮没有好好结束（出错、被停下、核心退出），排着的没有自动发出去，等人点「发送」或者撤回。
+ * [held] 不是 null：核心退出了，排着的没有发出去，等人点「发送」或者撤回。
  */
 data class MessageQueue(val items: List<Queued> = emptyList(), val held: Hold? = null) {
     val isEmpty: Boolean get() = items.isEmpty()
 }
 
-/** 排着的话为什么停着没发。 */
+/** 排着的话为什么停着没发（打断、出错以后照终端接着发，不停着：[afterTurn]）。 */
 enum class Hold {
-    /** 上一轮出错了。 */
-    FAILED,
-
-    /** 人停下了上一轮。 */
-    STOPPED,
-
     /** 核心退出了。 */
     CORE_EXITED,
 }
@@ -41,6 +35,13 @@ internal class Queues {
         val head = q.items.firstOrNull() ?: return null
         put(session, MessageQueue(q.items.drop(1)))
         return head
+    }
+
+    /** 取出全部（打断、出错以后一起发），停着的标记一起清掉。 */
+    fun takeAll(session: String): List<Queued> {
+        val q = of(session)
+        put(session, EMPTY)
+        return q.items
     }
 
     /** 撤回 [id]；已经发出去了（不在队里）的交回 null。 */

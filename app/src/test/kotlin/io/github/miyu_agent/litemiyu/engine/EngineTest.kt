@@ -176,15 +176,17 @@ class EngineTest {
         engine.send("SCENE-SLOW")
         val prompt = peer.expect("session/prompt")
         await("running") { it.running }
-        // 第二轮（B-6）起在跑时说的话排进队里（以前是不接、交回 false），停下以后不自动发（EngineQueueTest 细看）。
+        // 第二轮（B-6）起在跑时说的话排进队里（以前是不接、交回 false）；停下以后照终端接着发（EngineQueueTest 细看）。
         assertTrue("a message while running is queued", engine.send("插话"))
         engine.cancel()
         val cancel = peer.expect("session/cancel")
         assertEquals(SID, cancel.getJSONObject("params").getString("sessionId"))
         peer.result(prompt.get("id"), json("""{"stopReason":"cancelled"}"""))
-        val s = await("cancelled") { !it.running && it.items.lastOrNull() is ChatItem.Footer }
-        assertEquals(TurnOutcome.Cancelled, (s.items.last() as ChatItem.Footer).outcome)
-        assertEquals(listOf("插话"), engine.queue.value.items.map { it.text })
+        val next = peer.expect("session/prompt")
+        val s = await("cancelled, queue sent") { it.running && it.items.any { i -> i is ChatItem.Footer } }
+        assertEquals(TurnOutcome.Cancelled, s.items.filterIsInstance<ChatItem.Footer>().single().outcome)
+        assertEquals("插话", next.getJSONObject("params").getJSONArray("prompt").getJSONObject(0).getString("text"))
+        assertTrue(engine.queue.value.isEmpty)
     }
 
     @Test

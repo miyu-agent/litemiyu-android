@@ -31,14 +31,13 @@ fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Bool
     return true
 }
 
-/** 「立即发送」（正在看的会话）：有一轮在跑就停下它，结束以后发排着的；没在跑（队停着）就马上发最前面那条。 */
+/** 「立即发送」（正在看的会话，终端的 `Ctrl+Enter`）：有一轮在跑就停下它，结束以后排着的一起发；没在跑（队停着）就马上发最前面那条。 */
 fun Engine.sendNow() {
     scope.launch {
         val chat = view
         val id = chat.id ?: return@launch
         if (queues.of(id).isEmpty) return@launch
         if (!chat.session.running) return@launch drain(chat)
-        chat.sendNowAfterCancel = true
         cancelTurn(id)
     }
 }
@@ -65,20 +64,32 @@ internal fun Engine.showQueue() {
 }
 
 /**
- * 一轮结束以后排着的话：好好结束的（做完、到了步数上限）接着发下一条；点过「立即发送」的也发；出错、被停下的不自动发，
- * 留在队里停着（[Hold]），等人再点发送或者撤回。
+ * 一轮结束以后排着的话（照终端：`lm2-ui/src/core/engine/live/brake.rs` 的 `interrupt_now(send = true)`、`session.rs` 里「排着、还没被
+ * 听到的话一轮接一轮开」）：
+ * - 好好结束的（做完、到了步数上限）：接着发下一条（docs/02 第七节第 4 条，一次一条）。
+ * - 被停下的（停止键、「立即发送」，终端的两下 `Esc`）、出错的：排着的接着发；终端里这时还没被听到的话一起进下一轮，这里也一样，
+ *   排着的几条并成一句（中间空一行、附件接在一起）发出去。
+ * - 核心退出了：留着、停着（[Hold.CORE_EXITED]），等人点发送或者撤回（核心不在，发不出去；终端里也是留着，下一轮跟着带上）。
  */
 internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
     val id = chat.id ?: return
-    val now = chat.sendNowAfterCancel
-    chat.sendNowAfterCancel = false
-    when {
-        now || outcome == TurnOutcome.Done || outcome == TurnOutcome.StepLimit -> scope.launch { drain(chat) }
-        outcome is TurnOutcome.Failed -> queues.hold(id, Hold.FAILED)
-        outcome == TurnOutcome.Cancelled -> queues.hold(id, Hold.STOPPED)
-        else -> queues.hold(id, Hold.CORE_EXITED)
+    when (outcome) {
+        TurnOutcome.Done, TurnOutcome.StepLimit -> scope.launch { drain(chat) }
+        TurnOutcome.Cancelled, is TurnOutcome.Failed -> scope.launch { drainAll(chat) }
+        TurnOutcome.CoreExited -> queues.hold(id, Hold.CORE_EXITED)
     }
     showQueue()
+}
+
+/** 排着的全部并成一句发出去（打断、出错以后，见 [afterTurn]）。 */
+internal suspend fun Engine.drainAll(chat: Chat) {
+    val id = chat.id ?: return
+    if (chat.session.running || chat.session.status != SessionStatus.Open || client == null || disconnected) return
+    val all = queues.takeAll(id)
+    if (all.isEmpty()) return
+    showQueue()
+    val text = all.map { it.text }.filter { it.isNotBlank() }.joinToString("\n\n")
+    startTurn(chat, text, all.flatMap { it.attachments })
 }
 
 /** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；这个会话有一轮在跑时什么都不做。 */
@@ -90,6 +101,7 @@ internal suspend fun Engine.startTurn(chat: Chat, text: String, attachments: Lis
     val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
     chat.shownPictures += pictures
     chat.transcript.userMessage(text, live = true, pictures = pictures, files = files)
+    chat.turnOutput = false
     chat.session = chat.session.copy(running = true)
     touch(chat)
     if (chat === view) throttle.flushNow()

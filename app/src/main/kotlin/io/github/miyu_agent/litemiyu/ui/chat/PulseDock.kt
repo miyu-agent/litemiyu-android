@@ -98,8 +98,6 @@ fun PulseDock(
                         held != null -> Text(
                             stringResource(
                                 when (held) {
-                                    Hold.FAILED -> R.string.queue_held_failed
-                                    Hold.STOPPED -> R.string.queue_held_stopped
                                     Hold.CORE_EXITED -> R.string.queue_held_exited
                                 },
                             ),

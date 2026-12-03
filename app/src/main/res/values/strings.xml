@@ -13,8 +13,6 @@
     <string name="input_hint">Message LiteMiyu</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
-    <string name="queue_held_failed">The last reply failed, so the queued messages weren\'t sent</string>
-    <string name="queue_held_stopped">You stopped the reply, so the queued messages weren\'t sent</string>
     <string name="queue_held_exited">LiteMiyu\'s core exited, so the queued messages weren\'t sent</string>
     <string name="send_now">Send now</string>
     <string name="withdraw">Withdraw to the input box</string>

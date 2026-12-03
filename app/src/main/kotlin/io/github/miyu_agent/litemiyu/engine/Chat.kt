@@ -18,8 +18,11 @@ internal class Chat(wallClock: () -> Long) {
     /** 打开以后设置改过（[Engine.reattach]）。 */
     var stale = false
 
-    /** 「立即发送」：已经发了取消，这一轮一结束就发排着的。 */
-    var sendNowAfterCancel = false
+    /**
+     * 这一轮有没有过任何输出（回答的字、思考、工具调用）。终端里还没有输出就被打断的一轮会被撤掉、那句话回到输入框
+     * （`lm2-ui/src/app/takeback.rs`），以后接核心的撤回时看它。
+     */
+    var turnOutput = false
 
     /**
      * 这一份的消息列表不全，要用时得 session/load 重来：核心对一个没在内存里的会话发来了东西（核心自己开的一轮），

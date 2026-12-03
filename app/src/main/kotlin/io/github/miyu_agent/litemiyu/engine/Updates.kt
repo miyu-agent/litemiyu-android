@@ -6,6 +6,10 @@ import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 
 /** 一条 session/update 并进消息列表；改的是会话本身（用量、配置项、标题）的，交回怎么改它。 */
 internal object Updates {
+    /** 算不算这一轮的输出（回答的字、思考、工具调用）：[Chat.turnOutput]。 */
+    fun isOutput(u: SessionUpdate): Boolean = u is SessionUpdate.AgentMessageChunk || u is SessionUpdate.AgentThoughtChunk ||
+        u is SessionUpdate.ToolCall || u is SessionUpdate.ToolCallUpdate
+
     fun apply(u: SessionUpdate, t: Transcript, clock: () -> Long): ((OpenSession) -> OpenSession)? {
         when (u) {
             is SessionUpdate.AgentMessageChunk -> (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text) }

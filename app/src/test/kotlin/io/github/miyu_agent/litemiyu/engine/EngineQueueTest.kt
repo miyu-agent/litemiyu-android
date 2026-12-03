@@ -10,7 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 消息排队（docs/02 第七节第 4 条）：排两条依次发、撤回、立即发送、出错和停下以后停着、换会话跟着会话、核心退出。 */
+/** 消息排队（docs/02 第七节第 4 条）：排两条依次发、撤回、立即发送、停下和出错以后照终端接着发、换会话跟着会话、核心退出以后停着。 */
 class EngineQueueTest {
     private val other = SessionInfo("01a23800-0000-7000-8000-000000000002", EngineHarness.WORK, "另一个会话", "2026-12-02T17:42:27.21Z")
 
@@ -77,7 +77,7 @@ class EngineQueueTest {
     }
 
     @Test
-    fun sendNowStopsTheTurnAndSendsTheQueueWhenItEnds() = harness { h ->
+    fun sendNowStopsTheTurnAndSendsTheWholeQueueWhenItEnds() = harness { h ->
         run {
             val peer = open()
             val first = runningWithQueue(peer, "马上发", "再发")
@@ -87,50 +87,73 @@ class EngineQueueTest {
             // 核心还没回这一轮的结束：不发。
             peer.expectNothing()
             peer.endTurn(first, "cancelled")
+            // 照终端（Ctrl+Enter、两下 Esc）：排着的一起进下一轮
             val now = peer.expect("session/prompt")
-            assertEquals("马上发", now.text())
+            assertEquals("马上发\n\n再发", now.text())
             val s = awaitOpen("interrupted turn has a footer") { it.items.any { i -> i is ChatItem.Footer } }
             assertEquals(TurnOutcome.Cancelled, s.items.filterIsInstance<ChatItem.Footer>().first().outcome)
-            // 后面的照常：这一轮做完再发。
-            assertEquals(listOf("再发"), texts())
-            peer.endTurn(now)
-            assertEquals("再发", peer.expect("session/prompt").text())
+            awaitQueue("empty") { it.isEmpty && it.held == null }
         }
     }
 
     @Test
-    fun afterAFailedTurnTheQueueIsHeldUntilSentAgain() = harness { h ->
+    fun stoppingWithOneQueuedSendsIt() = harness { h ->
         run {
             val peer = open()
-            val first = runningWithQueue(peer, "排着的")
-            peer.error(first.get("id"), -32603, "HTTP 429: slow down", json("""{"class":"rate_limited"}"""))
-            val q = awaitQueue("held") { it.held == Hold.FAILED }
-            assertEquals(listOf("排着的"), q.items.map { it.text })
-            // 不自动发。
+            val first = runningWithQueue(peer, "排着的一句🙂")
+            engine.cancel()
+            peer.expect("session/cancel")
+            peer.endTurn(first, "cancelled")
+            assertEquals("排着的一句🙂", peer.expect("session/prompt").text())
+            awaitQueue("sent, nothing held") { it.isEmpty && it.held == null }
+        }
+    }
+
+    @Test
+    fun stoppingWithThreeQueuedSendsThemTogetherAndThatTurnRunsToTheEnd() = harness { h ->
+        run {
+            val peer = open()
+            val first = runningWithQueue(peer, "一📦", "二", "三🎉")
+            engine.cancel()
+            peer.expect("session/cancel")
+            peer.endTurn(first, "cancelled")
+            val next = peer.expect("session/prompt")
+            assertEquals("一📦\n\n二\n\n三🎉", next.text())
+            awaitOpen("next running") { it.running }
+            awaitQueue("empty") { it.isEmpty }
+            // 排着的那一轮照常跑完：收尾、不再发什么
+            peer.endTurn(next)
+            val s = awaitOpen("idle") { !it.running && it.items.count { i -> i is ChatItem.Footer } == 2 }
+            assertEquals(listOf(TurnOutcome.Cancelled, TurnOutcome.Done), s.items.filterIsInstance<ChatItem.Footer>().map { it.outcome })
+            assertEquals(2, s.items.count { it is ChatItem.User })
             peer.expectNothing()
-            awaitOpen("idle") { !it.running }
-            // 人再点发送（「发送」按钮就是立即发送）：从最前面那条接着发，停着的标记去掉。
-            engine.sendNow()
-            assertEquals("排着的", peer.expect("session/prompt").text())
+        }
+    }
+
+    @Test
+    fun afterAFailedTurnTheQueueGoesOutLikeTheTerminal() = harness { h ->
+        run {
+            val peer = open()
+            val first = runningWithQueue(peer, "排着的", "也排着")
+            peer.error(first.get("id"), -32603, "HTTP 429: slow down", json("""{"class":"rate_limited"}"""))
+            // 终端里没被听到的话一轮接一轮开，出错了也一样：接着发，不停着、不出提示
+            assertEquals("排着的\n\n也排着", peer.expect("session/prompt").text())
             awaitQueue("empty, not held") { it.isEmpty && it.held == null }
         }
     }
 
     @Test
-    fun typingAnotherMessageWhileHeldAppendsAndResumesInOrder() = harness { h ->
+    fun aStopWithNothingQueuedSendsNothing() = harness { h ->
         run {
             val peer = open()
-            val first = runningWithQueue(peer, "先排的")
+            assertTrue(engine.send("第一句"))
+            val first = peer.expect("session/prompt")
+            awaitOpen("running") { it.running }
             engine.cancel()
             peer.expect("session/cancel")
             peer.endTurn(first, "cancelled")
-            awaitQueue("held after stop") { it.held == Hold.STOPPED }
+            awaitOpen("idle") { !it.running }
             peer.expectNothing()
-            assertTrue(engine.send("后打的"))
-            // 照排的先后：先发先排的那条，新打的排在后面。
-            assertEquals("先排的", peer.expect("session/prompt").text())
-            val q = awaitQueue("resumed") { it.held == null && it.items.size == 1 }
-            assertEquals("后打的", q.items.single().text)
         }
     }
 
@@ -139,28 +162,26 @@ class EngineQueueTest {
         run {
             val peer = open()
             val first = runningWithQueue(peer, "留在第一个会话")
-            engine.cancel()
-            peer.expect("session/cancel")
-            peer.endTurn(first, "cancelled")
-            awaitQueue("held") { it.held == Hold.STOPPED }
-            awaitOpen("idle") { !it.running }
-            // 切到别的会话：那边没有排着的。
+            // 切到别的会话（第一个还在跑）：那边没有排着的。
             assertTrue(engine.switchTo(other))
             // 离开的会话说过话：不关它（留在内存里、核心里接着开着）
             peer.expect("session/load").let { peer.result(it.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS)) }
             awaitOpen("other") { it.sessionId == other.sessionId && !it.replaying }
             awaitQueue("other session has no queue") { it.isEmpty }
-            // 切回来：还在内存里，不再载入；队还在，照样停着。
+            // 切回来：还在内存里，不再载入；队还在。
             val back = SessionInfo(EngineHarness.SID, EngineHarness.WORK, "第一个", null)
             assertTrue(engine.switchTo(back))
             // 那边一句话都没说过：离开时关掉、删掉。
             peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
             peer.expect("session/delete").let { peer.result(it.get("id"), JSONObject()) }
             awaitOpen("back") { it.sessionId == EngineHarness.SID && !it.replaying }
-            peer.expectNothing()
             val q = awaitQueue("queue is back") { !it.isEmpty }
             assertEquals(listOf("留在第一个会话"), q.items.map { it.text })
-            assertEquals(Hold.STOPPED, q.held)
+            // 这一轮做完：排着的发给它自己的会话
+            peer.endTurn(first)
+            val next = peer.expect("session/prompt")
+            assertEquals(EngineHarness.SID, next.getJSONObject("params").getString("sessionId"))
+            assertEquals("留在第一个会话", next.text())
         }
     }
 
