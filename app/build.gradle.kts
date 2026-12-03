@@ -35,8 +35,11 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // -Plitemiyu.profileGen=true：只给 tools/baseline-profile.sh 生成预编译清单用。清单要照没混淆的名字记，
+            // 所以这时不过 R8（不混淆、不优化、不删资源）；正式的 release 包照常过 R8，R8 会把清单里的名字改写成混淆后的。
+            val profileGen = providers.gradleProperty("litemiyu.profileGen").orNull == "true"
+            isMinifyEnabled = !profileGen
+            isShrinkResources = !profileGen
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // 临时：原型阶段 release 包用调试密钥签名，只为能装上去量。正式签名在 A7 做。
             signingConfig = signingConfigs.getByName("debug")
@@ -64,6 +67,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
+    // 预编译清单（src/main/baseline-prof.txt）的安装器：直接装 APK 时，应用第一次启动后由它把清单交给系统，系统的后台编译照它编。
+    // Compose 本来就间接带着它（1.4.0）；这里写明，因为清单是我们自己要用的。
+    implementation(libs.androidx.profileinstaller)
 
     // 只进单元测试，不进安装包。org.json：本机单元测试里 android.jar 的 org.json 是空壳，换成真的实现（和 Android 自带的
     // 行为有几处出入，ACP 层读 JSON 时都绕开了，见 acp/Json.kt）。
