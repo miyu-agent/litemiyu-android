@@ -34,6 +34,7 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
+import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -136,12 +137,15 @@ private fun WaitingRow() {
 private fun ItemView(item: ChatItem, open: SnapshotStateMap<String, Boolean>) {
     when (item) {
         is ChatItem.User -> UserMessage(item, Modifier.padding(top = 8.dp))
-        is ChatItem.Answer -> SelectionContainer(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 5.dp),
-        ) {
-            MarkdownBlock(item.block)
+        is ChatItem.Answer -> {
+            val (top, bottom) = blockSpacing(item.block)
+            SelectionContainer(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom),
+            ) {
+                MarkdownBlock(item.block)
+            }
         }
         is ChatItem.Steps -> StepsView(item, open)
         is ChatItem.Footer -> FooterView(item)

@@ -16,16 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.markdown.MdBlock
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-
-/** 正文的字：跟随系统的字体缩放（sp）。 */
-val BodyStyle = TextStyle(fontSize = 15.sp, lineHeight = 22.sp)
 
 /**
  * 一块 Markdown。块是不可变的值：同一块再交进来（同一个实例）时 Compose 跳过它，不重排。
@@ -37,19 +30,12 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
     val color = if (muted) c.dim else c.text
     when (block) {
         is MdBlock.Paragraph -> Text(rememberInlines(block.inlines), modifier, color = color, style = BodyStyle)
+        // 字号见 headingStyle（一律 sp）；颜色和正文一样，靠字号、粗细分层次。
         is MdBlock.Heading -> Text(
             rememberInlines(block.inlines),
-            modifier.padding(top = 4.dp),
-            color = if (muted) c.dim else c.heading,
-            fontWeight = FontWeight.Bold,
-            style = BodyStyle.copy(
-                fontSize = when (block.level) {
-                    1 -> 1.3.em
-                    2 -> 1.15.em
-                    else -> 1.em
-                },
-                lineHeight = 1.4.em,
-            ),
+            modifier,
+            color = color,
+            style = headingStyle(block.level),
         )
         is MdBlock.Code -> CodeView(block, modifier)
         is MdBlock.ListBlock -> ListView(block, modifier, color, muted)
@@ -60,7 +46,7 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
                     .fillMaxHeight()
                     .background(c.faint),
             )
-            Column(Modifier.padding(start = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (b in block.blocks) MarkdownBlock(b, muted = true)
             }
         }
@@ -72,7 +58,7 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
 @Composable
 private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, muted: Boolean) {
     val c = LocalLm.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((k, item) in list.items.withIndex()) {
             Row {
                 val mark = when {
