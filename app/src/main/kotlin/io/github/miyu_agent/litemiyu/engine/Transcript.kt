@@ -111,7 +111,7 @@ class Transcript(private val clock: () -> Long) {
         } else {
             thought = StringBuilder(text)
             val now = clock()
-            seg.add(Step("${segmentKey}.th${seg.size}", StepKind.THOUGHT, null, "", null, null, null, StepStatus.RUNNING, "", emptyList(), null, now, null))
+            seg.add(Step("${segmentKey}.th${seg.size}", StepKind.THOUGHT, null, "", null, null, null, StepStatus.RUNNING, "", emptyList(), null, now, null, timed = turnStartedAt != null))
         }
         segmentDirty = true
     }
@@ -125,7 +125,7 @@ class Transcript(private val clock: () -> Long) {
         closeAnswer()
         val seg = openSegment()
         closeThought()
-        seg.add(step)
+        seg.add(if (turnStartedAt == null) step.copy(timed = false) else step)
         stepHome[step.id] = segmentKey
         segmentDirty = true
     }
