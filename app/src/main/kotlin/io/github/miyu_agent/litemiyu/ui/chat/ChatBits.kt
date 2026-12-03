@@ -12,15 +12,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,23 +39,35 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Mono
 import java.util.Date
 
-/** 用户的话：左边一条强调色的竖线，没有气泡；长按可以选中复制。 */
+/** 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。 */
 @Composable
 fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
-    val c = LocalLm.current
+    val scheme = MaterialTheme.colorScheme
     SelectionContainer(
         modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .drawBehind {
-                val w = 3.dp.toPx()
-                drawLine(c.accent, Offset(w / 2, 0f), Offset(w / 2, size.height), w)
-            }
-            .padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+            .bubbleWidth(0.85f),
     ) {
-        Text(item.text + if (item.images > 0) "  🖼×${item.images}" else "", color = c.text, style = BodyStyle)
+        Text(
+            item.text + if (item.images > 0) "  🖼×${item.images}" else "",
+            color = scheme.onSecondaryContainer,
+            style = BodyStyle,
+            modifier = Modifier
+                .background(scheme.secondaryContainer, BubbleShape)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
+        )
     }
 }
+
+/** 量出来的宽不超过可用宽度的 [fraction]，靠右放。 */
+private fun Modifier.bubbleWidth(fraction: Float) = layout { measurable, constraints ->
+    val max = (constraints.maxWidth * fraction).toInt()
+    val p = measurable.measure(constraints.copy(minWidth = 0, maxWidth = max))
+    layout(constraints.maxWidth, p.height) { p.place(constraints.maxWidth - p.width, 0) }
+}
+
+private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
 
 /** 一轮的脚注：小字、暗色；时间、模型、用时；没有正常结束的写原因。 */
 @Composable
@@ -113,7 +126,7 @@ fun EmptySession(
         Text(
             cwd,
             color = c.dim,
-            style = MonoStyle,
+            style = SmallStyle,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .heightIn(min = 48.dp)
