@@ -35,7 +35,7 @@
     <string name="channel_working">正在工作</string>
     <string name="channel_attention">需要你回应、任务完成</string>
     <string name="notif_working">LiteMiyu 正在工作</string>
-    <string name="notify_why">允许 LiteMiyu 发通知吗？通知会显示后台有任务在运行，在需要你回应、任务完成时告诉你。不允许也能照常使用。</string>
+    <string name="notify_why">用通知提醒你任务的进展？</string>
     <string name="notify_allow">允许</string>
     <string name="notify_no">不用了</string>
     <!-- 应用不在前台时的通知 -->
