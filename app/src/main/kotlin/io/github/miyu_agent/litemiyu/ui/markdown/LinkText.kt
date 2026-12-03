@@ -12,6 +12,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -36,7 +37,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Composable
 fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
-    val hasLinks = remember(text) { text.getLinkAnnotations(0, text.length).isNotEmpty() }
+    // 正在长的那一块不装长按的手势：每 50 毫秒换一次字，手势、量位置都要跟着重来，流式会变卡（实测 SCENE-LONG 主线程慢的帧
+    // 30 → 62）；链接照样能点，长完了再能长按
+    val streaming = LocalStreaming.current
+    val hasLinks = !streaming && remember(text) { text.getLinkAnnotations(0, text.length).isNotEmpty() }
     if (!hasLinks) {
         Text(text, modifier, color = color, style = style)
         return
@@ -95,6 +99,9 @@ fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Mo
         }
     }
 }
+
+/** 正在流式长的那一块里（[io.github.miyu_agent.litemiyu.ui.chat] 的 LiveAnswer 给）：段落不装长按链接的手势。 */
+val LocalStreaming = staticCompositionLocalOf { false }
 
 /** 按在哪个链接上：那个位置的字所在的链接的地址；不在链接上是 null。 */
 private fun urlAt(text: AnnotatedString, layout: TextLayoutResult, at: Offset): String? {

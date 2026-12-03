@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.markdown.LocalStreaming
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
 import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -137,7 +138,7 @@ private fun WaitingRow() {
 private fun LiveAnswer(item: ChatItem.Answer, live: StateFlow<ChatItem?>, modifier: Modifier) {
     val latest by live.collectAsState()
     val block = (latest as? ChatItem.Answer)?.takeIf { it.key == item.key }?.block ?: item.block
-    Box(modifier) { MarkdownBlock(block) }
+    Box(modifier) { CompositionLocalProvider(LocalStreaming provides true) { MarkdownBlock(block) } }
 }
 
 /** 在进行的那一段时间线：同 [LiveAnswer]，读 [live]，在想的字、新来的一步只让这一段重组、重排。 */
