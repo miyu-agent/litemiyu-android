@@ -52,25 +52,19 @@ import java.util.Locale
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
  * 普通字体、小一号、暗色；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。放不下时照 [footerRows] 排：只在「 · 」处
  * 折行，折下来的那一行以「· 」打头、和第一行的字左对齐；模型那一格接不进第一行时先缩短（不让第一行只有时刻），别的格子不缩写。
- * 点这一行展开这一轮的明细；「复制」这一轮的回答的按钮只和最后一行并排。没有正常结束的，上面另写一行原因。
+ * 点这一行展开这一轮的明细；「复制」这一轮的回答的按钮只和最后一行并排。被打断的一轮这一行就是「已中断」；出错的一轮只有一行原因，
+ * 没有这一行（照终端）；别的没有正常结束的，上面另写一行原因。
  */
 @Composable
 fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
     val copy = rememberCopier()
-    // 核心给的字：出错的一轮是空的，被打断的只有「已中断」一段（上面已经另写了一行原因）：这两种照第一版写时间、模型、用时。
-    val given = item.usage?.parts?.takeIf { it.isNotEmpty() && (item.outcome == TurnOutcome.Done || it.size > 1) }
-    val parts = given ?: listOfNotNull(
-        // 和核心写的时间同一种样子（24 小时制「18:36」）：同一屏上不混着「6:38 PM」
-        item.endedAt?.let { SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(it)) },
-        item.model,
-        item.elapsedMs?.let(Format::elapsed),
-    )
+    val parts = footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
         when (val o = item.outcome) {
             TurnOutcome.Done -> Unit
-            TurnOutcome.Cancelled -> Outcome(stringResource(R.string.interrupted), c.warn)
+            TurnOutcome.Cancelled -> Unit
             TurnOutcome.StepLimit -> Outcome(stringResource(R.string.step_limit), c.warn)
             TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
             is TurnOutcome.Failed -> Outcome(
@@ -83,8 +77,9 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                 c.error,
             )
         }
+        if (parts.isEmpty()) return@Column
         val details = stringResource(R.string.turn_details)
-        val model = (item.usage?.model.takeIf { given != null } ?: item.model)?.let { parts.indexOf(it) } ?: -1
+        val model = (item.usage?.model ?: item.model)?.let { parts.indexOf(it) } ?: -1
         val canCopy = item.answer.isNotEmpty()
         val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
         Box(Modifier.fillMaxWidth()) {
@@ -127,6 +122,24 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
         val u = item.usage
         if (open && u != null) TurnDetails(u)
     }
+}
+
+/**
+ * 收尾行写哪几段；不画收尾行的交回 null。
+ * - 被打断的一轮：就是「已中断」[interrupted] 这一段（照终端 `transcript/turn.rs`：图标后面写「已中断」，同收尾行的样子，不另起一行）。
+ * - 出错的一轮：没有收尾行，只有上面那一行出错的原因（终端的 `Kind::Error` 那一行）。
+ * - 别的：核心写好的那几段（[TurnUsage.parts]）；旧的核心只有时间、模型、用时。
+ */
+internal fun footerParts(item: ChatItem.Footer, interrupted: String): List<String>? {
+    if (item.outcome is TurnOutcome.Failed) return null
+    if (item.outcome == TurnOutcome.Cancelled) return listOf(interrupted)
+    item.usage?.parts?.takeIf { it.isNotEmpty() && (item.outcome == TurnOutcome.Done || it.size > 1) }?.let { return it }
+    return listOfNotNull(
+        // 和核心写的时间同一种样子（24 小时制「18:36」）：同一屏上不混着「6:38 PM」
+        item.endedAt?.let { SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(it)) },
+        item.model,
+        item.elapsedMs?.let(Format::elapsed),
+    )
 }
 
 /** 点开的明细：输入、输出、缓存、速度（核心给的原始的数）。 */
