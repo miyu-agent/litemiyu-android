@@ -173,56 +173,58 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             Icon(TlIcons.of(line.icon), null, tint = soft, modifier = Modifier.size(Tl.Icon).breathe(thinking && place.spinning))
         }
         Spacer(Modifier.width(Tl.Gap))
-        val name = line.name?.let { stringResource(nameRes(it)) } ?: line.label.orEmpty()
-        Text(
-            name,
-            color = if (bad) c.error else tc.text,
-            style = Tl.Base,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .then(if (line.titled) Modifier.weight(1f, fill = false) else Modifier)
-                .shimmer(thinking, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }),
-        )
-        StepTime(step, soft)
-        val subject = when (val s = line.subject) {
-            null -> null
-            Subject.WorkDir -> stringResource(R.string.work_dir) to false
-            is Subject.Text -> s.text to s.mono
-        }
-        if (subject != null) {
-            Sep(soft)
-            // 读、写、编辑的那个文件还在：点路径出「用其他应用打开」「分享」，路径下面一条细虚线表示能点（同正文里的文件路径）
-            val file = rememberOpenableFile(step)
+        // 字那几段放在一格里、占满中间：放不下时只在它们之间分（对象、预览照比例截），转圈留在最右边
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            val name = line.name?.let { stringResource(nameRes(it)) } ?: line.label.orEmpty()
             Text(
-                subject.first,
-                color = soft,
-                style = if (subject.second) Tl.Mono else Tl.Soft,
+                name,
+                color = if (bad) c.error else tc.text,
+                style = Tl.Base,
                 maxLines = 1,
-                overflow = if (subject.second && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .then(if (line.titled) Modifier.weight(1f, fill = false) else Modifier)
+                    .shimmer(thinking, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }),
             )
-        }
-        when (val s = line.said) {
-            null -> {}
-            Said.NotRun -> { Sep(soft); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1) }
-            is Said.Text -> { Sep(soft); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1) }
-        }
-        if (line.added + line.removed > 0) {
-            Sep(soft)
-            Text("+${line.added}", color = c.added, style = Tl.Base, maxLines = 1)
-            Text(" −${line.removed}", color = c.removed, style = Tl.Base, maxLines = 1)
-        }
-        if (step.kind == StepKind.THOUGHT && !opened && !rolling) {
-            val peek = remember(step.text) { StepLines.peek(step.text) }
-            if (peek.isNotEmpty()) {
-                Sep(tc.soft)
-                PeekTail(peek, tc.think, Modifier.weight(1f, fill = false))
+            StepTime(step, soft)
+            val subject = when (val s = line.subject) {
+                null -> null
+                Subject.WorkDir -> stringResource(R.string.work_dir) to false
+                is Subject.Text -> s.text to s.mono
             }
+            if (subject != null) {
+                Sep(soft)
+                // 读、写、编辑的那个文件还在：点路径出「用其他应用打开」「分享」，路径下面一条细虚线表示能点（同正文里的文件路径）
+                val file = rememberOpenableFile(step)
+                Text(
+                    subject.first,
+                    color = soft,
+                    style = if (subject.second) Tl.Mono else Tl.Soft,
+                    maxLines = 1,
+                    overflow = if (subject.second && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
+                )
+            }
+            when (val s = line.said) {
+                null -> {}
+                Said.NotRun -> { Sep(soft); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1) }
+                is Said.Text -> { Sep(soft); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1) }
+            }
+            if (line.added + line.removed > 0) {
+                Sep(soft)
+                Text("+${line.added}", color = c.added, style = Tl.Base, maxLines = 1)
+                Text(" −${line.removed}", color = c.removed, style = Tl.Base, maxLines = 1)
+            }
+            if (step.kind == StepKind.THOUGHT && !opened && !rolling) {
+                val peek = remember(step.text) { StepLines.peek(step.text) }
+                if (peek.isNotEmpty()) {
+                    Sep(tc.soft)
+                    PeekTail(peek, tc.think, Modifier.weight(1f, fill = false))
+                }
+            }
+            // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
+            if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
-        // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
-        if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
-        Spacer(Modifier.weight(1f))
         Status(step, place.spinning, soft)
     }
 }

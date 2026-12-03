@@ -137,11 +137,14 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
             .clickable(onClickLabel = stringResource(R.string.withdraw), role = Role.Button, onClick = onWithdraw),
     ) {
         Text("↳ ", color = c.faint, style = QueueStyle)
-        Text(flat, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // 只带附件、没有字的：那一格写几个附件
+        val count = q.attachments.size
+        val files = if (count > 0) pluralStringResource(R.plurals.attach_count, count, count) else ""
+        Text(flat.ifEmpty { files }, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         // 带着附件的：写几个（撤回时附件回到附件区）
-        if (q.attachments.isNotEmpty()) {
+        if (count > 0 && flat.isNotEmpty()) {
             Text(
-                pluralStringResource(R.plurals.attach_count, q.attachments.size, q.attachments.size),
+                files,
                 color = c.faint,
                 style = QueueStyle.copy(fontSize = 12.sp),
                 maxLines = 1,
