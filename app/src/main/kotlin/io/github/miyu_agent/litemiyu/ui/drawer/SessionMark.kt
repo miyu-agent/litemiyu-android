@@ -65,10 +65,10 @@ private fun Spinner(color: Color, moving: Boolean) {
     val label = stringResource(R.string.mark_running)
     val measurer = rememberTextMeasurer()
     val frames = remember(measurer, color) {
-        FRAMES.map { measurer.measure(it, TextStyle(fontFamily = Mono, fontSize = 17.sp, lineHeight = 17.sp, color = color)) }
+        FRAMES.map { measurer.measure(it, TextStyle(fontFamily = Mono, fontSize = 20.sp, lineHeight = 20.sp, color = color)) }
     }
     val clock: AnimClock? = if (moving) animClock() else null
-    Canvas(Modifier.size(14.dp).semantics { contentDescription = label }) {
+    Canvas(Modifier.size(18.dp).semantics { contentDescription = label }) {
         val k = clock?.let { ((it.millis / SPIN_MS) % FRAMES.size).toInt() } ?: 0
         val f = frames[k]
         drawText(f, topLeft = Offset((size.width - f.size.width) / 2f, (size.height - f.size.height) / 2f))

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -112,7 +113,11 @@ fun SessionDrawer(
                 tapToFocus = true,
             )
         }
-        LazyColumn(Modifier.weight(1f).testTag("session_list")) {
+        // 最上面多了会话（新开的、刚有动静的排到最前）时回到顶上：不然列表照旧钉着原来那一行，新的、在跑的被挤到上面看不见
+        val listState = rememberLazyListState()
+        val top = shown.firstOrNull()?.sessionId
+        LaunchedEffect(top) { listState.scrollToItem(0) }
+        LazyColumn(Modifier.weight(1f).testTag("session_list"), state = listState) {
             if (sessions.isNotEmpty() && shown.isEmpty()) item { NoMatch() }
             if (sessions.isEmpty()) {
                 item {

@@ -45,6 +45,8 @@ data class OpenSession(
     val items: List<ChatItem> = emptyList(),
     /** 有一轮在跑（发了话、核心还没回）。 */
     val running: Boolean = false,
+    /** 这一轮开始的时刻（墙上时间，毫秒）：运行状态行的用时照它数，切走再切回来不从 0 数。 */
+    val turnStartedAt: Long? = null,
     /** 载入会话时历史还在重放。 */
     val replaying: Boolean = false,
     val compacting: Boolean = false,

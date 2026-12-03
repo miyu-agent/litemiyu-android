@@ -297,6 +297,8 @@ internal suspend fun Engine.refreshTitle(c: AcpClient) {
             if (title == chat.session.title) continue
             chat.session = chat.session.copy(title = title)
             changed = true
+            // 横幅说的是它：标题跟着换（一轮做完时核心还没起好标题）
+            _otherNote.value?.let { n -> if (n.sessionId == info.sessionId) _otherNote.value = n.copy(title = title) }
             if (chat === view) publish()
         }
         if (changed) markChanged()

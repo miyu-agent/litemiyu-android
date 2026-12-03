@@ -78,6 +78,7 @@ fun PulseDock(
     queue: MessageQueue,
     onWithdraw: (Queued) -> Unit,
     onSendNow: () -> Unit,
+    startedAt: Long? = null,
 ) {
     val held = queue.held
     val shown = running || !queue.isEmpty
@@ -94,7 +95,7 @@ fun PulseDock(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
                 Box(Modifier.weight(1f)) {
                     when {
-                        running -> PulseLine(items, live, asking)
+                        running -> PulseLine(items, live, asking, startedAt)
                         held != null -> Text(
                             stringResource(
                                 when (held) {
@@ -161,26 +162,27 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
 /**
  * 运行状态行那一行：自己每 [TICK_MS] 毫秒看一眼（用时、到点换词），写出来的字变了才重组这一行（一秒一次上下）；流光和后面跟着流光轮的
  * 点只在画的时候走（[ShimmerText]，共用的 [AnimClock]），不重组。页面不在前台时不看。
- * 这一轮开始的时刻记在第一次出现时（这一轮在跑就一直在）。
+ * 这一轮开始的时刻照 Engine 记的 [startedAt]（OpenSession.turnStartedAt）。
  */
 @Composable
-private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>) {
+private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>, startedAt: Long?) {
     val c = LocalLm.current
     val context = LocalContext.current
     val lang = LocalConfiguration.current.locales[0].language
     val words = remember(lang) {
         PulseWords.parse(context.resources.openRawResource(R.raw.pulse).bufferedReader().use { it.readText() }, if (lang == "zh") "zh" else "en")
     }
-    val start = remember { System.currentTimeMillis() }
-    val pulse = remember { Pulse(System.nanoTime()) }
+    // 这一轮开始的时刻照 Engine 记的（切到别的会话再切回来、页面重建都不从 0 数）；没有的照第一次出现时
+    val start = remember(startedAt) { startedAt ?: System.currentTimeMillis() }
+    val pulse = remember(start) { Pulse(System.nanoTime()) }
     val liveState = live.collectAsState()
     val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
     val beatNow by rememberUpdatedState(beat)
     val wordsNow by rememberUpdatedState(words)
     val waiting = asking.collectAsState().value.isNotEmpty()
     // 等人的那几段不算用时：记下等了多久、从什么时候开始等
-    var waited by remember { mutableLongStateOf(0L) }
-    var waitingSince by remember { mutableStateOf<Long?>(null) }
+    var waited by remember(start) { mutableLongStateOf(0L) }
+    var waitingSince by remember(start) { mutableStateOf<Long?>(null) }
     LaunchedEffect(waiting) {
         val now = System.currentTimeMillis()
         if (waiting) {

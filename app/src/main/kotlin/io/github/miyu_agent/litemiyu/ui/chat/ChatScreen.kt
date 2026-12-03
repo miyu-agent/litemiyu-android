@@ -272,6 +272,7 @@ fun ChatScreen(
                                     typeAgain()
                                 }
                             },
+                            startedAt = s.turnStartedAt,
                             onSendNow = {
                                 haptics.press()
                                 engine.sendNow()

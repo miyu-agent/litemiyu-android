@@ -102,7 +102,7 @@ internal suspend fun Engine.startTurn(chat: Chat, text: String, attachments: Lis
     chat.shownPictures += pictures
     chat.transcript.userMessage(text, live = true, pictures = pictures, files = files)
     chat.turnOutput = false
-    chat.session = chat.session.copy(running = true)
+    chat.session = chat.session.copy(running = true, turnStartedAt = wallClock())
     touch(chat)
     if (chat === view) throttle.flushNow()
     markChanged()
