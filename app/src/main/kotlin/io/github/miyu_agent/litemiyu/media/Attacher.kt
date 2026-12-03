@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -50,6 +51,17 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
 
     private val _large = MutableStateFlow<List<Large>>(emptyList())
     val large: StateFlow<List<Large>> = _large.asStateFlow()
+
+    private val _text = MutableStateFlow<String?>(null)
+
+    /** 别的应用分享来的字：对话页放进输入框以后调 [takeText]。 */
+    val text: StateFlow<String?> = _text.asStateFlow()
+
+    fun offerText(s: String) {
+        _text.update { old -> if (old.isNullOrEmpty()) s else old + "\n" + s }
+    }
+
+    fun takeText(): String? = _text.getAndUpdate { null }
 
     /** 都编好、拷好了（可以发）。 */
     val ready: Boolean get() = _drafts.value.none { it is Draft.Working }

@@ -57,6 +57,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.miyu_agent.litemiyu.ui.media.FileActions
 import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
 import io.github.miyu_agent.litemiyu.engine.Attachment
@@ -115,6 +117,18 @@ fun ChatScreen(
         attacher?.let { a -> MdImages(s.cwd, listOfNotNull(s.cwd, sharedRoot), a.web, a::loadWeb) }
     }
     val context = LocalContext.current
+    // 别的应用分享来的字：接在输入框里已有的字后面（不发）。
+    // 分享来的时候会新起一个 Activity 盖在原来的上面：只有在前台的那一个拿走这段字（底下停着的那一个也还在组合）。
+    val sharedText by (attacher?.text ?: emptyText).collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifeState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(sharedText, resumed) {
+        if (!resumed) return@LaunchedEffect
+        val t = attacher?.takeText() ?: return@LaunchedEffect
+        val now = input.text.toString()
+        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) t else "$now\n$t")
+    }
     // 正文里点了本机的文件：出「用别的应用打开」「分享」；别的地址照旧交给系统。
     var fileActions by remember { mutableStateOf<String?>(null) }
     val platformUris = LocalUriHandler.current
@@ -258,6 +272,8 @@ private suspend fun jumpTo(state: LazyListState, index: Int) {
     val room = info.viewportEndOffset - info.viewportStartOffset - item.size
     if (room > 0) state.scrollBy(-room.toFloat())
 }
+
+private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
 private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())
 

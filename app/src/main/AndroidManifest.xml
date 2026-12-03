@@ -43,6 +43,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 别的应用分享来的字、图片、文件：放进输入框和附件区，不自动发（docs/02 第七节第 6 条）。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
         <!-- 交文件给别的应用（「用别的应用打开」「分享」）、给相机一个写照片的地方：只给读写授权的那一次，不导出。
              能给的目录见 res/xml/file_paths.xml。 -->

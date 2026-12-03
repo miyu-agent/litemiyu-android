@@ -12,6 +12,7 @@ import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -52,6 +53,18 @@ class LiteMiyuApp : Application() {
         navigator.home()
         if (sessionId == null || sessionId == engine.open.value.sessionId) return
         engine.sessions.value.firstOrNull { it.sessionId == sessionId }?.let { engine.switchTo(it) }
+    }
+
+    /** 别的应用分享来的：回到对话页；字交给输入框（[Attacher.offerText]），图、文件进附件区（拷进当前会话的工作目录）。 */
+    fun receiveShare(shared: Shared) {
+        navigator.home()
+        val a = platform.attacher
+        shared.text?.let(a::offerText)
+        if (shared.pictures.isNotEmpty()) a.addPictures(shared.pictures)
+        if (shared.files.isNotEmpty()) {
+            val cwd = engine.open.value.cwd.ifEmpty { platform.workDirs.defaultDir().path }
+            a.addFiles(shared.files, cwd)
+        }
     }
 
     override fun onCreate() {
