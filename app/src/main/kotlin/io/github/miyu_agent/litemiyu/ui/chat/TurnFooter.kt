@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +22,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -105,13 +106,16 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
             }
             if (canCopy) {
                 val desc = stringResource(R.string.copy_answer)
-                // 按钮的中线对着最后一行的中线：点得到的 44dp 往下伸出这一行，不把最后一行撑高
+                // 按钮的中线对着最后一行的中线：点得到的 44dp 伸出这一行的上下，不把这一行撑高（量出来的高是 0，Box 的高只看字）
+                val center = with(LocalDensity.current) { (FOOTER_PAD + lineHeight / 2).roundToPx() }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .offset(y = COPY_TOUCH / 2 - FOOTER_PAD - lineHeight / 2)
-                        .size(COPY_TOUCH)
+                        .layout { m, _ ->
+                            val p = m.measure(Constraints.fixed(COPY_TOUCH.roundToPx(), COPY_TOUCH.roundToPx()))
+                            layout(p.width, 0) { p.place(0, -center - p.height / 2) }
+                        }
                         .clickable(role = Role.Button) { copy(item.answer) }
                         .semantics { contentDescription = desc }
                         .testTag("copy_${item.key}"),
