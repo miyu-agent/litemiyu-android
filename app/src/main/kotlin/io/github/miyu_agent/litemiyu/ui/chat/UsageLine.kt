@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,9 +40,10 @@ import io.github.miyu_agent.litemiyu.ui.theme.LmColors
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 输入框下面的状态行（docs/02 第七节第 3 条，照 miyu-web 输入框下面那一行的布局）：左边模型名（点了换模型、思考程度）；
- * 右边一个小圆环 · 累计 token（缓存命中率）· 花费（点了打开「这个会话」）。右边总留着圆环和累计，放不下时先收花费、
- * 再收缓存命中率；模型名放不下时从前面省略、留住尾巴，再去掉供应商（[statusFit]）。LiteMiyu 没有权限级别，不显示。
+ * 输入框下面的状态行（docs/02 第七节第 3 条、第八节第 8 条，照终端 `lm2-ui/src/ui/footer.rs`）：左边模型（点了换模型、思考程度），
+ * 模型编号后面暗一点跟着「· 供应商 · 思考程度」；右边一个小圆环（上下文）· 累计 token（缓存命中率）· 花费（点了打开「这个会话」）。
+ * 放不下时照 [statusFit]：先把模型编号缩成最后一段，再从右往左整段丢花费、累计，这些都丢了还放不下才收供应商名，圆环留到最后；
+ * 左边实在放不下时从末尾截掉加 `…`，开头不出现省略号。LiteMiyu 没有权限级别，不显示。
  */
 @Composable
 fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier) {
@@ -50,21 +52,39 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
     val cell = s.cell
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val choices = usageText(cell, s.replaying, c)
-    val hasRight = !cell.isEmpty || s.replaying
+    val cells = rightCells(cell, s.replaying, c)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val room = constraints.maxWidth
-        // 左右两边各自的内边距（各 12dp 两侧）和圆环占的宽度不在字里，先从可用的宽度里扣掉。
-        val fit = remember(option?.name, option?.description, s.effort, choices, cell.ring != null, hasRight, room, measurer, c) {
+        val model = option?.name.orEmpty()
+        val provider = option?.description
+        val effort = s.effort?.takeIf { it != "default" }
+        // 左边、右边各自的内边距（各 12dp 两侧）和圆环占的宽度不在字里，量的时候加上；两段之间的空当就是这两份内边距。
+        val laid = remember(model, provider, effort, cells, room, measurer, c) {
             val pad = with(density) { 24.dp.roundToPx() }
-            val ring = with(density) { (if (cell.ring != null) 14.dp + 6.dp else 0.dp).roundToPx() }
-            val rightWidths = if (!hasRight) listOf(0) else choices.ifEmpty { listOf(AnnotatedString("")) }.map {
-                pad + ring + if (it.isEmpty()) 0 else measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width
+            val ring = with(density) { 14.dp.roundToPx() }
+            val ringGap = with(density) { 6.dp.roundToPx() }
+            fun width(t: AnnotatedString) = measurer.measure(t, FooterStyle, maxLines = 1, softWrap = false).size.width
+            fun left(form: ModelForm) = modelText(form.name(model), provider?.takeIf { form.provider }, effort, c)
+            val fit = statusFit(cells.map { it.keep }, room, 0, { pad + width(left(it)) }) { kept ->
+                val shown = cells.filterIndexed { i, _ -> kept[i] }
+                if (shown.isEmpty()) return@statusFit 0
+                val text = joinCells(shown)
+                val hasRing = shown.any { it.ring }
+                pad + (if (hasRing) ring else 0) + (if (hasRing && text.isNotEmpty()) ringGap else 0) + (if (text.isEmpty()) 0 else width(text))
             }
-            statusFit(option?.name.orEmpty(), option?.description, s.effort?.takeIf { it != "default" }, rightWidths, room - pad) { n, p, e ->
-                measurer.measure(modelText(n, p, e, c), FooterStyle, maxLines = 1, softWrap = false).size.width
+            // 左边选定的写法实在放不下：从末尾截掉加 `…`
+            val full = left(fit.form)
+            val avail = room - pad
+            val shownLeft = if (width(full) <= avail) {
+                full
+            } else {
+                val n = full.text.codePointCount(0, full.length)
+                fun head(k: Int) = full.subSequence(0, full.text.offsetByCodePoints(0, k)) + AnnotatedString(ELLIPSIS)
+                head(longestHead(n) { width(head(it)) <= avail })
             }
+            shownLeft to cells.filterIndexed { i, _ -> fit.kept[i] }
         }
+        val (leftText, shown) = laid
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -75,16 +95,9 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
                     .testTag("model")
                     .padding(horizontal = 12.dp),
             ) {
-                // 模型名在前、供应商和思考程度暗一点跟在后面；放不下时照 [statusFit] 从前面省略模型名、留住尾巴，再去掉供应商。
-                Text(
-                    remember(fit, c) { modelText(fit.name, fit.provider, fit.effort, c) },
-                    style = FooterStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.StartEllipsis,
-                )
+                Text(leftText, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             }
-            if (hasRight) {
+            if (shown.isNotEmpty()) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -93,11 +106,12 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
                         .testTag("usage")
                         .padding(horizontal = 12.dp),
                 ) {
-                    cell.ring?.let { UsageRing(it, Modifier.size(14.dp)) }
-                    val text = choices.getOrNull(fit.right)
-                    if (text != null && text.isNotEmpty()) {
-                        if (cell.ring != null) Spacer(Modifier.width(6.dp))
-                        Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    val ring = cell.ring
+                    if (ring != null && shown.any { it.ring }) UsageRing(ring, Modifier.size(14.dp))
+                    val text = joinCells(shown)
+                    if (text.isNotEmpty()) {
+                        if (ring != null && shown.any { it.ring }) Spacer(Modifier.width(6.dp))
+                        Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
                     }
                 }
             }
@@ -105,11 +119,26 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
     }
 }
 
-/** 左边的字：模型名（正文色、中等粗细），后面暗一点跟着「· 供应商 · 思考程度」。量字宽和显示用同一份。 */
+/** 左边的字：模型编号（正文色、中等粗细），后面暗一点跟着「· 供应商 · 思考程度」。量字宽和显示用同一份。 */
 private fun modelText(name: String, provider: String?, effort: String?, c: LmColors): AnnotatedString = buildAnnotatedString {
     withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Medium)) { append(name) }
     val extra = listOfNotNull(provider, effort)
     if (extra.isNotEmpty()) withStyle(SpanStyle(color = c.dim)) { append(SEP + extra.joinToString(SEP)) }
+}
+
+/** 右边的一格：圆环（[ring]，没有字）或者一段字；[keep] 是放不下时谁先丢（[Keep]）。 */
+@Immutable
+private data class RightCell(val keep: Int, val text: AnnotatedString, val ring: Boolean = false)
+
+/** 留下的几格里的字照先后用「 · 」连起来（圆环不在字里）。 */
+private fun joinCells(cells: List<RightCell>): AnnotatedString = buildAnnotatedString {
+    var first = true
+    for (x in cells) {
+        if (x.ring) continue
+        if (!first) append(SEP)
+        append(x.text)
+        first = false
+    }
 }
 
 /**
@@ -128,9 +157,12 @@ data class StatusFacts(
     }
 }
 
-/** 右边的字：卡住的先写是哪一种（错误色），再接核心写好的几段；旧的核心只有花费。 */
+/**
+ * 右边的几格（终端 `usage_cell.rs` 的 pieces）：圆环是上下文（留到最后）；在回放、卡住的字（错误色）其次；核心写好的几段里头一段是
+ * 累计 token（缓存命中率），后面的是花费，比供应商名先丢；旧的核心只有花费。
+ */
 @Composable
-private fun usageText(cell: UsageCell, replaying: Boolean, c: LmColors): List<AnnotatedString> {
+private fun rightCells(cell: UsageCell, replaying: Boolean, c: LmColors): List<RightCell> {
     val state = when (cell.state) {
         null -> null
         ContextState.COMPACTING -> stringResource(R.string.compacting)
@@ -139,16 +171,13 @@ private fun usageText(cell: UsageCell, replaying: Boolean, c: LmColors): List<An
     }
     val replay = if (replaying) stringResource(R.string.replaying) else null
     return remember(cell, state, replay, c) {
-        cell.fits().map { parts ->
-            buildAnnotatedString {
-                val all = listOfNotNull(replay) + listOfNotNull(state) + parts +
-                    listOfNotNull(cell.legacyCost?.let { Format.money(it.amount, it.currency) })
-                for ((k, p) in all.withIndex()) {
-                    if (k > 0) append(SEP)
-                    if (p == state) withStyle(SpanStyle(color = c.error)) { append(p) } else append(p)
-                }
-            }
-        }.filter { it.isNotEmpty() }
+        buildList {
+            if (cell.ring != null) add(RightCell(Keep.CONTEXT, AnnotatedString(""), ring = true))
+            replay?.let { add(RightCell(Keep.STATE, AnnotatedString(it))) }
+            state?.let { add(RightCell(Keep.STATE, AnnotatedString(it, SpanStyle(color = c.error)))) }
+            cell.parts.forEachIndexed { k, p -> add(RightCell(if (k == 0) Keep.TOTAL else Keep.SPENT, AnnotatedString(p))) }
+            cell.legacyCost?.let { add(RightCell(Keep.SPENT, AnnotatedString(Format.money(it.amount, it.currency)))) }
+        }
     }
 }
 

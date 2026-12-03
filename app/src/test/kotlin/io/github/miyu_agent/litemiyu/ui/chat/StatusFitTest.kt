@@ -1,100 +1,150 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.cols
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.fake
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 输入框下面的状态行：模型名放不下时省略号在前面、留住尾巴，再去掉「· 供应商」；右边先收花费、再收缓存命中率，
- * 圆环和累计 token 一直留着。量字宽用 [TurnFooterTest.fake]；真机 1080 宽时这一行可用 1056 px（两边各 4dp），
- * 左边的内边距（24dp = 72 px）先扣掉，右边每一种的宽度连内边距、圆环（20dp）一起算。
+ * 输入框下面的状态行（照终端 `lm2-ui/src/ui/footer.rs` 和 `footer/tests.rs`，一条对一条）：左边从全到窄三种写法；放不下时先缩模型编号，
+ * 再从右往左整段丢花费、累计，都丢了还放不下才收供应商名，上下文留到最后；左边实在放不下从末尾截，开头不出现省略号。
+ * 终端的后台按钮（`middle`、按钮让位的两条）手机上没有，不搬。
+ *
+ * 和终端对照的几条按列数量（[cols]），左边照终端拼成「模型 供应商」、两段之间空 [GAP] 列；手机上的那一条按像素量（[fake]）。
  */
 class StatusFitTest {
-    private fun left(m: (String) -> Int) = { n: String, p: String?, e: String? -> m(n + listOfNotNull(p, e).joinToString("") { SEP + it }) }
+    /** 左右两段之间至少空几列（终端 `GAP`）。 */
+    private val GAP = 2
 
-    private fun rights(m: (String) -> Int, vararg texts: String) = texts.map { 72 + 60 + m(it) }
+    /** 右边留下的几格照「 · 」连起来有多宽（什么都不留时是 0）。 */
+    private fun right(texts: List<String>, m: (String) -> Int) = { kept: List<Boolean> ->
+        texts.filterIndexed { i, _ -> kept[i] }.joinToString(SEP).let { if (it.isEmpty()) 0 else m(it) }
+    }
 
-    private val real = arrayOf("Σ126.2k(C88%) · $0.00", "Σ126.2k(C88%)", "Σ126.2k")
+    private fun shown(texts: List<String>, kept: List<Boolean>) = texts.filterIndexed { i, _ -> kept[i] }.joinToString(SEP)
 
     @Test
-    fun aShortNameShowsEverything() {
-        val m = fake(1.0)
-        assertEquals(StatusFit("m1", "fake", "high", 0), statusFit("m1", "fake", "high", rights(m, *real), 984, left(m)))
+    fun aNarrowLeftSideIsClippedWithAnEllipsisAtTheEnd() {
+        // 终端 a_narrow_left_side_is_clipped_with_an_ellipsis（2026-09-29 28 列实测：硬截，没有 `…`）。
+        val left = "▣ 工作区 · deepseek-v4.1-flash dev"
+        assertEquals(left, clipEnd(left, 40, cols))
+        assertEquals("占满 22 列，最后一格是 …", "▣ 工作区 · deepseek-v…", clipEnd(left, 22, cols))
     }
 
     @Test
-    fun theRealModelKeepsItsTailAndTheProviderFirst() {
-        val m = fake(1.0)
-        // 右边全部 510 px，左边剩 474：「…deepseek-v4.1-flash · magpie」要 540，放不下；收掉花费（右边 366），
-        // 左边剩 618：「 · magpie」162、省略号 36，模型名留 23 个字符。
-        val fit = statusFit(NAME, "magpie", null, rights(m, *real), 984, left(m))
-        assertEquals(StatusFit("…-go/deepseek-v4.1-flash", "magpie", null, 1), fit)
-        // 再宽一点，花费也留得住：右边全部，模型名留着整个最后一段。
-        val wide = statusFit(NAME, "magpie", null, rights(m, *real), 510 + 540, left(m))
-        assertEquals(StatusFit("…deepseek-v4.1-flash", "magpie", null, 0), wide)
+    fun fitDropsWholePartsFromTheRight() {
+        // 终端 fit_drops_whole_parts_from_the_right（2026-11-14 项目主人：「如果宽度不够就从右往左依次省略」）。
+        val texts = listOf("5.6k/1M(0.6%)", "Σ120M(C99%)", "$0.42")
+        val keeps = listOf(Keep.CONTEXT, Keep.TOTAL, Keep.SPENT)
+        fun fit(room: Int) = shown(texts, chooseCells(keeps, room, right(texts, cols)))
+        assertEquals("5.6k/1M(0.6%) · Σ120M(C99%) · $0.42", fit(100))
+        assertEquals("5.6k/1M(0.6%) · Σ120M(C99%)", fit(34))
+        assertEquals("5.6k/1M(0.6%) · Σ120M(C99%)", fit(27))
+        assertEquals("累计放不下：短的花费也不补上来", "5.6k/1M(0.6%)", fit(26))
+        assertEquals("5.6k/1M(0.6%)", fit(13))
+        assertEquals("上下文也放不下：都不画", "", fit(12))
     }
 
     @Test
-    fun narrowerItDropsTheCostThenTheProviderThenTheHitRateThenTheEffort() {
-        val m = fake(1.0)
-        val seen = mutableListOf<Int>()
-        for (room in 1400 downTo 300 step 3) {
-            val fit = statusFit(NAME, "magpie", "high", rights(m, *real), room, left(m))
-            val where = "$room → $fit"
-            val rank = when {
-                fit.provider != null && fit.right == 0 -> 0
-                fit.provider != null && fit.right == 1 -> 1
-                fit.provider == null && fit.effort != null && fit.right == 1 -> 2
-                fit.provider == null && fit.effort != null && fit.right == 2 -> 3
-                fit.provider == null && fit.effort == null && fit.right == 2 -> 4
-                else -> error(where)
-            }
-            assertTrue(where, seen.isEmpty() || rank >= seen.last())
-            seen += rank
-            // 模型名总是原样或者留着尾巴，至少 12 个字符。
-            val tail = fit.name.removePrefix(ELLIPSIS)
-            assertTrue(where, NAME.endsWith(tail) && (tail == NAME || tail.length >= MIN_KEEP))
-            // 最后一步以前，最后一个斜杠后面的那一段整个留着。
-            if (rank < 4) assertTrue(where, tail.endsWith("deepseek-v4.1-flash"))
-            if (room >= 72 + 60 + m("Σ126.2k") + m(ELLIPSIS + NAME.takeLast(MIN_KEEP))) {
-                assertTrue(where, m(fit.name + listOfNotNull(fit.provider, fit.effort).joinToString("") { SEP + it }) <= room - rights(m, *real)[fit.right])
+    fun aShortenedModelKeepsTheProviderNameUntilLast() {
+        // 终端 a_shortened_model_keeps_the_provider_name_until_last（2026-10-23：供应商名「最后再缩」）。
+        val model = "clinepass/cline-pass/deepseek-v4.1-flash"
+        assertEquals(model, ModelForm.FULL.name(model))
+        assertEquals("deepseek-v4.1-flash", ModelForm.SHORT.name(model))
+        assertEquals("deepseek-v4.1-flash", ModelForm.BARE.name(model))
+        assertTrue(ModelForm.FULL.provider && ModelForm.SHORT.provider)
+        assertFalse(ModelForm.BARE.provider)
+        assertEquals("m1", ModelForm.SHORT.name("m1"))
+    }
+
+    @Test
+    fun aStuckStateGoesAfterTheTotal() {
+        // 终端 tight_parts_join_with_a_space_and_drop_by_keep：卡住的红字比累计晚丢（手机上没有「压缩」那个小按钮）。
+        val texts = listOf("203k/256k(79.3%)", "Σ1(C0%)", "上下文压缩失败")
+        val keeps = listOf(Keep.CONTEXT, Keep.TOTAL, Keep.STATE)
+        assertEquals("203k/256k(79.3%) · Σ1(C0%) · 上下文压缩失败", shown(texts, chooseCells(keeps, 60, right(texts, cols))))
+        assertEquals("203k/256k(79.3%) · 上下文压缩失败", shown(texts, chooseCells(keeps, 40, right(texts, cols))))
+    }
+
+    /** 终端 `narrow` 那一组：编号很长的模型，宽度一档一档往下收，各剩什么；左右不叠。 */
+    private fun row(provider: String, stuck: Boolean, width: Int): Pair<String, String> {
+        val texts = mutableListOf("203k/1M(20.3%)", "Σ120M(C99%)", "$0.42")
+        val keeps = mutableListOf(Keep.CONTEXT, Keep.TOTAL, Keep.SPENT)
+        if (stuck) {
+            texts += "Context compaction failed"
+            keeps += Keep.STATE
+        }
+        fun left(form: ModelForm) = form.name(LONG) + if (form.provider) " $provider" else ""
+        val fit = statusFit(keeps, width, GAP, { cols(left(it)) }, right(texts, cols))
+        val l = clipEnd(left(fit.form), width, cols)
+        val r = shown(texts, fit.kept)
+        if (r.isNotEmpty()) assertTrue("$width 列叠了：$l | $r", cols(l) + GAP + cols(r) <= width)
+        return l to r
+    }
+
+    @Test
+    fun theTotalGoesBeforeTheProviderName_中文界面() {
+        // 2026-12-01 项目主人：「footer隐藏逻辑（因为过窄）需要优化，总消耗应该比供应商更先隐藏」。
+        val short = "deepseek-v4.1-flash-preview-0901 硅基流动"
+        val bare = "deepseek-v4.1-flash-preview-0901"
+        val all = "203k/1M(20.3%) · Σ120M(C99%) · $0.42"
+        val two = "203k/1M(20.3%) · Σ120M(C99%)"
+        val one = "203k/1M(20.3%)"
+        val at = { w: Int -> row("硅基流动", false, w) }
+        assertEquals("都放得下", "$LONG 硅基流动" to all, at(100))
+        assertEquals("先缩模型编号", short to all, at(90))
+        assertEquals("再丢花费", short to two, at(75))
+        assertEquals("再丢累计，供应商名还在", short to one, at(65))
+        assertEquals(short to one, at(57))
+        assertEquals("最后才收供应商名", bare to one, at(56))
+        assertEquals("上下文也放不下", bare to "", at(40))
+    }
+
+    @Test
+    fun theTotalGoesBeforeTheProviderName_英文界面() {
+        val short = "deepseek-v4.1-flash-preview-0901 openrouter"
+        val bare = "deepseek-v4.1-flash-preview-0901"
+        val stuck = "203k/1M(20.3%) · Context compaction failed"
+        val all = "203k/1M(20.3%) · Σ120M(C99%) · $0.42 · Context compaction failed"
+        val at = { w: Int -> row("openrouter", true, w) }
+        assertEquals("$LONG openrouter" to all, at(140))
+        assertEquals("先缩模型编号", short to all, at(120))
+        assertEquals("再丢花费、累计，供应商名还在", short to stuck, at(100))
+        assertEquals(short to stuck, at(94))
+        assertEquals("最后才收供应商名", bare to stuck, at(85))
+        assertEquals(bare to "203k/1M(20.3%)", at(70))
+    }
+
+    @Test
+    fun onThePhoneTheLeftNeverStartsWithAnEllipsis() {
+        // 手机上：真模型的编号（两种配法），360dp 宽（1080 px，这一行两边各 4dp）、字体 1.0 和 1.3。左边内边距 24dp、
+        // 右边内边距 24dp 加圆环 14dp 和 6dp 的空。
+        val pad = 72
+        val ring = 42 + 18
+        for ((model, provider) in listOf("opencode-go/deepseek-v4.1-flash" to "magpie", "deepseek-v4.1-flash" to "opencode-go")) {
+            for (scale in listOf(1.0, 1.3)) {
+                val m = fake(scale)
+                val texts = listOf("", "Σ126.2k(C88%)", "$0.00212")
+                val keeps = listOf(Keep.CONTEXT, Keep.TOTAL, Keep.SPENT)
+                fun left(form: ModelForm) = form.name(model) + if (form.provider) "$SEP$provider" else ""
+                val rightWidth = { kept: List<Boolean> ->
+                    if (kept.none { it }) 0 else pad + ring + texts.filterIndexed { i, t -> kept[i] && t.isNotEmpty() }.joinToString(SEP).let(m)
+                }
+                val room = 1056
+                val fit = statusFit(keeps, room, 0, { pad + m(left(it)) }, rightWidth)
+                val l = clipEnd(left(fit.form), room - pad, m)
+                val where = "$model / $provider 字体 $scale：$fit $l"
+                assertFalse(where, l.startsWith(ELLIPSIS))
+                assertTrue(where, fit.kept[0])
+                assertTrue(where, pad + m(l) + rightWidth(fit.kept) <= room)
             }
         }
-        assertEquals(listOf(0, 1, 2, 3, 4), seen.distinct())
-    }
-
-    @Test
-    fun atTheLargestFontTheNameStillKeepsTwelveCharactersAndTheTotalStays() {
-        val m = fake(2.0)
-        val fit = statusFit(NAME, "magpie", null, rights(m, *real), 984, left(m))
-        assertNull(fit.provider)
-        assertEquals(2, fit.right)
-        assertTrue(fit.name, fit.name.startsWith(ELLIPSIS) && fit.name.length - 1 >= MIN_KEEP && NAME.endsWith(fit.name.drop(1)))
-    }
-
-    @Test
-    fun aChineseNameKeepsItsTail() {
-        val m = fake(1.3)
-        val name = "通义千问/通义千问-长上下文增强版-二〇二六年冬季"
-        val fit = statusFit(name, "本地", null, rights(m, *real), 984, left(m))
-        val tail = fit.name.removePrefix(ELLIPSIS)
-        assertTrue(fit.toString(), fit.name.startsWith(ELLIPSIS) && name.endsWith(tail) && tail.codePointCount(0, tail.length) >= MIN_KEEP)
-    }
-
-    @Test
-    fun withoutTheCostTheRightSideHasFewerChoicesAndNothingDangles() {
-        // 核心在花费是 0 时不给那一段：右边只剩两种，下标不会越过最后一种。
-        val m = fake(1.0)
-        val fit = statusFit(NAME, "magpie", null, rights(m, "Σ126.2k(C88%)", "Σ126.2k"), 600, left(m))
-        assertTrue(fit.toString(), fit.right in 0..1)
-        // 右边什么都没有（还没用过）：左边独占整行。
-        assertEquals(StatusFit(NAME, "magpie", null, 0), statusFit(NAME, "magpie", null, listOf(0), 984, left(m)))
-        assertEquals(StatusFit(NAME, "magpie", null, 0), statusFit(NAME, "magpie", null, emptyList(), 984, left(m)))
     }
 
     private companion object {
-        const val NAME = "opencode-go/deepseek-v4.1-flash"
+        /** 编号很长的模型（终端 `narrow` 的 MODEL）。 */
+        const val LONG = "clinepass/cline-pass/deepseek-v4.1-flash-preview-0901"
     }
 }

@@ -48,7 +48,8 @@ import java.util.Date
 
 /**
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
- * 普通字体、小一号、暗色；放不下时照 [footerLines] 先缩短模型名、再折成两行，模型名不会被挤没；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。
+ * 普通字体、小一号、暗色；字是核心写好的（[TurnUsage.parts]，模型照核心给的写全），旧的核心只有时间、模型、用时。放不下时照 [doneLines]
+ * （终端 `done_row.rs`）只在「 · 」处折行，折下来的那一行以「· 」打头，不省略、不缩写任何一段。
  * 点这一行展开这一轮的明细；右边「复制」这一轮的回答。没有正常结束的，上面另写一行原因。
  */
 @Composable
@@ -64,7 +65,6 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
         item.model,
         item.elapsedMs?.let(Format::elapsed),
     )
-    val modelAt = modelIndex(parts, item.usage?.model ?: item.model)
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
         when (val o = item.outcome) {
             TurnOutcome.Done -> Unit
@@ -102,7 +102,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                         Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                     }
                     Spacer(Modifier.width(6.dp))
-                    FooterLines(parts, modelAt, Modifier.weight(1f))
+                    FooterLines(parts, Modifier.weight(1f))
                 }
             }
             if (item.answer.isNotEmpty()) {
@@ -145,14 +145,14 @@ private fun TurnDetails(u: TurnUsage) {
     }
 }
 
-/** 照可用的宽度排（[footerLines]）：一行放不下时模型先缩短，再折行，最后才省略，哪一段都不会被挤没。 */
+/** 照可用的宽度排（[doneLines]）：只在「 · 」处折行，哪一段都不缩、不省略（一段比一整行还宽时才从末尾截）。 */
 @Composable
-private fun FooterLines(parts: List<String>, modelAt: Int, modifier: Modifier = Modifier) {
+private fun FooterLines(parts: List<String>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
-        val lines = remember(parts, modelAt, room, measurer) {
-            footerLines(parts, modelAt, room) { measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width }
+        val lines = remember(parts, room, measurer) {
+            doneLines(parts, room) { measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width }
         }
         Column {
             for (l in lines) {
@@ -174,15 +174,6 @@ private fun Outcome(text: String, color: Color) {
     SelectionContainer {
         Text(text, color = color, style = SmallStyle, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
     }
-}
-
-/** 哪一段是模型（放不下时只省略它）：和核心给的模型名一样的那一段，找不到就是带「/」的那一段。 */
-internal fun modelIndex(parts: List<String>, model: String?): Int {
-    if (model != null) {
-        val exact = parts.indexOfFirst { it == model || it.endsWith("/$model") }
-        if (exact >= 0) return exact
-    }
-    return parts.indexOfFirst { '/' in it }
 }
 
 /** 这一行的字：普通字体，比正文小一号以上。 */

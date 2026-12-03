@@ -57,19 +57,17 @@ class UsageCellTest {
     }
 
     @Test
-    fun narrowFirstDropsTheCostThenTheHitRate() {
-        val fits = UsageCell.of(session(10_000)).fits()
-        assertEquals(listOf(listOf("Σ29.7k(C80%)", "$0.00212"), listOf("Σ29.7k(C80%)"), listOf("Σ29.7k")), fits)
-        // 没有命中率的累计不重复。
-        assertEquals(listOf(listOf("Σ12k")), UsageCell.of(session(10_000, parts = listOf("Σ12k"))).fits())
+    fun thePartsAreTheCoresSegmentsInOrder() {
+        // 放不下时整段丢哪一段在界面上（StatusFitTest）；这里照核心给的先后：累计（缓存命中率）、花费。
+        assertEquals(listOf("Σ29.7k(C80%)", "$0.00212"), UsageCell.of(session(10_000)).parts)
+        assertEquals(listOf("Σ12k"), UsageCell.of(session(10_000, parts = listOf("Σ12k"))).parts)
     }
 
     @Test
     fun withoutTheCostSegmentNothingIsLeftToDangle() {
         // 核心在花费是 0 时不给那一段（或者给空的）：每一种都只有累计这一段，界面拼的时候不会多出一个分隔点。
         for (parts in listOf(listOf("Σ126.2k(C88%)"), listOf("Σ126.2k(C88%)", ""), listOf("Σ126.2k(C88%)", "  "))) {
-            val fits = UsageCell.of(session(10_000, parts = parts)).fits()
-            assertEquals(listOf(listOf("Σ126.2k(C88%)"), listOf("Σ126.2k")), fits)
+            assertEquals(listOf("Σ126.2k(C88%)"), UsageCell.of(session(10_000, parts = parts)).parts)
         }
     }
 
