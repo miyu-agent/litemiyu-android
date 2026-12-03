@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withStyle
@@ -158,7 +159,10 @@ private fun NotesRow(s: AskState, drafts: Map<String, String>, editing: Edit?, a
 @Composable
 internal fun QuestionHead(text: String) {
     val c = LocalLm.current
-    val max = with(LocalDensity.current) { (AskLook.Question.lineHeight * QUESTION_LINES).toDp() }
+    // 照这种字量出四行有多高（字体放大时 sp 换 dp 不一定是线性的，不自己乘）
+    val measurer = rememberTextMeasurer()
+    val lines = remember(measurer) { List(QUESTION_LINES) { "国" }.joinToString("\n") }
+    val max = with(LocalDensity.current) { measurer.measure(lines, AskLook.Question).size.height.toDp() }
     val scroll = rememberScrollState()
     Box(
         Modifier
