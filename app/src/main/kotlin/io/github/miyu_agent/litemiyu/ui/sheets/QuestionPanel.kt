@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -63,14 +65,9 @@ fun QuestionPanel(q: Pending.Question, onAnswer: (Map<String, Any>?) -> Unit) {
                         }
                         .testTag("choice_${ask.field}_${ask.choices.indexOf(choice)}"),
                 ) {
-                    val mark = when {
-                        ask.multiple && picked -> "☑"
-                        ask.multiple -> "☐"
-                        picked -> "◉"
-                        else -> "○"
-                    }
-                    Text(mark, color = if (picked) c.accent else c.dim, style = BodyStyle)
-                    Spacer(Modifier.width(12.dp))
+                    // 和设置里的单选、多选同一种控件（原来是「○」「☐」字符，像终端）；点整行，控件自己不另收点击
+                    if (ask.multiple) Checkbox(checked = picked, onCheckedChange = null) else RadioButton(selected = picked, onClick = null)
+                    Spacer(Modifier.width(16.dp))
                     Text(choice, color = c.text, style = BodyStyle)
                 }
             }
