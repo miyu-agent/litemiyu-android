@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.ContextState
+import io.github.miyu_agent.litemiyu.acp.SelectOption
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.ui.theme.LmColors
@@ -45,10 +46,10 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 再收缓存命中率；模型名放不下时截断。LiteMiyu 没有权限级别，不显示。
  */
 @Composable
-fun StatusLine(s: OpenSession, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier) {
+fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
-    val option = s.modelOption
-    val cell = remember(s.sessionUsage, s.usage, s.compacting) { UsageCell.of(s) }
+    val option = s.model
+    val cell = s.cell
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val rightMax = maxWidth * 0.62f
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -57,12 +58,12 @@ fun StatusLine(s: OpenSession, onModel: () -> Unit, onUsage: () -> Unit, modifie
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 44.dp)
-                    .clickable(enabled = s.model != null, onClickLabel = stringResource(R.string.choose_model), onClick = onModel)
+                    .clickable(enabled = option != null, onClickLabel = stringResource(R.string.choose_model), onClick = onModel)
                     .testTag("model")
                     .padding(horizontal = 12.dp),
             ) {
                 // 模型名在前、供应商和思考程度暗一点跟在后面；放不下时从末尾截，先截掉的是后面的。
-                val extra = listOfNotNull(option?.description, s.effort?.currentValue?.takeIf { it != "default" })
+                val extra = listOfNotNull(option?.description, s.effort?.takeIf { it != "default" })
                 Text(
                     remember(option?.name, extra, c) {
                         buildAnnotatedString {
@@ -81,7 +82,7 @@ fun StatusLine(s: OpenSession, onModel: () -> Unit, onUsage: () -> Unit, modifie
                     modifier = Modifier
                         .widthIn(max = rightMax)
                         .heightIn(min = 44.dp)
-                        .clickable(enabled = s.sessionId != null, onClickLabel = stringResource(R.string.session_usage_open), onClick = onUsage)
+                        .clickable(enabled = s.hasSession, onClickLabel = stringResource(R.string.session_usage_open), onClick = onUsage)
                         .testTag("usage")
                         .padding(horizontal = 12.dp),
                 ) {
@@ -94,6 +95,22 @@ fun StatusLine(s: OpenSession, onModel: () -> Unit, onUsage: () -> Unit, modifie
                 }
             }
         }
+    }
+}
+
+/**
+ * 状态行要的那几样（从 [OpenSession] 取出来）。流式时会话的状态每 50 毫秒换一次（消息列表变了），这几样不变：
+ * 状态行拿到相等的一份就跳过，不重组、不重新量字。
+ */
+data class StatusFacts(
+    val model: SelectOption?,
+    val effort: String?,
+    val cell: UsageCell,
+    val replaying: Boolean,
+    val hasSession: Boolean,
+) {
+    companion object {
+        fun of(s: OpenSession) = StatusFacts(s.modelOption, s.effort?.currentValue, UsageCell.of(s), s.replaying, s.sessionId != null)
     }
 }
 

@@ -47,7 +47,8 @@ class WorkKeeper(context: Context, engine: Engine, private val scope: CoroutineS
 
     init {
         scope.launch {
-            combine(engine.open, engine.core) { s, core -> Triple(s.running, core is CoreStatus.Ready, s.title) }
+            // 流式时正在长的那一块只换 engine.live（不换 open）：也算有新内容。
+            combine(engine.open, engine.core, engine.live) { s, core, _ -> Triple(s.running, core is CoreStatus.Ready, s.title) }
                 .collect { (running, alive, title) ->
                     val was = guard.isActive
                     guard.onState(running, alive, title)

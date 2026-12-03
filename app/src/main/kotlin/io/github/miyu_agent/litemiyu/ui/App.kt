@@ -36,6 +36,8 @@ import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
 import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -52,7 +54,9 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val scope = rememberCoroutineScope()
     val pending by engine.pending.collectAsState()
     val sessions by engine.sessions.collectAsState()
-    val open by engine.open.collectAsState()
+    // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
+    val openFlow = remember(engine) { engine.open.map { AppFacts(it.sessionId, it.running, it.cwd) }.distinctUntilChanged() }
+    val open by openFlow.collectAsState(AppFacts(null, false, ""))
     var drawerHint by remember { mutableStateOf<String?>(null) }
     val busyHint = stringResource(R.string.switch_busy)
     val settings by engine.settings.state.collectAsState()
@@ -138,3 +142,6 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
         }
     }
 }
+
+/** App 这一层要的会话状态。 */
+private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String)

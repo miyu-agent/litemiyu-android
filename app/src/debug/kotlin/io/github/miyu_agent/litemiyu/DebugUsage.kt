@@ -22,6 +22,7 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.engine.Usage
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.chat.StatusFacts
 import io.github.miyu_agent.litemiyu.ui.chat.StatusLine
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooter
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -60,14 +61,14 @@ fun DebugUsage(sheet: Boolean) {
         TurnFooter(ChatItem.Footer("f3", 0, null, null, TurnOutcome.Cancelled, turn.copy(parts = listOf("19:47", "deepseek/deepseek-v4.1-flash", "3.1s")), ""))
         HorizontalDivider(color = c.faint)
         Label("输入框下面那一行：旧核心（只有上下文和花费）")
-        StatusLine(base.copy(usage = Usage(5100, 128_000, Cost(0.0123, "CNY"))), {}, {})
+        StatusLine(StatusFacts.of(base.copy(usage = Usage(5100, 128_000, Cost(0.0123, "CNY")))), {}, {})
         Label("带扩展：平常、接近压缩线（警告色）")
-        StatusLine(ext(5100), {}, {})
-        StatusLine(ext(790_000), {}, {})
+        StatusLine(StatusFacts.of(ext(5100)), {}, {})
+        StatusLine(StatusFacts.of(ext(790_000)), {}, {})
         Label("带扩展：正在压缩、超过窗口、压缩失败（错误色）")
-        StatusLine(ext(850_000, ContextState.COMPACTING), {}, {})
-        StatusLine(ext(1_020_000, ContextState.OVER), {}, {})
-        StatusLine(ext(860_000, ContextState.FAILED), {}, {})
+        StatusLine(StatusFacts.of(ext(850_000, ContextState.COMPACTING)), {}, {})
+        StatusLine(StatusFacts.of(ext(1_020_000, ContextState.OVER)), {}, {})
+        StatusLine(StatusFacts.of(ext(860_000, ContextState.FAILED)), {}, {})
     }
 }
 
