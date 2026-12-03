@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.drawer
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.window.PopupProperties
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.RenameNote
@@ -49,7 +51,15 @@ fun SessionMenu(
     onDelete: () -> Unit,
 ) {
     val c = LocalLm.current
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = DialogTags.testTag("session_menu")) {
+    // 点抽屉外面一下连抽屉一起关（同换模型面板里的小菜单）：菜单不抢焦点，外面那一下落到抽屉的遮罩上；点抽屉里别处照样收起菜单。
+    // 返回键先收菜单。
+    BackHandler(expanded) { onDismiss() }
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false),
+        modifier = DialogTags.testTag("session_menu"),
+    ) {
         DropdownMenuItem(text = { Text(stringResource(R.string.copy_session_id)) }, onClick = { onDismiss(); onCopyId() }, modifier = Modifier.testTag("menu_copy_id"))
         if (onRename != null) {
             DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { onDismiss(); onRename() }, modifier = Modifier.testTag("menu_rename"))

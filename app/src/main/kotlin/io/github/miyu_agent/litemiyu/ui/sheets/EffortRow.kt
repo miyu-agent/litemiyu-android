@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -23,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
@@ -58,10 +62,14 @@ fun EffortRow(effort: ConfigOption.Select, onPick: (configId: String, value: Str
             Text(current?.let { effortName(it.value, it.name) }.orEmpty(), color = c.dim, style = BodyStyle)
             Icon(LmIcons.Chevron, null, tint = c.dim, modifier = Modifier.padding(start = 4.dp).size(18.dp))
         }
+        // 点面板外面一下连面板一起关（miyu-web 点菜单外面整个菜单收起，小菜单跟着收）：小菜单不抢焦点，外面那一下落到面板的遮罩上；
+        // 点面板里别处（换一个模型）照样收起小菜单。返回键先收小菜单。
+        BackHandler(open) { open = false }
         DropdownMenu(
             expanded = open,
             onDismissRequest = { open = false },
-            modifier = Modifier.testTag("effort_menu"),
+            properties = PopupProperties(focusable = false),
+            modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("effort_menu"),
             offset = androidx.compose.ui.unit.DpOffset(220.dp, 0.dp),
         ) {
             for (o in options) {
