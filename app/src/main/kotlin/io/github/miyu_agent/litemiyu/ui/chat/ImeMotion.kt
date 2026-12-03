@@ -114,3 +114,17 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
             },
     ) { content() }
 }
+
+/**
+ * [Unfold] 收回去的那一段照收之前最后的样子画：交回 [shown] 为真时最后一次的 [value]（[shown] 为假时不再更新）。不然里面的行在收的第一帧
+ * 就没了，整块一下矮一截、只剩一点慢慢收（一个属性两个动法）。
+ */
+@Composable
+fun <T> lastShown(shown: Boolean, value: T): T {
+    val held = remember { Held(value) }
+    if (shown) held.value = value
+    return held.value
+}
+
+private class Held<T>(var value: T)
+

@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.RpcException
@@ -91,7 +92,7 @@ suspend fun Engine.sendEdit(text: String, attachments: List<Attachment>): Boolea
 }
 
 /**
- * 恢复最近一次撤回（终端 `/restore`，docs/01 第九节）：成了重新载入这个会话画回来（核心不另发通知），撤回时放回输入框的那句话交给页面
+ * 恢复最近一次撤回（终端 `/restore`，docs/01 第九节）：成了重新载入这个会话、原地换上（[reloadInPlace]），撤回时放回输入框的那句话交给页面
  * （[Restored]：框里还是它、没动过的一并收回）；核心说还能再恢复的，那一行留着。不成的说核心的原话，不能恢复了的那一行拿掉。
  */
 fun Engine.restore() {
@@ -120,11 +121,47 @@ fun Engine.restore() {
             return@launch
         }
         _restored.tryEmit(Restored(id, was.putBack))
-        load(c, chat, id, chat.session.cwd)
-        if (r.more) chat.session = chat.session.copy(restorable = Restorable())
-        if (chat === view) publish()
-        drain(chat)
+        val now = reloadInPlace(c, chat, id)
+        if (r.more) now.session = now.session.copy(restorable = Restorable())
+        if (now === view) publish()
+        drain(now)
     }
+}
+
+/**
+ * 恢复撤回以后照编号重新载入（核心不另发通知，[restore]）：历史重放进另一份（`chats` 里先指着它，重放的东西都进它），放完了原地换上：
+ * 旧的内容一直留在屏幕上，不出「正在载入」，列表的位置照会话编号留着（每个会话一份）。重放的时候这个会话里发的话排着（[OpenSession.reverting]）。
+ * 载入不成的照平常的载入走（[load]：留在这个会话上、写核心的话）。交回现在的那一份。
+ */
+private suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String): Chat {
+    val cwd = chat.session.cwd
+    chat.session = chat.session.copy(reverting = true)
+    val fresh = Chat(wallClock)
+    fresh.session = chat.session.copy(replaying = true, reverting = false, restorable = null, editing = null)
+    fresh.spoke = chat.spoke
+    fresh.used = chat.used
+    fresh.pendingRename = chat.pendingRename
+    // 显示着的图还显示着（换上以后归新的这一份管，删会话时照旧删）
+    fresh.shownPictures += chat.shownPictures
+    chats[id] = fresh
+    val s = try {
+        c.loadSession(id, cwd)
+    } catch (e: Exception) {
+        log("reload $id after restore failed: $e")
+        if (chats[id] === fresh) chats[id] = chat
+        chat.session = chat.session.copy(reverting = false)
+        load(c, chat, id, cwd)
+        return chat
+    }
+    fresh.session = fresh.session.copy(status = SessionStatus.Open, options = s.configOptions, replaying = false)
+    chats[id] = fresh
+    if (view === chat) {
+        view = fresh
+        publishView()
+    }
+    markChanged()
+    refreshTitle(c)
+    return fresh
 }
 
 /** 恢复成了（[Engine.restore]）：撤回时放回输入框的是 [putBack]。 */
