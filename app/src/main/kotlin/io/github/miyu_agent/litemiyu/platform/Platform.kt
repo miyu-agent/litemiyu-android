@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.platform
 
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
+import io.github.miyu_agent.litemiyu.media.Attacher
 
 /**
  * 页面要用的、和系统打交道的那几样（文件权限、工作目录、发通知的权限、电池优化、首次引导走到哪了）。和 Engine 一样由 Application
@@ -13,4 +14,6 @@ class Platform(
     val battery: BatteryAccess,
     val onboarding: OnboardingProgress,
     val hints: HintPrefs,
+    /** 输入框上面的附件区（选了的图、文件）。 */
+    val attacher: Attacher,
 )

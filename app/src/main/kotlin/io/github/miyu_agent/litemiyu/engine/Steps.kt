@@ -32,6 +32,7 @@ object Steps {
                 startedAt = now,
                 endedAt = if (status.ended()) now else null,
                 arg = argOf(c.name, input),
+                pictures = pictures(c.content),
             ),
         )
     }
@@ -53,6 +54,7 @@ object Steps {
             diffs = new.diffs.ifEmpty { old.diffs },
             endedAt = new.endedAt ?: old.endedAt,
             arg = new.arg ?: old.arg,
+            pictures = new.pictures.ifEmpty { old.pictures },
         ),
     )
 
@@ -75,6 +77,7 @@ object Steps {
                 diffs = if (diffs.isNullOrEmpty()) old.diffs else diffs,
                 endedAt = if (status.ended()) old.endedAt ?: now else null,
                 arg = argOf(u.name ?: old.tool, input) ?: old.arg,
+                pictures = u.content?.let(::pictures)?.takeIf { it.isNotEmpty() } ?: old.pictures,
             ),
         )
     }
@@ -122,6 +125,9 @@ object Steps {
         val parts = content.mapNotNull { (it as? ToolCallContent.Content)?.content as? ContentBlock.Text }
         return if (parts.isEmpty()) null else parts.joinToString("") { it.text }
     }
+
+    private fun pictures(content: List<ToolCallContent>): List<ToolPicture> =
+        content.mapNotNull { ((it as? ToolCallContent.Content)?.content as? ContentBlock.Image)?.let { i -> ToolPicture(i.data, i.mimeType) } }
 
     private fun diffs(content: List<ToolCallContent>): List<FileDiff> =
         content.filterIsInstance<ToolCallContent.Diff>().map { LineDiff.of(it.path, it.oldText, it.newText) }

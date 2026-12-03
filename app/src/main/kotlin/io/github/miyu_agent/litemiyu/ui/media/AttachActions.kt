@@ -1,0 +1,151 @@
+package io.github.miyu_agent.litemiyu.ui.media
+
+import android.content.ActivityNotFoundException
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.media.AttachRules
+import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Shares
+import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import java.io.File
+
+/** 「＋」菜单里三样各自打开的系统页面。 */
+class AttachActions(val pictures: () -> Unit, val camera: () -> Unit, val files: () -> Unit)
+
+/**
+ * 系统的图片选择器（PickVisualMedia，不需要存储权限，能多选）、相机（TakePicture，照片先写进应用的缓存，经 FileProvider 给相机写的
+ * 权限）、文件选择器（OpenMultipleDocuments）。[cwd] 是现在会话的工作目录（文件拷到它下面的「附件」里）。
+ */
+@Composable
+fun rememberAttachActions(attacher: Attacher, cwd: String): AttachActions {
+    val context = LocalContext.current
+    val dir by rememberUpdatedState(cwd)
+    val pictures = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(AttachRules.MAX_PICTURES)) { uris ->
+        attacher.addPictures(uris)
+    }
+    // 相机拍照时应用可能被系统结束、重建：要写的文件记在能存下来的状态里。
+    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        cameraPath?.let { attacher.cameraDone(File(it), ok) }
+        cameraPath = null
+    }
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) attacher.addFiles(uris, dir)
+    }
+    return remember(attacher) {
+        AttachActions(
+            pictures = { pictures.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            camera = {
+                val f = attacher.cameraFile()
+                cameraPath = f.path
+                try {
+                    camera.launch(FileProvider.getUriForFile(context, Shares.authority(context), f))
+                } catch (_: ActivityNotFoundException) {
+                    cameraPath = null
+                    Toast.makeText(context, R.string.attach_no_camera, Toast.LENGTH_SHORT).show()
+                }
+            },
+            files = { files.launch(arrayOf("*/*")) },
+        )
+    }
+}
+
+/**
+ * 输入框左边的「＋」：点了出菜单（[AttachMenu]：图片、拍照、文件、更换工作目录、允许访问所有文件）。触摸目标 48dp。
+ * [canChangeDir]：只有空会话能换工作目录。[showGrant]：没有文件权限时菜单里多一项去授权。
+ */
+@Composable
+fun AttachPlus(
+    actions: AttachActions,
+    canChangeDir: Boolean,
+    onChangeDir: () -> Unit,
+    showGrant: Boolean,
+    onGrant: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.attach_add)
+    Box(modifier) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = description }
+                .testTag("attach"),
+        ) { Icon(LmIcons.Plus, null, tint = LocalLm.current.dim, modifier = Modifier.size(24.dp)) }
+        AttachMenu(
+            open,
+            onDismiss = { open = false },
+            onPictures = actions.pictures,
+            onCamera = actions.camera,
+            onFiles = actions.files,
+            canChangeDir = canChangeDir,
+            onChangeDir = onChangeDir,
+            showGrant = showGrant,
+            onGrant = onGrant,
+        )
+    }
+}
+
+/** 附件区的两样提示：没成的一件（一条短提示）、大文件先问一句。 */
+@Composable
+fun AttachNotices(attacher: Attacher) {
+    val context = LocalContext.current
+    val problem by attacher.problem.collectAsState()
+    LaunchedEffect(problem) {
+        val p = problem ?: return@LaunchedEffect
+        val text = when (p.why) {
+            Attacher.Why.NOT_IMAGE -> context.getString(R.string.attach_not_image, p.name)
+            Attacher.Why.UNREADABLE -> context.getString(R.string.attach_unreadable, p.name)
+            Attacher.Why.TOO_MANY -> context.getString(R.string.attach_too_many)
+        }
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        attacher.clearProblem()
+    }
+    val large by attacher.large.collectAsState()
+    val first = large.firstOrNull() ?: return
+    AlertDialog(
+        onDismissRequest = { attacher.decideLarge(first, false) },
+        title = { Text(stringResource(R.string.attach_large_title)) },
+        text = { Text(stringResource(R.string.attach_large_body, first.name, AttachRules.sizeLabel(first.size))) },
+        confirmButton = {
+            TextButton(onClick = { attacher.decideLarge(first, true) }, modifier = Modifier.testTag("large_copy")) {
+                Text(stringResource(R.string.attach_large_copy))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { attacher.decideLarge(first, false) }) { Text(stringResource(R.string.cancel)) }
+        },
+    )
+}

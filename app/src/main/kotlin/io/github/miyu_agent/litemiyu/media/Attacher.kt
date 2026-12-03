@@ -1,0 +1,210 @@
+package io.github.miyu_agent.litemiyu.media
+
+import android.net.Uri
+import io.github.miyu_agent.litemiyu.engine.Attachment
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * 输入框上面的附件区（docs/02 第七节第 6 条）：选了的图、文件先在这里，发出去时整批交给 Engine（[take]）。图要编、文件要拷，
+ * 都在后台做，做的时候是一格「正在处理」。由 Application 持有：转屏、页面重建以后还在。
+ */
+class Attacher(private val store: AttachStore, private val log: (String) -> Unit = {}) {
+    /** 附件区的一格。 */
+    sealed interface Draft {
+        val id: Long
+
+        /** 正在编、正在拷。[picture] 为真是图。 */
+        data class Working(override val id: Long, val name: String, val picture: Boolean) : Draft
+
+        data class Ready(val attachment: Attachment) : Draft {
+            override val id: Long get() = attachment.id
+        }
+    }
+
+    /** 没成的一件：[name] 是哪一个，[why] 是原因的种类。 */
+    data class Problem(val name: String, val why: Why)
+
+    enum class Why { NOT_IMAGE, UNREADABLE, TOO_MANY }
+
+    /** 等人点头的大文件（超过 [AttachRules.LARGE_FILE]）。 */
+    data class Large(val uri: Uri, val name: String, val size: Long, val cwd: String)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val ids = AtomicLong(1)
+
+    private val _drafts = MutableStateFlow<List<Draft>>(emptyList())
+    val drafts: StateFlow<List<Draft>> = _drafts.asStateFlow()
+
+    private val _problem = MutableStateFlow<Problem?>(null)
+    val problem: StateFlow<Problem?> = _problem.asStateFlow()
+
+    private val _large = MutableStateFlow<List<Large>>(emptyList())
+    val large: StateFlow<List<Large>> = _large.asStateFlow()
+
+    /** 都编好、拷好了（可以发）。 */
+    val ready: Boolean get() = _drafts.value.none { it is Draft.Working }
+
+    fun clearProblem() {
+        _problem.value = null
+    }
+
+    /** 相册选的、别的应用分享来的图。超过 [AttachRules.MAX_PICTURES] 张的不收。 */
+    fun addPictures(uris: List<Uri>) {
+        for (uri in uris) {
+            if (count(picture = true) >= AttachRules.MAX_PICTURES) {
+                _problem.value = Problem("", Why.TOO_MANY)
+                return
+            }
+            val id = ids.getAndIncrement()
+            val name = uri.lastPathSegment?.substringAfterLast('/') ?: "image"
+            _drafts.update { it + Draft.Working(id, name, true) }
+            scope.launch {
+                val done = try {
+                    store.picture(id, uri)
+                } catch (e: ImageCodec.NotImage) {
+                    fail(id, name, Why.NOT_IMAGE, e)
+                    return@launch
+                } catch (e: IOException) {
+                    fail(id, name, Why.UNREADABLE, e)
+                    return@launch
+                } catch (e: SecurityException) {
+                    fail(id, name, Why.UNREADABLE, e)
+                    return@launch
+                }
+                finish(id, done)
+            }
+        }
+    }
+
+    /** 相机要写的文件（[cameraDone] 时交回来）。 */
+    fun cameraFile(): File = store.cameraFile(ids.getAndIncrement())
+
+    /** 相机拍好了（[ok] 为假是人取消了）：编好以后删掉原图。 */
+    fun cameraDone(file: File, ok: Boolean) {
+        if (!ok || !file.isFile || file.length() == 0L) {
+            file.delete()
+            return
+        }
+        val id = ids.getAndIncrement()
+        _drafts.update { it + Draft.Working(id, file.name, true) }
+        scope.launch {
+            val done = try {
+                store.picture(id, Uri.fromFile(file))
+            } catch (e: IOException) {
+                fail(id, file.name, Why.UNREADABLE, e)
+                return@launch
+            } finally {
+                file.delete()
+            }
+            finish(id, done)
+        }
+    }
+
+    /** 文件选择器选的、别的应用分享来的文件：拷进 [cwd] 下的 `附件/`；大文件先问（[large]）。 */
+    fun addFiles(uris: List<Uri>, cwd: String) {
+        scope.launch {
+            for (uri in uris) {
+                if (count(picture = false) + _large.value.size >= AttachRules.MAX_FILES) {
+                    _problem.value = Problem("", Why.TOO_MANY)
+                    return@launch
+                }
+                val (name, size) = store.describe(uri)
+                if (size > AttachRules.LARGE_FILE) _large.update { it + Large(uri, name, size, cwd) } else copy(uri, name, cwd)
+            }
+        }
+    }
+
+    /** 人对一个大文件点了头（[ok]）或者没有。 */
+    fun decideLarge(item: Large, ok: Boolean) {
+        _large.update { it - item }
+        if (ok) scope.launch { copy(item.uri, item.name, item.cwd) }
+    }
+
+    /** 去掉一格（编好的图、拷过去的文件一起删掉）。 */
+    fun remove(id: Long) {
+        val hit = _drafts.value.firstOrNull { it.id == id } ?: return
+        _drafts.update { list -> list.filterNot { it.id == id } }
+        if (hit is Draft.Ready) scope.launch { store.discard(hit.attachment) }
+    }
+
+    /** 发出去：交回都做好了的附件，附件区清空（文件不删：发出去的话里还要显示、还要读）。还有在做的交回 null。 */
+    fun take(): List<Attachment>? {
+        val now = _drafts.value
+        if (now.any { it is Draft.Working }) return null
+        _drafts.value = emptyList()
+        return now.mapNotNull { (it as? Draft.Ready)?.attachment }
+    }
+
+    /** 撤回排着的话：它的附件放回附件区。 */
+    fun restore(list: List<Attachment>) {
+        if (list.isNotEmpty()) _drafts.update { it + list.map(Draft::Ready) }
+    }
+
+    /** 不再显示的图（发出去的话里的，换了会话）：删掉。 */
+    fun discardFiles(paths: List<String>) {
+        scope.launch { for (p in paths) if (p.startsWith(store.pending.path + "/")) File(p).delete() }
+    }
+
+    /** 点了加载的网上的图（[WebImages]）。 */
+    val web = WebImages(store.web)
+
+    fun loadWeb(url: String) {
+        store.web.mkdirs()
+        scope.launch { web.load(url) }
+    }
+
+    private fun count(picture: Boolean): Int = _drafts.value.count {
+        when (it) {
+            is Draft.Working -> it.picture == picture
+            is Draft.Ready -> (it.attachment is Attachment.Picture) == picture
+        }
+    }
+
+    private fun copy(uri: Uri, name: String, cwd: String) {
+        val id = ids.getAndIncrement()
+        _drafts.update { it + Draft.Working(id, name, false) }
+        val done = try {
+            store.copyFile(id, uri, name, cwd)
+        } catch (e: IOException) {
+            fail(id, name, Why.UNREADABLE, e)
+            return
+        } catch (e: SecurityException) {
+            fail(id, name, Why.UNREADABLE, e)
+            return
+        }
+        finish(id, done)
+    }
+
+    private fun finish(id: Long, a: Attachment) {
+        var kept = false
+        _drafts.update { list ->
+            kept = false
+            list.map { d ->
+                if (d.id == id) {
+                    kept = true
+                    Draft.Ready(a)
+                } else {
+                    d
+                }
+            }
+        }
+        // 做的时候人已经去掉了这一格：做好的也删掉。
+        if (!kept) store.discard(a)
+    }
+
+    private fun fail(id: Long, name: String, why: Why, e: Exception) {
+        log("attach $why: ${e.javaClass.simpleName}")
+        _drafts.update { list -> list.filterNot { it.id == id } }
+        _problem.value = Problem(name, why)
+    }
+}

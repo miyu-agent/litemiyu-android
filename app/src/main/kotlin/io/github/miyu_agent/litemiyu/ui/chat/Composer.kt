@@ -37,9 +37,9 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 输入区（docs/02 第七节第 1 条）：圆角的输入框，右边圆形的发送或停止键（停止发 session/cancel）。输入框左边留着「＋」（附件）
- * 的位置，附件做好以前不显示。发出去以后收起键盘，这一轮的输出整屏都看得见。
- * 在跑的时候输入框里有字，右边是发送（排进队里，第七节第 4 条）；没字是停止。
+ * 输入区（docs/02 第七节第 1 条）：圆角的输入框，左边「＋」（附件，[leading]），右边圆形的发送或停止键（停止发 session/cancel）。
+ * 发出去以后收起键盘，这一轮的输出整屏都看得见。
+ * 在跑的时候输入框里有字（或者带着附件，[attached]），右边是发送（排进队里，第七节第 4 条）；都没有是停止。
  */
 @Composable
 fun Composer(
@@ -49,6 +49,8 @@ fun Composer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    attached: Boolean = false,
+    leading: @Composable () -> Unit = {},
 ) {
     val c = LocalLm.current
     val scheme = MaterialTheme.colorScheme
@@ -58,8 +60,9 @@ fun Composer(
         verticalAlignment = Alignment.Bottom,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 8.dp, top = 8.dp),
+            .padding(start = 4.dp, end = 8.dp, top = 8.dp),
     ) {
+        leading()
         Box(
             Modifier
                 .weight(1f)
@@ -82,7 +85,7 @@ fun Composer(
             }
         }
         Spacer(Modifier.width(4.dp))
-        val typed = input.text.isNotBlank()
+        val typed = input.text.isNotBlank() || attached
         if (running && !typed) {
             RoundButton(
                 onClick = onStop,

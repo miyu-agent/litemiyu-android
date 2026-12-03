@@ -1,0 +1,189 @@
+package io.github.miyu_agent.litemiyu.ui.media
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.Attachment
+import io.github.miyu_agent.litemiyu.engine.VisionHint
+import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Pic
+import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+
+/**
+ * 输入框上面的附件区（docs/02 第七节第 6 条）：图一排缩略图（每张右上角一个叉），文件一个个小条；横着排不下的横向滚。
+ * 当前的模型看不了图时下面说一句核心会怎么处理（[hint]）。没有附件时什么都不画。
+ */
+@Composable
+fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) -> Unit, modifier: Modifier = Modifier) {
+    if (drafts.isEmpty()) return
+    val c = LocalLm.current
+    val open = LocalPictureViewer.current
+    val thumbPx = with(LocalDensity.current) { THUMB.dp.roundToPx() }
+    Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).testTag("attach_tray")) {
+        val (pics, files) = drafts.partition {
+            (it as? Attacher.Draft.Working)?.picture == true || (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture
+        }
+        if (pics.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                for (d in pics) {
+                    if (d is Attacher.Draft.Ready) {
+                        Box(Modifier.size(THUMB.dp)) {
+                            val pic = Pic.Path(d.attachment.path)
+                            PictureView(
+                                rememberPicture(pic, thumbPx),
+                                description = stringResource(R.string.attach_picture),
+                                onClick = { open(pic) },
+                                modifier = Modifier.size(THUMB.dp).clip(PicShape).background(c.panel).testTag("tray_picture"),
+                            )
+                            RemoveDot(Modifier.align(Alignment.TopEnd)) { onRemove(d.id) }
+                        }
+                    } else {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(THUMB.dp).clip(PicShape).background(c.panel),
+                        ) { CircularProgressIndicator(strokeWidth = 2.dp, color = c.accent, modifier = Modifier.size(22.dp)) }
+                    }
+                }
+            }
+        }
+        if (files.isNotEmpty()) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = if (pics.isNotEmpty()) 8.dp else 0.dp).horizontalScroll(rememberScrollState()),
+            ) {
+                for (d in files) {
+                    when (d) {
+                        is Attacher.Draft.Working -> FileChip(d.name, -1, working = true)
+                        is Attacher.Draft.Ready -> (d.attachment as? Attachment.File)?.let { f ->
+                            FileChip(f.name, f.size, onRemove = { onRemove(d.id) })
+                        }
+                    }
+                }
+            }
+        }
+        if (pics.isNotEmpty() && hint != VisionHint.None) {
+            Text(
+                when (hint) {
+                    is VisionHint.Described -> stringResource(R.string.attach_vision_described, hint.vision)
+                    else -> stringResource(R.string.attach_vision_names_only)
+                },
+                color = c.warn,
+                style = SmallStyle,
+                modifier = Modifier.padding(top = 6.dp, start = 4.dp).testTag("vision_hint"),
+            )
+        }
+    }
+}
+
+/**
+ * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。现在是图片、拍照、文件、
+ * 更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。
+ * 以后别的功能也往这里加。
+ */
+@Composable
+fun AttachMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onPictures: () -> Unit,
+    onCamera: () -> Unit,
+    onFiles: () -> Unit,
+    canChangeDir: Boolean,
+    onChangeDir: () -> Unit,
+    showGrant: Boolean,
+    onGrant: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(16.dp),
+        // 菜单是另一个窗口：测试脚本照 resource-id 找里面的项，这里也要打开。
+        modifier = Modifier.widthIn(min = 220.dp).semantics { testTagsAsResourceId = true }.testTag("attach_menu"),
+    ) {
+        Item(R.string.attach_pictures, MediaIcons.Image, "attach_pictures") { onDismiss(); onPictures() }
+        Item(R.string.attach_camera, MediaIcons.Camera, "attach_camera") { onDismiss(); onCamera() }
+        Item(R.string.attach_files, MediaIcons.File, "attach_files") { onDismiss(); onFiles() }
+        HorizontalDivider(color = LocalLm.current.faint.copy(alpha = 0.3f), modifier = Modifier.padding(vertical = 4.dp))
+        Item(
+            R.string.attach_change_dir,
+            MediaIcons.Folder,
+            "attach_change_dir",
+            enabled = canChangeDir,
+            note = if (canChangeDir) null else stringResource(R.string.attach_change_dir_locked),
+        ) { onDismiss(); onChangeDir() }
+        if (showGrant) Item(R.string.files_grant_all, MediaIcons.Unlock, "attach_grant") { onDismiss(); onGrant() }
+    }
+}
+
+@Composable
+private fun Item(
+    label: Int,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tag: String,
+    enabled: Boolean = true,
+    note: String? = null,
+    onClick: () -> Unit,
+) {
+    val c = LocalLm.current
+    DropdownMenuItem(
+        text = {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                Text(stringResource(label), color = if (enabled) c.text else c.faint)
+                if (note != null) Text(note, color = c.faint, style = SmallStyle, modifier = Modifier.widthIn(max = 220.dp))
+            }
+        },
+        leadingIcon = { Icon(icon, null, tint = if (enabled) c.text else c.faint, modifier = Modifier.size(22.dp)) },
+        enabled = enabled,
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+    )
+}
+
+/** 缩略图右上角去掉它的叉：圆 20dp，触摸目标 30dp。 */
+@Composable
+private fun RemoveDot(modifier: Modifier, onClick: () -> Unit) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(30.dp)
+            .clickable(onClickLabel = stringResource(R.string.attach_remove), onClick = onClick)
+            .testTag("attach_remove"),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(20.dp).background(Color.Black.copy(alpha = 0.55f), CircleShape),
+        ) { Icon(LmIcons.Close, stringResource(R.string.attach_remove), tint = Color.White, modifier = Modifier.size(12.dp)) }
+    }
+}
+
+private const val THUMB = 72

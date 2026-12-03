@@ -51,8 +51,17 @@ class Transcript(private val clock: () -> Long) {
 
     val isEmpty: Boolean get() = items.isEmpty()
 
-    /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
-    fun userMessage(text: String, images: Int = 0, live: Boolean = false) {
+    /**
+     * 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。[pictures]、[files] 是界面发的这句话带的附件
+     * （图片在本机的文件、文件的小条）。
+     */
+    fun userMessage(
+        text: String,
+        images: Int = 0,
+        live: Boolean = false,
+        pictures: List<String> = emptyList(),
+        files: List<SentFile> = emptyList(),
+    ) {
         val last = items.lastOrNull()
         if (!live && last is ChatItem.User && answer == null && segment == null) {
             // 重放时同一句话分成几段来的，并到一起。
@@ -66,7 +75,7 @@ class Transcript(private val clock: () -> Long) {
         turnStart = items.size
         turnAnswer.setLength(0)
         earlyUsage = null
-        items.add(ChatItem.User("u$turn", text, images))
+        items.add(ChatItem.User("u$turn", text, maxOf(images, pictures.size), pictures, files))
     }
 
     fun messageChunk(text: String) {

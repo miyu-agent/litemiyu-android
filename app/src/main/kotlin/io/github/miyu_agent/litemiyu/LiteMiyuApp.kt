@@ -10,6 +10,8 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.media.AttachStore
+import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -57,7 +59,11 @@ class LiteMiyuApp : Application() {
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this))
+        val attachStore = AttachStore(contentResolver, File(cacheDir, "attach"))
+        val attacher = Attacher(attachStore) { Log.i(TAG, it) }
+        // 上次留下的图（没发的、发过的、相机的、网上的）清掉；在后台线程上，不拖慢启动。
+        Thread({ attachStore.clearLeftovers() }, "attach-clean").start()
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
@@ -66,6 +72,7 @@ class LiteMiyuApp : Application() {
             log = { Log.i(TAG, it) },
             realtime = SystemClock::elapsedRealtime,
             isForeground = { visibility.foreground.value },
+            discard = attacher::discardFiles,
         )
         engine.start()
         followFileAccess(files, workDirs)
