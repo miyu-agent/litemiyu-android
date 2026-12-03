@@ -18,8 +18,8 @@
     <string name="attach_large_title">要复制这个大文件吗？</string>
     <string name="attach_large_body">%1$s 有 %2$s，会复制到工作目录下的「附件」文件夹里。</string>
     <string name="attach_large_copy">复制</string>
-    <string name="attach_vision_described">当前模型不支持图片输入，图片会由默认看图模型（%1$s）转述给它。</string>
-    <string name="attach_vision_names_only">当前模型不支持图片输入，也没有设置默认看图模型，模型只会收到图片的文件名和路径。</string>
+    <!-- 照终端 resources/tui/text file_block.unseen -->
+    <string name="attach_unseen">当前模型不支持图片输入：配置了多模态模型时由它转述图片，否则只发送文件名和路径</string>
     <plurals name="attach_pictures_not_kept">
         <item quantity="other">%d 张图片（历史记录里不保留）</item>
     </plurals>

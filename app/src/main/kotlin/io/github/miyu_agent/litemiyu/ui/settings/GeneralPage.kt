@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SettingItem
 import io.github.miyu_agent.litemiyu.acp.SettingKind
+import io.github.miyu_agent.litemiyu.platform.AppLanguage
+import androidx.compose.ui.platform.LocalContext
 import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
@@ -50,6 +52,13 @@ fun GeneralPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
     SettingsPage(stringResource(R.string.menu_general), onBack = { nav.pop() }) {
         SettingsGate(state) { readOnly ->
             val items = state.items ?: return@SettingsGate Working(stringResource(R.string.loading))
+            // 「界面语言」同时管应用自己的字（功能对照第 20 项）：人在这里改了就照它换。只在改的时候换，打开这一页不动
+            // （人可能在系统设置的「应用语言」里另选过，核心是「跟随系统」时两边本来就一致：起核心时的 LANG 照应用的语言）
+            val context = LocalContext.current
+            fun set(key: String, value: Any?) {
+                hub.set(key, value)
+                if (key == LANGUAGE) AppLanguage.apply(context, value)
+            }
             val enabled = !readOnly && state.busy == null
             for ((_, group) in items.groupBy { it.group }) {
                 SectionLabel(group.first().groupLabel ?: group.first().group.orEmpty())
@@ -60,7 +69,7 @@ fun GeneralPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                         busy = state.busy?.op == Op.SETTING && state.busy.target == item.key,
                         enabled = enabled,
                         onEdit = { editing = item.key },
-                        onSet = { hub.set(item.key, it) },
+                        onSet = { set(item.key, it) },
                     )
                 }
             }
@@ -68,7 +77,7 @@ fun GeneralPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             if (item != null) {
                 SettingEditor(item, onDone = { value ->
                     editing = null
-                    hub.set(item.key, value)
+                    set(item.key, value)
                 }, onDismiss = { editing = null })
             }
         }
@@ -142,3 +151,6 @@ private fun valueText(item: SettingItem): String {
         else -> v.toString()
     }.ifEmpty { stringResource(R.string.not_set) }
 }
+
+/** 核心的「界面语言」那一项。 */
+private const val LANGUAGE = "ui.language"

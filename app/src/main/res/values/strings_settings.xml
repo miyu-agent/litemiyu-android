@@ -42,15 +42,15 @@
     </plurals>
     <string name="default_models_header">Default models</string>
     <string name="default_chat">Default chat model</string>
-    <string name="default_vision">Default vision model</string>
-    <string name="default_chat_note">Used when a session does not choose a model.</string>
-    <string name="default_vision_note">Looks at images when the chat model cannot.</string>
+    <string name="default_vision">Default multimodal model</string>
+    <string name="default_chat_note">Used when a turn names no model</string>
+    <string name="default_vision_note">Provides multimodal input when the chat model lacks it</string>
     <string name="default_unset">Not set</string>
     <string name="default_vision_unset">None</string>
     <string name="default_dangling">This provider or model no longer exists. Choose the model again.</string>
     <string name="default_dangling_long">The current default %1$s points to a provider or model that no longer exists. Choose a model below.</string>
     <string name="no_models_to_pick">No model can be chosen yet. Add a provider first.</string>
-    <string name="no_vision_models">None of the models can look at images.</string>
+    <string name="no_vision_models">No multimodal models.</string>
 
     <!-- 添加供应商 -->
     <string name="catalog_loading">Getting the provider catalog…</string>
@@ -65,13 +65,13 @@
     <string name="search_providers">Search providers</string>
     <string name="no_match">No matches</string>
     <string name="custom_provider">Custom…</string>
-    <string name="custom_provider_note">Enter an address and API</string>
+    <string name="custom_provider_note">Enter a Base URL and API</string>
     <string name="vendor_unsupported">Not supported by LiteMiyu yet</string>
     <string name="vendor_configured">Already set up</string>
     <string name="key_sub">Enter the key for %1$s.</string>
     <string name="custom_title">Custom</string>
-    <string name="custom_sub">Enter the provider\'s address and API type. Any compatible API works. The display name and ID are optional.</string>
-    <string name="field_url">Address</string>
+    <string name="custom_sub">Enter the provider\'s Base URL and API type. Any compatible API works. The display name and ID are optional.</string>
+    <string name="field_url">Base URL</string>
     <string name="field_driver">API</string>
     <string name="field_name">Display name</string>
     <string name="field_name_hint">Shows the ID when empty</string>
@@ -98,8 +98,8 @@
     <string name="provider_gone">This provider no longer exists.</string>
     <string name="change_key_header">Key</string>
     <string name="save_key">Save the key</string>
-    <string name="change_url_header">Address</string>
-    <string name="save_url">Save the address</string>
+    <string name="change_url_header">Base URL</string>
+    <string name="save_url">Save the Base URL</string>
     <string name="saved_models_error">Saved, but the model list could not be fetched: %1$s</string>
     <string name="connection_header">Connection</string>
     <string name="test_connection">Test connection</string>

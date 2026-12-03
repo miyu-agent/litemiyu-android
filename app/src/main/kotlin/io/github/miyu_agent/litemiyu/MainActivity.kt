@@ -21,6 +21,11 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 
 /** 唯一的 Activity：页面都在 Compose 里（[App]）；状态在 [LiteMiyuApp.engine]，Activity 重建不影响。 */
 class MainActivity : ComponentActivity() {
+    // 设置里「界面语言」选了中文、英文的（Android 12 及以下记在应用自己的偏好里，13 以上系统自己管）
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(io.github.miyu_agent.litemiyu.platform.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as LiteMiyuApp
