@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,7 +62,11 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
     val ms = if (still) 0 else Tl.FOLD_MS
     // 进行中的一段第一次出现时就是展开的（不放展开的动画）；收着的、载入的历史第一次出现时就是收着的
     val shown = remember(item.key) { MutableTransitionState(expanded) }
+    // 自己收起（开口、一轮结束；人没点过）：告诉跟随器，往上退的那一截跟着收起走（docs/02 第十节）
+    val follower = LocalPinner.current?.follower
+    if (shown.currentState && !expanded && shown.targetState && userOpen == null) follower?.folding()
     shown.targetState = expanded
+    TraceTransition("fold-${item.key}", "这一段的高度", shown)
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("steps_${item.key}")) {
         if (finished) Summary(item, expanded, fresh = item.turnRunning, onToggle = fold)
         AnimatedVisibility(
@@ -96,7 +102,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
 
 /**
  * 收起那一行（照终端 `summary.rs`）：「Ran 6 commands · 1 edit +273 −0 · 7 tools · 11 thoughts · 1 err · 7m 23s」；末尾一个很淡的
- * 小箭头（手机没有悬停，一直露着），开着朝下。字变了淡入一次（[fresh]：这次在跑的轮）。短标题打头的放不下时只截短标题。
+ * 小箭头只在展开时露着、朝下。字变了淡入一次（[fresh]：这次在跑的轮）。只一行：放不下先截短标题，再从末尾截整行（[SummaryFit]）。
  */
 @Composable
 private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onToggle: () -> Unit) {
@@ -111,7 +117,8 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onT
     val shown = remember(item.key) { MutableTransitionState(!fresh).apply { targetState = true } }
     val ms = if (reducedMotion()) 0 else Tl.FADE_MS
     val pin = rememberPinTarget()
-    AnimatedVisibility(shown, enter = fadeIn(tween(ms, easing = Tl.Ease)) + slideInVertically(tween(ms, easing = Tl.Ease)) { 12.coerceAtMost(it) }) {
+    // 只淡入：和下面那一段的收起是同一个过渡，这一行自己不滑
+    AnimatedVisibility(shown, enter = fadeIn(tween(ms, easing = Tl.Ease))) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -126,13 +133,44 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onT
                 .testTag("steps_head_${item.key}")
                 .padding(vertical = 2.dp),
         ) {
-            if (title != null) {
-                Text(title, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            }
-            // 手机上一行放不下整句（「… · 3 err · 9s」会被截掉，出错和用时看不到）：最多折成两行（miyu-web 宽屏一行放得下）
-            Text(rest, color = color, style = Tl.Base, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            // 只一行、不折（照终端 summary.rs、miyu-web `white-space: pre`）：放不下先截短标题，再从末尾截整行（[SummaryFit]）
+            SummaryText(title, rest, color, Modifier.weight(1f, fill = false))
             // 收着不画箭头（miyu-web 悬停才露，手机没有悬停）；展开以后朝下露着（`.tl-segment.is-open > .tl-summary > .tl-chevron`）
             Chevron(expanded, tc.soft, Modifier.padding(start = 6.dp), shown = expanded)
+        }
+    }
+}
+
+/** 收起那一行的字：短标题和后面各格同一种字、同一条基线，一行；宽度照 [SummaryFit] 分。 */
+@Composable
+private fun SummaryText(title: String?, rest: AnnotatedString, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    val twoChars = with(LocalDensity.current) { (Tl.Base.fontSize * 2.6f).toPx() }
+    Layout(
+        content = {
+            if (title != null) Text(title, color = color, style = Tl.Base, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(rest, color = color, style = Tl.Base, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        },
+        modifier = modifier,
+    ) { ms, c ->
+        val room = if (c.hasBoundedWidth) c.maxWidth else Int.MAX_VALUE
+        val t = if (title != null) ms[0] else null
+        val r = ms.last()
+        val tw = t?.maxIntrinsicWidth(Int.MAX_VALUE)
+        val rw = r.maxIntrinsicWidth(Int.MAX_VALUE)
+        val (titleW, restW) = when (val fit = SummaryFit.of(tw?.toFloat(), rw.toFloat(), room.toFloat(), twoChars)) {
+            SummaryFit.Whole -> (tw ?: 0) to rw
+            is SummaryFit.ClipTitle -> fit.titleMax.toInt() to rw
+            SummaryFit.ClipLine -> {
+                val first = minOf(tw ?: 0, room)
+                first to (room - first)
+            }
+        }
+        val tp = t?.measure(Constraints(0, titleW.coerceAtLeast(0), 0, c.maxHeight))
+        val rp = if (restW > 0) r.measure(Constraints(0, restW.coerceAtMost(room), 0, c.maxHeight)) else null
+        val h = maxOf(tp?.height ?: 0, rp?.height ?: 0)
+        layout((tp?.width ?: 0) + (rp?.width ?: 0), h) {
+            tp?.placeRelative(0, 0)
+            rp?.placeRelative(tp?.width ?: 0, 0)
         }
     }
 }

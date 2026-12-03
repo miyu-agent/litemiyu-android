@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -38,6 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +116,9 @@ fun ChatScreen(
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
     val input = rememberTextFieldState()
     val listState = rememberLazyListState()
+    // 列表的位置只有它一个主人（docs/02 第十节）
+    val follower = remember(listState) { Follower(listState) }
+    remember { MotionTrace.refresh() }
     // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
@@ -181,6 +184,7 @@ fun ChatScreen(
         LocalMdImages provides mdImages,
         LocalUriHandler provides uris,
         LocalAnimClock provides animClock,
+        LocalIme provides rememberIme(),
         LocalAwaiting provides pending.isNotEmpty(),
     ) {
         Box(
@@ -227,7 +231,7 @@ fun ChatScreen(
                                 status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                                s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
+                                s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, follower, open)
                                 core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                                 status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                                 // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
@@ -246,8 +250,13 @@ fun ChatScreen(
                             )
                         }
                         // 提示条：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）；运行状态行和排着的话自己有长出、收回的过渡
+                        // 高度照一段收起的时长和曲线（docs/02 第十节第 2 条）；问通知的那一条等一轮结束的过渡都停了才出来（App）
                         val motion = Motion.on()
-                        Column(if (motion) Modifier.animateContentSize(tween(Motion.SHORT)) else Modifier) { banner() }
+                        Column(
+                            Modifier
+                                .then(if (motion) Modifier.animateContentSize(tween(Tl.FOLD_MS, easing = Tl.Ease)) else Modifier)
+                                .then(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier),
+                        ) { banner() }
                         PulseDock(
                             running = s.running,
                             items = s.items,
@@ -350,7 +359,8 @@ fun ChatScreen(
             onJump = { key ->
                 sheet = SHEET_NONE
                 val at = s.items.indexOfFirst { it.key == key }
-                if (at >= 0) scope.launch { jumpTo(listState, s.items.size - 1 - at) }
+                // 倒着排：第 0 行是垫空白的那一行，三个点那一行在的时候再多一行
+                if (at >= 0) scope.launch { follower.jump(s.items.size - at + (if (listState.layoutInfo.visibleItemsInfo.any { it.key == "waiting" }) 1 else 0)) }
             },
             onDismiss = { sheet = SHEET_NONE },
             noFileAccess = noFileAccess,
@@ -365,15 +375,6 @@ fun ChatScreen(
             },
         )
     }
-}
-
-/** 倒着排的列表里跳到第 [index] 行，让它停在看得见的区域的最上面。 */
-private suspend fun jumpTo(state: LazyListState, index: Int) {
-    state.scrollToItem(index)
-    val info = state.layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val room = info.viewportEndOffset - info.viewportStartOffset - item.size
-    if (room > 0) state.scrollBy(-room.toFloat())
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

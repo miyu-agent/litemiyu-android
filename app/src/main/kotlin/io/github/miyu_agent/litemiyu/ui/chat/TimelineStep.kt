@@ -12,7 +12,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,8 +103,8 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val still = reducedMotion()
     AnimatedVisibility(
         fadeIn,
-        enter = fadeIn(tween(if (still) 0 else Tl.FADE_MS, easing = Tl.Ease)) +
-            slideInVertically(tween(if (still) 0 else Tl.FADE_MS, easing = Tl.Ease)) { it.coerceAtMost(12) },
+        // 只淡入：位置归列表的跟随器管（docs/02 第十节第 1 条），这一行自己不再往上滑
+        enter = fadeIn(tween(if (still) 0 else Tl.FADE_MS, easing = Tl.Ease)),
     ) {
         Column(
             Modifier

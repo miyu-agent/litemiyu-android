@@ -44,6 +44,7 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
+import io.github.miyu_agent.litemiyu.ui.chat.AfterSettle
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
@@ -159,7 +160,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                         FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
                                     }
                                     if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
-                                        NotifyBanner(platform.notify)
+                                        AfterSettle { NotifyBanner(platform.notify) }
                                     }
                                 },
                             )
