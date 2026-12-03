@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import io.github.miyu_agent.litemiyu.ui.theme.selectChipColors
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -105,6 +106,7 @@ fun LookControls(store: AppearanceStore, modifier: Modifier = Modifier, previewF
                     selected = look.mode == mode,
                     onClick = { haptics.tick(); store.setMode(mode) },
                     label = { Text(stringResource(label)) },
+                    colors = selectChipColors(),
                     modifier = Modifier.heightIn(min = 48.dp).testTag("look_mode_${mode.name.lowercase()}"),
                 )
             }

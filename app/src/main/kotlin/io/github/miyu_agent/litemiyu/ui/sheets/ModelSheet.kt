@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
+import io.github.miyu_agent.litemiyu.ui.theme.selectChipColors
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.miyu_agent.litemiyu.ui.settings.PickRow
@@ -119,6 +120,7 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
                         selected = o.value == effort.currentValue,
                         onClick = { onPick(ConfigOption.EFFORT, o.value) },
                         label = { Text(o.name) },
+                        colors = selectChipColors(),
                         modifier = Modifier.heightIn(min = 48.dp).testTag("effort_${o.value}"),
                     )
                 }
