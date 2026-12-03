@@ -10,6 +10,9 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.media.AttachStore
+import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -52,12 +55,28 @@ class LiteMiyuApp : Application() {
         engine.sessions.value.firstOrNull { it.sessionId == sessionId }?.let { engine.switchTo(it) }
     }
 
+    /** 别的应用分享来的：回到对话页；字交给输入框（[Attacher.offerText]），图、文件进附件区（拷进当前会话的工作目录）。 */
+    fun receiveShare(shared: Shared) {
+        navigator.home()
+        val a = platform.attacher
+        shared.text?.let(a::offerText)
+        if (shared.pictures.isNotEmpty()) a.addPictures(shared.pictures)
+        if (shared.files.isNotEmpty()) {
+            val cwd = engine.open.value.cwd.ifEmpty { platform.workDirs.defaultDir().path }
+            a.addFiles(shared.files, cwd)
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this))
+        val attachStore = AttachStore(contentResolver, File(cacheDir, "attach"))
+        val attacher = Attacher(attachStore) { Log.i(TAG, it) }
+        // 上次留下的图（没发的、发过的、相机的、网上的）清掉；在后台线程上，不拖慢启动。
+        Thread({ attachStore.clearLeftovers() }, "attach-clean").start()
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
@@ -66,6 +85,7 @@ class LiteMiyuApp : Application() {
             log = { Log.i(TAG, it) },
             realtime = SystemClock::elapsedRealtime,
             isForeground = { visibility.foreground.value },
+            discard = attacher::discardFiles,
         )
         engine.start()
         followFileAccess(files, workDirs)

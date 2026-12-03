@@ -25,6 +25,10 @@ fun rememberInlines(inlines: List<Inline>): AnnotatedString {
     return remember(inlines, c) { buildInlines(inlines, c) }
 }
 
+/** 行内代码写的像一个绝对路径：斜杠开头、不止一段、不换行（文件名里可以有空格）。 */
+internal fun looksLikePath(s: String): Boolean =
+    s.length > 2 && s.startsWith("/") && s.indexOf('/', 1) > 0 && '\n' !in s
+
 fun buildInlines(inlines: List<Inline>, c: LmColors): AnnotatedString = buildAnnotatedString {
     fun add(list: List<Inline>) {
         for (i in list) {
@@ -36,7 +40,9 @@ fun buildInlines(inlines: List<Inline>, c: LmColors): AnnotatedString = buildAnn
                 // 行内代码：和正文同色、底色很淡、字小一点（一段里好几处时不花）；span 里的 em 乘的是这一段的字号，不受最外层
                 // em 的那个缺陷影响（见 MdStyles.headingStyle）。
                 is Inline.Code -> withStyle(SpanStyle(fontFamily = Mono, fontSize = 0.9.em, background = c.panel)) {
-                    append(i.text)
+                    // 写的是一个本机文件的绝对路径（回答里提到的文件）：画成链接，点了由对话页的 UriHandler 出「用别的应用
+                    // 打开」「分享」（ui/media/FileActions.kt）。只认真有这个文件的（看一眼文件在不在，同一块只拼一次）。
+                    if (looksLikePath(i.text) && java.io.File(i.text).isFile) withLink(LinkAnnotation.Url("file://" + i.text)) { append(i.text) } else append(i.text)
                 }
                 is Inline.Link -> {
                     val style = TextLinkStyles(SpanStyle(color = c.link, textDecoration = TextDecoration.Underline))

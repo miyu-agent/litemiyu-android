@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.engine.AttachProblem
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -70,7 +71,15 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
             TurnOutcome.Cancelled -> Outcome(stringResource(R.string.interrupted), c.warn)
             TurnOutcome.StepLimit -> Outcome(stringResource(R.string.step_limit), c.warn)
             TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
-            is TurnOutcome.Failed -> Outcome(stringResource(R.string.failed, o.message), c.error)
+            is TurnOutcome.Failed -> Outcome(
+                when (AttachProblem.of(o.message, o.errorClass)) {
+                    AttachProblem.TOO_BIG -> stringResource(R.string.attach_core_too_big)
+                    AttachProblem.NOT_IMAGE -> stringResource(R.string.attach_core_not_image)
+                    AttachProblem.UNREADABLE -> stringResource(R.string.attach_core_unreadable)
+                    null -> stringResource(R.string.failed, o.message)
+                },
+                c.error,
+            )
         }
         val details = stringResource(R.string.turn_details)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

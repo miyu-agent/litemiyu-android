@@ -1,7 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
-/** 排着队的一句话。[id] 在这个进程里不重（撤回时用）。 */
-data class Queued(val id: Long, val text: String)
+/** 排着队的一句话和它的附件。[id] 在这个进程里不重（撤回时用）。 */
+data class Queued(val id: Long, val text: String, val attachments: List<Attachment> = emptyList())
 
 /**
  * 当前会话排着队的话（docs/02 第七节第 4 条）：AI 回答的时候发的话排在这里，这一轮结束后一次发一条。
@@ -32,8 +32,8 @@ internal class Queues {
 
     fun of(session: String?): MessageQueue = session?.let { bySession[it] } ?: EMPTY
 
-    fun add(session: String, text: String): MessageQueue =
-        put(session, of(session).let { it.copy(items = it.items + Queued(nextId++, text)) })
+    fun add(session: String, text: String, attachments: List<Attachment> = emptyList()): MessageQueue =
+        put(session, of(session).let { it.copy(items = it.items + Queued(nextId++, text, attachments)) })
 
     /** 取出最前面的一条（要发出去了），停着的标记一起清掉。没有的交回 null。 */
     fun take(session: String): Queued? {

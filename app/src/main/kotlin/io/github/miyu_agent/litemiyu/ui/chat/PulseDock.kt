@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -134,6 +135,16 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
     ) {
         Text("↳ ", color = c.faint, style = QueueStyle)
         Text(flat, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // 带着附件的：写几个（撤回时附件回到附件区）
+        if (q.attachments.isNotEmpty()) {
+            Text(
+                pluralStringResource(R.plurals.attach_count, q.attachments.size, q.attachments.size),
+                color = c.faint,
+                style = QueueStyle.copy(fontSize = 12.sp),
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp).testTag("queued_attach"),
+            )
+        }
         Text(stringResource(R.string.withdraw_short), color = c.faint, style = QueueStyle.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 10.dp))
     }
 }

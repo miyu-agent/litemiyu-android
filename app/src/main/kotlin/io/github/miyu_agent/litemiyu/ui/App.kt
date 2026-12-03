@@ -129,6 +129,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         onPickDir = { nav.push(Page.Folders) },
                         onGrantFiles = { nav.push(Page.FileAccess) },
                         onBackgroundHelp = { nav.push(Page.Background) },
+                        attacher = platform.attacher,
+                        sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
                         banner = {
                             // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
                             val f = freeze

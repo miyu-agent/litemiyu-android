@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FileProvider 能交给别的应用的目录（只给读的权限，见 media/Shares.kt）：只开用得到的几处。
+     应用私有目录只开 files/work（没有文件权限时的工作目录），不开 files/ 整个（里面有核心的配置和密钥）；
+     缓存只开 attach/（编好的图、相机拍的）；共享存储整个（有文件权限时 AI 在这里写文件）。 -->
+<paths>
+    <files-path name="work" path="work/" />
+    <cache-path name="attach" path="attach/" />
+    <external-path name="shared" path="." />
+</paths>

@@ -3,7 +3,6 @@ package io.github.miyu_agent.litemiyu.engine
 import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
-import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
@@ -33,6 +32,8 @@ import kotlinx.coroutines.launch
  * @param monoClock 单调时钟（毫秒），节流用。
  * @param realtime 开机以来的时钟（毫秒，冻住、深睡都照走；Android 上是 `SystemClock.elapsedRealtime`），察觉被冻住（[FreezeWatch]）用。
  * @param isForeground 应用在不在前台（别的线程上读）。
+ * @param readFile 读一个本机文件的全部字节（发图时编 base64）。
+ * @param discard 不再显示的图片文件（发出去的话里的图；换会话、清空列表时）交给它删掉。
  */
 class Engine(
     private val launcher: CoreLauncher,
@@ -45,6 +46,8 @@ class Engine(
     internal val log: (String) -> Unit = {},
     internal val realtime: () -> Long = monoClock,
     internal val isForeground: () -> Boolean = { true },
+    private val readFile: (String) -> ByteArray = { java.io.File(it).readBytes() },
+    private val discard: (List<String>) -> Unit = {},
 ) {
     // 下面几样是 internal：会话抽屉的那几个方法在同一个包的 EngineSessions.kt 里（Engine.kt 不超过 400 行）。
     internal val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -110,6 +113,9 @@ class Engine(
     /** 当前会话的状态（[publish] 时连同消息列表一起交出去）。 */
     internal var session = OpenSession()
 
+    /** 列表里显示着的、界面发的图（换会话、清空列表时交给 [discard] 删掉）。 */
+    private val shownPictures = ArrayList<String>()
+
     /** 这一轮发出时用的模型（脚注写它）。 */
     private var turnModel: String? = null
 
@@ -123,32 +129,15 @@ class Engine(
         scope.launch { connect(resume = session.sessionId) }
     }
 
-    /**
-     * 说一句。有一轮在跑、或者前面还有排着的话时排进队里（[queue]），轮到了再发。会话没开成、核心不在时交回 false（什么都不做）。
-     */
-    fun send(text: String): Boolean {
-        val s = _open.value
-        if (text.isBlank() || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) return false
-        scope.launch {
-            val id = session.sessionId ?: return@launch
-            if (session.running || !queues.of(id).isEmpty) {
-                queues.add(id, text)
-                showQueue()
-                // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
-                if (!session.running) drain()
-            } else {
-                startTurn(text)
-            }
-        }
-        return true
-    }
-
     /** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；有一轮在跑时什么都不做。 */
-    internal suspend fun startTurn(text: String) {
+    internal suspend fun startTurn(text: String, attachments: List<Attachment> = emptyList()) {
         val c = client ?: return
         val id = session.sessionId ?: return
         if (session.running) return
-        transcript.userMessage(text, live = true)
+        val pictures = attachments.filterIsInstance<Attachment.Picture>().map { it.path }
+        val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
+        shownPictures += pictures
+        transcript.userMessage(text, live = true, pictures = pictures, files = files)
         session = session.copy(running = true)
         throttle.flushNow()
         startHeartbeat()
@@ -162,7 +151,14 @@ class Engine(
         }
         turnModel = session.model?.currentValue
         try {
-            c.prompt(id, listOf(ContentBlock.Text(text)))
+            val blocks = try {
+                PromptBlocks.build(text, attachments, readFile)
+            } catch (e: java.io.IOException) {
+                // 附件的文件没了（缓存被系统清掉、文件被删）：这一轮不发，写出原因。
+                finishTurn(TurnOutcome.Failed(e.message ?: e.toString(), ATTACHMENT_UNREADABLE))
+                return
+            }
+            c.prompt(id, blocks)
         } catch (e: RpcException) {
             // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
             log("prompt failed: ${e.code} ${e.message}")
@@ -251,9 +247,18 @@ class Engine(
         if (resume != null) load(c, resume, cwd) else openFirst(c, cwd)
     }
 
+    /** 清空消息列表；列表里显示着的图交给 [discard]。 */
+    private fun clearTranscript() {
+        transcript.clear()
+        if (shownPictures.isNotEmpty()) {
+            discard(ArrayList(shownPictures))
+            shownPictures.clear()
+        }
+    }
+
     internal suspend fun openNew(c: AcpClient, cwd: String) {
         stale = false
-        transcript.clear()
+        clearTranscript()
         session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
         showQueue()
         publish()
@@ -273,7 +278,7 @@ class Engine(
 
     internal suspend fun load(c: AcpClient, id: String, cwd: String) {
         stale = false
-        transcript.clear()
+        clearTranscript()
         // 用量是上一个会话的，换会话时清掉（重放里核心会再报这个会话的）。
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
             running = false, compacting = false, usage = null, sessionUsage = null)
@@ -383,5 +388,8 @@ class Engine(
 
     companion object {
         const val THROTTLE_MS = 50L
+
+        /** 附件的文件读不了时，这一轮的出错分类（核心的分类是 `data.class`，这一个是应用自己的）。 */
+        const val ATTACHMENT_UNREADABLE = "attachment_unreadable"
     }
 }

@@ -38,26 +38,42 @@ import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
+import io.github.miyu_agent.litemiyu.ui.media.FileChip
+import io.github.miyu_agent.litemiyu.ui.media.PictureGrid
+import io.github.miyu_agent.litemiyu.ui.media.PicturePlaceholder
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/** 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。 */
+/**
+ * 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。带的图在气泡上面（一张大一点、多张排成格子，
+ * 点了全屏看），带的文件是一个个小条（点了用别的应用打开、分享）。载入的历史里核心不重放图的，只画「N 张图片」的占位。
+ */
 @Composable
 fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    SelectionContainer(
+    Column(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
-            .bubbleWidth(0.85f),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            item.text + if (item.images > 0) "  🖼×${item.images}" else "",
-            color = scheme.onSecondaryContainer,
-            style = BodyStyle,
-            modifier = Modifier
-                .background(scheme.secondaryContainer, BubbleShape)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        when {
+            item.pictures.isNotEmpty() -> PictureGrid(item.pictures, Modifier.bubbleWidth(0.85f))
+            item.images > 0 -> PicturePlaceholder(item.images, Modifier.bubbleWidth(0.85f))
+        }
+        for (f in item.files) FileChip(f.name, f.size, path = f.path, modifier = Modifier.bubbleWidth(0.85f), container = scheme.secondaryContainer)
+        if (item.text.isNotEmpty()) {
+            SelectionContainer(Modifier.bubbleWidth(0.85f)) {
+                Text(
+                    item.text,
+                    color = scheme.onSecondaryContainer,
+                    style = BodyStyle,
+                    modifier = Modifier
+                        .background(scheme.secondaryContainer, BubbleShape)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                )
+            }
+        }
     }
 }
 

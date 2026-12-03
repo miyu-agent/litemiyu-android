@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -51,6 +52,28 @@ import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.miyu_agent.litemiyu.ui.media.FileActions
+import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
+import io.github.miyu_agent.litemiyu.engine.Attachment
+import io.github.miyu_agent.litemiyu.engine.VisionHint
+import io.github.miyu_agent.litemiyu.engine.send
+import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Pic
+import io.github.miyu_agent.litemiyu.ui.media.AttachNotices
+import io.github.miyu_agent.litemiyu.ui.media.AttachPlus
+import io.github.miyu_agent.litemiyu.ui.media.AttachTray
+import io.github.miyu_agent.litemiyu.ui.media.ImageViewer
+import io.github.miyu_agent.litemiyu.ui.media.LocalMdImages
+import io.github.miyu_agent.litemiyu.ui.media.LocalPictureViewer
+import io.github.miyu_agent.litemiyu.ui.media.MdImages
+import io.github.miyu_agent.litemiyu.ui.media.rememberAttachActions
 
 /**
  * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框、状态行；换模型和「这个会话」两个底部面板。
@@ -66,6 +89,8 @@ fun ChatScreen(
     onGrantFiles: () -> Unit,
     banner: @Composable () -> Unit = {},
     onBackgroundHelp: () -> Unit = {},
+    attacher: Attacher? = null,
+    sharedRoot: String? = null,
 ) {
     val s by engine.open.collectAsState()
     val queue by engine.queue.collectAsState()
@@ -78,95 +103,156 @@ fun ChatScreen(
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
     val canSend = core is CoreStatus.Ready && s.status == SessionStatus.Open && !s.replaying
+    // 附件（docs/02 第七节第 6、7 条）：附件区、全屏看图、回答里的图要的几样。
+    val drafts by (attacher?.drafts ?: emptyDrafts).collectAsState()
+    var viewing by remember { mutableStateOf<Pic?>(null) }
+    // 提供给下面的值要是同一个实例：static 的 CompositionLocal 换了值，整个下面都要重组（流式时每 50 毫秒）。
+    val openViewer: (Pic) -> Unit = remember { { viewing = it } }
+    val settings by engine.settings.state.collectAsState()
+    val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
+    // 带着图时要知道当前的模型看不看得了图（providers/list 的 images、vision，核心给的）：还没取过就取一次。
+    LaunchedEffect(hasPictures) { if (hasPictures && settings.providers == null) engine.settings.loadProviders() }
+    val hint = if (hasPictures) VisionHint.of(s.model?.currentValue, settings.providers) else VisionHint.None
+    val mdImages = remember(s.cwd, sharedRoot, attacher) {
+        attacher?.let { a -> MdImages(s.cwd, listOfNotNull(s.cwd, sharedRoot), a.web, a::loadWeb) }
+    }
+    val context = LocalContext.current
+    // 别的应用分享来的字：接在输入框里已有的字后面（不发）。
+    // 分享来的时候会新起一个 Activity 盖在原来的上面：只有在前台的那一个拿走这段字（底下停着的那一个也还在组合）。
+    val sharedText by (attacher?.text ?: emptyText).collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifeState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(sharedText, resumed) {
+        if (!resumed) return@LaunchedEffect
+        val t = attacher?.takeText() ?: return@LaunchedEffect
+        val now = input.text.toString()
+        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) t else "$now\n$t")
+    }
+    // 正文里点了本机的文件：出「用别的应用打开」「分享」；别的地址照旧交给系统。
+    var fileActions by remember { mutableStateOf<String?>(null) }
+    val platformUris = LocalUriHandler.current
+    val uris = remember(s.cwd, sharedRoot, platformUris) {
+        LocalFileUriHandler(s.cwd, listOfNotNull(s.cwd, sharedRoot), platformUris) { fileActions = it }
+    }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
+    CompositionLocalProvider(LocalPictureViewer provides openViewer, LocalMdImages provides mdImages, LocalUriHandler provides uris) {
+        Box(
             Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
-                    Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
+            Column(
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
+                        Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
+                    }
+                    Text(
+                        s.title ?: stringResource(R.string.untitled),
+                        color = c.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { sheet = SHEET_SESSION },
+                        enabled = s.sessionId != null,
+                        modifier = Modifier.testTag("more"),
+                    ) {
+                        Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
+                    }
                 }
-                Text(
-                    s.title ?: stringResource(R.string.untitled),
-                    color = c.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
+                Box(Modifier.weight(1f)) {
+                    val status = s.status
+                    when {
+                        status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
+                        status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
+                        // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
+                        s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
+                        s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
+                        core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
+                        status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
+                        // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
+                        else -> Unit
+                    }
+                }
+                s.error?.let { err ->
+                    Text(
+                        err,
+                        color = c.error,
+                        style = SmallStyle,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClickLabel = stringResource(R.string.dismiss)) { engine.dismissError() }
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+                banner()
+                PulseDock(
+                    running = s.running,
+                    items = s.items,
+                    live = engine.live,
+                    asking = engine.pending,
+                    queue = queue,
+                    onWithdraw = { q ->
+                        // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
+                        scope.launch {
+                            val back = engine.withdraw(q.id) ?: return@launch
+                            val text = back.text
+                            val now = input.text.toString()
+                            if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                            attacher?.restore(back.attachments)
+                        }
+                    },
+                    onSendNow = engine::sendNow,
                 )
-                IconButton(
-                    onClick = { sheet = SHEET_SESSION },
-                    enabled = s.sessionId != null,
-                    modifier = Modifier.testTag("more"),
-                ) {
-                    Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
-                }
-            }
-            CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
-            Box(Modifier.weight(1f)) {
-                val status = s.status
-                when {
-                    status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
-                    status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
-                    // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
-                    s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                    s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
-                    core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
-                    status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
-                    // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
-                    else -> Unit
-                }
-            }
-            s.error?.let { err ->
-                Text(
-                    err,
-                    color = c.error,
-                    style = SmallStyle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClickLabel = stringResource(R.string.dismiss)) { engine.dismissError() }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            banner()
-            PulseDock(
-                running = s.running,
-                items = s.items,
-                live = engine.live,
-                asking = engine.pending,
-                queue = queue,
-                onWithdraw = { q ->
-                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
-                    scope.launch {
-                        val text = engine.withdraw(q.id) ?: return@launch
-                        val now = input.text.toString()
-                        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                if (attacher != null) AttachTray(drafts, hint, onRemove = attacher::remove)
+                Composer(
+                    input = input,
+                    running = s.running,
+                    canSend = canSend,
+                    attached = drafts.isNotEmpty(),
+                    onSend = {
+                        val files = attacher?.take()
+                        if (files == null && attacher != null) {
+                            Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                        } else if (engine.send(input.text.toString().trim(), files.orEmpty())) {
+                            input.clearText()
+                        } else {
+                            attacher?.restore(files.orEmpty())
+                        }
+                    },
+                    onStop = engine::cancel,
+                    leading = {
+                    if (attacher != null) {
+                        AttachPlus(
+                            rememberAttachActions(attacher, s.cwd),
+                            canChangeDir = s.items.isEmpty() && !s.running && s.status == SessionStatus.Open,
+                            onChangeDir = onPickDir,
+                            showGrant = noFileAccess,
+                            onGrant = onGrantFiles,
+                        )
                     }
                 },
-                onSendNow = engine::sendNow,
-            )
-            Composer(
-                input = input,
-                running = s.running,
-                canSend = canSend,
-                onSend = { if (engine.send(input.text.toString().trim())) input.clearText() },
-                onStop = engine::cancel,
-            )
-            // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
-            val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
-            StatusLine(facts, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
+                )
+                // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
+                val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
+            }
         }
     }
+    viewing?.let { ImageViewer(it) { viewing = null } }
+    fileActions?.let { FileActions(it) { fileActions = null } }
+    if (attacher != null) AttachNotices(attacher)
 
     when (sheet) {
         SHEET_MODEL -> ModelSheet(s, onPick = engine::setOption, onDismiss = { sheet = SHEET_NONE })
@@ -199,6 +285,10 @@ private suspend fun jumpTo(state: LazyListState, index: Int) {
     val room = info.viewportEndOffset - info.viewportStartOffset - item.size
     if (room > 0) state.scrollBy(-room.toFloat())
 }
+
+private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())
 
 private const val SHEET_NONE = 0
 private const val SHEET_MODEL = 1

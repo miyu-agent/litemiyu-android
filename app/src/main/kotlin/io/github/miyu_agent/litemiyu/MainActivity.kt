@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.ui.App
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
@@ -17,7 +18,10 @@ class MainActivity : ComponentActivity() {
         val engine = app.engine
         // 只在 debug 包里：Android 12 以上也能看内置的那套配色（截图对照终端界面时用）。
         val builtin = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_BUILTIN_PALETTE, false)
-        if (savedInstanceState == null) fromNotice(intent)
+        if (savedInstanceState == null) {
+            fromNotice(intent)
+            fromShare(intent)
+        }
         enableEdgeToEdge()
         setContent {
             LiteMiyuTheme(dynamic = !builtin) {
@@ -29,6 +33,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         fromNotice(intent)
+        fromShare(intent)
+    }
+
+    /** 别的应用分享来的（[Shared]）：回到对话页，字进输入框，图、文件进附件区；不自动发。 */
+    private fun fromShare(intent: Intent?) {
+        val shared = Shared.of(intent, contentResolver) ?: return
+        (application as LiteMiyuApp).receiveShare(shared)
     }
 
     /** 从通知进来（[Notices.EXTRA_SESSION]）：回到那个会话的对话页。 */

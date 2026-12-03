@@ -25,6 +25,8 @@ class EngineHarness(
     private val opened = Collections.synchronizedList(mutableListOf<FakePeer>())
     private val executor = Executors.newSingleThreadExecutor()
     val logs: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
+    /** Engine 交出来要删的图（换会话、清空列表时）。 */
+    val discarded: MutableList<String> = Collections.synchronizedList(mutableListOf<String>())
     val engine = Engine(
         launcher = { _ ->
             val p = checkNotNull(peers.poll(5, TimeUnit.SECONDS)) { "no peer queued" }
@@ -38,6 +40,7 @@ class EngineHarness(
         log = { logs += it },
         realtime = realtime ?: { System.nanoTime() / 1_000_000 },
         isForeground = foreground,
+        discard = { discarded += it },
     )
 
     /** 新会话默认的工作目录（文件权限给了、收回了，测试里改它）。 */
