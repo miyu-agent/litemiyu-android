@@ -125,7 +125,8 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onT
             if (title != null) {
                 Text(title, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             }
-            Text(rest, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            // 手机上一行放不下整句（「… · 3 err · 9s」会被截掉，出错和用时看不到）：最多折成两行（miyu-web 宽屏一行放得下）
+            Text(rest, color = color, style = Tl.Base, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             // 收着不画箭头（miyu-web 悬停才露，手机没有悬停）；展开以后朝下露着（`.tl-segment.is-open > .tl-summary > .tl-chevron`）
             Chevron(expanded, tc.soft, Modifier.padding(start = 6.dp), shown = expanded)
         }
@@ -138,6 +139,7 @@ private fun summaryWords(line: SummaryLine): List<String> = line.cells.map { cel
     val n = cell.count
     when (cell.kind) {
         Kind.THOUGHT_FOR -> stringResource(R.string.thought_for, Format.seconds(cell.ms))
+        Kind.THOUGHT -> stringResource(R.string.step_thought)
         Kind.TITLE -> cell.text
         Kind.RAN -> pluralStringResource(R.plurals.tl_ran, n, n)
         Kind.SPAWNED -> pluralStringResource(R.plurals.tl_spawned, n, n)
@@ -156,15 +158,32 @@ private fun summaryWords(line: SummaryLine): List<String> = line.cells.map { cel
 }
 
 /** 一格一格用「 · 」接起来；编辑那一格后面接「 +3 -1」（加的绿、减的红），出错那一格用错误色。[skipFirst] 时第一格（短标题）另画。 */
+private const val NBSP = '\u00A0'
+
+/** 不让折行落在 [s] 里面：空格换成不断行的空格；汉字之间没有空格也能折，每两个字之间插一个 WORD JOINER（U+2060）。 */
+internal fun unbroken(s: String): String {
+    val out = StringBuilder(s.length * 2)
+    var i = 0
+    while (i < s.length) {
+        val cp = s.codePointAt(i)
+        if (i > 0) out.append('\u2060')
+        if (cp == ' '.code) out.append(NBSP) else out.appendCodePoint(cp)
+        i += Character.charCount(cp)
+    }
+    return out.toString()
+}
+
 private fun restOf(words: List<String>, line: SummaryLine, c: LmColors, skipFirst: Boolean): AnnotatedString = buildAnnotatedString {
     for ((k, cell) in line.cells.withIndex()) {
         if (k == 0 && skipFirst) continue
         if (k > 0) append(" · ")
-        if (cell.kind == Kind.ERRORS) withStyle(SpanStyle(color = c.error)) { append(words[k]) } else append(words[k])
+        // 一格里面不折行（「3 err」「5 次思考」不拆成两行）：折行只落在「·」两边
+        val word = unbroken(words[k])
+        if (cell.kind == Kind.ERRORS) withStyle(SpanStyle(color = c.error)) { append(word) } else append(word)
         if ((cell.kind == Kind.MADE || cell.kind == Kind.EDITS) && line.added + line.removed > 0) {
-            append(" ")
+            append(NBSP)
             withStyle(SpanStyle(color = c.added)) { append("+${line.added}") }
-            append(" ")
+            append(NBSP)
             withStyle(SpanStyle(color = c.removed)) { append("-${line.removed}") }
         }
     }

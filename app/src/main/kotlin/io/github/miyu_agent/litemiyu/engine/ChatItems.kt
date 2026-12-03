@@ -104,6 +104,11 @@ data class Step(
     val arg: String? = null,
     /** 工具结果里的图片（ACP 的图片内容块）。核心 42127e6 不发（读图片只给路径），别的核心、以后的核心可能发。 */
     val pictures: List<ToolPicture> = emptyList(),
+    /**
+     * [startedAt]、[endedAt] 是真的用时（界面发起的轮）。载入的历史是 false：核心重放不带每一步的用时，重放到达的时刻算出来的
+     * 「1 ms」「0.0s」是假的，界面不写用时。
+     */
+    val timed: Boolean = true,
 )
 
 /** 工具结果里的一张图：[data] 是 base64。 */

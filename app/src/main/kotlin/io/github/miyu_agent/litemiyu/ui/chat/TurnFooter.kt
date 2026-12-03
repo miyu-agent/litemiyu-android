@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,7 +42,9 @@ import io.github.miyu_agent.litemiyu.engine.AttachProblem
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 /**
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
@@ -54,13 +54,13 @@ import java.util.Date
 @Composable
 fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val c = LocalLm.current
-    val context = LocalContext.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
     val copy = rememberCopier()
     // 核心给的字：出错的一轮是空的，被打断的只有「已中断」一段（上面已经另写了一行原因）：这两种照第一版写时间、模型、用时。
     val given = item.usage?.parts?.takeIf { it.isNotEmpty() && (item.outcome == TurnOutcome.Done || it.size > 1) }
     val parts = given ?: listOfNotNull(
-        item.endedAt?.let { DateFormat.getTimeFormat(context).format(Date(it)) },
+        // 和核心写的时间同一种样子（24 小时制「18:36」）：同一屏上不混着「6:38 PM」
+        item.endedAt?.let { SimpleDateFormat("HH:mm", Locale.ROOT).format(Date(it)) },
         item.model,
         item.elapsedMs?.let(Format::elapsed),
     )

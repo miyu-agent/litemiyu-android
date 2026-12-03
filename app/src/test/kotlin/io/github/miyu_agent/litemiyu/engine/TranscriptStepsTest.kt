@@ -14,6 +14,24 @@ class TranscriptStepsTest {
         null, now, null)
 
     @Test
+    fun replayedStepsAreUntimedAndLiveOnesAreTimed() {
+        // 载入时重放的一轮（live = false）：核心不带每一步的用时，思考和工具都标成没有用时；界面发起的一轮照常记。
+        t.userMessage("载入的那一句 📎")
+        t.thoughtChunk("先想想……")
+        t.toolCall(tool("1/a"))
+        t.toolUpdate("1/a", { it.copy(status = StepStatus.DONE, endedAt = now) }, { tool("1/a") })
+        t.finishTurn(TurnOutcome.Done, null)
+        val replayed = t.snapshot().filterIsInstance<ChatItem.Steps>().single().steps
+        assertEquals(2, replayed.size)
+        assertTrue(replayed.none { it.timed })
+        t.userMessage("新的一句", live = true)
+        t.thoughtChunk("想")
+        t.toolCall(tool("2/b"))
+        val live = t.snapshot().filterIsInstance<ChatItem.Steps>().last().steps
+        assertTrue(live.all { it.timed })
+    }
+
+    @Test
     fun segmentsOfTheRunningTurnStayOpenUntilTheTurnEnds() {
         t.userMessage("一", live = true)
         t.toolCall(tool("1/a"))

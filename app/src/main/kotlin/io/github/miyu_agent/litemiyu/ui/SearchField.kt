@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -32,6 +35,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +65,15 @@ fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifi
             .heightIn(min = 44.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(22.dp))
             .clickable(enabled = !armed) { armed = true }
+            // 点在框中间（字的那一块）时，没拿焦点的 BasicTextField 自己把这一下吃掉了，上面的 clickable 收不到，点了没反应：
+            // 在 Initial 这一轮先看到按下、抬起（没被拖走的一下点击）就放开焦点。拖着划过去（关抽屉）的不算。
+            .pointerInput(tapToFocus) {
+                if (!tapToFocus) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    if (waitForUpOrCancellation(PointerEventPass.Initial) != null) armed = true
+                }
+            }
             .padding(start = 14.dp, end = 4.dp),
     ) {
         Icon(LmIcons.Search, null, tint = c.dim, modifier = Modifier.size(18.dp))

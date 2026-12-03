@@ -159,6 +159,8 @@ data class Tally(
     val messages: Int = 0,
     /** 给别的会话的留言。 */
     val sessionMessages: Int = 0,
+    /** 每一步都有真的用时（载入的历史里没有，[Step.timed]）。 */
+    val timed: Boolean = true,
 ) {
     val doers: Int get() = commands + edits + tools + agents + messages + sessionMessages
 
@@ -211,7 +213,7 @@ data class Tally(
             }
             val doers = commands + edits + tools + agents + messages + sessionMessages
             return Tally(commands, edits, tools, thoughts, errors, added, removed, span, thinking,
-                doers == 1, title, agents, messages, sessionMessages)
+                doers == 1, title, agents, messages, sessionMessages, steps.all { it.timed })
         }
     }
 }

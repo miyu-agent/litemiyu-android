@@ -232,6 +232,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
 /** 用时：思考、命令有；在走的自己走表。 */
 @Composable
 private fun StepTime(step: Step, color: Color) {
+    if (!step.timed) return
     val end = step.endedAt
     when (step.kind) {
         StepKind.THOUGHT -> {

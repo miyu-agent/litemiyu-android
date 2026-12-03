@@ -24,6 +24,18 @@ class SummaryLineTest {
     }
 
     @Test
+    fun replayedStepsSayNoTimes() {
+        // 载入的历史（Step.timed = false）：只想过的写「思考」不写秒数；有工具的不写用时那一格，别的照旧（中文的短标题、表情不受影响）。
+        val thought = step(StepKind.THOUGHT, null, start = 0, end = 1).copy(timed = false)
+        assertEquals(listOf(Cell(Kind.THOUGHT)), SummaryLine.of(listOf(thought), 5000).cells)
+        val steps = listOf(thought, step(StepKind.COMMAND, "shell", StepStatus.FAILED, description = "看看目录 🙂", end = 1).copy(timed = false))
+        val line = SummaryLine.of(steps, 5000)
+        assertEquals(listOf(Kind.TITLE, Kind.THOUGHTS, Kind.ERRORS), kinds(line))
+        assertEquals("看看目录 🙂", line.cells[0].text)
+        assertTrue(line.failed)
+    }
+
+    @Test
     fun countsEachKindAfterTheLead() {
         val diff = FileDiff("/w/a.md", emptyList(), 273, 0)
         val steps = listOf(
