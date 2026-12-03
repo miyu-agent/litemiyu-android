@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,14 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,7 +39,6 @@ import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.AttachProblem
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
-import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -52,16 +48,19 @@ import java.util.Locale
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
  * 普通字体、小一号、暗色；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。放不下时照 [footerRows] 排：只在「 · 」处
  * 折行，折下来的那一行以「· 」打头、和第一行的字左对齐；模型那一格接不进第一行时先缩短（不让第一行只有时刻），别的格子不缩写。
- * 点这一行展开这一轮的明细；「复制」这一轮的回答的按钮只和最后一行并排。被打断的一轮这一行就是「已中断」；出错的一轮只有一行原因，
+ * 点这一行展开这一轮的明细；「复制」这一轮的回答、最新的一轮的「重做」只和最后一行并排（[FooterActions]）。被打断的一轮这一行就是「已中断」；出错的一轮只有一行原因，
  * 没有这一行（照终端）；别的没有正常结束的，上面另写一行原因。
  */
 @Composable
 fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
-    val copy = rememberCopier()
     val parts = footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()
+    val redo = redoHere(item)
+    val room = footerActionsWidth(item.answer.isNotEmpty(), redo)
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
+        // 出错的一轮没有脚注那一行（照终端）：复制、重做接在原因那一行后面（miyu-web 出错的一轮收尾那一行同样带按钮）
+        val failedRoom = if (parts.isEmpty()) room else 0.dp
         when (val o = item.outcome) {
             TurnOutcome.Done -> Unit
             TurnOutcome.Cancelled -> Unit
@@ -75,13 +74,17 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     null -> stringResource(R.string.failed, o.message)
                 },
                 c.error,
+                failedRoom,
             )
         }
-        if (parts.isEmpty()) return@Column
+        val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
+        if (parts.isEmpty()) {
+            val small = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
+            if (room > 0.dp) Box(Modifier.fillMaxWidth()) { Actions(item, redo, OUTCOME_PAD + small / 2) }
+            return@Column
+        }
         val details = stringResource(R.string.turn_details)
         val model = (item.usage?.model ?: item.model)?.let { parts.indexOf(it) } ?: -1
-        val canCopy = item.answer.isNotEmpty()
-        val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
         Box(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -97,27 +100,9 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                 }
                 Spacer(Modifier.width(6.dp))
-                FooterLines(parts, model, if (canCopy) COPY_ROOM else 0.dp, Modifier.weight(1f))
+                FooterLines(parts, model, room, Modifier.weight(1f))
             }
-            if (canCopy) {
-                val desc = stringResource(R.string.copy_answer)
-                // 按钮的中线对着最后一行的中线：点得到的 44dp 伸出这一行的上下，不把这一行撑高（量出来的高是 0，Box 的高只看字）
-                val center = with(LocalDensity.current) { (FOOTER_PAD + lineHeight / 2).roundToPx() }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .layout { m, _ ->
-                            val p = m.measure(Constraints.fixed(COPY_TOUCH.roundToPx(), COPY_TOUCH.roundToPx()))
-                            layout(p.width, 0) { p.place(0, -center - p.height / 2) }
-                        }
-                        .clickable(role = Role.Button) { copy(item.answer) }
-                        .semantics { contentDescription = desc }
-                        .testTag("copy_${item.key}"),
-                ) {
-                    Icon(StepIcons.Copy, null, tint = c.faint, modifier = Modifier.size(16.dp))
-                }
-            }
+            if (room > 0.dp) Actions(item, redo, FOOTER_PAD + lineHeight / 2)
         }
         val u = item.usage
         if (open && u != null) TurnDetails(u)
@@ -191,21 +176,33 @@ private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: M
     }
 }
 
+/** 复制、重做那一排：中线对着最后一行（离底边 [center]）的中线，不把这一行撑高（量出来的高是 0，Box 的高只看字）。 */
 @Composable
-private fun Outcome(text: String, color: Color) {
+private fun BoxScope.Actions(item: ChatItem.Footer, redo: Boolean, center: Dp) {
+    val px = with(LocalDensity.current) { center.roundToPx() }
+    FooterActions(
+        item,
+        redo,
+        Modifier
+            .align(Alignment.BottomEnd)
+            .layout { m, c ->
+                val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
+                layout(p.width, 0) { p.place(0, -px - p.height / 2) }
+            },
+    )
+}
+
+@Composable
+private fun Outcome(text: String, color: Color, end: Dp = 0.dp) {
     SelectionContainer {
-        Text(text, color = color, style = SmallStyle, modifier = Modifier.padding(top = 2.dp, bottom = 2.dp))
+        Text(text, color = color, style = SmallStyle, modifier = Modifier.padding(top = OUTCOME_PAD, bottom = OUTCOME_PAD, end = end))
     }
 }
+
+private val OUTCOME_PAD = 2.dp
 
 /** 这一行的字：普通字体，比正文小一号以上。 */
 val FooterStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)
 
 /** 这一行上下各留多少（点得到的地方大一点）。 */
 private val FOOTER_PAD = 4.dp
-
-/** 复制按钮点得到的大小。 */
-private val COPY_TOUCH = 44.dp
-
-/** 最后一行给复制按钮留出的宽度（图标 16dp 在 44dp 里居中，右边多出来的 14dp 不用留）。 */
-private val COPY_ROOM = 34.dp

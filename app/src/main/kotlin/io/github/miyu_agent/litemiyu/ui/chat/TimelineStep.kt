@@ -186,19 +186,22 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             .padding(vertical = 4.dp),
     ) {
         Box(Modifier.width(Tl.Col), contentAlignment = Alignment.Center) {
-            Icon(TlIcons.of(line.icon), null, tint = soft, modifier = Modifier.size(Tl.Icon).breathe(thinking && place.spinning))
+            // 在准备的一步：图标那一格转圈（miyu-web `is-preparing` 的 loader-circle）；同一时刻只转一处，别处在转的时候静着
+            if (line.preparing && place.spinning) TlSpinner(soft, Tl.Icon)
+            else Icon(if (line.preparing) TlIcons.Loader else TlIcons.of(line.icon), null, tint = soft, modifier = Modifier.size(Tl.Icon).breathe(thinking && place.spinning))
         }
         Spacer(Modifier.width(Tl.Gap))
         // 字那几段放在一格里、占满中间：放不下时只在它们之间分（对象、预览照比例截），转圈留在最右边
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            val name = line.name?.let { stringResource(nameRes(it)) } ?: line.label.orEmpty()
+            val tool = line.name?.let { stringResource(nameRes(it)) }
+            val name = if (line.preparing && tool != null) stringResource(R.string.step_prepare, tool) else tool ?: line.label.orEmpty()
             val nameModifier = if (line.titled) Modifier.weight(1f, fill = false) else Modifier
             if (thinking) {
                 ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }, Tl.Base, nameModifier)
             } else {
                 Text(name, color = if (bad) c.error else tc.text, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
             }
-            StepTime(step, soft)
+            if (line.preparing) PrepareTime(step, tc.text) else StepTime(step, soft)
             val subject = when (val s = line.subject) {
                 null -> null
                 Subject.WorkDir -> stringResource(R.string.work_dir) to false
@@ -237,7 +240,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
-        if (!place.held) Status(step, place.spinning, soft)
+        if (!place.held && !line.preparing) Status(step, place.spinning, soft)
     }
 }
 

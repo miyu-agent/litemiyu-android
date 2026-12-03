@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 消息下面的按钮、撤回、「准备……」、核心自己开的一轮、重试（docs/02 第十一节）。说法照 miyu-web said.js 和终端的资源。 -->
+<resources>
+    <string name="said_copy">Copy</string>
+    <string name="said_edit">Edit</string>
+    <string name="said_redo">Redo</string>
+    <string name="undo_last">Undo last turn</string>
+    <string name="undone_jobs">Undone · stopped %1$d task(s)</string>
+    <string name="undo_files_kept">Undo only rewinds the conversation. Files the AI changed and commands it ran are not restored.</string>
+    <plurals name="redo_pictures_lost">
+        <item quantity="one">%1$d picture is no longer on the phone and was not sent again</item>
+        <item quantity="other">%1$d pictures are no longer on the phone and were not sent again</item>
+    </plurals>
+    <plurals name="undo_pictures_lost">
+        <item quantity="one">%1$d picture is no longer on the phone and could not be put back</item>
+        <item quantity="other">%1$d pictures are no longer on the phone and could not be put back</item>
+    </plurals>
+    <string name="step_prepare">Preparing %1$s</string>
+    <string name="usage_compact">Compact</string>
+    <string name="retry_wait">" · Retrying in %1$s %2$d/%3$d: %4$s"</string>
+    <string name="retry_now">" · Retry %1$d/%2$d: %3$s"</string>
+</resources>

@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
+import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,11 +20,11 @@ fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Bool
         // 发给页面上看着的那个会话（交出 open 以后又切走了的，照旧发给原来那个）
         val chat = chatOf(s.sessionId) ?: return@launch
         val id = chat.id ?: return@launch
-        if (chat.session.running || !queues.of(id).isEmpty) {
+        if (chat.session.running || chat.session.reverting || !queues.of(id).isEmpty) {
             queues.add(id, text, attachments)
             showQueue()
             // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
-            if (!chat.session.running) drain(chat)
+            if (!chat.session.running && !chat.session.reverting) drain(chat)
         } else {
             startTurn(chat, text, attachments)
         }
@@ -51,7 +52,7 @@ suspend fun Engine.withdraw(id: Long): Queued? = withContext(dispatcher) {
 /** 发会话 [chat] 排着的最前面那条（空闲、会话开着、核心在的时候）。 */
 internal suspend fun Engine.drain(chat: Chat) {
     val id = chat.id ?: return
-    if (chat.session.running || chat.session.status != SessionStatus.Open || client == null || disconnected) return
+    if (chat.session.running || chat.session.reverting || chat.session.status != SessionStatus.Open || client == null || disconnected) return
     val next = queues.take(id) ?: return
     showQueue()
     startTurn(chat, next.text, next.attachments)
@@ -84,7 +85,7 @@ internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
 /** 排着的全部并成一句发出去（打断、出错以后，见 [afterTurn]）。 */
 internal suspend fun Engine.drainAll(chat: Chat) {
     val id = chat.id ?: return
-    if (chat.session.running || chat.session.status != SessionStatus.Open || client == null || disconnected) return
+    if (chat.session.running || chat.session.reverting || chat.session.status != SessionStatus.Open || client == null || disconnected) return
     val all = queues.takeAll(id)
     if (all.isEmpty()) return
     showQueue()
@@ -92,17 +93,27 @@ internal suspend fun Engine.drainAll(chat: Chat) {
     startTurn(chat, text, all.flatMap { it.attachments })
 }
 
-/** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；这个会话有一轮在跑时什么都不做。 */
-internal suspend fun Engine.startTurn(chat: Chat, text: String, attachments: List<Attachment> = emptyList()) {
+/**
+ * 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；这个会话有一轮在跑时什么都不做。[inline] 是带数据的图（重新生成时
+ * 没存成文件的那几张），[lost] 是没带上的图的张数（气泡里画「已经不在了」）。
+ */
+internal suspend fun Engine.startTurn(
+    chat: Chat,
+    text: String,
+    attachments: List<Attachment> = emptyList(),
+    inline: List<ToolPicture> = emptyList(),
+    lost: Int = 0,
+) {
     val c = client ?: return
     val id = chat.id ?: return
     if (chat.session.running) return
     val pictures = attachments.filterIsInstance<Attachment.Picture>().map { it.path }
     val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
     chat.shownPictures += pictures
-    chat.transcript.userMessage(text, live = true, pictures = pictures, files = files)
+    chat.transcript.userMessage(text, live = true, pictures = pictures, files = files, inline = inline, missing = lost)
     chat.turnOutput = false
-    chat.session = chat.session.copy(running = true, turnStartedAt = wallClock())
+    chat.takeBack = false
+    chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null)
     touch(chat)
     if (chat === view) throttle.flushNow()
     markChanged()
@@ -118,7 +129,7 @@ internal suspend fun Engine.startTurn(chat: Chat, text: String, attachments: Lis
     chat.turnModel = chat.session.model?.currentValue
     try {
         val blocks = try {
-            PromptBlocks.build(text, attachments, readFile)
+            PromptBlocks.build(text, attachments, readFile) + inline.map { ContentBlock.Image(it.data, it.mimeType) }
         } catch (e: java.io.IOException) {
             // 附件的文件没了（缓存被系统清掉、文件被删）：这一轮不发，写出原因。
             finishTurn(chat, TurnOutcome.Failed(e.message ?: e.toString(), Engine.ATTACHMENT_UNREADABLE))

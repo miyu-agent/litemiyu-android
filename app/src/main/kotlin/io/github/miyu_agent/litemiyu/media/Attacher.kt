@@ -162,6 +162,12 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         if (list.isNotEmpty()) _drafts.update { it + list.map(Draft::Ready) }
     }
 
+    /** 撤回以后放回来的文件（已经在会话工作目录的 `附件/` 里，不再拷）：放回附件区。 */
+    fun putBackFiles(files: List<io.github.miyu_agent.litemiyu.engine.SentFile>) {
+        if (files.isEmpty()) return
+        _drafts.update { now -> now + files.map { Draft.Ready(Attachment.File(ids.getAndIncrement(), it.path, it.name, it.size)) } }
+    }
+
     /** 不再显示的图（发出去的话里的，换了会话）：删掉。 */
     fun discardFiles(paths: List<String>) {
         scope.launch { for (p in paths) if (p.startsWith(store.pending.path + "/")) File(p).delete() }

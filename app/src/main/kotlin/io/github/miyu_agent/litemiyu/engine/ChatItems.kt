@@ -25,6 +25,8 @@ sealed interface ChatItem {
         val files: List<SentFile> = emptyList(),
         val inline: List<ToolPicture> = emptyList(),
         val missing: Int = 0,
+        /** 核心给这一轮的轮号（撤回、编辑、重新生成用）；还没拿到（这一轮在跑）、核心没记下的、旧的核心是 null。 */
+        val turn: Long? = null,
     ) : ChatItem {
         /** 既没有文件、也没有数据、也不是「已经不在了」的张数（旧的核心只说带过几张）。 */
         val unknown: Int get() = (images - pictures.size - inline.size - missing).coerceAtLeast(0)
@@ -60,6 +62,12 @@ sealed interface ChatItem {
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
     data class Notice(override val key: String, val text: String) : ChatItem
+
+    /**
+     * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），
+     * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。
+     */
+    data class Woke(override val key: String, val lines: List<String>) : ChatItem
 
     /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
     data class Asked(override val key: String, val record: AskRecord) : ChatItem
@@ -114,6 +122,11 @@ data class Step(
     val timed: Boolean = true,
     /** ask_user 问的题（那一步的参数）：抽屉补选项的说明、答完以后的记录照它（[AskRecords]）。别的工具是 null。 */
     val asked: List<AskedQuestion>? = null,
+    /**
+     * 模型还在写这一步的参数（核心的「准备……」，`_meta.litemiyu.preparing`）：时间线上写「准备写入」，写完原地变成正式的那一步。
+     * 和等确认的 `pending` 不是一回事（那个不带这个记号）。
+     */
+    val preparing: Boolean = false,
 )
 
 /** 工具结果里的一张图：[data] 是 base64。 */

@@ -128,8 +128,8 @@ class AcpClient(
         val params = JSONObject().put("sessionId", sessionId).put("prompt", jsonArrayOf(prompt.map { it.toJson() }))
         val result = rpc.request("session/prompt", params) { arrived ->
             val event = arrived.fold(
-                { AcpEvent.PromptFinished(sessionId, (it as? JSONObject)?.str("stopReason")?.let(::StopReason), null) },
-                { AcpEvent.PromptFinished(sessionId, null, it as? RpcException) },
+                { AcpEvent.PromptFinished(sessionId, (it as? JSONObject)?.str("stopReason")?.let(::StopReason), null, turnOf(it as? JSONObject)) },
+                { AcpEvent.PromptFinished(sessionId, null, it as? RpcException, turnOf((it as? RpcException)?.data as? JSONObject)) },
             )
             queue.trySend(event)
         }
@@ -158,6 +158,16 @@ class AcpClient(
         ConfigOption.parseList(need(o.arr("configOptions"), "configOptions"))
     }
 
+    /**
+     * 撤回会话 [sessionId] 的第 [turn] 轮和它后面的（[turn] 是 null：最后一轮），docs/01「撤回一轮」。出错抛 [RpcException]
+     * （`data.reason`：busy、nothing_to_revert、unknown_turn、internal）。
+     */
+    suspend fun undo(sessionId: String, turn: Long?): UndoResult {
+        val params = JSONObject().put("sessionId", sessionId)
+        if (turn != null) params.put("turn", turn)
+        return decode(UNDO) { UndoResult.parse(resultObject(UNDO, rpc.request(UNDO, params))) }
+    }
+
     /** 发任意请求，交回原样的 result（给这里还没做类型的扩展方法用）。 */
     suspend fun call(method: String, params: JSONObject?): Any? = rpc.request(method, params)
 
@@ -178,6 +188,17 @@ class AcpClient(
                     }
                 }
                 JsonRpc.CANCEL_REQUEST -> AcpEvent.RequestWithdrawn((params as? JSONObject)?.raw("requestId"))
+                WOKE, RETRY -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    val woke = if (method == WOKE) p?.let(WokeNote::parse) else null
+                    val retry = if (method == RETRY) p?.let(RetryNote::parse) else null
+                    when {
+                        sid != null && woke != null -> AcpEvent.Woke(sid, woke)
+                        sid != null && retry != null -> AcpEvent.Retry(sid, retry)
+                        else -> AcpEvent.UnknownNotification(method, params)
+                    }
+                }
                 else -> AcpEvent.UnknownNotification(method, params)
             }
             queue.trySend(event)
@@ -195,6 +216,9 @@ class AcpClient(
 
     companion object {
         const val PROTOCOL_VERSION = 1
+        const val UNDO = "_litemiyu/session/undo"
+        const val WOKE = "_litemiyu/session/woke"
+        const val RETRY = "_litemiyu/session/retry"
     }
 }
 

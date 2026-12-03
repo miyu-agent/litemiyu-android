@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
@@ -62,4 +63,28 @@ object StepIcons {
         arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, 1.5f)
         lineTo(15.5f, 5.5f)
     }
+
+    /** lucide 的 svg 路径（ISC，已登记在「开源许可」里）照原样画。 */
+    private fun lucide(name: String, vararg d: String): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            for (p in d) {
+                addPath(
+                    pathData = addPathNodes(p),
+                    stroke = SolidColor(Color.Black),
+                    strokeLineWidth = 1.8f,
+                    strokeLineCap = StrokeCap.Round,
+                    strokeLineJoin = StrokeJoin.Round,
+                )
+            }
+        }.build()
+
+    /** 重新生成（miyu-web `said.js` 的 `rotate-cw`）。 */
+    val Redo = lucide("rotate-cw", "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", "M21 3v5h-5")
+
+    /** 编辑（miyu-web `said.js` 的 `pencil`）。 */
+    val Edit = lucide(
+        "pencil",
+        "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+        "m15 5 4 4",
+    )
 }

@@ -24,6 +24,12 @@ internal class Chat(wallClock: () -> Long) {
      */
     var turnOutput = false
 
+    /** 停下这一轮时它还没有任何输出、也没有排着的话：结束以后撤掉它、那句话放回输入框（[Engine.promptFinished]）。 */
+    var takeBack = false
+
+    /** 正在跑的是核心自己开的一轮（[ChatItem.Woke] 打头）：它的轮号。 */
+    var wokeTurn: Long? = null
+
     /**
      * 这一份的消息列表不全，要用时得 session/load 重来：核心对一个没在内存里的会话发来了东西（核心自己开的一轮），
      * 或者核心重新起过（新的核心里这个会话还没打开）。

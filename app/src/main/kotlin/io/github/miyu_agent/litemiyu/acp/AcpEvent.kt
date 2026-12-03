@@ -20,9 +20,16 @@ sealed interface AcpEvent {
      * session/prompt 的回答到了：[stopReason] 是停下的原因；这一轮出错时它是 null，[error] 是核心回的错误（核心带
      * `data.class`，见 [RpcException.dataString]）。注意 [SessionUpdate.UsageUpdate] 在它后面才到。
      *
-     * 后台命令、子代理的回报会让核心自己开一轮（没有 session/prompt），那种轮没有这个标记。
+     * 后台命令、子代理的回报会让核心自己开一轮（没有 session/prompt），那种轮没有这个标记（有 [Woke]）。
+     * [turn] 是核心给这一轮的轮号（回答或者错误的 `_meta.litemiyu.turn`；斜杠命令、没记下来的、旧的核心没有）。
      */
-    data class PromptFinished(val sessionId: String, val stopReason: StopReason?, val error: RpcException?) : AcpEvent
+    data class PromptFinished(val sessionId: String, val stopReason: StopReason?, val error: RpcException?, val turn: Long? = null) : AcpEvent
+
+    /** 核心自己开的一轮开始、结束了（`_litemiyu/session/woke`）。 */
+    data class Woke(val sessionId: String, val note: WokeNote) : AcpEvent
+
+    /** 重试的进度（`_litemiyu/session/retry`）。 */
+    data class Retry(val sessionId: String, val note: RetryNote) : AcpEvent
 
     /** session/load 的回答到了：重放的历史都在它前面。 */
     data class ReplayFinished(val sessionId: String) : AcpEvent

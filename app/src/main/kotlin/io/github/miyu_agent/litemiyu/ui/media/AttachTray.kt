@@ -108,7 +108,8 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
 
 /**
  * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。现在是图片、拍照、文件、
- * 更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。
+ * 更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」，
+ * 能撤回时（[onUndoLast]）再加「撤回上一轮」。
  * 以后别的功能也往这里加。
  */
 @Composable
@@ -122,6 +123,7 @@ fun AttachMenu(
     onChangeDir: () -> Unit,
     showGrant: Boolean,
     onGrant: () -> Unit,
+    onUndoLast: (() -> Unit)? = null,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -142,6 +144,11 @@ fun AttachMenu(
             note = if (canChangeDir) null else stringResource(R.string.attach_change_dir_locked),
         ) { onDismiss(); onChangeDir() }
         if (showGrant) Item(R.string.files_grant_all, MediaIcons.Unlock, "attach_grant") { onDismiss(); onGrant() }
+        // 撤回上一轮（终端 /undo）：核心能撤、有能撤的一轮、没在跑时才有
+        if (onUndoLast != null) {
+            HorizontalDivider(color = LocalLm.current.faint.copy(alpha = 0.3f), modifier = Modifier.padding(vertical = 4.dp))
+            Item(R.string.undo_last, io.github.miyu_agent.litemiyu.ui.LmIcons.Undo, "undo_last") { onDismiss(); onUndoLast() }
+        }
     }
 }
 

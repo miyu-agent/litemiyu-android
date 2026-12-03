@@ -24,6 +24,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -46,13 +49,13 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 左边实在放不下时从末尾截掉加 `…`，开头不出现省略号。LiteMiyu 没有权限级别，不显示。
  */
 @Composable
-fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier) {
+fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier, onCompact: (() -> Unit)? = null) {
     val c = LocalLm.current
     val option = s.model
     val cell = s.cell
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val cells = rightCells(cell, s.replaying, c)
+    val cells = rightCells(cell, s.replaying, c, onCompact)
     val dot = rememberDotStyle(FooterStyle)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val room = constraints.maxWidth
@@ -163,7 +166,7 @@ data class StatusFacts(
  * 累计 token（缓存命中率），后面的是花费，比供应商名先丢；旧的核心只有花费。
  */
 @Composable
-private fun rightCells(cell: UsageCell, replaying: Boolean, c: LmColors): List<RightCell> {
+private fun rightCells(cell: UsageCell, replaying: Boolean, c: LmColors, onCompact: (() -> Unit)?): List<RightCell> {
     val state = when (cell.state) {
         null -> null
         ContextState.COMPACTING -> stringResource(R.string.compacting)
@@ -171,11 +174,21 @@ private fun rightCells(cell: UsageCell, replaying: Boolean, c: LmColors): List<R
         ContextState.FAILED, ContextState.OTHER -> stringResource(R.string.usage_failed)
     }
     val replay = if (replaying) stringResource(R.string.replaying) else null
-    return remember(cell, state, replay, c) {
+    // 超出窗口、压缩失败：红字后面一个能点的「压缩」（终端底栏、miyu-web 用量格旁边的 `footer-compact`），点了同 /compact
+    val compact = if (onCompact != null && (cell.state == ContextState.OVER || cell.state == ContextState.FAILED)) stringResource(R.string.usage_compact) else null
+    return remember(cell, state, replay, c, compact) {
         buildList {
             if (cell.ring != null) add(RightCell(Keep.CONTEXT, AnnotatedString(""), ring = true))
             replay?.let { add(RightCell(Keep.STATE, AnnotatedString(it))) }
-            state?.let { add(RightCell(Keep.STATE, AnnotatedString(it, SpanStyle(color = c.error)))) }
+            state?.let {
+                add(RightCell(Keep.STATE, buildAnnotatedString {
+                    withStyle(SpanStyle(color = c.error)) { append(it) }
+                    if (compact != null && onCompact != null) {
+                        append(" ")
+                        withLink(LinkAnnotation.Clickable("compact", TextLinkStyles(SpanStyle(color = c.accent, fontWeight = FontWeight.Medium))) { onCompact() }) { append(compact) }
+                    }
+                }))
+            }
             cell.parts.forEachIndexed { k, p -> add(RightCell(if (k == 0) Keep.TOTAL else Keep.SPENT, AnnotatedString(p))) }
             cell.legacyCost?.let { add(RightCell(Keep.SPENT, AnnotatedString(Format.money(it.amount, it.currency)))) }
         }

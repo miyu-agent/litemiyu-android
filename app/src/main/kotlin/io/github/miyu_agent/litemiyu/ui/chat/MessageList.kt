@@ -198,5 +198,6 @@ private fun ItemView(
         is ChatItem.Footer -> TurnFooter(item)
         is ChatItem.Notice -> NoticeView(item)
         is ChatItem.Asked -> AskRecordView(item)
+        is ChatItem.Woke -> WokeLine(item)
     }
 }
