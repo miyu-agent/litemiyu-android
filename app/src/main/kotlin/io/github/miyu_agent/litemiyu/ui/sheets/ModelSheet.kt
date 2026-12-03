@@ -25,6 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,14 +47,30 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 换模型（状态行点开）：模型的列表来自会话的配置项（核心给的 `model`）；这个模型有思考程度（`effort`）时，同一个面板里
- * 选档位。选了就发 session/set_config_option，面板不关（换了模型以后档位会变，可以接着选）。
+ * 选档位。选了就发 session/set_config_option。
+ *
+ * - 打开时列表滚到当前选中的那一个（miyu-web `model-menu.js` 打开时 `mark` 当前那一行并滚进视野），上面露一行。
+ * - 选了模型：核心回来的新模型没有思考程度可选就关面板；有的留着让人选档位（miyu-web 的菜单选了不关，那是电脑上的浮层、
+ *   点别处就收；手机上的面板要往下拖才收，2026-12-03 协调者定）。
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val model = s.model ?: return
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    // 刚选的模型：核心回来的选项里它成了当前的那一个时，看它有没有思考程度（模型和档位在同一个回复里一起换）
+    var picked by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(picked, model.currentValue, s.effort == null) {
+        if (picked == null || model.currentValue != picked) return@LaunchedEffect
+        picked = null
+        if (s.effort == null) {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = (model.options.indexOfFirst { it.value == model.currentValue } - 1).coerceAtLeast(0))
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = sheetState) {
         Text(
             stringResource(R.string.models) + "  " + model.options.size,
             color = c.dim,
@@ -68,12 +90,15 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
                 tag = "model_search",
             )
         }
-        LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 4.dp)) {
+        LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 4.dp), state = list) {
             if (shown.isEmpty()) item { NoMatch() }
             items(shown, key = { it.value }) { o ->
                 val current = o.value == model.currentValue
                 PickRow(o.name, o.description, selected = current, enabled = true, tag = "model_${o.value}") {
-                    onPick(ConfigOption.MODEL, o.value)
+                    if (!current) {
+                        picked = o.value
+                        onPick(ConfigOption.MODEL, o.value)
+                    }
                 }
             }
         }
