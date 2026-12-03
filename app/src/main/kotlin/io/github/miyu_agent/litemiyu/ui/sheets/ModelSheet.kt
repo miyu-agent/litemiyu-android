@@ -62,10 +62,9 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     // 刚选的模型：核心回来的选项里它成了当前的那一个时，看它有没有思考程度（模型和档位在同一个回复里一起换）
     var picked by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(picked, model.currentValue, s.effort == null) {
-        if (picked == null || model.currentValue != picked) return@LaunchedEffect
-        picked = null
-        if (s.effort == null) {
+    val close = picked != null && model.currentValue == picked && s.effort == null
+    LaunchedEffect(close) {
+        if (close) {
             sheetState.hide()
             onDismiss()
         }
