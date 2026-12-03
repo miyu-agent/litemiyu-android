@@ -87,10 +87,10 @@ private fun Section(label: String, text: String, color: Color, mono: Boolean = t
 
 /**
  * 差异卡片（miyu-web `diffCard`）：头一行「修改」「新建」、路径、`+N −N`；下面一行一行，加的绿底 `+`、删的红底 `−`。
- * 横着放不下的折行；长的限高，在卡片里滚。
+ * 横着放不下的折行；长的限高，在卡片里滚（[limitHeight] 为假时不限）。
  */
 @Composable
-private fun DiffCard(d: FileDiff, step: Step, cwd: String) {
+internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean = true) {
     val c = LocalLm.current
     val tc = tlColors()
     val created = step.tool == "write" && d.removed == 0
@@ -116,7 +116,8 @@ private fun DiffCard(d: FileDiff, step: Step, cwd: String) {
             Text("+${d.added}", color = c.added, style = Tl.Mono.copy(fontWeight = FontWeight.SemiBold))
             Text(" −${d.removed}", color = c.removed, style = Tl.Mono.copy(fontWeight = FontWeight.SemiBold))
         }
-        Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(bottom = 4.dp)) {
+        // 整屏的文件修改页（「这个会话」里点一个文件，ui/sheets/FileDiffPage.kt）不限高：页面自己滚
+        Column((if (limitHeight) Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 4.dp)) {
             for (line in d.lines) {
                 val (mark, fg, bg) = when (line.kind) {
                     DiffKind.ADDED -> Triple("+", c.added, c.added.copy(alpha = 0.13f))

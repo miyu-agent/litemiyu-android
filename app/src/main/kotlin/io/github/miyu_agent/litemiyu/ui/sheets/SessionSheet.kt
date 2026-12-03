@@ -17,7 +17,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -57,6 +60,8 @@ fun SessionSheet(
     val c = LocalLm.current
     val files = remember(s.items) { changedFiles(s.items) }
     val said = remember(s.items) { s.items.filterIsInstance<ChatItem.User>() }
+    var diffOf by remember { mutableStateOf<String?>(null) }
+    diffOf?.let { p -> FileDiffPage(p, s.cwd, s.items, onDismiss = { diffOf = null }) }
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             Modifier
@@ -64,7 +69,7 @@ fun SessionSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         ) {
             Text(s.title ?: stringResource(R.string.untitled), color = c.accent, fontWeight = FontWeight.Bold, style = BodyStyle)
-            s.sessionId?.let { Text("#" + it.takeLast(8), color = c.dim, style = SmallStyle) }
+            // 完整的会话编号（点了复制）、模型、重命名、导出…（SessionHead.kt）
             SessionHeadActions(s, onDismiss)
 
             Section(stringResource(R.string.work_dir))
@@ -79,7 +84,7 @@ fun SessionSheet(
                     TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) { Text(stringResource(R.string.files_grant_all)) }
                 }
             }
-            if (!canChangeDir) Text(stringResource(R.string.attach_change_dir_locked), color = c.dim, style = SmallStyle)
+            // 说过话以后按钮灰着就够了，不另写一句「开始对话以后不能更换」（功能对照 3.4 第 4 条）
             if (noFileAccess) Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle)
 
             UsageSections(s)
@@ -87,7 +92,16 @@ fun SessionSheet(
             Section(stringResource(R.string.changed_files))
             if (files.isEmpty()) Text(stringResource(R.string.no_changed_files), color = c.dim, style = SmallStyle)
             for ((path, counts) in files) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                // 点一行打开这个文件的差异页（同一文件的几次改动接在一起，终端 /files）
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clickable { diffOf = path }
+                        .testTag("changed_$path")
+                        .padding(vertical = 2.dp),
+                ) {
                     // 工作目录下面的写相对路径（同时间线上的那一行）。
                     val shown = when (val r = StepLines.relative(path, s.cwd)) {
                         is Subject.Text -> r.text
