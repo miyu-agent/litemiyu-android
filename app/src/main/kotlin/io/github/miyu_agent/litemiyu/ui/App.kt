@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToChat
 import io.github.miyu_agent.litemiyu.engine.deleteSession
@@ -64,8 +65,10 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val scope = rememberCoroutineScope()
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
-    val openFlow = remember(engine) { engine.open.map { AppFacts(it.sessionId, it.running, it.cwd) }.distinctUntilChanged() }
-    val open by openFlow.collectAsState(AppFacts(null, false, ""))
+    val openFlow = remember(engine) {
+        engine.open.map { AppFacts(it.sessionId, it.running, it.cwd, !it.running && it.items.lastOrNull() is ChatItem.Footer) }.distinctUntilChanged()
+    }
+    val open by openFlow.collectAsState(AppFacts(null, false, "", false))
     var drawerHint by remember { mutableStateOf<String?>(null) }
     val busyHint = stringResource(R.string.switch_busy)
     val settings by engine.settings.state.collectAsState()
@@ -155,7 +158,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                     if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
                                         FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
                                     }
-                                    if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
+                                    if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
                                         NotifyBanner(platform.notify)
                                     }
                                 },
@@ -181,5 +184,5 @@ private fun pageTransition(forward: Boolean, on: Boolean): ContentTransform {
     }.apply { targetContentZIndex = if (forward) 1f else 0f }
 }
 
-/** App 这一层要的会话状态。 */
-private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String)
+/** App 这一层要的会话状态。[turnEnded]：刚做完一轮（不在跑，最后一项是一轮下面那一行）。 */
+private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String, val turnEnded: Boolean)

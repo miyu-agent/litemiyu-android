@@ -36,7 +36,7 @@
     <string name="channel_working">Working</string>
     <string name="channel_attention">Needs your response, task finished</string>
     <string name="notif_working">LiteMiyu is working</string>
-    <string name="notify_why">Allow LiteMiyu to send notifications? They show that a task is running in the background, and tell you when it needs your response or has finished. LiteMiyu works without them.</string>
+    <string name="notify_why">Notify you about tasks?</string>
     <string name="notify_allow">Allow</string>
     <string name="notify_no">No, thanks</string>
     <!-- 应用不在前台时的通知 -->

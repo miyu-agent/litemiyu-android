@@ -87,7 +87,7 @@ fun Composer(
                     .testTag("input"),
             )
             if (input.text.isEmpty()) {
-                Text(hint.ifEmpty { stringResource(R.string.input_hint) }, color = c.faint, style = BodyStyle, maxLines = 2,
+                Text(hint.ifEmpty { stringResource(R.string.input_hint) }, color = c.faint, style = BodyStyle, maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("input_hint"))
             }
         }

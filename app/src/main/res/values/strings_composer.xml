@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 输入框空着时的小提示（docs/02 第八节第 6 条；中文照设计文档的表，项目主人过目以后可能改） -->
-    <string name="tip_queue">Messages sent during a reply are queued</string>
-    <string name="tip_attach">Tap + to add pictures and files</string>
-    <string name="tip_model">Tap the model name to switch models</string>
-    <string name="tip_timeline">Tap the timeline to expand steps</string>
-    <string name="tip_copy">Long-press a message to copy it</string>
-    <string name="tip_drawer">Swipe right to open the session list</string>
-    <string name="tip_usage">Tap the ring to see usage</string>
-    <string name="tip_commands">Type / for the command list</string>
-    <string name="tip_undo">/undo undoes a turn, /restore restores it</string>
+    <string name="tip_queue">Type ahead; it queues</string>
+    <string name="tip_attach">Tap + to attach</string>
+    <string name="tip_model">Tap the model to switch</string>
+    <string name="tip_timeline">Tap steps to expand</string>
+    <string name="tip_copy">Long-press to copy</string>
+    <string name="tip_drawer">Swipe right for sessions</string>
+    <string name="tip_usage">Tap the ring for usage</string>
+    <string name="tip_commands">Type / for commands</string>
+    <string name="tip_undo">/undo undoes a turn</string>
     <!-- 命令列表的头一行（miyu-web commands.header） -->
     <string name="commands_header">Commands · %1$d</string>
 </resources>

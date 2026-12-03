@@ -176,16 +176,12 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
         // 字那几段放在一格里、占满中间：放不下时只在它们之间分（对象、预览照比例截），转圈留在最右边
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             val name = line.name?.let { stringResource(nameRes(it)) } ?: line.label.orEmpty()
-            Text(
-                name,
-                color = if (bad) c.error else tc.text,
-                style = Tl.Base,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .then(if (line.titled) Modifier.weight(1f, fill = false) else Modifier)
-                    .shimmer(thinking, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }),
-            )
+            val nameModifier = if (line.titled) Modifier.weight(1f, fill = false) else Modifier
+            if (thinking) {
+                ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }, Tl.Base, nameModifier)
+            } else {
+                Text(name, color = if (bad) c.error else tc.text, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
+            }
             StepTime(step, soft)
             val subject = when (val s = line.subject) {
                 null -> null

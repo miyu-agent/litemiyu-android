@@ -174,7 +174,14 @@ fun ChatScreen(
         LocalFileUriHandler(s.cwd, listOfNotNull(s.cwd, sharedRoot), platformUris) { fileActions = it }
     }
 
-    CompositionLocalProvider(LocalPictureViewer provides openViewer, LocalMdImages provides mdImages, LocalUriHandler provides uris) {
+    // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
+    val animClock = rememberAnimClock()
+    CompositionLocalProvider(
+        LocalPictureViewer provides openViewer,
+        LocalMdImages provides mdImages,
+        LocalUriHandler provides uris,
+        LocalAnimClock provides animClock,
+    ) {
         Box(
             Modifier
                 .fillMaxSize()

@@ -2,12 +2,6 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -68,14 +62,19 @@ fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color
     Text(write(now - since), color = color, style = style, maxLines = 1)
 }
 
-/** 转圈（lucide `loader-circle`，900 毫秒一圈）：只转图层，不重组；系统移除了动画时不转。 */
+/** 转圈（lucide `loader-circle`，900 毫秒一圈）：只转图层，不重组，拍子是共用的 [AnimClock]；系统移除了动画时不转。 */
 @Composable
 fun TlSpinner(color: Color, size: Dp = 12.dp) {
-    val still = reducedMotion()
-    val angle = if (still) null else rememberInfiniteTransition("spin").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(Tl.SPIN_MS, easing = LinearEasing), RepeatMode.Restart), "angle",
+    val clock = if (reducedMotion()) null else animClock()
+    val t0 = remember { clock?.peek() ?: 0L }
+    Icon(
+        TlIcons.Loader,
+        null,
+        tint = color,
+        modifier = Modifier.size(size).graphicsLayer {
+            rotationZ = clock?.let { ((it.millis - t0).mod(Tl.SPIN_MS.toLong())) * 360f / Tl.SPIN_MS } ?: 0f
+        },
     )
-    Icon(TlIcons.Loader, null, tint = color, modifier = Modifier.size(size).graphicsLayer { rotationZ = angle?.value ?: 0f })
 }
 
 /**
@@ -86,13 +85,11 @@ fun TlSpinner(color: Color, size: Dp = 12.dp) {
 fun WaitingDots(modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val colors = remember(c) { listOf(c.warn, c.removed, c.accent) }
-    val still = reducedMotion()
-    val p = if (still) null else rememberInfiniteTransition("dots").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(6000, easing = LinearEasing), RepeatMode.Restart), "t",
-    )
+    val clock = if (reducedMotion()) null else animClock()
+    val t0 = remember { clock?.peek() ?: 0L }
     val unit = with(LocalDensity.current) { 1.dp.toPx() } * 0.62f
-    Canvas(modifier.size(22.dp, 13.dp)) {
-        val t = p?.value ?: 0f
+    Canvas(modifier.size(22.dp, 13.dp).graphicsLayer()) {
+        val t = clock?.let { ((it.millis - t0).mod(6000L)) / 6000f } ?: 0f
         val center = Offset(size.width / 2, size.height / 2)
         val turn = spin(t)
         val (gather, scale) = gather(t)
