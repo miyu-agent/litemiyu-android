@@ -183,6 +183,19 @@ class SettingsHub(
             reloadQuietly(api)
         }
 
+    /**
+     * 会话里换了模型：同时记成以后新会话的默认对话模型（同终端 `/model`，lm2-ui `app/models.rs`：「手动换的也记成新会话的默认」）。
+     * 不占「忙」、不算写过设置（开着的会话的配置没变，不用重接）；失败只记一笔。思考程度不跟着记（终端 `app/effort.rs`：`/effort`
+     * 只管当前会话）。
+     */
+    fun chatDefaultQuietly(reference: String) {
+        scope.launch {
+            if (_state.value.supported != true) return@launch
+            val api = client()?.settings ?: return@launch
+            if (quietly("models/default") { api.defaultModels(chat = Patch.Set(reference)) } != null) reloadQuietly(api)
+        }
+    }
+
     /** 改一项设置；[value] 是 null 时恢复默认。核心拒绝的记进 [SettingsState.rejected]。 */
     fun set(key: String, value: Any?) = run(
         Op.SETTING,

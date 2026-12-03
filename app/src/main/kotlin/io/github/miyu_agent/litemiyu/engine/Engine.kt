@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+import io.github.miyu_agent.litemiyu.acp.ConfigOption
 import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.Implementation
@@ -182,7 +183,7 @@ class Engine(
         runCatching { c.cancel(sessionId) }.onFailure { log("cancel failed: $it") }
     }
 
-    /** 换正在看的会话的一个配置项（模型 `model`、思考程度 `effort`）。 */
+    /** 换正在看的会话的一个配置项（模型 `model`、思考程度 `effort`）。换模型成了，它也成为以后新会话的默认（[SettingsHub.chatDefaultQuietly]）。 */
     fun setOption(configId: String, value: String) {
         scope.launch {
             val c = client ?: return@launch
@@ -192,6 +193,8 @@ class Engine(
             try {
                 val options = c.setConfigOption(id, configId, value)
                 chat.session = chat.session.copy(options = options)
+                // 换的模型同时成为以后新会话的默认（同终端 /model）
+                if (configId == ConfigOption.MODEL) settings.chatDefaultQuietly(value)
             } catch (e: Exception) {
                 chat.session = chat.session.copy(error = e.message ?: e.toString())
             } finally {
