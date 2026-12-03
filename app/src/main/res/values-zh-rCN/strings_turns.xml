@@ -15,6 +15,6 @@
     </plurals>
     <string name="step_prepare">准备%1$s</string>
     <string name="usage_compact">压缩</string>
-    <string name="retry_wait"> · %1$s 后重试 %2$d/%3$d：%4$s</string>
-    <string name="retry_now"> · 重试 %1$d/%2$d：%3$s</string>
+    <string name="retry_wait">" · %1$s 后重试 %2$d/%3$d：%4$s"</string>
+    <string name="retry_now">" · 重试 %1$d/%2$d：%3$s"</string>
 </resources>

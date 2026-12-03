@@ -26,8 +26,8 @@ import java.io.File
 fun rememberTurnActions(engine: Engine, s: OpenSession, core: CoreStatus): TurnActions {
     val undo = (core as? CoreStatus.Ready)?.undo == true
     val enabled = undo && !s.running && !s.reverting && !s.replaying
-    return remember(s.items, enabled) {
-        TurnActions(enabled, TurnRules.editable(s.items), TurnRules.redoFooter(s.items), onEdit = { engine.edit(it.key) }, onRedo = { engine.redo() })
+    return remember(s.items, undo, enabled) {
+        TurnActions(undo, enabled, TurnRules.editable(s.items), TurnRules.redoFooter(s.items), onEdit = { engine.edit(it.key) }, onRedo = { engine.redo() })
     }
 }
 

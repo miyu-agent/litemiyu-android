@@ -12,6 +12,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,11 +27,13 @@ import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 你说的话下面、一轮的脚注后面的按钮（miyu-web `said.js`，docs/02 第十一节）要的：能不能撤（核心能撤回、这个会话没在跑、没在撤），
- * 哪几句能编辑、哪一行脚注带「重做」，点了做什么。对话页照这一刻的会话给（[LocalTurnActions]）；没给的（旧的核心）只有复制。
+ * 你说的话下面、一轮的脚注后面的按钮（miyu-web `said.js`，docs/02 第十一节）要的：能不能撤（[enabled]：核心能撤回、这个会话没在跑、
+ * 没在撤；[undo]：核心能撤回），哪几句能编辑、哪一行脚注带「重做」，点了做什么。对话页照这一刻的会话给（[LocalTurnActions]）；
+ * 核心不能撤回（旧的核心）只有复制。
  */
 @Immutable
 class TurnActions(
+    val undo: Boolean,
     val enabled: Boolean,
     val editable: Set<String>,
     val redoFooter: String?,
@@ -54,7 +57,8 @@ val LocalKeepPlace = compositionLocalOf { KeepPlace { } }
 @Composable
 fun UserActions(item: ChatItem.User, modifier: Modifier = Modifier) {
     val actions = LocalTurnActions.current
-    val edit = actions != null && actions.enabled && item.key in actions.editable
+    // 在跑、在撤的时候「编辑」不能点、看不见，但位置留着：发一句、一轮结束时旁边的「复制」不左右跳
+    val edit = actions != null && actions.undo && item.key in actions.editable
     if (item.text.isEmpty() && !edit) return
     val copy = rememberCopier()
     val keep = LocalKeepPlace.current
@@ -63,7 +67,8 @@ fun UserActions(item: ChatItem.User, modifier: Modifier = Modifier) {
             ActionButton(StepIcons.Copy, stringResource(R.string.said_copy), "said_copy_${item.key}") { copy(item.text) }
         }
         if (edit) {
-            ActionButton(StepIcons.Edit, stringResource(R.string.said_edit), "said_edit_${item.key}") {
+            val on = actions.enabled
+            ActionButton(StepIcons.Edit, stringResource(R.string.said_edit), "said_edit_${item.key}", on, Modifier.alpha(if (on) 1f else 0f)) {
                 keep.keep(item.key)
                 actions.onEdit(item)
             }
@@ -83,7 +88,7 @@ fun FooterActions(item: ChatItem.Footer, redo: Boolean, modifier: Modifier = Mod
             ActionButton(StepIcons.Copy, stringResource(R.string.copy_answer), "copy_${item.key}") { copy(item.answer) }
         }
         if (redo && actions != null) {
-            ActionButton(StepIcons.Redo, stringResource(R.string.said_redo), "redo_${item.key}", actions.onRedo)
+            ActionButton(StepIcons.Redo, stringResource(R.string.said_redo), "redo_${item.key}", onClick = actions.onRedo)
         }
     }
 }
@@ -97,12 +102,12 @@ fun redoHere(item: ChatItem.Footer): Boolean {
 
 /** 一个图标按钮：16dp 的图标、暗色，点得到的地方 [ACTION_W]×[ACTION_H]（miyu-web 触屏 36×30）。 */
 @Composable
-private fun ActionButton(icon: ImageVector, desc: String, tag: String, onClick: () -> Unit) {
+private fun ActionButton(icon: ImageVector, desc: String, tag: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier
+        modifier = modifier
             .size(ACTION_W, ACTION_H)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = desc }
             .testTag(tag),
     ) {

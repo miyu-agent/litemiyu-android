@@ -32,6 +32,10 @@
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
+    SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
+    SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
+    SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
+    SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
     别的          说一句话结束；起标题的请求回一个短标题
 
 GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
@@ -459,6 +463,25 @@ def said(msg):
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
 
 
+ATTEMPTS = {}
+
+
+def prep_scene(msgs, step):
+    """SCENE-PREP：write 的参数在约 4 秒里一段段到（核心报「准备写入」），写完说一句。"""
+    if step > 0:
+        return text("大文件写好了📄")
+    cwd = cwd_of(msgs) or "/data/local/tmp"
+    args = json.dumps({"file_path": f"{cwd}/大文件📄.txt", "content": "第一行✍️\n" * 400}, ensure_ascii=False)
+    head = {"index": 0, "id": "call_scene_prep", "type": "function", "function": {"name": "write", "arguments": ""}}
+    out = [(delta({"role": "assistant", "content": "我来写一个大文件。\n"}), 0.05),
+           (delta({"role": "assistant", "tool_calls": [head]}), 0.05)]
+    piece = max(1, len(args) // 40)
+    for i in range(0, len(args), piece):
+        out.append((delta({"role": "assistant", "tool_calls": [{"index": 0, "function": {"arguments": args[i:i + piece]}}]}), 0.1))
+    out.append((delta({}, "tool_calls", True), 0))
+    return out
+
+
 def scene_and_step(msgs):
     """这一轮的记号和已经调过几次工具。用户那句话是最后一条 role=user 的消息；它后面每条带 tool_calls 的 assistant 算一步。"""
     at = None
@@ -477,7 +500,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-BG", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -491,7 +514,26 @@ def script(req):
     if scene is None:
         if "Write a title" in words:
             return text("场面演示")
+        if "command-ended" in words:
+            # 慢一点出字（约 3 秒）：看得到叫醒的一轮在跑（运行状态行、停止键）
+            return stream_text("后台的命令做完了，输出是「完成🎉」。我再核对一下结果，一切正常✅", piece=3, gap=0.25) + [(delta({}, "stop", True), 0)]
         return text("好的，收到了🙂")
+    if scene == "SCENE-BG":
+        if step == 0:
+            return stream_text("我把它放到后台去跑。\n", gap=0.03) + call(
+                1, "shell", {"command": "sleep 3; echo 完成🎉", "run_in_background": True, "description": "睡三秒😴"})
+        return text("已经放到后台了，做完会自己报回来⏳")
+    if scene == "SCENE-RETRY":
+        if step == 0:
+            n = ATTEMPTS.get(words, 0) + 1
+            ATTEMPTS[words] = n
+            if n <= 2:
+                return "SCENE-429"
+        return text("限流过去了，这次答上了🎉")
+    if scene == "SCENE-PREP":
+        return prep_scene(msgs, step)
+    if scene == "SCENE-WAIT":
+        return [(delta({"role": "assistant"}), 30)] + text("等了好久才开口🐢")
     if scene == "SCENE-CODE":
         return text("`date` 的输出：\n\n```\nThu Dec  3 18:17:24 JST 2026\n```\n\n第一行很长的一段：\n\n```\n"
                     "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/io/github/example/App.kt:42: warning: unused variable 🙂\n"
