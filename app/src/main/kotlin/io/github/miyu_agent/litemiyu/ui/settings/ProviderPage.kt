@@ -32,6 +32,7 @@ import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.engine.Times
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -115,17 +116,18 @@ private fun Overview(p: Provider) {
     if (p.usable) Hint(stringResource(R.string.provider_usable), color = c.good)
     else Hint(p.reason ?: stringResource(R.string.provider_unusable), color = c.warn)
     Line(stringResource(R.string.field_id), p.id)
-    Line(stringResource(R.string.field_driver), p.driver?.let { d -> Drivers.firstOrNull { it.first == d }?.let { stringResource(it.second) } ?: d } ?: "—")
+    // 接口写的是给人看的名字（「OpenAI 兼容」），不是代码，用正文的字；编号、地址照旧等宽
+    Line(stringResource(R.string.field_driver), p.driver?.let { d -> Drivers.firstOrNull { it.first == d }?.let { stringResource(it.second) } ?: d } ?: "—", mono = false)
     Line(stringResource(R.string.field_url), p.baseUrl ?: "—")
     Hint(keyText(p.key), color = c.text)
 }
 
 @Composable
-private fun Line(label: String, value: String) {
+private fun Line(label: String, value: String, mono: Boolean = true) {
     val c = LocalLm.current
     Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
         Text(label, color = c.dim, style = SmallStyle, modifier = Modifier.width(64.dp))
-        Text(value, color = c.text, style = MonoStyle)
+        Text(value, color = c.text, style = if (mono) MonoStyle else BodyStyle)
     }
 }
 
