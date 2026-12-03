@@ -1,14 +1,23 @@
 package io.github.miyu_agent.litemiyu
 
 import android.content.Intent
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.miyu_agent.litemiyu.media.Shared
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.ui.App
+import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
+import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 
 /** 唯一的 Activity：页面都在 Compose 里（[App]）；状态在 [LiteMiyuApp.engine]，Activity 重建不影响。 */
 class MainActivity : ComponentActivity() {
@@ -16,18 +25,38 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as LiteMiyuApp
         val engine = app.engine
-        // 只在 debug 包里：Android 12 以上也能看内置的那套配色（截图对照终端界面时用）。
+        // 只在 debug 包里：临时用内置的那套配色（截图对照终端界面时用；外观的偏好不变）。
         val builtin = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_BUILTIN_PALETTE, false)
         if (savedInstanceState == null) {
             fromNotice(intent)
             fromShare(intent)
         }
         enableEdgeToEdge()
+        val appearance = app.platform.appearance
         setContent {
-            LiteMiyuTheme(dynamic = !builtin) {
+            val saved by appearance.look.collectAsState()
+            val look = if (builtin) saved.copy(source = ColorSource.BUILTIN) else saved
+            LiteMiyuTheme(look) {
+                // 外观的明暗可以和系统不一样：状态栏、导航栏的图标照应用的明暗；窗口的底色照这一套的底色（键盘收起、页面切换时
+                // 露出来的那一点不是别的颜色）。
+                val dark = LocalDark.current
+                val background = MaterialTheme.colorScheme.background.toArgb()
+                SideEffect { followLook(dark, background) }
                 App(engine, app.navigator, app.platform)
             }
         }
+    }
+
+    private var applied: Pair<Boolean, Int>? = null
+
+    private fun followLook(dark: Boolean, background: Int) {
+        if (applied == dark to background) return
+        applied = dark to background
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(TRANSPARENT, TRANSPARENT) { dark },
+            navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark },
+        )
+        window.setBackgroundDrawable(ColorDrawable(background))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -59,5 +88,10 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_BUILTIN_PALETTE = "lma.builtin_palette"
+
+        // 导航栏的半透明底色：照 enableEdgeToEdge() 默认用的那两个（三键导航时才看得见）。
+        private const val TRANSPARENT = 0x00000000
+        private const val LIGHT_SCRIM = 0xE6FFFFFF.toInt()
+        private const val DARK_SCRIM = 0x801B1B1B.toInt()
     }
 }

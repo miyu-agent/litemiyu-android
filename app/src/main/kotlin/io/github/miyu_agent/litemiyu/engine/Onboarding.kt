@@ -9,7 +9,7 @@ import io.github.miyu_agent.litemiyu.acp.SettingKind
 enum class OnbStep {
     MODEL,
 
-    /** 配色方案：对应设置里的「外观」，那一页做出来以前不显示（[OnboardingPlan.steps] 的 theme）。 */
+    /** 配色方案：对应设置里的「外观」（引导页照 [OnboardingPlan.steps] 的 theme = true 显示它）。 */
     THEME,
     PROMPT,
     PROFILE,
@@ -29,7 +29,7 @@ object OnboardingPlan {
     /** 内置的两个预设（全部功能、最精简）；引导里只在这两个之间选，自定义的预设第一版不做。 */
     val BUILTIN_PRESETS = listOf("full", "bare")
 
-    /** 现在显示的步骤。[theme] 为假（外观那一页还没做）时不显示配色方案一步。 */
+    /** 显示的步骤。[theme] 为假时不显示配色方案一步（引导页传真；外观那一页做出来以前是假）。 */
     fun steps(theme: Boolean = false): List<OnbStep> = OnbStep.entries.filter { theme || it != OnbStep.THEME }
 
     /**

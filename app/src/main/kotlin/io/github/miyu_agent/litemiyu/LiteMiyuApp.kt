@@ -13,6 +13,7 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Shared
+import io.github.miyu_agent.litemiyu.platform.AppearanceStore
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -76,7 +77,9 @@ class LiteMiyuApp : Application() {
         val attacher = Attacher(attachStore) { Log.i(TAG, it) }
         // 上次留下的图（没发的、发过的、相机的、网上的）清掉；在后台线程上，不拖慢启动。
         Thread({ attachStore.clearLeftovers() }, "attach-clean").start()
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher)
+        val appearance = AppearanceStore(this)
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance)
+        appearance.start(main)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },

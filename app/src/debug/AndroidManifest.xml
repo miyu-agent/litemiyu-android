@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 只在 debug 包里：看确认面板的样子（假模型触发不了 session/request_permission）。 -->
+<!-- 只在 debug 包里：看确认面板的样子（假模型触发不了 session/request_permission）；截外观的图时换壁纸、换外观的偏好
+     （SET_WALLPAPER 只在 debug 包里要）。 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <application>
+        <activity
+            android:name=".DebugLookActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <activity
             android:name=".DebugPanelsActivity"
             android:exported="true" />

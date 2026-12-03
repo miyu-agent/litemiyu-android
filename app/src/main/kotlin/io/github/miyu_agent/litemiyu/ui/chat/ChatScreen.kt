@@ -2,6 +2,9 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.Haptics
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -55,6 +58,7 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -109,6 +113,7 @@ fun ChatScreen(
     // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
+    val haptics = Haptics.current()
     val canSend = core is CoreStatus.Ready && s.status == SessionStatus.Open && !s.replaying
     // 键盘（docs/02 第八节第 2 条）：点发送、点「立即发送」以后收起；撤回、填命令以后放回输入框、弹出来接着打
     val inputFocus = remember { FocusRequester() }
@@ -222,7 +227,9 @@ fun ChatScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                        banner()
+                        // 提示条：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）；运行状态行和排着的话自己有长出、收回的过渡
+                        val motion = Motion.on()
+                        Column(if (motion) Modifier.animateContentSize(tween(Motion.SHORT)) else Modifier) { banner() }
                         PulseDock(
                             running = s.running,
                             items = s.items,
@@ -230,6 +237,7 @@ fun ChatScreen(
                             asking = engine.pending,
                             queue = queue,
                             onWithdraw = { q ->
+                                haptics.press()
                                 // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
                                 scope.launch {
                                     val back = engine.withdraw(q.id) ?: return@launch
@@ -241,6 +249,7 @@ fun ChatScreen(
                                 }
                             },
                             onSendNow = {
+                                haptics.press()
                                 engine.sendNow()
                                 focusManager.clearFocus()
                                 keyboard?.hide()
@@ -267,6 +276,7 @@ fun ChatScreen(
                     hint = hint,
                     focus = inputFocus,
                     onSend = {
+                        haptics.press()
                         val files = attacher?.take()
                         if (files == null && attacher != null) {
                             Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
@@ -276,18 +286,21 @@ fun ChatScreen(
                             attacher?.restore(files.orEmpty())
                         }
                     },
-                    onStop = engine::cancel,
+                    onStop = {
+                        haptics.press()
+                        engine.cancel()
+                    },
                     leading = {
-                    if (attacher != null) {
-                        AttachPlus(
-                            rememberAttachActions(attacher, s.cwd),
-                            canChangeDir = canChangeDir,
-                            onChangeDir = onPickDir,
-                            showGrant = noFileAccess,
-                            onGrant = onGrantFiles,
-                        )
-                    }
-                },
+                        if (attacher != null) {
+                            AttachPlus(
+                                rememberAttachActions(attacher, s.cwd),
+                                canChangeDir = canChangeDir,
+                                onChangeDir = onPickDir,
+                                showGrant = noFileAccess,
+                                onGrant = onGrantFiles,
+                            )
+                        }
+                    },
                 )
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
@@ -300,7 +313,7 @@ fun ChatScreen(
     if (attacher != null) AttachNotices(attacher)
 
     when (sheet) {
-        SHEET_MODEL -> ModelSheet(s, onPick = engine::setOption, onDismiss = { sheet = SHEET_NONE })
+        SHEET_MODEL -> ModelSheet(s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onDismiss = { sheet = SHEET_NONE })
         SHEET_SESSION -> SessionSheet(
             s,
             onJump = { key ->

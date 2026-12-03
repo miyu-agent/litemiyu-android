@@ -35,16 +35,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * 带链接的一段字（docs/02 第八节第 2 条）：点链接用系统打开（[LinkAnnotation.Url]，`mailto:`、`tel:` 交给系统）；长按链接出一个
- * 菜单：复制链接、打开。长按别处照常（可以选字）。没有链接的段落不装手势。
+ * 菜单：复制链接、打开。长按别处照常（可以选字）。没有链接的段落不装手势。[onTextLayout] 排好以后交出排版的结果（出字的淡入用）。
  */
 @Composable
-fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
+fun LinkText(
+    text: AnnotatedString,
+    color: Color,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
     // 正在长的那一块不装长按的手势：每 50 毫秒换一次字，手势、量位置都要跟着重来，流式会变卡（实测 SCENE-LONG 主线程慢的帧
     // 30 → 62）；链接照样能点，长完了再能长按
     val streaming = LocalStreaming.current
     val hasLinks = !streaming && remember(text) { text.getLinkAnnotations(0, text.length).isNotEmpty() }
     if (!hasLinks) {
-        Text(text, modifier, color = color, style = style)
+        Text(text, modifier, color = color, style = style, onTextLayout = onTextLayout ?: {})
         return
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -62,7 +68,10 @@ fun LinkText(text: AnnotatedString, color: Color, style: TextStyle, modifier: Mo
             text,
             color = color,
             style = style,
-            onTextLayout = { layout = it },
+            onTextLayout = {
+                layout = it
+                onTextLayout?.invoke(it)
+            },
             modifier = Modifier
                 .drawBehind { if (files.isNotEmpty()) layout?.let { dashesUnder(it, files, dash) } }
                 .pointerInput(text) {

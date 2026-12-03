@@ -7,7 +7,8 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * Material 的配色里没有的那几样：增删的颜色和底色、错误、警告、成功、暗色的字、代码和链接的颜色。
- * 增、删、错误、警告、成功照终端 lm2-ui `theme/builtin.rs` 的 Tokyo Night 两套（NIGHT、DAY），动态配色时也用它们。
+ * 内置配色（[Builtin]）的增、删、错误、警告、成功照终端 lm2-ui `theme/builtin.rs` 的 Tokyo Night 两套（NIGHT、DAY）；
+ * 别的配色用 [Schemes.semantic]（同样的色相，色调照明暗取）。
  */
 @Immutable
 data class LmColors(
@@ -31,7 +32,7 @@ data class LmColors(
 
 val LocalLm = staticCompositionLocalOf { Builtin.dark }
 
-/** 内置的两套（Android 11 以下，或者不用动态配色时）：深色底 #1a1b26、浅色底 #e1e2e7，强调色是终端截图里的淡紫。 */
+/** 内置的两套（外观里选「LiteMiyu 内置配色」，或者读不到壁纸颜色的 Android 8.1～11）：深色底 #1a1b26、浅色底 #e1e2e7，强调色是终端截图里的淡紫。 */
 object Builtin {
     val darkBackground = Color(0xFF1A1B26)
     val lightBackground = Color(0xFFE1E2E7)
@@ -74,15 +75,25 @@ object Builtin {
         tableHead = Color(0xFF2E7DE9),
     )
 
-    /** 动态配色时：字、暗字、强调色从系统的配色来，增删和错误警告照内置的。 */
+    /**
+     * 系统的动态配色时：字、暗字、强调色从系统的配色来；增删、错误、警告、成功用生成配色里那几样（色相固定，[Schemes.semantic]），
+     * 和「跟随壁纸」自己算的那一套一致。
+     */
     fun fromScheme(scheme: ColorScheme, dark: Boolean): LmColors {
-        val base = if (dark) this.dark else light
-        return base.copy(
+        val sem = Schemes.semantic(dark)
+        return LmColors(
             accent = scheme.primary,
             text = scheme.onSurface,
             dim = scheme.onSurfaceVariant,
-            faint = scheme.outlineVariant,
+            faint = scheme.outline,
             panel = scheme.surfaceContainer,
+            added = Color(sem.added),
+            removed = Color(sem.removed),
+            addedBg = Color(sem.addedBg),
+            removedBg = Color(sem.removedBg),
+            error = Color(sem.error),
+            warn = Color(sem.warn),
+            good = Color(sem.good),
             code = scheme.tertiary,
             link = scheme.primary,
             heading = scheme.primary,

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 深色时的窗口主题（说明见 values/themes.xml）：底色取生成配色深色的 surface（中性色调 6）一带。 -->
+    <style name="Theme.LiteMiyu" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+    <color name="window_background">#FF111113</color>
+</resources>
