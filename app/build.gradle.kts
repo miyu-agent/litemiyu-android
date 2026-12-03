@@ -67,6 +67,9 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
+    // 预编译清单（src/main/baseline-prof.txt）的安装器：直接装 APK 时，应用第一次启动后由它把清单交给系统，系统的后台编译照它编。
+    // Compose 本来就间接带着它（1.4.0）；这里写明，因为清单是我们自己要用的。
+    implementation(libs.androidx.profileinstaller)
 
     // 只进单元测试，不进安装包。org.json：本机单元测试里 android.jar 的 org.json 是空壳，换成真的实现（和 Android 自带的
     // 行为有几处出入，ACP 层读 JSON 时都绕开了，见 acp/Json.kt）。

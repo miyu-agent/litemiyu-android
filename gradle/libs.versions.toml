@@ -4,6 +4,8 @@ kotlin = "2.5.0"
 composeBom = "2026.11.01"
 activityCompose = "1.13.0"
 coroutines = "1.11.0"
+# 预编译清单（app/src/main/baseline-prof.txt）的安装器：直接装 APK 时，应用第一次启动由它把清单交给系统，系统的后台编译照它编。
+profileinstaller = "1.4.1"
 # 只进单元测试：JUnit、协程的虚拟时间（kotlinx-coroutines-test），和 org.json 的真实现（本机单元测试里 Android 的 org.json 是空壳）。
 junit = "4.13.2"
 orgJson = "20260814"
@@ -14,6 +16,7 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
