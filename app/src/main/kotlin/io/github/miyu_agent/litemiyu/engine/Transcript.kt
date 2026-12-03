@@ -318,6 +318,13 @@ class Transcript(private val clock: () -> Long) {
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
+    /** 这一轮还没有脚注时已经出了的回答（导出用，[Export]）；最后一行已经是脚注的是空的。 */
+    fun pendingAnswer(): String {
+        if (items.lastOrNull() is ChatItem.Footer) return ""
+        val now = answer?.text()?.trim().orEmpty()
+        return listOf(turnAnswer.toString(), now).filter { it.isNotBlank() }.joinToString("\n\n")
+    }
+
     fun snapshot(): List<ChatItem> {
         materializeSegment(live = true)
         materializeAnswer(live = true)

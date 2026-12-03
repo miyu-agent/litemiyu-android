@@ -27,6 +27,7 @@
     <string name="export_working">Exporting…</string>
     <string name="export_copied">Copied, %1$s</string>
     <string name="export_failed">Export failed: %1$s</string>
+    <string name="export_failed_step">failed</string>
     <string name="export_you">You</string>
     <string name="export_reply">Reply</string>
 

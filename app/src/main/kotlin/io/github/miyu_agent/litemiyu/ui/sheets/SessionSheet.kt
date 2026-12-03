@@ -65,6 +65,7 @@ fun SessionSheet(
         ) {
             Text(s.title ?: stringResource(R.string.untitled), color = c.accent, fontWeight = FontWeight.Bold, style = BodyStyle)
             s.sessionId?.let { Text("#" + it.takeLast(8), color = c.dim, style = SmallStyle) }
+            SessionHeadActions(s, onDismiss)
 
             Section(stringResource(R.string.work_dir))
             Text(s.cwd, color = c.text, style = SmallStyle)

@@ -27,6 +27,7 @@
     <string name="export_working">正在导出…</string>
     <string name="export_copied">已复制，%1$s</string>
     <string name="export_failed">导出失败：%1$s</string>
+    <string name="export_failed_step">失败</string>
     <string name="export_you">你</string>
     <string name="export_reply">回答</string>
 

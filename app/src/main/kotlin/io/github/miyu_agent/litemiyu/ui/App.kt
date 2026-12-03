@@ -24,6 +24,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.sheets.ExportSheet
+import io.github.miyu_agent.litemiyu.ui.sheets.LocalSessionActions
+import io.github.miyu_agent.litemiyu.ui.sheets.SessionActions
 import androidx.compose.ui.platform.LocalContext
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
@@ -96,6 +101,18 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val context = LocalContext.current
     val copyId = remember(copier) { { id: String -> copier(id); Toast.makeText(context, R.string.session_id_copied, Toast.LENGTH_SHORT).show() } }
     RenameToasts(engine)
+    // 导出：抽屉里会话的菜单、「这个会话」面板点了「导出…」的那个会话（不是正在看的先切过去，面板等它载入完再写）
+    var exporting by remember { mutableStateOf<String?>(null) }
+    val actions = remember(engine, core, copyId) {
+        SessionActions(
+            rename = if ((core as? CoreStatus.Ready)?.rename == true) ({ id, how -> engine.rename(id, how) }) else null,
+            export = { id ->
+                if (id != engine.open.value.sessionId) engine.switchTo(id)
+                exporting = id
+            },
+            copyId = copyId,
+        )
+    }
 
     // 返回键：写在页面前面，页面自己的（设置页、面板）后注册、先拿到。
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
@@ -114,7 +131,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
         if (drawer.isOpen) engine.refreshSessions()
     }
 
-    CompositionLocalProvider(LocalAnimClock provides animClock) {
+    exporting?.let { id -> ExportSheet(engine, id, onDismiss = { exporting = null }) }
+    CompositionLocalProvider(LocalAnimClock provides animClock, LocalSessionActions provides actions) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -139,8 +157,12 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                             if (engine.switchTo(info)) scope.launch { drawer.close() }
                         },
                         onDelete = { info -> engine.deleteSession(info.sessionId) },
-                        onCopyId = { info -> copyId(info.sessionId) },
-                        onRename = if ((core as? CoreStatus.Ready)?.rename == true) ({ info, how -> engine.rename(info.sessionId, how) }) else null,
+                        onCopyId = { info -> actions.copyId(info.sessionId) },
+                        onRename = actions.rename?.let { r -> { info, how -> r(info.sessionId, how) } },
+                        onExport = { info ->
+                            actions.export(info.sessionId)
+                            scope.launch { drawer.close() }
+                        },
                         onSettings = {
                             nav.push(Page.Settings)
                             scope.launch { drawer.close() }
