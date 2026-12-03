@@ -29,7 +29,8 @@ internal object Updates {
             is SessionUpdate.CompactionUpdate ->
                 return { it.copy(compacting = u.status == CompactionStatus.IN_PROGRESS) }
             is SessionUpdate.ConfigOptionUpdate -> return { it.copy(options = u.configOptions) }
-            is SessionUpdate.SessionInfoUpdate -> return { s -> u.title?.let { s.copy(title = it) } ?: s }
+            // 改了名（核心 AD-40）：去掉了的先空着，界面写「未命名会话」，随后照 session/list 换成第一句话（[Engine.refreshTitle]）
+            is SessionUpdate.SessionInfoUpdate -> return { s -> if (u.titleCleared) s.copy(title = null) else u.title?.let { s.copy(title = it) } ?: s }
             // 斜杠命令的列表：输入框打「/」时列出来（docs/02 第八节第 7 条）
             is SessionUpdate.AvailableCommandsUpdate -> return { it.copy(commands = u.commands) }
             // 执行计划（核心不发）、认不得的：对话页用不上。

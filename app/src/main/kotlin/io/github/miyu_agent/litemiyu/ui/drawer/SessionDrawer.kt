@@ -10,6 +10,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.engine.Retitle
 import io.github.miyu_agent.litemiyu.engine.SessionActivity
 import io.github.miyu_agent.litemiyu.engine.Times
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -55,8 +57,9 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 会话抽屉（docs/02 第三节的 2、第十节）：最上面「新会话」，中间会话列表（标题、最后活动的时间，正在看的那个底色深一档、字粗），
  * 最下面「设置」。标题前面那一格是这个会话的标记（[SessionMark]：在等你、在跑、做完了没看，照 miyu-web 的侧边栏）。
- * 任何时候都能点一个会话切过去、点「新会话」（别的会话在跑也行）。长按一个会话，它变成「再点一次删除」（在跑的是「再点一次停止并删除」），
- * 再点一下才删，点别处、换一个就不删。[moving]：抽屉开着（转圈只在这时走表）。
+ * 任何时候都能点一个会话切过去、点「新会话」（别的会话在跑也行）。长按一个会话出它的菜单（[SessionMenu]：复制会话编号、重命名、
+ * 导出…、删除）；点「删除」那一行变成「再点一次删除」（在跑的是「再点一次停止并删除」），再点一下才删，点别处、换一个就不删。
+ * [moving]：抽屉开着（转圈只在这时走表）。
  */
 @Composable
 fun SessionDrawer(
@@ -68,10 +71,16 @@ fun SessionDrawer(
     onOpen: (SessionInfo) -> Unit,
     onDelete: (SessionInfo) -> Unit,
     onSettings: (() -> Unit)?,
+    onCopyId: (SessionInfo) -> Unit = {},
+    onRename: ((SessionInfo, Retitle) -> Unit)? = null,
+    onExport: ((SessionInfo) -> Unit)? = null,
 ) {
     val c = LocalLm.current
     val haptics = Haptics.current()
     var armed by remember { mutableStateOf<String?>(null) }
+    // 长按出菜单的那一个；在改名的那一个
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<SessionInfo?>(null) }
     val search = rememberTextFieldState()
     val query = search.text.toString()
     // 改了搜索的字：「再点一次删除」的那一项不算了。
@@ -80,6 +89,13 @@ fun SessionDrawer(
     val searching = Search.shown(sessions.size)
     // 按标题筛（没有标题的按「新会话」）。会话少了、搜索框不显示时不筛。
     val shown = if (searching) Search.filter(sessions, query) { listOf(it.title ?: untitled) } else sessions
+    renaming?.let { r ->
+        // 没说过话的会话（核心列表里没有标题、也没有第一句话）没有可起的标题，不给「重新生成标题」
+        RenameDialog(r.title, canRetitle = r.title != null, onDone = { how ->
+            renaming = null
+            onRename?.invoke(r, how)
+        }, onDismiss = { renaming = null })
+    }
     ModalDrawerSheet {
         Text(
             "LiteMiyu",
@@ -130,27 +146,39 @@ fun SessionDrawer(
                 }
             }
             items(shown, key = { it.sessionId }) { s ->
-                SessionRow(
-                    s,
-                    current = s.sessionId == current,
-                    activity = activity[s.sessionId],
-                    moving = moving,
-                    armed = armed == s.sessionId,
-                    onClick = {
-                        when (armed) {
-                            s.sessionId -> {
-                                armed = null
-                                onDelete(s)
+                Box {
+                    SessionRow(
+                        s,
+                        current = s.sessionId == current,
+                        activity = activity[s.sessionId],
+                        moving = moving,
+                        armed = armed == s.sessionId,
+                        onClick = {
+                            when (armed) {
+                                s.sessionId -> {
+                                    armed = null
+                                    onDelete(s)
+                                }
+                                null -> onOpen(s)
+                                else -> armed = null
                             }
-                            null -> onOpen(s)
-                            else -> armed = null
-                        }
-                    },
-                    onLongClick = {
-                        haptics.longPress()
-                        armed = s.sessionId
-                    },
-                )
+                        },
+                        onLongClick = {
+                            haptics.longPress()
+                            armed = null
+                            menuFor = s.sessionId
+                        },
+                    )
+                    // 长按的菜单（照 miyu-web 左栏会话的菜单）：「删除」照原来的样子让这一行变成「再点一次删除」
+                    SessionMenu(
+                        expanded = menuFor == s.sessionId,
+                        onDismiss = { menuFor = null },
+                        onCopyId = { onCopyId(s) },
+                        onRename = onRename?.let { { renaming = s } },
+                        onExport = onExport?.let { { it(s) } },
+                        onDelete = { armed = s.sessionId },
+                    )
+                }
             }
         }
         if (onSettings != null) {

@@ -8,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 
 /** 模型这一层（docs/01 第四节）：假对端回的是真核心 296f507 的抄录（[Walk296]）。 */
@@ -87,7 +86,7 @@ class ModelsApiTest {
         suspend fun refused(tag: String, call: suspend () -> Unit): SettingsException {
             val d = async { runCatching { call() }.exceptionOrNull() }
             replay(Walk296.models(tag).getJSONObject("request").getString("method"), Walk296.models(tag))
-            return d.await() as? SettingsException ?: fail("not a SettingsException for $tag") as Nothing
+            return d.await() as? SettingsException ?: throw AssertionError("not a SettingsException for $tag")
         }
         val taken = refused("models-add-taken") { api.addModel(ModelChange("fake", "组织/我的模型🚀")) }
         assertEquals(SettingsReason.ID_TAKEN, taken.reason)

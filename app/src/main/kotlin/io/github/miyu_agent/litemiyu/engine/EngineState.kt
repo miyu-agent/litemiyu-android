@@ -77,7 +77,10 @@ data class OpenSession(
     val commands: List<AvailableCommand> = emptyList(),
     /** 核心在重试这一轮的请求（`_litemiyu/session/retry`）：运行状态行写出来；又出字了、这一轮结束了就是 null。 */
     val retry: RetryState? = null,
-    /** 在撤回（「重新生成」「编辑」「撤回上一轮」、刚发就打断）：撤完以前发的话排着，两排按钮藏起来。 */
+    /**
+     * 在撤回（「重新生成」「编辑」「撤回上一轮」、刚发就打断），或者在让 AI 起名（核心这时也算在忙）：完了以前发的话排着，
+     * 两排按钮藏起来。
+     */
     val reverting: Boolean = false,
 ) {
     val model: ConfigOption.Select?

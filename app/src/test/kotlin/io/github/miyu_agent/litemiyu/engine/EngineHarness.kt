@@ -47,6 +47,10 @@ class EngineHarness(
     @Volatile
     var defaultDir: String = WORK
 
+    /** 握手时 `_meta.litemiyu` 里另外声明的能力号（例如 `rename`、`undo`），在 [open] 以前设。 */
+    @Volatile
+    var extraCaps: Map<String, Int> = emptyMap()
+
     /** 会话列表（核心回 session/list 时用）。 */
     @Volatile
     var sessionList: JSONArray = JSONArray()
@@ -115,7 +119,10 @@ class EngineHarness(
         engine.start()
         val init = peer.expect("initialize")
         val caps = JSONObject().put("loadSession", true)
-        if (settingsVersion != null) caps.put("_meta", JSONObject().put("litemiyu", JSONObject().put("settings", settingsVersion)))
+        val lm = JSONObject()
+        if (settingsVersion != null) lm.put("settings", settingsVersion)
+        for ((k, v) in extraCaps) lm.put(k, v)
+        if (lm.length() > 0) caps.put("_meta", JSONObject().put("litemiyu", lm))
         peer.result(init.get("id"), JSONObject().put("protocolVersion", 1).put("agentCapabilities", caps)
             .put("agentInfo", json("""{"name":"litemiyu","version":"2026.11.2"}""")).put("authMethods", JSONArray()))
         // providers/list 和 session/new 谁先到不一定（都是握手以后马上发的）。

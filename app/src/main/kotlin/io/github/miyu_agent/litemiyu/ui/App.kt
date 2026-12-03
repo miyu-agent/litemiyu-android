@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -23,6 +24,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.CoreStatus
+import io.github.miyu_agent.litemiyu.engine.rename
+import io.github.miyu_agent.litemiyu.ui.drawer.RenameToasts
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -85,6 +91,12 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val motion = Motion.on()
     val depthBefore = remember { intArrayOf(nav.depth) }
 
+    val core by engine.core.collectAsState()
+    val copier = rememberCopier()
+    val context = LocalContext.current
+    val copyId = remember(copier) { { id: String -> copier(id); Toast.makeText(context, R.string.session_id_copied, Toast.LENGTH_SHORT).show() } }
+    RenameToasts(engine)
+
     // 返回键：写在页面前面，页面自己的（设置页、面板）后注册、先拿到。
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(enabled = !drawer.isOpen && nav.canPop) { nav.pop() }
@@ -127,6 +139,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                             if (engine.switchTo(info)) scope.launch { drawer.close() }
                         },
                         onDelete = { info -> engine.deleteSession(info.sessionId) },
+                        onCopyId = { info -> copyId(info.sessionId) },
+                        onRename = if ((core as? CoreStatus.Ready)?.rename == true) ({ info, how -> engine.rename(info.sessionId, how) }) else null,
                         onSettings = {
                             nav.push(Page.Settings)
                             scope.launch { drawer.close() }
