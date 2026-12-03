@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -105,9 +106,9 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
 }
 
 /**
- * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。现在是图片、拍照、文件、
- * 更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」，
- * 能撤回时（[onUndoLast]）再加「撤回上一轮」。
+ * 「＋」点开的菜单（docs/02 第八节第 2 条）：能做的事一项一行，图标加文字，从「＋」的位置弹出来。上面是附件（图片、拍照、文件），
+ * 一条细线下面是额外的功能：跳转消息、文件修改（docs/02 第十二节第 5 条，从「这个会话」面板挪过来）、能撤回时（[onUndoLast]）
+ * 「撤回上一轮」、更换工作目录（[canChangeDir] 为假时是灰的，下面一行说明为什么），没有文件权限时（[showGrant]）再加「允许访问所有文件」。
  * 以后别的功能也往这里加。
  */
 @Composable
@@ -121,11 +122,16 @@ fun AttachMenu(
     onChangeDir: () -> Unit,
     showGrant: Boolean,
     onGrant: () -> Unit,
+    onJump: () -> Unit,
+    onEdits: () -> Unit,
     onUndoLast: (() -> Unit)? = null,
 ) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        // 不抢焦点（docs/02 第十一节第 6 条）：键盘开着时点「＋」键盘不收，输入框的焦点和打了的字都不动；本来没开的也不弹出来。
+        // 点别处照旧收起菜单（非焦点的弹窗收得到窗口外面的点击）；返回键由 [AttachPlus] 收。
+        properties = PopupProperties(focusable = false),
         shape = RoundedCornerShape(16.dp),
         // 菜单是另一个窗口：测试脚本照 resource-id 找里面的项，这里也要打开。
         modifier = Modifier.widthIn(min = 220.dp).semantics { testTagsAsResourceId = true }.testTag("attach_menu"),
@@ -134,6 +140,10 @@ fun AttachMenu(
         Item(R.string.attach_camera, MediaIcons.Camera, "attach_camera") { onDismiss(); onCamera() }
         Item(R.string.attach_files, MediaIcons.File, "attach_files") { onDismiss(); onFiles() }
         HorizontalDivider(color = LocalLm.current.faint.copy(alpha = 0.3f), modifier = Modifier.padding(vertical = 4.dp))
+        Item(R.string.jump_to, MediaIcons.Jump, "menu_jump") { onDismiss(); onJump() }
+        Item(R.string.changed_files, MediaIcons.Edits, "menu_edits") { onDismiss(); onEdits() }
+        // 撤回上一轮（终端 /undo）：核心能撤、有能撤的一轮、没在跑时才有
+        if (onUndoLast != null) Item(R.string.undo_last, io.github.miyu_agent.litemiyu.ui.LmIcons.Undo, "undo_last") { onDismiss(); onUndoLast() }
         Item(
             R.string.attach_change_dir,
             MediaIcons.Folder,
@@ -142,11 +152,6 @@ fun AttachMenu(
             note = if (canChangeDir) null else stringResource(R.string.attach_change_dir_locked),
         ) { onDismiss(); onChangeDir() }
         if (showGrant) Item(R.string.files_grant_all, MediaIcons.Unlock, "attach_grant") { onDismiss(); onGrant() }
-        // 撤回上一轮（终端 /undo）：核心能撤、有能撤的一轮、没在跑时才有
-        if (onUndoLast != null) {
-            HorizontalDivider(color = LocalLm.current.faint.copy(alpha = 0.3f), modifier = Modifier.padding(vertical = 4.dp))
-            Item(R.string.undo_last, io.github.miyu_agent.litemiyu.ui.LmIcons.Undo, "undo_last") { onDismiss(); onUndoLast() }
-        }
     }
 }
 

@@ -71,4 +71,6 @@
     <string name="tl_result">Result</string>
     <string name="tl_changed">Changed</string>
     <string name="tl_created">Created</string>
+    <!-- 「/clear」以后那一行（terminal resources/tui/text/en.json "cleared"） -->
+    <string name="context_cleared">Context cleared</string>
 </resources>

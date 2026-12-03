@@ -76,6 +76,15 @@
     <!-- 换模型 -->
     <string name="models">Models</string>
     <string name="effort">Thinking effort</string>
+    <!-- thinking effort levels (miyu-web resources/text/en.json model_menu.effort.levels) -->
+    <string name="effort_off">Off</string>
+    <string name="effort_minimal">Minimal</string>
+    <string name="effort_low">Low</string>
+    <string name="effort_medium">Medium</string>
+    <string name="effort_high">High</string>
+    <string name="effort_xhigh">Extra high</string>
+    <string name="effort_max">Max</string>
+    <string name="effort_on">On</string>
 
     <!-- 确认和提问 -->
     <string name="skip">Skip</string>

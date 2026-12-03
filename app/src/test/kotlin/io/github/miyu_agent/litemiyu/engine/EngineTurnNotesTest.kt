@@ -9,7 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 刚发就打断、「准备……」的步骤、核心自己开的一轮、重试的进度（docs/01「核心经 ACP 补报的几样」，docs/02 第十一节）。
+ * 刚发就打断、「准备……」的步骤、核心自己开的一轮、重试的进度（docs/01「核心经 ACP 补报的几样」，docs/02 第十二节）。
  * 通知的形状照帮手四十在模拟器上存下的真实收发（`h40/walk/1-prep-*`、`2-woke-*`、`3-retry-*`）。
  */
 class EngineTurnNotesTest {

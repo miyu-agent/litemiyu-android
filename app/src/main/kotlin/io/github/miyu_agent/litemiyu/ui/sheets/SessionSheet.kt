@@ -1,15 +1,13 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,40 +17,31 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
-import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.OpenSession
-import io.github.miyu_agent.litemiyu.engine.StepLines
-import io.github.miyu_agent.litemiyu.engine.StepStatus
-import io.github.miyu_agent.litemiyu.engine.Subject
 import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.acp.ContextState
-import io.github.miyu_agent.litemiyu.ui.chat.UsageRing
 import io.github.miyu_agent.litemiyu.ui.chat.Format
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 「这个会话」（顶栏 ⋯ 打开）：对应终端界面右边那一栏——工作目录、上下文、用量、改过的文件、跳到某一句用户的话。
+ * 「这个会话」（顶栏 ⋯、状态行的用量那一格打开）：关于这个会话的信息——工作目录、上下文、用量（终端界面右边那一栏）。
+ * 跳转消息、文件修改在输入框「＋」的菜单里（docs/02 第十二节第 5 条）。
  * 用量：核心带用量明细时照它写上下文、token 的明细、花费；旧的核心只有上下文的 token 数和窗口、花费。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionSheet(
     s: OpenSession,
-    onJump: (key: String) -> Unit,
     onDismiss: () -> Unit,
     noFileAccess: Boolean = false,
     canChangeDir: Boolean = false,
@@ -60,10 +49,6 @@ fun SessionSheet(
     onGrantFiles: () -> Unit = {},
 ) {
     val c = LocalLm.current
-    val files = remember(s.items) { changedFiles(s.items) }
-    val said = remember(s.items) { s.items.filterIsInstance<ChatItem.User>() }
-    var diffOf by remember { mutableStateOf<String?>(null) }
-    diffOf?.let { p -> FileDiffPage(p, s.cwd, s.items, onDismiss = { diffOf = null }) }
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             Modifier
@@ -92,54 +77,6 @@ fun SessionSheet(
 
             UsageSections(s)
 
-            Section(stringResource(R.string.changed_files))
-            if (files.isEmpty()) Text(stringResource(R.string.no_changed_files), color = c.dim, style = SmallStyle)
-            for ((path, counts) in files) {
-                // 点一行打开这个文件的差异页（同一文件的几次改动接在一起，终端 /files）
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clickable { diffOf = path }
-                        .testTag("changed_$path")
-                        .padding(vertical = 2.dp),
-                ) {
-                    // 工作目录下面的写相对路径（同时间线上的那一行）。
-                    val shown = when (val r = StepLines.relative(path, s.cwd)) {
-                        is Subject.Text -> r.text
-                        Subject.WorkDir -> path
-                    }
-                    Text(
-                        shown,
-                        color = c.text,
-                        style = SmallStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.MiddleEllipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Text(" +${counts.first}", color = c.added, style = SmallStyle)
-                    Text(" −${counts.second}", color = c.removed, style = SmallStyle)
-                }
-            }
-
-            Section(stringResource(R.string.jump_to))
-            if (said.isEmpty()) Text(stringResource(R.string.no_messages), color = c.dim, style = SmallStyle)
-            for (u2 in said) {
-                Text(
-                    u2.text.lineSequence().firstOrNull().orEmpty(),
-                    color = c.text,
-                    style = BodyStyle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable { onJump(u2.key) }
-                        .testTag("jump_${u2.key}")
-                        .padding(vertical = 12.dp),
-                )
-            }
         }
     }
 }
@@ -150,24 +87,32 @@ private fun UsageSections(s: OpenSession) {
     val c = LocalLm.current
     val ext = s.sessionUsage
     val cell = remember(s.sessionUsage, s.usage, s.compacting) { UsageCell.of(s) }
-    Section(stringResource(R.string.context))
     val ctx = ext?.context
     val used = ctx?.used ?: s.usage?.used
     val window = ctx?.window ?: s.usage?.size
-    if (used == null) {
-        Text(stringResource(R.string.usage_unreported), color = c.dim, style = SmallStyle)
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            cell.ring?.let { UsageRing(it, Modifier.padding(end = 8.dp).size(16.dp)) }
+    // 标题一行，右边写用了多少 / 窗口（几成）；下面一条进度条（miyu-web `.ctx-pop-head` 和 `.ctx-bar`）
+    val stuck = cell.state == ContextState.OVER || cell.state == ContextState.FAILED || cell.state == ContextState.OTHER
+    Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.fillMaxWidth()) {
+        Section(stringResource(R.string.context))
+        Spacer(Modifier.weight(1f))
+        if (used != null) {
             Text(
                 if (window != null && window > 0) {
                     stringResource(R.string.context_value, Format.plain(used), Format.plain(window), Format.percent(used, window))
                 } else {
                     Format.plain(used)
                 },
-                color = c.text,
+                color = if (stuck) c.error else c.dim,
                 style = SmallStyle,
+                modifier = Modifier.padding(bottom = 2.dp).testTag("context_value"),
             )
+        }
+    }
+    if (used == null) {
+        Text(stringResource(R.string.usage_unreported), color = c.dim, style = SmallStyle)
+    } else {
+        if (window != null && window > 0) {
+            ContextBar(used, window, ctx?.compactionLine, fill = if (stuck) c.error else c.accent, track = c.faint.copy(alpha = 0.25f), mark = c.dim)
         }
         val state = when (cell.state) {
             null -> null
@@ -207,22 +152,6 @@ private fun UsageSections(s: OpenSession) {
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Text(title, color = LocalLm.current.accent, style = SmallStyle, modifier = Modifier.padding(top = 16.dp, bottom = 2.dp))
-}
-
-/** 这个会话改过的文件：路径 → 加、删的行数（成功的写、改才算）。 */
-private fun changedFiles(items: List<ChatItem>): List<Pair<String, Pair<Int, Int>>> {
-    val out = LinkedHashMap<String, Pair<Int, Int>>()
-    for (item in items) {
-        if (item !is ChatItem.Steps) continue
-        for (step in item.steps) {
-            if (step.status != StepStatus.DONE) continue
-            for (d in step.diffs) {
-                val (a, r) = out[d.path] ?: (0 to 0)
-                out[d.path] = (a + d.added) to (r + d.removed)
-            }
-        }
-    }
-    return out.toList()
 }

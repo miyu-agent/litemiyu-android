@@ -14,7 +14,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /**
- * 重做、编辑、撤回上一轮（docs/01「撤回一轮」，docs/02 第十一节）。假对端的回答照核心 AD-33 在模拟器上真实的收发（帮手三十六
+ * 重做、编辑、撤回上一轮（docs/01「撤回一轮」，docs/02 第十二节）。假对端的回答照核心 AD-33 在模拟器上真实的收发（帮手三十六
  * `h36/walk/06-undo-last.json`、`08-undo-to-image.json`、`09`～`12` 的错误）：撤回的回答是 `{turns, prompt, undid}`，图是
  * `resource_link`（文件还在的带 `size`），session/prompt 的回答带 `_meta.litemiyu.turn`。
  */

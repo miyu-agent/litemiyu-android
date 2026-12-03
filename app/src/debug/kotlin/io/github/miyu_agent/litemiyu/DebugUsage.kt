@@ -49,7 +49,7 @@ fun DebugUsage(sheet: Boolean) {
             29_700, 27_100, 1_500, 21_700, 0, "$0.00212"),
     )
     if (sheet) {
-        SessionSheet(ext(51_000), onJump = {}, onDismiss = {})
+        SessionSheet(ext(51_000), onDismiss = {})
         return
     }
     val turn = TurnUsage(listOf("19:46", "deepseek/deepseek-v4.1-flash", "16.9s", "13.9k(C68%)", "101 tok/s"),

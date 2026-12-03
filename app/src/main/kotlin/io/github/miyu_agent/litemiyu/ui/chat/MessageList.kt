@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,13 +23,15 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,8 +49,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 消息列表：倒着排的 LazyColumn（第 0 行贴着底部）。用户本来就在底部时，新出的字在底部长出来，看到的就是最新的；
- * 往上翻了以后看的那一行不动（LazyColumn 照 key 认住它），右下角出现「回到底部」。
+ * 消息列表：倒着排的 LazyColumn（第 0 行是垫空白的那一行，贴着底部）。列表的位置只由 [Follower] 管：跟着最新的时底下多出来的
+ * 平滑地滑上来、变矮的上面不动；往上翻了以后看着的那几行不动，右下角出现「回到底部」。
  *
  * 每一行的 key 是 [ChatItem.key]：正在增长的那一行（最后一块 Markdown、正在跑的时间线）每次是新的实例，重排它自己；
  * 别的行是同一个实例，Compose 跳过。
@@ -61,50 +61,69 @@ fun MessageList(
     live: StateFlow<ChatItem?>,
     cwd: String,
     running: Boolean,
-    state: LazyListState,
+    follower: Follower,
     open: SnapshotStateMap<String, Boolean>,
     modifier: Modifier = Modifier,
 ) {
+    val state = follower.state
     val scope = rememberCoroutineScope()
-    val awayFromBottom by remember { derivedStateOf { state.firstVisibleItemIndex > 0 || state.firstVisibleItemScrollOffset > 0 } }
-    // 跟着新字走：用户一拖就不跟；滚动停下时停在底部的接着跟（包括点了「回到底部」）。
-    var follow by remember { mutableStateOf(true) }
-    LaunchedEffect(state) {
-        launch { state.interactionSource.interactions.collect { if (it is DragInteraction.Start) follow = false } }
-        snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
-            if (!scrolling) follow = state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
-        }
-    }
-    // 倒着排时，新的一行插在第 0 行，LazyColumn 会照 key 认住原来看着的那一行，看起来就不跟了：在下一次排版前要求
-    // 停在第 0 行。
-    // 只在底部多出一行时要（正在长的那一行变高时，倒着排的列表本来就贴着底部，不用每次都要）。
+    val awayFromBottom by remember { derivedStateOf { state.canScrollBackward } }
+    // 列表的位置只由 [Follower] 管（docs/02 第十一节）
+    follower.motion = Motion.on()
+    follower.ime = LocalIme.current
+    follower.extendPx = with(LocalDensity.current) { EXTEND.roundToPx() }
     val bottomKey = items.lastOrNull()?.key
-    val seen = remember { arrayOfNulls<String>(1) }
-    // 刚发出去的一句：底部新多出来的一行是用户的话。它这一次画出来时带发送的过渡（[sentEnter]）。空会话发第一句时列表是
-    // 新画的（只有这一行、这一轮在跑）；载入的历史不算。
-    val fresh = bottomKey != seen[0] && items.lastOrNull() is ChatItem.User && (seen[0] != null || (items.size == 1 && running))
-    val sent = if (fresh) bottomKey else null
+    // 这个会话的列表画出来（第一次、切回来、从别的页面回来）：直接到位。切走的时候到的不算新到的（不放进场的过渡）
+    remember(follower) {
+        follower.attach(running)
+        if (follower.lastBottom != null) follower.lastBottom = bottomKey
+        Unit
+    }
+    LaunchedEffect(follower) { follower.drive() }
+    LaunchedEffect(follower, running) { follower.turn(running) }
+    DisposableEffect(follower) { onDispose { follower.detach() } }
+    // 底下新多出来一行：跟着的时候排到底。倒着排时新的一行插在第 0 行，LazyColumn 会照 key 认住原来看着的那一行，看起来就不跟了。
+    val seen = follower.lastBottom
+    // 这一次新到的最底下那一行（列表第一次画出来时的不算）：刚发出去的一句带淡入（[sentEnter]），一轮下面那一行照一段收起的时长长出来。
+    // 空会话发第一句时列表是新画的（只有这一行、这一轮在跑）；载入的历史不算。
+    val newKey = if (bottomKey != seen && (seen != null || (items.size == 1 && running))) bottomKey else null
+    val sent = if (newKey != null && items.lastOrNull() is ChatItem.User) newKey else null
     SideEffect {
-        if (bottomKey != seen[0]) {
-            seen[0] = bottomKey
-            if (follow) state.requestScrollToItem(0)
+        if (bottomKey != follower.lastBottom) {
+            follower.lastBottom = bottomKey
+            if (sent != null) follower.sent()
+            // 看着的时候来的「上下文已清空」：那一行顶到最上面（载入的历史不算）
+            val last = items.lastOrNull()
+            if (newKey != null && last is ChatItem.Notice && last.cleared) follower.toTop(last.key)
+            follower.newBottom()
         }
     }
+    follower.marginPx = with(LocalDensity.current) { Follower.PIN_MARGIN_DP.dp.toPx() }
+    // 在写的那段正文（最后连着的几块回答的第一块）：长过视口时停在它的第一行（Follower 第 3 条）
+    follower.reply = replyStart(items)
+    // 开始下一步了（最底下换成在进行的一段时间线）：停住着的回到底下接着跟
+    val lastSteps = (items.lastOrNull() as? ChatItem.Steps)?.takeIf { it.live }?.key
+    LaunchedEffect(lastSteps) { if (lastSteps != null) follower.stepped() }
+    if (MotionTrace.on) TraceFrames(follower)
     // 一轮在跑、还没有在长的那一行（刚发出去、核心在重试）：底部放一行转动的标记。
     val waiting = running && items.lastOrNull().let { last ->
         !(last is ChatItem.Answer && last.live) && !(last is ChatItem.Steps && last.live)
     }
-    val pinner = remember(state) { Pinner(state) }
-    Box(modifier.fillMaxSize()) {
+    val pinner = remember(follower) { Pinner(follower) }
+    Box(modifier.fillMaxSize().clipToBounds()) {
         CompositionLocalProvider(LocalPinner provides pinner) {
             LazyColumn(
                 state = state,
                 reverseLayout = true,
-                contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp),
-                modifier = Modifier
+                contentPadding = PaddingValues(top = 8.dp + EXTEND, bottom = 8.dp),
+                modifier = follower.modifier()
                     .fillMaxSize()
                     .testTag("messages"),
             ) {
+                // 垫在最底下的空白（[Follower]：底下变矮时上面的内容不动）；至少 1 像素，不然空着时列表认不出「在底上」
+                item(key = Follower.PAD_KEY) {
+                    Box(Modifier.fillMaxWidth().layout { _, c -> layout(c.maxWidth, follower.padPx.intValue + 1) {} })
+                }
                 if (waiting) {
                     item(key = "waiting") { WaitingRow() }
                 }
@@ -115,7 +134,7 @@ fun MessageList(
                     contentType = { items[n - 1 - it]::class },
                 ) { i ->
                     val item = items[n - 1 - i]
-                    ItemView(item, live, cwd, open, enter = item.key == sent)
+                    ItemView(item, live, cwd, open, enter = item.key == sent, grow = item.key == newKey && item is ChatItem.Footer)
                 }
             }
         }
@@ -128,7 +147,7 @@ fun MessageList(
             modifier = Modifier.align(Alignment.BottomEnd),
         ) {
             SmallFloatingActionButton(
-                onClick = { scope.launch { state.animateScrollToItem(0) } },
+                onClick = { scope.launch { follower.toBottom() } },
                 containerColor = LocalLm.current.panel,
                 contentColor = LocalLm.current.accent,
                 modifier = Modifier
@@ -136,6 +155,31 @@ fun MessageList(
                     .testTag("to_bottom"),
             ) {
                 Icon(LmIcons.Down, stringResource(R.string.to_bottom))
+            }
+        }
+    }
+}
+
+/** 最后连着的几块回答的第一块的 key，最后一块还在长不在长；最后一行不是回答的没有。 */
+internal fun replyStart(items: List<ChatItem>): Pair<Any, Boolean>? {
+    val last = items.lastOrNull() as? ChatItem.Answer ?: return null
+    var k = items.size - 1
+    while (k > 0 && items[k - 1] is ChatItem.Answer) k--
+    return items[k].key to last.live
+}
+
+/** 列表上面多排的一截（[Follower.extendPx]）：内容往下滑时上沿不露空。 */
+private val EXTEND = 320.dp
+
+/** 量的时候（[MotionTrace]）每一帧记一行：列表的位移、每一行在哪、输入区的上沿、在走的过渡。会让页面一直出帧，只在量的时候开。 */
+@Composable
+private fun TraceFrames(follower: Follower) {
+    LaunchedEffect(follower) {
+        while (true) {
+            withFrameNanos { t ->
+                val info = follower.state.layoutInfo
+                val rows = info.visibleItemsInfo.joinToString(" ") { "${it.key.toString().takeLast(10)}@${it.offset}+${it.size}" }
+                MotionTrace.frame("F t=${t / 1_000_000} ${follower.describe()} vp=${info.viewportEndOffset - info.viewportStartOffset} dock=${MotionTrace.dockTop.toInt()} act=${MotionTrace.active()} | $rows")
             }
         }
     }
@@ -164,11 +208,20 @@ private fun LiveAnswer(item: ChatItem.Answer, live: StateFlow<ChatItem?>, modifi
     Box(modifier) { CompositionLocalProvider(LocalStreaming provides true) { MarkdownBlock(block, fade?.modifier ?: Modifier, onTextLayout = fade?.onLayout) } }
 }
 
-/** 在进行的那一段时间线：同 [LiveAnswer]，读 [live]，在想的字、新来的一步只让这一段重组、重排。 */
+/**
+ * 一段时间线：在进行的读 [live]（同 [LiveAnswer]，在想的字、新来的一步只让这一段重组、重排），做完的用 [item]。两种都从这同一处画
+ * [StepsView]：原来在进行的和做完的是两处调用，一段做完时 [StepsView] 里展开、收起的状态被扔掉、从头建，收起没有动画、一帧就没了
+ * （h37 量到一帧变矮 3603 像素）。
+ */
 @Composable
-private fun LiveSteps(item: ChatItem.Steps, live: StateFlow<ChatItem?>, cwd: String, open: SnapshotStateMap<String, Boolean>) {
-    val latest by live.collectAsState()
-    StepsView((latest as? ChatItem.Steps)?.takeIf { it.key == item.key } ?: item, cwd, open)
+private fun StepsAt(item: ChatItem.Steps, live: StateFlow<ChatItem?>, cwd: String, open: SnapshotStateMap<String, Boolean>) {
+    val shown = if (item.live) {
+        val latest by live.collectAsState()
+        (latest as? ChatItem.Steps)?.takeIf { it.key == item.key } ?: item
+    } else {
+        item
+    }
+    StepsView(shown, cwd, open)
 }
 
 @Composable
@@ -178,6 +231,7 @@ private fun ItemView(
     cwd: String,
     open: SnapshotStateMap<String, Boolean>,
     enter: Boolean = false,
+    grow: Boolean = false,
 ) {
     when (item) {
         is ChatItem.User -> UserMessage(item, Modifier.sentEnter(enter).padding(top = 8.dp))
@@ -194,8 +248,8 @@ private fun ItemView(
                 SelectionContainer(m) { MarkdownBlock(item.block) }
             }
         }
-        is ChatItem.Steps -> if (item.live) LiveSteps(item, live, cwd, open) else StepsView(item, cwd, open)
-        is ChatItem.Footer -> TurnFooter(item)
+        is ChatItem.Steps -> StepsAt(item, live, cwd, open)
+        is ChatItem.Footer -> FoldIn("footer-${item.key}", animate = grow) { TurnFooter(item) }
         is ChatItem.Notice -> NoticeView(item)
         is ChatItem.Asked -> AskRecordView(item)
         is ChatItem.Woke -> WokeLine(item)

@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -92,10 +93,14 @@ fun AttachPlus(
     onChangeDir: () -> Unit,
     showGrant: Boolean,
     onGrant: () -> Unit,
+    onJump: () -> Unit,
+    onEdits: () -> Unit,
     modifier: Modifier = Modifier,
     onUndoLast: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
+    // 菜单不抢焦点，返回键落在页面上：开着时先收菜单
+    BackHandler(enabled = open) { open = false }
     val description = stringResource(R.string.attach_add)
     Box(modifier) {
         Box(
@@ -116,6 +121,8 @@ fun AttachPlus(
             onChangeDir = onChangeDir,
             showGrant = showGrant,
             onGrant = onGrant,
+            onJump = onJump,
+            onEdits = onEdits,
             onUndoLast = onUndoLast,
         )
     }

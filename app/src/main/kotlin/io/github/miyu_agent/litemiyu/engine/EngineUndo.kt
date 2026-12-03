@@ -7,7 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.StopReason
 import io.github.miyu_agent.litemiyu.acp.UndoResult
 import kotlinx.coroutines.launch
 
-// Engine 里撤回一轮的那几样（docs/01「撤回一轮」，docs/02 第十一节）：重新生成、编辑、撤回上一轮、刚发出去就打断。
+// Engine 里撤回一轮的那几样（docs/01「撤回一轮」，docs/02 第十二节）：重新生成、编辑、撤回上一轮、刚发出去就打断。
 // 都只动这一个会话；撤完以前这个会话里发的话排着（[OpenSession.reverting]）。和 Engine.kt 是一个东西，只是分开放。
 
 /**

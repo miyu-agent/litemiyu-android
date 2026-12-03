@@ -44,4 +44,12 @@ class VisionHintTest {
         assertEquals(VisionHint.None, VisionHint.of("magpie/nope", list(null)))
         assertEquals(VisionHint.None, VisionHint.of("noslash", list(null)))
     }
+
+    @Test
+    fun theHintFollowsTheModelThisSessionUsesNow() {
+        val l = list("magpie/opencode-go/看图🙂")
+        // 同一份资料：会话中途换了模型，提示跟着变
+        assertEquals(VisionHint.None, VisionHint.of("magpie/opencode-go/看图🙂", l))
+        assertEquals(VisionHint.Described("magpie/opencode-go/看图🙂"), VisionHint.of("magpie/opencode-go/deepseek-v4.1-flash", l))
+    }
 }

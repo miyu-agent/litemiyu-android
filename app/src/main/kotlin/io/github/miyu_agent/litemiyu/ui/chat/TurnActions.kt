@@ -27,7 +27,7 @@ import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 你说的话下面、一轮的脚注后面的按钮（miyu-web `said.js`，docs/02 第十一节）要的：能不能撤（[enabled]：核心能撤回、这个会话没在跑、
+ * 你说的话下面、一轮的脚注后面的按钮（miyu-web `said.js`，docs/02 第十二节）要的：能不能撤（[enabled]：核心能撤回、这个会话没在跑、
  * 没在撤；[undo]：核心能撤回），哪几句能编辑、哪一行脚注带「重做」，点了做什么。对话页照这一刻的会话给（[LocalTurnActions]）；
  * 核心不能撤回（旧的核心）只有复制。
  */

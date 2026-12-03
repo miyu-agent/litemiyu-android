@@ -61,7 +61,8 @@ sealed interface ChatItem {
     ) : ChatItem
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
-    data class Notice(override val key: String, val text: String) : ChatItem
+    /** 一行系统说明；[cleared] 是「上下文已清空」（[SlashNotice]：画成绿点那一行，对话区把它顶到最上面）。 */
+    data class Notice(override val key: String, val text: String, val cleared: Boolean = false) : ChatItem
 
     /**
      * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），

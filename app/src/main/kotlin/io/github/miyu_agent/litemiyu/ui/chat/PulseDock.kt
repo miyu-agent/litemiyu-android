@@ -2,12 +2,6 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,14 +78,8 @@ fun PulseDock(
 ) {
     val held = queue.held
     val shown = running || !queue.isEmpty
-    val still = reducedMotion()
-    val ms = if (still) 0 else 300
-    AnimatedVisibility(
-        shown,
-        enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Bottom) + fadeIn(tween(ms)),
-        exit = shrinkVertically(tween(ms, easing = Tl.Ease), shrinkTowards = Alignment.Bottom) + fadeOut(tween(ms)),
-        modifier = Modifier.testTag("pulse"),
-    ) {
+    // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
+    Unfold(shown, "dock", Modifier.testTag("pulse")) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {

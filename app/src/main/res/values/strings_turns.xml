@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 消息下面的按钮、撤回、「准备……」、核心自己开的一轮、重试（docs/02 第十一节）。说法照 miyu-web said.js 和终端的资源。 -->
+<!-- 消息下面的按钮、撤回、「准备……」、核心自己开的一轮、重试（docs/02 第十二节）。说法照 miyu-web said.js 和终端的资源。 -->
 <resources>
     <string name="said_copy">Copy</string>
     <string name="said_edit">Edit</string>

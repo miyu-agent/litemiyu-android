@@ -1,7 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
 /**
- * 哪一句能编辑、哪一轮能重做（docs/02 第十一节，照 miyu-web `said.js`：重做只有最新的一轮有；编辑照派工单每一句都有）。纯函数，测试用。
+ * 哪一句能编辑、哪一轮能重做（docs/02 第十二节，照 miyu-web `said.js`：重做只有最新的一轮有；编辑照派工单每一句都有）。纯函数，测试用。
  * 只有核心给了轮号的才能撤（[ChatItem.User.turn]）；核心自己开的一轮（[ChatItem.Woke]）撤不了，它前面的也够不着（docs/01「撤回一轮」）。
  */
 object TurnRules {

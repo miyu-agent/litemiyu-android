@@ -17,7 +17,9 @@ import kotlin.math.abs
  * 做法：点的时候记下那一行在屏幕上的位置；动画里每一次排完版（这一行的位置报上来时，还没画），差多少就让列表滚多少。列表滚动
  * 是当场重排的，所以画出来的那一帧里这一行已经回到原处，不会一帧在别处、下一帧再拉回来。列表滚不动了（内容不够一屏）的就不钉。
  */
-class Pinner(private val state: LazyListState) {
+class Pinner(val follower: Follower) {
+    private val state: LazyListState get() = follower.state
+
     private var target: PinTarget? = null
     private var y0 = 0f
     private var until = 0L
@@ -27,6 +29,7 @@ class Pinner(private val state: LazyListState) {
         target = t
         y0 = y
         until = System.nanoTime() + (Tl.FOLD_MS + 200) * 1_000_000L
+        follower.pinFor(Tl.FOLD_MS + 200L)
     }
 
     internal fun moved(t: PinTarget, c: LayoutCoordinates) {
