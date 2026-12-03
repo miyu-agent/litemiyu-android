@@ -6,7 +6,7 @@
     <string name="attach_camera">Take photo</string>
     <string name="attach_files">Files</string>
     <string name="attach_change_dir">Change working directory</string>
-    <string name="attach_change_dir_locked">Only a new, empty session can change its working directory.</string>
+    <string name="attach_change_dir_locked">Not available after the conversation has started.</string>
     <string name="attach_picture">Image</string>
     <string name="attach_remove">Remove attachment</string>
     <string name="attach_working">Processing…</string>
@@ -23,6 +23,10 @@
     <plurals name="attach_pictures_not_kept">
         <item quantity="one">%d image (not kept in history)</item>
         <item quantity="other">%d images (not kept in history)</item>
+    </plurals>
+    <plurals name="attach_count">
+        <item quantity="one">%d attachment</item>
+        <item quantity="other">%d attachments</item>
     </plurals>
     <string name="attach_close">Close</string>
     <string name="attach_file_actions">File actions</string>

@@ -92,6 +92,15 @@ fun QueueBar(queue: MessageQueue, running: Boolean, onWithdraw: (Queued) -> Unit
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(vertical = 8.dp),
                     )
+                    // 带着附件的：写几个（撤回时附件回到附件区）。
+                    if (q.attachments.isNotEmpty()) {
+                        Text(
+                            pluralStringResource(R.plurals.attach_count, q.attachments.size, q.attachments.size),
+                            color = c.dim,
+                            style = SmallStyle,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
                     Icon(
                         LmIcons.Undo,
                         stringResource(R.string.withdraw),
