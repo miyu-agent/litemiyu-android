@@ -82,7 +82,7 @@ fun ModelChoiceList(
     models: List<ProviderModel>,
     selected: String?,
     tested: String?,
-    testedNote: String,
+    testedNote: String?,
     enabled: Boolean,
     onPick: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -112,7 +112,7 @@ fun ModelChoiceList(
                 selected = m.id == selected,
                 enabled = enabled,
                 tag = "pick_$providerId/${m.id}",
-                note = testedNote.takeIf { m.id == tested },
+                note = testedNote?.takeIf { m.id == tested },
             ) { onPick(m.id) }
         }
     }

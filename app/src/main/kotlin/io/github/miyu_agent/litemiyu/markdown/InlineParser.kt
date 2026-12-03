@@ -91,8 +91,8 @@ object InlineParser {
                             flush(); out.add(Inline.Link(listOf(Inline.Text(url)), url)); i = end + 1
                         }
                     }
-                    c == 'h' && (i == from || !s[i - 1].isLetterOrDigit()) && startsUrl(i, until) -> {
-                        val end = bareUrlEnd(i, until)
+                    (c == 'h' || c == 'H') && Urls.startsAt(s, i, until) -> {
+                        val end = Urls.endAt(s, i, until)
                         val url = s.substring(i, end)
                         flush(); out.add(Inline.Link(listOf(Inline.Text(url)), url)); i = end
                     }
@@ -254,7 +254,9 @@ object InlineParser {
             target = target.removePrefix("<").removeSuffix(">")
             flush()
             val label = run(open + 1, close, depth + 1)
-            out.add(Inline.Link(label.ifEmpty { listOf(Inline.Text(target)) }, target, image))
+            // 别的协议的链接照普通文字画（只留链接的字）
+            if (!image && !Urls.clickable(target)) out.addAll(label.ifEmpty { listOf(Inline.Text(target)) })
+            else out.add(Inline.Link(label.ifEmpty { listOf(Inline.Text(target)) }, target, image))
             return end + 1
         }
 
@@ -274,18 +276,6 @@ object InlineParser {
         private fun startsUrl(i: Int, until: Int): Boolean =
             s.startsWith("https://", i) && i + 8 < until || s.startsWith("http://", i) && i + 7 < until
 
-        /** 裸的网址到空白为止，末尾的标点不算（句号、逗号、右括号、中文标点）。 */
-        private fun bareUrlEnd(i: Int, until: Int): Int {
-            var j = i
-            while (j < until) {
-                val c = s[j]
-                if (c.isWhitespace() || c == '<' || c == '>' || c == '"' || c.code > 0x2e7f) break
-                j++
-            }
-            while (j > i && s[j - 1] in TRAILING_PUNCT) j--
-            return j
-        }
-
         private fun runLength(i: Int, until: Int, c: Char): Int {
             var j = i
             while (j < until && s[j] == c) j++
@@ -293,7 +283,6 @@ object InlineParser {
         }
     }
 
-    private val TRAILING_PUNCT = setOf('.', ',', ';', ':', '!', '?', ')', ']', '\'', '*', '_')
 
     private fun trimCode(code: String): String {
         val oneLine = code.replace('\n', ' ')

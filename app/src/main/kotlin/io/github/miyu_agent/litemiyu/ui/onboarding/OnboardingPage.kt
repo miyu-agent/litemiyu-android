@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -81,13 +82,21 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             at = OnboardingPlan.next(steps, at, OnboardingPlan.done(progress.seen, modelReady, filesGranted))
         }
     }
+    // 最前面一页「开始引导」（docs/02 第八节第 3 条）：一句说明、一个「开始」，不算在步数里；第一步按返回回到这一页
+    var intro by rememberSaveable { mutableStateOf(true) }
     val back: () -> Unit = {
         hub.cancel()
         hub.clearNote()
-        if (at > 0) at-- else nav.home()
+        if (intro) nav.home() else if (at > 0) at-- else intro = true
     }
     val names = steps.map { stepName(it) }
     SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false) {
+        if (intro) {
+            StepScaffold(StepButtons(onSkip = null, onNext = { intro = false }, nextLabel = R.string.onb_begin)) {
+                StepTitle(stringResource(R.string.onb_intro_title), stringResource(R.string.onb_intro_sub))
+            }
+            return@SettingsPage
+        }
         StepHeader(names, at)
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)

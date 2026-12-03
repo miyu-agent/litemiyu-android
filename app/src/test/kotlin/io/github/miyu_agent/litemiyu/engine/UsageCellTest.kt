@@ -13,9 +13,17 @@ import org.junit.Test
 
 /** 输入框下面那一格：圆环的颜色、放不下时先收哪一段；一轮的用量放进哪一行脚注。 */
 class UsageCellTest {
-    private fun session(used: Long, window: Long = 100_000, line: Int? = 85, state: ContextState? = null,
+    private fun session(used: Long, window: Long? = 100_000, line: Int? = 85, state: ContextState? = null,
                         parts: List<String> = listOf("Σ29.7k(C80%)", "$0.00212")) =
         OpenSession(sessionUsage = SessionUsage(parts, ContextUsage(used, window, line, state), null, null, null, null, null, null))
+
+    @Test
+    fun withoutAWindowTheRingIsNotDrawnButTheRestIs() {
+        val cell = UsageCell.of(session(10_000, window = null))
+        assertNull(cell.ring)
+        assertEquals(listOf("Σ29.7k(C80%)", "$0.00212"), cell.parts)
+        assertNull(UsageCell.of(session(10_000, window = 0)).ring)
+    }
 
     @Test
     fun theRingFollowsTheContextAndTheCompactionLine() {

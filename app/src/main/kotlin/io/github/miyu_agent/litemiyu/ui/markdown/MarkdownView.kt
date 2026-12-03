@@ -31,7 +31,7 @@ fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean 
     val c = LocalLm.current
     val color = if (muted) c.dim else c.text
     when (block) {
-        is MdBlock.Paragraph -> Text(rememberInlines(block.inlines), modifier, color = color, style = BodyStyle)
+        is MdBlock.Paragraph -> LinkText(rememberInlines(block.inlines), color, BodyStyle, modifier)
         // 字号见 headingStyle（一律 sp）；颜色和正文一样，靠字号、粗细分层次。
         is MdBlock.Heading -> Text(
             rememberInlines(block.inlines),

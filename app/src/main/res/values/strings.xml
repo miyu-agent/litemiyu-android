@@ -105,4 +105,7 @@
     <string name="withdraw_short">Withdraw</string>
     <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
     <string name="pulse_waiting">Waiting for your answer</string>
+    <!-- 长按链接的菜单 -->
+    <string name="copy_link">Copy link</string>
+    <string name="open_link">Open</string>
 </resources>

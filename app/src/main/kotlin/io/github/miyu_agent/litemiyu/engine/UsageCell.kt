@@ -53,13 +53,14 @@ data class UsageCell(
                 ?: if (s.compacting) ContextState.COMPACTING
                 else if (window != null && window > 0 && used > window) ContextState.OVER
                 else null
-            val ring = if (used <= 0) {
+            // 没用过的、不知道窗口多大的（docs/02 第八节第 4 条：核心不知道模型的窗口时照样发 token 的明细）：圆环不画，别的照显示
+            val ring = if (used <= 0 || window == null || window <= 0) {
                 null
             } else {
-                val ratio = if (window != null && window > 0) (used.toDouble() / window).coerceIn(0.0, 1.0).toFloat() else 0f
+                val ratio = (used.toDouble() / window).coerceIn(0.0, 1.0).toFloat()
                 val level = when {
                     state != null -> Level.ERROR
-                    line != null && window != null && window > 0 && used * 100.0 / window >= line - WARN_MARGIN -> Level.WARN
+                    line != null && used * 100.0 / window >= line - WARN_MARGIN -> Level.WARN
                     else -> Level.NORMAL
                 }
                 Ring(ratio, level)

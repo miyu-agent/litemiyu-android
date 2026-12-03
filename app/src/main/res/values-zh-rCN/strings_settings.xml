@@ -170,7 +170,6 @@
     <plurals name="onb_connected">
         <item quantity="other">已连接 %2$s，找到 %1$d 个模型</item>
     </plurals>
-    <string name="onb_tested_model">测试连接时用的模型</string>
     <string name="onb_pick_saved">默认对话模型：%1$s</string>
     <string name="onb_prompt_title">AI 提示词</string>
     <string name="onb_prompt_sub">提示词是每次对话开头交给 AI 的一段话，AI 会按照其中的要求工作。你可以在这里写下希望 AI 遵守的规则，也可以跳过这一步。</string>
@@ -198,4 +197,8 @@
     <string name="done_sub_ready">供应商、模型和别的设置随时可以在「设置」里修改。</string>
     <string name="done_sub_no_model">还没有设置模型。随时可以在「设置」里添加供应商。</string>
     <string name="start_using">开始使用 LiteMiyu</string>
+    <!-- 首次引导最前面那一页（docs/02 第八节第 3 条） -->
+    <string name="onb_intro_title">开始引导</string>
+    <string name="onb_intro_sub">在开始使用之前需要进行一些简单的配置。</string>
+    <string name="onb_begin">开始</string>
 </resources>

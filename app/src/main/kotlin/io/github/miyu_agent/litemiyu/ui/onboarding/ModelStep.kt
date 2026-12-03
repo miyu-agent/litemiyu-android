@@ -173,7 +173,8 @@ private fun ColumnScope.PickModel(
             models,
             selected = picked,
             tested = tested,
-            testedNote = stringResource(R.string.onb_tested_model),
+            // 测试时用的那个照旧排在最前、预先选中，不再注明（docs/02 第八节第 3 条）
+            testedNote = null,
             enabled = !busy,
             onPick = { picked = it },
             modifier = Modifier.fillMaxSize(),
