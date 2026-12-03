@@ -35,7 +35,7 @@ enum class Tip {
 
 /**
  * 决定哪几条提示能显示的事实：[attach] 输入框左边有「＋」；[model] 状态行的模型名能点（核心给了模型这一项）；[ring] 状态行画着用量
- * 的圆环；[drawerSwipe] 从左边缘滑能打开抽屉；[commands] 核心报告的可用命令的名字（不带「/」）。
+ * 的圆环；[drawerSwipe] 在对话区里向右滑能打开抽屉；[commands] 核心报告的可用命令的名字（不带「/」）。
  */
 data class TipFacts(
     val attach: Boolean,

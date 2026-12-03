@@ -127,7 +127,7 @@ fun ChatScreen(
     // 输入框空着时的小提示：只放这台手机上真有的功能（docs/02 第八节第 6 条）
     val ring = remember(s.usage, s.sessionUsage, s.options) { UsageCell.of(s).ring != null }
     val tips = remember(attacher != null, s.model != null, ring, s.commands) {
-        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, ring = ring, drawerSwipe = false, commands = s.commands.map { it.name }))
+        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, ring = ring, drawerSwipe = true, commands = s.commands.map { it.name }))
     }
     val hint = rememberTip(input, tips)
     // 换工作目录是在新目录里开新会话：只有空会话能换（「＋」菜单和「这个会话」面板同一条规矩）

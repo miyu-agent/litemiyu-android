@@ -6,7 +6,7 @@
     <string name="tip_model">Tap the model name to switch models</string>
     <string name="tip_timeline">Tap the timeline to expand steps</string>
     <string name="tip_copy">Long-press a message to copy it</string>
-    <string name="tip_drawer">Swipe from the left edge for sessions</string>
+    <string name="tip_drawer">Swipe right to open the session list</string>
     <string name="tip_usage">Tap the ring to see usage</string>
     <string name="tip_commands">Type / for the command list</string>
     <string name="tip_undo">/undo undoes a turn, /restore restores it</string>

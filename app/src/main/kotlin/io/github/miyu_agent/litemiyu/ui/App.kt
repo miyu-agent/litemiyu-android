@@ -107,7 +107,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     ) {
         ModalNavigationDrawer(
             drawerState = drawer,
-            gesturesEnabled = drawer.isOpen,
+            // 对话页上向右滑打开（加了门槛的，[drawerSwipeGate]）；开着时照常拖回去、点外面关；别的页面上不认手势。
+            gesturesEnabled = drawer.isOpen || page == Page.Chat,
             drawerContent = {
                 SessionDrawer(
                     sessions = sessions,
@@ -140,28 +141,30 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
             ) { shown ->
                 if (shown == Page.Chat) {
                     saved.SaveableStateProvider("chat") {
-                        ChatScreen(
-                            engine,
-                            onOpenDrawer = { scope.launch { drawer.open() } },
-                            onOpenSettings = { nav.push(Page.Providers) },
-                            // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
-                            noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
-                            onPickDir = { nav.push(Page.Folders) },
-                            onGrantFiles = { nav.push(Page.FileAccess) },
-                            onBackgroundHelp = { nav.push(Page.Background) },
-                            attacher = platform.attacher,
-                            sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
-                            banner = {
-                                // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
-                                val f = freeze
-                                if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
-                                    FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
-                                }
-                                if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
-                                    NotifyBanner(platform.notify)
-                                }
-                            },
-                        )
+                        Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen)) {
+                            ChatScreen(
+                                engine,
+                                onOpenDrawer = { scope.launch { drawer.open() } },
+                                onOpenSettings = { nav.push(Page.Providers) },
+                                // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
+                                noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
+                                onPickDir = { nav.push(Page.Folders) },
+                                onGrantFiles = { nav.push(Page.FileAccess) },
+                                onBackgroundHelp = { nav.push(Page.Background) },
+                                attacher = platform.attacher,
+                                sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
+                                banner = {
+                                    // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
+                                    val f = freeze
+                                    if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
+                                        FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
+                                    }
+                                    if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
+                                        NotifyBanner(platform.notify)
+                                    }
+                                },
+                            )
+                        }
                     }
                 } else {
                     OtherPage(shown, engine, nav, platform)
