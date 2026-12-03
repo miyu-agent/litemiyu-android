@@ -3,7 +3,7 @@ package io.github.miyu_agent.litemiyu.ui.theme
 import io.github.miyu_agent.litemiyu.ui.theme.Tones.solve
 
 /**
- * 从一个颜色（壁纸的主色、自选的强调色）生成一整套配色（docs/02 第七节第 8 条）。不加 material-color-utilities 之类的库：
+ * 从壁纸的主色生成一整套配色（「壁纸的颜色」；docs/02 第七节第 8 条、第十五节）。不加 material-color-utilities 之类的库：
  * 照 Material 3「tonal spot」的做法自己做一个够用的——
  *
  * - 五个色调盘：主色（种子的色相、中等彩度）、次要（同色相、低彩度）、第三（色相转 60°）、中性（很低的彩度，带一点种子的色相）、
@@ -30,16 +30,6 @@ object Schemes {
     const val GRAY_CHROMA = 0.01
     private const val GRAY_HUE = 265.0
 
-    /** 自选强调色：色相滑条上的颜色、预设的颜色都用这个彩度和色调做种子。 */
-    private const val ACCENT_CHROMA = 0.16
-    private const val ACCENT_TONE = 55.0
-
-    /**
-     * 预设的强调色（色相，OKLCH 的度）：彼此至少隔 25°，避开和错误色太近的纯红（红换成偏粉的玫红和偏橙的珊瑚）。
-     * 第一个是内置配色的淡紫，名字在资源里（accent_preset_*），次序和这里一样。
-     */
-    val PRESET_HUES = listOf(300.0, 270.0, 245.0, 215.0, 185.0, 150.0, 110.0, 70.0, 40.0, 355.0)
-
     private class Palette(val hue: Double, val chroma: Double) {
         fun tone(t: Double): Int = solve(hue, chroma, t)
     }
@@ -49,7 +39,7 @@ object Schemes {
         return Palette(if (lch.c < GRAY_CHROMA) GRAY_HUE else lch.h, if (lch.c < MUTED_CHROMA) 0.035 else 0.12)
     }
 
-    /** 种子在 [dark] 明暗下的主色（和 [fromSeed] 的 primary 一样；选项旁边的色块用，不用生成整套）。 */
+    /** 种子在 [dark] 明暗下的主色（和 [fromSeed] 的 primary 一样；外观页「壁纸的颜色」旁边的色块用，不用生成整套）。 */
     fun primaryOf(seed: Int, dark: Boolean): Int = primaryPalette(seed).tone(if (dark) 80.0 else 40.0)
 
     /** 种子 [seed] 在 [dark] 明暗下的一整套配色。 */
@@ -147,10 +137,4 @@ object Schemes {
      * Android 12 起系统挑颜色时偏向有彩度的（灰蒙蒙的天上一辆红车，选红），8.1～11 的主色只看面积；这样挑，两边更接近。
      */
     fun pickSeed(colors: List<Int>): Int? = colors.firstOrNull { Tones.oklch(it).c >= 0.04 } ?: colors.firstOrNull()
-
-    /** 色相 [hue]（度）的强调色种子（自选强调色的滑条、预设）。 */
-    fun accentSeed(hue: Double): Int = solve(((hue % 360) + 360) % 360, ACCENT_CHROMA, ACCENT_TONE)
-
-    /** 种子的色相（度），给滑条定位。 */
-    fun hueOf(seed: Int): Double = Tones.oklch(seed).h
 }

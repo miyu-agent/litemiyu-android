@@ -1,44 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 外观（设置 › 外观、首次引导的配色方案一步；docs/02 第七节第 8 条）。 -->
+<!-- 外观（设置 › 外观；docs/02 第十五节）。「明暗」「配色方案」照终端的叫法（tui.theme_mode、opening.theme）。 -->
 <resources>
     <string name="look_title">Appearance</string>
-    <string name="menu_look_note">Color scheme, light and dark</string>
-    <string name="look_preview">Preview</string>
-    <string name="look_source">Color source</string>
-    <string name="look_wallpaper">Match wallpaper</string>
-    <string name="look_wallpaper_note">Colors generated from your wallpaper</string>
-    <string name="look_wallpaper_unsupported">Needs Android 8.1 or later</string>
-    <string name="look_wallpaper_none_system">The wallpaper does not provide its colors, so the system colors are used for now</string>
-    <string name="look_wallpaper_none_builtin">The wallpaper does not provide its colors, so the built-in colors are used for now</string>
-    <string name="look_system_colors">Use the system dynamic colors</string>
-    <string name="look_system_colors_note">The same colors as other apps on this phone. Some systems always provide one fixed set.</string>
-    <string name="look_builtin">LiteMiyu built-in colors</string>
-    <string name="look_builtin_note">The colors of the LiteMiyu terminal interface</string>
-    <string name="look_custom">Custom accent color</string>
-    <string name="look_custom_note">Colors generated from a color you choose</string>
-    <string name="look_hue">Hue</string>
-    <string name="look_mode">Light and dark</string>
+    <string name="menu_look_note">Color mode, color scheme</string>
+    <string name="look_mode">Color mode</string>
     <string name="look_mode_system">Follow system</string>
     <string name="look_mode_light">Light</string>
     <string name="look_mode_dark">Dark</string>
-    <string name="look_preview_user">What is in this folder?</string>
-    <string name="look_preview_step">List the files in the folder</string>
-    <string name="look_preview_answer">There are three kinds of files: `notes.md`, photos and **3** subfolders.</string>
-    <string name="look_preview_run">Run</string>
-    <string name="look_preview_edit">Edit</string>
-    <string name="look_preview_button">Allow once</string>
-    <string name="theme_step_title">Choose a color scheme</string>
-    <string name="theme_step_sub">You can change it later in Settings › Appearance.</string>
-    <string-array name="accent_presets">
-        <item>Lavender</item>
-        <item>Indigo</item>
+    <string name="look_scheme">Color scheme</string>
+    <string name="look_wallpaper">Wallpaper colors</string>
+    <string name="look_wallpaper_unsupported">Needs Android 8.1 or later</string>
+    <string name="look_wallpaper_none">The current wallpaper does not provide its colors</string>
+    <string name="look_simple">Simple</string>
+    <string name="look_accent">Accent color</string>
+    <string name="look_accent_simple_only">Available with the Simple color scheme</string>
+    <string-array name="simple_accents">
         <item>Blue</item>
-        <item>Sky blue</item>
+        <item>Purple</item>
         <item>Teal</item>
-        <item>Green</item>
-        <item>Olive</item>
-        <item>Amber</item>
-        <item>Coral</item>
         <item>Rose</item>
+        <item>Orange</item>
     </string-array>
 </resources>

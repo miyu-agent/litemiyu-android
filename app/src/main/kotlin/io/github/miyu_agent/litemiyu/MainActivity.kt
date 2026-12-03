@@ -30,8 +30,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = application as LiteMiyuApp
         val engine = app.engine
-        // 只在 debug 包里：临时用内置的那套配色（截图对照终端界面时用；外观的偏好不变）。
-        val builtin = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_BUILTIN_PALETTE, false)
+        // 只在 debug 包里：临时用「简洁」的那套配色（截图对照时用；外观的偏好不变）。
+        val simple = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_SIMPLE_PALETTE, false)
         if (savedInstanceState == null) {
             fromNotice(intent)
             fromShare(intent)
@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         val appearance = app.platform.appearance
         setContent {
             val saved by appearance.look.collectAsState()
-            val look = if (builtin) saved.copy(source = ColorSource.BUILTIN) else saved
+            val look = if (simple) saved.copy(source = ColorSource.SIMPLE) else saved
             LiteMiyuTheme(look) {
                 // 外观的明暗可以和系统不一样：状态栏、导航栏的图标照应用的明暗；窗口的底色照这一套的底色（键盘收起、页面切换时
                 // 露出来的那一点不是别的颜色）。
@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val EXTRA_BUILTIN_PALETTE = "lma.builtin_palette"
+        const val EXTRA_SIMPLE_PALETTE = "lma.simple_palette"
 
         // 导航栏的半透明底色：照 enableEdgeToEdge() 默认用的那两个（三键导航时才看得见）。
         private const val TRANSPARENT = 0x00000000

@@ -21,6 +21,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.platform.FileAccess
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.platform.StorageGrant
@@ -59,14 +61,23 @@ fun rememberFileRequest(files: FileAccess): FileRequest {
 
 /**
  * 文件权限的说明、现在有没有、去授权的按钮（首次引导的第三步、设置里的「文件访问」都用它）。
- * 有了以后按钮变成「在系统设置里查看」（收回权限也在那里）。
+ * 有了以后按钮变成「在系统设置里查看」（收回权限也在那里）。[title] 为假时不写大标题（设置里那一页顶栏已经写了「文件访问」）。
  */
 @Composable
-fun FileAccessPanel(platform: Platform) {
+fun FileAccessPanel(platform: Platform, title: Boolean = true) {
     val files = platform.files
     val granted by files.granted.collectAsState()
     val request = rememberFileRequest(files)
-    StepTitle(stringResource(R.string.files_title), stringResource(R.string.files_why))
+    if (title) {
+        StepTitle(stringResource(R.string.files_title), stringResource(R.string.files_why))
+    } else {
+        Text(
+            stringResource(R.string.files_why),
+            color = LocalLm.current.dim,
+            style = BodyStyle,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        )
+    }
     if (granted) {
         val dir = remember(granted) { platform.workDirs.sharedDir()?.path }
         Outcome(
@@ -105,6 +116,6 @@ fun FileAccessPanel(platform: Platform) {
 @Composable
 fun FileAccessPage(platform: Platform, nav: Navigator) {
     SettingsPage(stringResource(R.string.files_title), onBack = { nav.pop() }) {
-        FileAccessPanel(platform)
+        FileAccessPanel(platform, title = false)
     }
 }

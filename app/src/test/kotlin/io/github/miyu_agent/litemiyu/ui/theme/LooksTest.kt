@@ -8,38 +8,34 @@ import org.junit.Test
 /** 外观的偏好最后用哪一套配色（[Looks.resolve]）、明暗（[Looks.isDark]）、默认值。 */
 class LooksTest {
     private val seed = 0xFF3050C0.toInt()
-    private val accent = 0xFFC05030.toInt()
-    private fun look(source: ColorSource, wallpaper: Int? = seed, system: Boolean = false) =
-        Look(source, DarkMode.SYSTEM, accent, system, wallpaper)
+    private fun look(source: ColorSource, wallpaper: Int? = seed, accent: SimpleAccent = SimpleAccent.TEAL) =
+        Look(source, DarkMode.SYSTEM, accent, wallpaper)
 
     @Test
     fun wallpaperUsesOurOwnSchemeOnEveryVersion() {
-        // 同一张壁纸：8.1、11、12、16 上都是自己从壁纸颜色算的那一套。
+        // 给得出壁纸颜色时：8.1、11、12、16 上都是自己从壁纸颜色算的那一套。
         for (sdk in listOf(27, 30, 31, 33, 37)) {
             assertEquals("API $sdk", PaletteChoice.Generated(seed), Looks.resolve(look(ColorSource.WALLPAPER), sdk))
+            assertTrue(Looks.wallpaperReady(look(ColorSource.WALLPAPER), sdk))
         }
     }
 
     @Test
-    fun wallpaperWithoutColorsFallsBack() {
-        assertEquals(PaletteChoice.SystemDynamic, Looks.resolve(look(ColorSource.WALLPAPER, wallpaper = null), 33))
-        assertEquals(PaletteChoice.Builtin, Looks.resolve(look(ColorSource.WALLPAPER, wallpaper = null), 29))
-        // 8.1 以前读不到壁纸颜色：哪怕留着以前的种子也用内置的。
-        assertEquals(PaletteChoice.Builtin, Looks.resolve(look(ColorSource.WALLPAPER), 26))
+    fun wallpaperWithoutColorsFallsBackToSimple() {
+        // 给不出壁纸颜色（动态壁纸不给、还没读到）：12 以上、以下都用「简洁」，带人选的强调色；不再退到系统的动态配色。
+        for (sdk in listOf(29, 31, 33)) {
+            assertEquals(PaletteChoice.Simple(SimpleAccent.TEAL), Looks.resolve(look(ColorSource.WALLPAPER, wallpaper = null), sdk))
+            assertFalse(Looks.wallpaperReady(look(ColorSource.WALLPAPER, wallpaper = null), sdk))
+        }
+        // 8.1 以前读不到壁纸颜色：哪怕留着以前的种子也用「简洁」。
+        assertEquals(PaletteChoice.Simple(SimpleAccent.TEAL), Looks.resolve(look(ColorSource.WALLPAPER), 26))
+        assertFalse(Looks.wallpaperReady(look(ColorSource.WALLPAPER), 26))
     }
 
     @Test
-    fun systemColorsOnlyFrom12() {
-        assertEquals(PaletteChoice.SystemDynamic, Looks.resolve(look(ColorSource.WALLPAPER, system = true), 31))
-        // 11 以下没有系统的动态配色：开关不起作用，照旧自己算。
-        assertEquals(PaletteChoice.Generated(seed), Looks.resolve(look(ColorSource.WALLPAPER, system = true), 30))
-    }
-
-    @Test
-    fun builtinAndCustom() {
+    fun simpleIgnoresTheWallpaper() {
         for (sdk in listOf(24, 30, 37)) {
-            assertEquals(PaletteChoice.Builtin, Looks.resolve(look(ColorSource.BUILTIN), sdk))
-            assertEquals(PaletteChoice.Generated(accent), Looks.resolve(look(ColorSource.CUSTOM), sdk))
+            assertEquals(PaletteChoice.Simple(SimpleAccent.TEAL), Looks.resolve(look(ColorSource.SIMPLE), sdk))
         }
     }
 
@@ -54,9 +50,13 @@ class LooksTest {
     @Test
     fun defaults() {
         assertEquals(ColorSource.WALLPAPER, Look.default(27).source)
-        assertEquals(ColorSource.BUILTIN, Look.default(26).source)
+        assertEquals(ColorSource.SIMPLE, Look.default(26).source)
         assertEquals(DarkMode.SYSTEM, Look.default(37).mode)
-        // 自选强调色的默认是第一个预设（淡紫，和内置配色的强调色同一个色相）。
-        assertTrue(Tones.hueDistance(Schemes.hueOf(Look.DEFAULT_ACCENT), Tones.oklch(0xFFBB9AF7.toInt()).h) < 3)
+        // 「简洁」的默认强调色是 Miyu 的蓝（miyu-web 默认主题的 --accent）。
+        assertEquals(SimpleAccent.BLUE, Look.default(33).accent)
+        assertEquals(0xFF3A63C9.toInt(), SimpleAccent.BLUE.light)
+        assertEquals(0xFF7AA2F7.toInt(), SimpleAccent.BLUE.dark)
+        // 第一次打开、还没读到壁纸颜色：是「简洁」。
+        assertEquals(PaletteChoice.Simple(SimpleAccent.BLUE), Looks.resolve(Look.default(33), 33))
     }
 }

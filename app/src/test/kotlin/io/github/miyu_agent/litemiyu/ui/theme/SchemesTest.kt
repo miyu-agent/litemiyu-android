@@ -10,13 +10,13 @@ import org.junit.Test
  * 够，有含义的颜色不随强调色跑，主色的色相跟着种子。
  */
 class SchemesTest {
-    /** 典型的种子：很亮的黄、很暗的蓝、中灰、纯红、内置的淡紫、绿、近白、近黑、带一点暖色的灰（照片里常见的）。 */
+    /** 典型的种子：很亮的黄、很暗的蓝、中灰、纯红、淡紫、绿、近白、近黑、带一点暖色的灰（照片里常见的）。 */
     private val seeds = mapOf(
         "亮黄" to 0xFFFFEB3B.toInt(),
         "暗蓝" to 0xFF0D1B4A.toInt(),
         "灰" to 0xFF808080.toInt(),
         "纯红" to 0xFFFF0000.toInt(),
-        "淡紫" to 0xFFBB9AF7.toInt(),
+        "淡紫" to 0xFFBB9AF7.toInt(), // 旧的内置配色的强调色
         "绿" to 0xFF4CAF50.toInt(),
         "近白" to 0xFFF5F5F0.toInt(),
         "近黑" to 0xFF050608.toInt(),
@@ -164,25 +164,6 @@ class SchemesTest {
     }
 
     @Test
-    fun presetsAreDistinctAndKeepTheirHue() {
-        val hues = Schemes.PRESET_HUES
-        for (i in hues.indices) for (j in i + 1 until hues.size) {
-            assertTrue("预设 $i 和 $j 太近", Tones.hueDistance(hues[i], hues[j]) >= 25)
-        }
-        for (h in hues) {
-            val seed = Schemes.accentSeed(h)
-            assertTrue("预设 $h 的种子色相 %.1f".format(Schemes.hueOf(seed)), Tones.hueDistance(Schemes.hueOf(seed), h) < 3)
-            for (dark in listOf(false, true)) {
-                val r = Schemes.fromSeed(seed, dark)
-                need("预设 $h onPrimary", r.onPrimary, r.primary, 4.5)
-            }
-        }
-        // 色相滑条：绕一圈也落在 0～360 里。
-        assertTrue(Tones.hueDistance(Schemes.hueOf(Schemes.accentSeed(370.0)), 10.0) < 3)
-        assertTrue(Tones.hueDistance(Schemes.hueOf(Schemes.accentSeed(-20.0)), 340.0) < 3)
-    }
-
-    @Test
     fun pickSeedPrefersAColorfulOne() {
         val gray = 0xFF7A7A7A.toInt()
         val red = 0xFFD03030.toInt()
@@ -192,15 +173,4 @@ class SchemesTest {
         assertEquals("都是灰的：选主色", gray, Schemes.pickSeed(listOf(gray, 0xFF303030.toInt())))
         assertEquals(null, Schemes.pickSeed(emptyList()))
     }
-
-    @Test
-    fun builtinPaletteIsUnchanged() {
-        // 内置配色照旧（终端的 Tokyo Night），作为一个选项留着。
-        assertEquals(0xFF1A1B26.toInt(), Builtin.darkBackground.value.toArgbInt())
-        assertEquals(0xFFBB9AF7.toInt(), Builtin.dark.accent.value.toArgbInt())
-        assertEquals(0xFF9854F1.toInt(), Builtin.light.accent.value.toArgbInt())
-    }
-
-    /** Compose 的 Color.value 是打包过的 ULong；sRGB 的颜色高 32 位就是 ARGB。 */
-    private fun ULong.toArgbInt(): Int = (this shr 32).toInt()
 }

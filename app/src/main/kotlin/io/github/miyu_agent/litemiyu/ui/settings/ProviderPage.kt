@@ -115,7 +115,10 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
     }
 }
 
-/** 能不能用（不能用时核心给的原因）、接口、地址、密钥的状态、模型列表取回来的时间。 */
+/**
+ * 能不能用（不能用时核心给的原因）、编号、接口；地址只在下面没有「Base URL」一段时写（目录里的供应商），密钥的状态只在
+ * 下面的密钥框不写时写（存好了的，框下面已经写「已保存，留空保持不变」）：一件事一处说。
+ */
 @Composable
 private fun Overview(p: Provider) {
     val c = LocalLm.current
@@ -125,8 +128,8 @@ private fun Overview(p: Provider) {
     Line(stringResource(R.string.field_id), p.id)
     // 接口写的是给人看的名字（「OpenAI 兼容」），不是代码，用正文的字；编号、地址照旧等宽
     Line(stringResource(R.string.field_driver), p.driver?.let { d -> Drivers.firstOrNull { it.first == d }?.let { stringResource(it.second) } ?: d } ?: "—", mono = false)
-    Line(stringResource(R.string.field_url), p.baseUrl ?: "—")
-    Hint(keyText(p.key), color = c.text)
+    if (p.catalog != null) Line(stringResource(R.string.field_url), p.baseUrl ?: "—")
+    if (p.key != KeyState.SECRET) Hint(keyText(p.key), color = c.text)
 }
 
 @Composable
@@ -204,11 +207,7 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, custo
     SectionLabel(pluralText(R.plurals.model_count, p.models.size))
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
     for (m in p.models) {
-        val tags = listOfNotNull(
-            stringResource(R.string.tag_images).takeIf { m.images },
-            stringResource(R.string.tag_custom).takeIf { m.custom },
-            stringResource(R.string.tag_not_selectable).takeIf { !m.selectable },
-        )
+        val tags = modelTags(m)
         val open = editable && m.facts != null
         Column(
             Modifier

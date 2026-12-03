@@ -192,7 +192,7 @@ fun ColumnScope.PresetStep(state: SettingsState, hub: SettingsHub, onNext: () ->
                     Text(choice.label, color = c.text, style = BodyStyle)
                 }
             }
-            item.help?.let { Hint(it) }
+            // 核心给的说明（「新会话默认使用的预设」）和上面的标题「默认预设」、这一步的说明说的是同一件事，不再写一遍
             state.rejected[item.key]?.let { Hint(it, color = c.error) }
         }
     }

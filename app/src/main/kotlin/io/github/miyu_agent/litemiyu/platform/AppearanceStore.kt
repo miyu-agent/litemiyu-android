@@ -11,7 +11,10 @@ import androidx.annotation.RequiresApi
 import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
 import io.github.miyu_agent.litemiyu.ui.theme.DarkMode
 import io.github.miyu_agent.litemiyu.ui.theme.Look
+import io.github.miyu_agent.litemiyu.ui.theme.LookPrefs
 import io.github.miyu_agent.litemiyu.ui.theme.Schemes
+import io.github.miyu_agent.litemiyu.ui.theme.SimpleAccent
+import io.github.miyu_agent.litemiyu.ui.theme.StoredLook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +24,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * 外观的偏好（配色来源、明暗、自选的强调色；docs/02 第七节第 8 条）和壁纸的颜色。偏好存在应用自己的 SharedPreferences 里，
- * 不进核心的配置。
+ * 外观的偏好（明暗、配色方案、「简洁」的强调色；docs/02 第十五节）和壁纸的颜色。偏好存在应用自己的 SharedPreferences 里，
+ * 不进核心的配置。旧版本存的值（内置配色、自选强调色、动态配色的开关）启动时迁到新的（[LookPrefs]），写回、删掉旧的键。
  *
  * 启动时不闪：偏好和上一次读到的壁纸颜色都在 [Application.onCreate] 里同步读出来（一个很小的文件），第一帧就是对的配色；
  * 壁纸的颜色随后在后台重读一次（[start]），换了才变。壁纸换了由系统通知（`addOnColorsChangedListener`，API 27 起，不要权限）。
@@ -35,24 +38,34 @@ class AppearanceStore(private val context: Context) {
     private val _look = MutableStateFlow(load())
     val look: StateFlow<Look> = _look.asStateFlow()
 
-    /** 这台手机读不读得到壁纸的颜色（Android 8.1 起）。读不到的，「跟随壁纸」那一项不能选。 */
+    init {
+        // 系统记着的应用明暗（setApplicationNightMode）和偏好对一次：偏好被清掉过（清数据以外的路子）时两边会不一样，
+        // 「跟随系统」却一直是深色。一样的时候系统什么都不做。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(_look.value.mode)
+    }
+
+    /** 这台手机读不读得到壁纸的颜色（Android 8.1 起）。 */
     val wallpaperSupported: Boolean get() = Build.VERSION.SDK_INT >= Look.WALLPAPER_MIN_SDK
 
-    /** 有没有系统的动态配色（Android 12 起）：有的，「跟随壁纸」下面多一个「用系统的动态配色」的开关。 */
-    val systemColorsSupported: Boolean get() = Build.VERSION.SDK_INT >= Look.DYNAMIC_MIN_SDK
-
     private fun load(): Look {
-        val d = Look.default(Build.VERSION.SDK_INT)
-        val source = prefs.getString(KEY_SOURCE, null)?.let { s -> ColorSource.entries.firstOrNull { it.name == s } }
-            ?.takeIf { it != ColorSource.WALLPAPER || wallpaperSupported } ?: d.source
-        val mode = prefs.getString(KEY_MODE, null)?.let { s -> DarkMode.entries.firstOrNull { it.name == s } } ?: d.mode
-        return Look(
-            source = source,
-            mode = mode,
-            accent = prefs.getInt(KEY_ACCENT, d.accent),
-            systemColors = prefs.getBoolean(KEY_SYSTEM_COLORS, false),
-            wallpaper = if (prefs.contains(KEY_WALLPAPER)) prefs.getInt(KEY_WALLPAPER, 0) else null,
+        val stored = StoredLook(
+            source = prefs.getString(KEY_SOURCE, null),
+            mode = prefs.getString(KEY_MODE, null),
+            accent = prefs.getString(KEY_ACCENT, null),
+            // 旧版本的自选强调色存的是一个颜色（Int）；类型不对的读不出来，当没存过。
+            legacyAccent = runCatching { if (prefs.contains(KEY_LEGACY_ACCENT)) prefs.getInt(KEY_LEGACY_ACCENT, 0) else null }.getOrNull(),
+            wallpaper = runCatching { if (prefs.contains(KEY_WALLPAPER)) prefs.getInt(KEY_WALLPAPER, 0) else null }.getOrNull(),
         )
+        val look = LookPrefs.read(stored, Build.VERSION.SDK_INT)
+        if (LookPrefs.isLegacy(stored) || prefs.contains(KEY_LEGACY_SYSTEM_COLORS)) {
+            prefs.edit()
+                .putString(KEY_SOURCE, look.source.name)
+                .putString(KEY_ACCENT, look.accent.id)
+                .remove(KEY_LEGACY_ACCENT)
+                .remove(KEY_LEGACY_SYSTEM_COLORS)
+                .apply()
+        }
+        return look
     }
 
     fun setSource(source: ColorSource) {
@@ -67,15 +80,10 @@ class AppearanceStore(private val context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(mode)
     }
 
-    /** 自选的强调色。拖滑条时每一下都换（[persist] 为假，只换内存里的），松手时才写进设置。 */
-    fun setAccent(seed: Int, persist: Boolean = true) {
-        if (persist) prefs.edit().putInt(KEY_ACCENT, seed).apply()
-        _look.update { it.copy(accent = seed) }
-    }
-
-    fun setSystemColors(on: Boolean) {
-        prefs.edit().putBoolean(KEY_SYSTEM_COLORS, on).apply()
-        _look.update { it.copy(systemColors = on) }
+    /** 「简洁」的强调色。 */
+    fun setAccent(accent: SimpleAccent) {
+        prefs.edit().putString(KEY_ACCENT, accent.id).apply()
+        _look.update { it.copy(accent = accent) }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)
@@ -120,8 +128,11 @@ class AppearanceStore(private val context: Context) {
         private const val PREFS = "ui"
         private const val KEY_SOURCE = "look_source"
         private const val KEY_MODE = "look_mode"
-        private const val KEY_ACCENT = "look_accent"
-        private const val KEY_SYSTEM_COLORS = "look_system_colors"
+        private const val KEY_ACCENT = "look_simple_accent"
         private const val KEY_WALLPAPER = "look_wallpaper_seed"
+
+        // 旧版本的键：读一次、迁完删掉。
+        private const val KEY_LEGACY_ACCENT = "look_accent"
+        private const val KEY_LEGACY_SYSTEM_COLORS = "look_system_colors"
     }
 }

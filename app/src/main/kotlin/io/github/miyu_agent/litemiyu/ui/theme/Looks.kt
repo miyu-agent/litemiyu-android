@@ -1,76 +1,80 @@
 package io.github.miyu_agent.litemiyu.ui.theme
 
-/** 配色来源（设置 › 外观；docs/02 第七节第 8 条）。 */
+/** 配色方案（设置 › 外观；docs/02 第十五节）。 */
 enum class ColorSource {
-    /** 跟随壁纸：从壁纸的主色生成（Android 8.1 起）。 */
+    /** 壁纸的颜色：从壁纸的主色生成（Android 8.1 起，壁纸给得出颜色时）。 */
     WALLPAPER,
 
-    /** LiteMiyu 内置的那一套（终端的 Tokyo Night：深色底 #1a1b26、淡紫的强调色）。 */
-    BUILTIN,
-
-    /** 自选强调色：从选的颜色生成。 */
-    CUSTOM,
+    /** 简洁：中性的灰阶加一个强调色（[SimpleAccent]）；壁纸给不出颜色时也用它。 */
+    SIMPLE,
 }
 
 /** 明暗。 */
 enum class DarkMode { SYSTEM, LIGHT, DARK }
 
 /**
- * 外观的偏好（应用自己的设置，不进核心的配置）加上现在壁纸的颜色。
- * [accent] 是自选的强调色（种子）；[systemColors] 为真时「跟随壁纸」在 Android 12 起改用系统的动态配色（和系统里别的应用一致）；
+ * 「简洁」的强调色：几个预设，不自由取色。[id] 存进应用的偏好；[light]、[dark] 是浅色、深色下的颜色（ARGB），
+ * 对底色、对按钮上的字的对比度由 SimpleTest 守着。蓝色是 Miyu 的蓝（miyu-web 默认主题的 `--accent`），是默认。
+ */
+enum class SimpleAccent(val id: String, val light: Int, val dark: Int) {
+    BLUE("blue", 0xFF3A63C9.toInt(), 0xFF7AA2F7.toInt()),
+    PURPLE("purple", 0xFF7C3AED.toInt(), 0xFFA78BFA.toInt()),
+    TEAL("teal", 0xFF0F766E.toInt(), 0xFF2DD4BF.toInt()),
+    ROSE("rose", 0xFFBE185D.toInt(), 0xFFF472B6.toInt()),
+    ORANGE("orange", 0xFFC2410C.toInt(), 0xFFFB923C.toInt()),
+    ;
+
+    fun color(dark: Boolean): Int = if (dark) this.dark else light
+
+    companion object {
+        val DEFAULT = BLUE
+
+        fun of(id: String?): SimpleAccent? = entries.firstOrNull { it.id == id }
+    }
+}
+
+/**
+ * 外观的偏好（应用自己的设置，不进核心的配置）加上现在壁纸的颜色。[accent] 是「简洁」的强调色；
  * [wallpaper] 是从壁纸挑出来的种子，读不到（Android 8.1 以前、动态壁纸不给颜色）是 null。
  */
 data class Look(
     val source: ColorSource,
     val mode: DarkMode,
-    val accent: Int,
-    val systemColors: Boolean = false,
+    val accent: SimpleAccent = SimpleAccent.DEFAULT,
     val wallpaper: Int? = null,
 ) {
     companion object {
-        /** 自选强调色的默认：预设的第一个（淡紫）。 */
-        val DEFAULT_ACCENT = Schemes.accentSeed(Schemes.PRESET_HUES[0])
-
         /** 能读壁纸颜色的版本（`WallpaperManager.getWallpaperColors` 从 API 27 起）。 */
         const val WALLPAPER_MIN_SDK = 27
 
-        /** 系统的动态配色从 API 31 起。 */
-        const val DYNAMIC_MIN_SDK = 31
-
-        /** 默认：读得到壁纸颜色的版本跟随壁纸，读不到的用内置配色；明暗跟随系统。 */
+        /** 默认：配色方案是壁纸的颜色（给不出时自动用「简洁」，[Looks.resolve]）；8.1 以前读不到壁纸，直接是「简洁」。明暗跟随系统。 */
         fun default(sdk: Int) = Look(
-            source = if (sdk >= WALLPAPER_MIN_SDK) ColorSource.WALLPAPER else ColorSource.BUILTIN,
+            source = if (sdk >= WALLPAPER_MIN_SDK) ColorSource.WALLPAPER else ColorSource.SIMPLE,
             mode = DarkMode.SYSTEM,
-            accent = DEFAULT_ACCENT,
         )
     }
 }
 
-/** 最后用哪一套：内置的、系统的动态配色、从某个种子生成的。 */
+/** 最后用哪一套：「简洁」带它的强调色，或者从壁纸的种子生成的。 */
 sealed interface PaletteChoice {
-    data object Builtin : PaletteChoice
-    data object SystemDynamic : PaletteChoice
+    data class Simple(val accent: SimpleAccent) : PaletteChoice
     data class Generated(val seed: Int) : PaletteChoice
 }
 
 object Looks {
     /**
-     * 照偏好和系统版本 [sdk] 定用哪一套。
-     *
-     * 「跟随壁纸」优先用我们自己从壁纸的颜色算的那一套：同一张壁纸在 Android 8.1～16 上出来一样；有的国产系统 12 以上不给动态
-     * 配色、或者给的是固定的一套，界面上分辨不出来，自己算就不受影响。读不到壁纸的颜色时，12 以上退到系统的动态配色，以下退到内置。
-     * 人在「外观」里打开了「用系统的动态配色」（[Look.systemColors]，只在 12 以上有）时用系统的，和系统里别的应用一致。
+     * 照偏好和系统版本 [sdk] 定用哪一套。「壁纸的颜色」用我们自己从壁纸的颜色算的那一套（同一张壁纸在 Android 8.1～16 上一样，
+     * 不受有的系统 12 以上不给动态配色、或者给固定一套的影响）；壁纸给不出颜色时用「简洁」。
      */
-    fun resolve(look: Look, sdk: Int): PaletteChoice = when (look.source) {
-        ColorSource.BUILTIN -> PaletteChoice.Builtin
-        ColorSource.CUSTOM -> PaletteChoice.Generated(look.accent)
-        ColorSource.WALLPAPER -> when {
-            sdk >= Look.DYNAMIC_MIN_SDK && look.systemColors -> PaletteChoice.SystemDynamic
-            look.wallpaper != null && sdk >= Look.WALLPAPER_MIN_SDK -> PaletteChoice.Generated(look.wallpaper)
-            sdk >= Look.DYNAMIC_MIN_SDK -> PaletteChoice.SystemDynamic
-            else -> PaletteChoice.Builtin
+    fun resolve(look: Look, sdk: Int): PaletteChoice =
+        if (look.source == ColorSource.WALLPAPER && wallpaperReady(look, sdk)) {
+            PaletteChoice.Generated(look.wallpaper!!)
+        } else {
+            PaletteChoice.Simple(look.accent)
         }
-    }
+
+    /** 壁纸给得出颜色：版本够、读到了。给不出时外观页上「壁纸的颜色」不能选。 */
+    fun wallpaperReady(look: Look, sdk: Int): Boolean = sdk >= Look.WALLPAPER_MIN_SDK && look.wallpaper != null
 
     /** 明暗：[systemDark] 是系统现在是不是深色。 */
     fun isDark(mode: DarkMode, systemDark: Boolean): Boolean = when (mode) {
