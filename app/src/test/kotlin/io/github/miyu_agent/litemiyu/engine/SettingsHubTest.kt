@@ -4,6 +4,7 @@ import io.github.miyu_agent.litemiyu.acp.NewProvider
 import io.github.miyu_agent.litemiyu.acp.Patch
 import io.github.miyu_agent.litemiyu.acp.ProviderChange
 import io.github.miyu_agent.litemiyu.acp.Secret
+import io.github.miyu_agent.litemiyu.acp.json
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -83,8 +84,10 @@ class SettingsHubTest {
         }
     }
 
+    // 第二轮（B-7）起测试通过以后不替人设默认的对话模型（docs/02 第七节第 5 条），由人在列表里选：
+    // 以前这里断言紧接着发 models/default，现在断言不发，人选了以后才发。
     @Test
-    fun onboardingConnectAddsTestsAndSetsTheDefaultChatModel() = harness { h ->
+    fun onboardingConnectAddsAndTestsThenThePersonPicksTheDefault() = harness { h ->
         run {
             val peer = open()
             val s0 = engine.settings.state.value
@@ -97,15 +100,42 @@ class SettingsHubTest {
             assertEquals("custom", test.getJSONObject("params").getString("id"))
             awaitSettings("testing") { it.busy == Busy(Op.TEST, "custom") }
             peer.answer(test, Walk.record("walk", "providers_test-ok"))
-            val def = peer.expect("_litemiyu/models/default")
-            assertEquals("custom/m1", def.getJSONObject("params").getString("chat"))
-            assertFalse(def.getJSONObject("params").has("vision"))
-            peer.answer(def, Walk.record("walk", "models_default-chat"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
             val s = awaitSettings("connected") { it.note is Note.Connected && it.busy == null }
             val n = s.note as Note.Connected
-            assertEquals("custom/m1", n.model)
+            assertEquals("custom", n.provider.id)
+            assertEquals(listOf("m1", "m2"), n.provider.models.map { it.id })
+            // 核心 3f729aa 成功时 model 也给 null：不预选。
+            assertNull(n.tested)
             assertEquals("本机假模型 连接成功，已获取 2 个模型", n.detail)
+            peer.expectNothing()
+            // 人选了 m2。
+            val before = s.opsDone
+            hub(h).setDefaults(chat = Patch.Set("custom/m2"))
+            val def = peer.expect("_litemiyu/models/default")
+            assertEquals("custom/m2", def.getJSONObject("params").getString("chat"))
+            assertFalse(def.getJSONObject("params").has("vision"))
+            peer.result(def.get("id"), json("""{"chat":"custom/m2","vision":null}"""))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            awaitSettings("set") { it.opsDone > before && it.busy == null }
+        }
+    }
+
+    @Test
+    fun onboardingConnectCarriesTheModelTheCoreTestedWith() = harness { h ->
+        run {
+            val peer = open()
+            hub(h).add(NewProvider.Custom(baseUrl = "http://127.0.0.1:18961/v1", key = Secret(KEY)), connect = true)
+            peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-ok"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val test = peer.expect("_litemiyu/providers/test")
+            // 新核心：回答里带测试时用的模型。
+            peer.result(test.get("id"), json("""{"ok":true,"model":"m2","detail":"连接成功"}"""))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
+            val n = awaitSettings("connected") { it.note is Note.Connected && it.busy == null }.note as Note.Connected
+            assertEquals("m2", n.tested)
+            assertEquals(listOf("m2", "m1"), OnboardingPlan.orderModels(n.provider.models, n.tested).map { it.id })
+            peer.expectNothing()
         }
     }
 
@@ -136,12 +166,12 @@ class SettingsHubTest {
             val test = peer.expect("_litemiyu/providers/test")
             assertEquals("custom-2", test.getJSONObject("params").getString("id"))
             peer.answer(test, Walk.record("walk", "providers_test-ok"))
-            val def = peer.expect("_litemiyu/models/default")
-            assertEquals("custom-2/m1", def.getJSONObject("params").getString("chat"))
-            peer.answer(def, Walk.record("walk", "models_default-chat"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
             val s = awaitSettings("connected") { it.note is Note.Connected && it.busy == null }
-            assertEquals("custom-2/m1", (s.note as Note.Connected).model)
+            // 列表里这一家还没有模型：用 update 回来的那一份（有 m1）；默认模型不替人设（不发 models/default）。
+            val n = s.note as Note.Connected
+            assertEquals("custom-2", n.provider.id)
+            assertTrue(n.provider.models.any { it.selectable })
 
             // 不换密钥再试：不发 update，直接测试；没过还是 Tested。
             hub(h).connect("custom-2", null)

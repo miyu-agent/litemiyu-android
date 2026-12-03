@@ -159,26 +159,45 @@
 
     <!-- 首次引导 -->
     <string name="onboarding_title">Welcome to LiteMiyu</string>
-    <string name="step_language">Language</string>
     <string name="step_model">Model</string>
     <string name="step_files">Files</string>
+    <string name="step_theme">Color scheme</string>
+    <string name="step_prompt">AI prompt</string>
+    <string name="step_profile">Profile</string>
+    <string name="step_preset">Preset</string>
+    <string name="step_count">Step %1$d of %2$d</string>
+    <string name="onb_pick_title">Choose the default model</string>
+    <string name="onb_pick_sub">Choose the model the AI uses by default.</string>
+    <plurals name="onb_connected">
+        <item quantity="one">Connected to %2$s and found %1$d model</item>
+        <item quantity="other">Connected to %2$s and found %1$d models</item>
+    </plurals>
+    <string name="onb_tested_model">Used in the connection test</string>
+    <string name="onb_pick_saved">Default chat model: %1$s</string>
+    <string name="onb_prompt_title">AI prompt</string>
+    <string name="onb_prompt_sub">The prompt is the text given to the AI at the start of every conversation, and the AI works by what it says. You can write the rules you want the AI to follow here, or skip this step.</string>
+    <string name="onb_profile_title">How the AI knows you</string>
+    <string name="onb_profile_sub">Your profile tells the AI who you are and which language you want replies in, and the AI adjusts its answers to it. You can fill in only some of the fields, or skip this step.</string>
+    <string name="onb_profile_hint_name">e.g. Alex</string>
+    <string name="onb_profile_hint_language">Not set</string>
+    <string name="onb_profile_hint_about">For example, what you do and how you want the AI to talk with you</string>
+    <string name="onb_preset_title">Choose a preset</string>
+    <string name="onb_preset_sub">A preset decides which features the AI can use, and the default preset enables all features.</string>
+    <string name="done_model">Default chat model</string>
+    <string name="done_preset">Default preset</string>
+    <string name="ask_default_title">Set a default chat model?</string>
+    <string name="ask_default_sub">There is no default chat model yet. Choose which of this provider\'s models to use by default.</string>
+    <string name="set_default">Set as default</string>
     <string name="step_done">Done</string>
-    <string name="onb_language_title">Language</string>
-    <string name="onb_language_sub">The app follows the system language. The language of LiteMiyu\'s core is set below.</string>
-    <string name="app_language_now">The app\'s language now: %1$s</string>
-    <string name="app_language_system">You can choose a language for LiteMiyu alone in the system\'s App languages settings.</string>
-    <string name="app_language_old">To change the app\'s language, change the system language.</string>
-    <string name="open_app_language">Open App languages</string>
     <string name="onb_model_title">Choose a model provider</string>
     <string name="onb_model_sub">A model provider supplies the models the AI uses. Choose a provider and enter its key.</string>
     <string name="onb_retry_sub">The connection test did not pass. Enter another key and try again, or choose another provider.</string>
     <string name="test_and_use">Test connection</string>
     <string name="testing">Connecting…</string>
-    <string name="connected">Connected to %1$s. Default chat model: %2$s</string>
     <string name="choose_another">Choose another provider</string>
     <string name="files_title">File access</string>
     <string name="done_title">All set</string>
-    <string name="done_sub_model">The default chat model is %1$s. You can change providers, models and other settings in Settings at any time.</string>
+    <string name="done_sub_ready">You can change providers, models and other settings in Settings at any time.</string>
     <string name="done_sub_no_model">No model has been set up yet. You can add a provider in Settings at any time.</string>
     <string name="start_using">Start using LiteMiyu</string>
 </resources>

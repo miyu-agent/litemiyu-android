@@ -60,19 +60,7 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                 )
             }
             val busy = state.busy
-            OutlinedTextField(
-                text.orEmpty(),
-                { text = it },
-                enabled = !readOnly && busy == null,
-                textStyle = BodyStyle,
-                minLines = 8,
-                placeholder = { Text(stringResource(R.string.prompt_placeholder)) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 200.dp)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("prompt_input"),
-            )
+            PromptField(text.orEmpty(), { text = it }, enabled = !readOnly && busy == null)
             when (val n = state.note) {
                 is Note.PromptSaved -> Outcome(stringResource(if (n.reset) R.string.prompt_reset_done else R.string.prompt_saved), ok = true)
                 is Note.Failed -> if (n.op == Op.PROMPT) Outcome(n.message, ok = false)
@@ -116,4 +104,22 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             onDismiss = { resetting = false },
         )
     }
+}
+
+/** 提示词的编辑框（「提示词」那一页和首次引导的「AI 提示词」一步共用）：多行，至少 8 行高，空着时写一句示例。 */
+@Composable
+fun PromptField(text: String, onChange: (String) -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    OutlinedTextField(
+        text,
+        onChange,
+        enabled = enabled,
+        textStyle = BodyStyle,
+        minLines = 8,
+        placeholder = { Text(stringResource(R.string.prompt_placeholder)) },
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 200.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .testTag("prompt_input"),
+    )
 }

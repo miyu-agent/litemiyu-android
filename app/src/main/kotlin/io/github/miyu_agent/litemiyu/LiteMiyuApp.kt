@@ -15,6 +15,7 @@ import io.github.miyu_agent.litemiyu.platform.FileAccess
 import io.github.miyu_agent.litemiyu.platform.Visibility
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.platform.NotifyAccess
+import io.github.miyu_agent.litemiyu.platform.OnboardingProgress
 import io.github.miyu_agent.litemiyu.platform.WorkKeeper
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
@@ -54,7 +55,7 @@ class LiteMiyuApp : Application() {
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this))
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this))
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },

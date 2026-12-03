@@ -1,22 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.Patch
 import io.github.miyu_agent.litemiyu.engine.Note
@@ -24,13 +11,11 @@ import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.Navigator
-import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
-import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 选默认的对话模型（[vision] 为假）或者看图模型：列每一家能选的模型（核心的 `selectable`），看图模型只列能看图的（`images`）。
- * 看图模型可以「不设」。现在的那个前面有 ●；它指向一家不存在的供应商时上面写出来，提示重新选。
+ * 看图模型可以「不设」。现在的那个是选中的（[PickRow]）；它指向一家不存在的供应商时上面写出来，提示重新选。
  */
 @Composable
 fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, nav: Navigator) {
@@ -71,31 +56,5 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
             }
             if (!any) Hint(stringResource(if (vision) R.string.no_vision_models else R.string.no_models_to_pick))
         }
-    }
-}
-
-@Composable
-private fun PickRow(name: String, detail: String?, current: Boolean, enabled: Boolean, tag: String, onPick: () -> Unit) {
-    val c = LocalLm.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(enabled = enabled && !current, onClick = onPick)
-            .testTag(tag)
-            .padding(horizontal = 16.dp),
-    ) {
-        Text(if (current) "●" else "", color = c.accent, style = BodyStyle, modifier = Modifier.width(22.dp))
-        Text(
-            name,
-            color = c.text,
-            style = BodyStyle,
-            fontWeight = if (current) FontWeight.Bold else null,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (detail != null) Text(detail, color = c.dim, style = SmallStyle, maxLines = 1)
     }
 }

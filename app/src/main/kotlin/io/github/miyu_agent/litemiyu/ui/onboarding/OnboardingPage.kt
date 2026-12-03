@@ -1,20 +1,29 @@
 package io.github.miyu_agent.litemiyu.ui.onboarding
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -22,31 +31,38 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.OnbStep
+import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
-import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/** 首次引导的四步（docs/02 第三节的 5）。 */
-private val steps = listOf(R.string.step_language, R.string.step_model, R.string.step_files, R.string.step_done)
-
 /**
- * 首次引导：没有一家能用的供应商时进来（判断来自核心，[io.github.miyu_agent.litemiyu.engine.offerOnboarding]）。
- * 语言 → 接一个模型 → 文件权限（[FileAccessPanel]）→ 完成。每一步都能跳过，跳过的从设置里还能做。返回键回上一步，第一步时退出引导。
- * 走完、退出都回对话页（[Navigator.home]）：回去时 App 调 Engine.backToChat，没说过话的会话换成新的，新的配置就生效了。
+ * 首次引导（docs/02 第七节第 5 条）：模型（接一家、选默认模型）→（配色方案，外观那一页做好以前不显示）→ AI 提示词 → 用户身份
+ * → 选择预设 → 文件 → 完成。每一步都能跳过，跳过的以后在设置里能改。返回键回上一步，第一步时退出引导。
+ *
+ * 走过的步骤记在应用自己的记录里（[io.github.miyu_agent.litemiyu.platform.OnboardingProgress]）：中途退出再进来，从第一个没做过的
+ * 开始，往后走时也跳过做过的（[OnboardingPlan]）。走完、退出都回对话页（[Navigator.home]）：回去时 App 调 Engine.backToChat，
+ * 没说过话的会话换成新的，新的配置就生效了。
  */
 @Composable
 fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
-    var step by rememberSaveable { mutableIntStateOf(0) }
+    val progress = platform.onboarding
+    val steps = remember { OnboardingPlan.steps() }
     val filesGranted by platform.files.granted.collectAsState()
+    val modelReady = state.hasUsableModel && state.providers?.chat != null
+    var at by rememberSaveable {
+        mutableIntStateOf(OnboardingPlan.start(steps, OnboardingPlan.done(progress.seen, modelReady, filesGranted)))
+    }
     DisposableEffect(Unit) {
         onDispose {
             hub.cancel()
@@ -56,63 +72,94 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
     val next: () -> Unit = {
         hub.cancel()
         hub.clearNote()
-        if (step < steps.lastIndex) step++ else nav.home()
+        val step = steps[at]
+        if (step == OnbStep.DONE) {
+            progress.markFinished()
+            nav.home()
+        } else {
+            progress.markSeen(step)
+            at = OnboardingPlan.next(steps, at, OnboardingPlan.done(progress.seen, modelReady, filesGranted))
+        }
     }
     val back: () -> Unit = {
         hub.cancel()
         hub.clearNote()
-        if (step > 0) step-- else nav.home()
+        if (at > 0) at-- else nav.home()
     }
-    SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = step != 1) {
-        Steps(step)
-        when (step) {
-            0 -> LanguageStep(state, hub)
-            1 -> ModelStep(state, hub, Modifier.weight(1f))
-            2 -> FileAccessPanel(platform)
-            else -> DoneStep(state)
-        }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            // 文件权限这一步：没给的时候只有「以后再说」，给了是「下一步」。
-            if (step < 2) {
-                TextButton(onClick = next, modifier = Modifier.testTag("skip")) { Text(stringResource(R.string.skip)) }
-            }
-            if (step == 2 && !filesGranted) {
-                // 文件权限还没给：主要的按钮是上面的「允许访问所有文件」，这里只是不太显眼的「以后再说」。
-                TextButton(onClick = next, modifier = Modifier.testTag("next")) { Text(stringResource(R.string.later)) }
-            } else {
-                Button(onClick = next, enabled = step != 1 || state.hasUsableModel, modifier = Modifier.testTag("next")) {
-                    Text(stringResource(if (step == steps.lastIndex) R.string.start_using else R.string.next))
-                }
+    val names = steps.map { stepName(it) }
+    SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false) {
+        StepHeader(names, at)
+        when (steps[at]) {
+            OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
+            // 外观那一页做好以前不在 steps 里（OnboardingPlan.steps），走不到这里。
+            OnbStep.THEME -> StepScaffold(StepButtons(onSkip = null, onNext = next)) {}
+            OnbStep.PROMPT -> PromptStep(state, hub, onNext = next)
+            OnbStep.PROFILE -> ProfileStep(state, hub, onNext = next)
+            OnbStep.PRESET -> PresetStep(state, hub, onNext = next)
+            OnbStep.FILES -> StepScaffold(
+                // 文件权限还没给：主要的按钮是上面的「允许访问所有文件」，下面只是不太显眼的「以后再说」。
+                if (filesGranted) StepButtons(onSkip = null, onNext = next) else StepButtons(onSkip = next, skipLabel = R.string.later),
+            ) { FileAccessPanel(platform) }
+            OnbStep.DONE -> StepScaffold(StepButtons(onSkip = null, onNext = next, nextLabel = R.string.start_using)) {
+                DoneStep(state, hub)
             }
         }
     }
 }
 
-/** 上面一行：照终端「开头」的写法，做过的 ●、这一步 ◉、没到的 ○，中间用「—」连起来。 */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Steps(step: Int) {
-    val c = LocalLm.current
-    FlowRow(
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("steps"),
+private fun stepName(step: OnbStep): String = stringResource(
+    when (step) {
+        OnbStep.MODEL -> R.string.step_model
+        OnbStep.THEME -> R.string.step_theme
+        OnbStep.PROMPT -> R.string.step_prompt
+        OnbStep.PROFILE -> R.string.step_profile
+        OnbStep.PRESET -> R.string.step_preset
+        OnbStep.FILES -> R.string.step_files
+        OnbStep.DONE -> R.string.step_done
+    },
+)
+
+/**
+ * 下面一排按钮：左边不太显眼的「跳过」（[onSkip] 是 null 时没有），右边主要的「下一步」（[onNext] 是 null 时没有；[busy] 时转圈）。
+ */
+data class StepButtons(
+    val onSkip: (() -> Unit)?,
+    val onNext: (() -> Unit)? = null,
+    val nextEnabled: Boolean = true,
+    val busy: Boolean = false,
+    val nextLabel: Int = R.string.next,
+    val skipLabel: Int = R.string.skip,
+)
+
+/** 一步的骨架：上面是内容（[scroll] 为真时自己滚动），下面固定一排按钮（[StepButtons]）。 */
+@Composable
+fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val body = Modifier.weight(1f).fillMaxWidth()
+    Column(if (scroll) body.verticalScroll(rememberScrollState()) else body, content = content)
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        steps.forEachIndexed { k, name ->
-            val mark = when {
-                k < step -> "●"
-                k == step -> "◉"
-                else -> "○"
+        buttons.onSkip?.let { skip ->
+            TextButton(onClick = skip, modifier = Modifier.heightIn(min = 48.dp).testTag("skip")) { Text(stringResource(buttons.skipLabel)) }
+        }
+        buttons.onNext?.let { go ->
+            Button(
+                onClick = go,
+                enabled = buttons.nextEnabled && !buttons.busy,
+                modifier = Modifier.heightIn(min = 48.dp).testTag("next"),
+            ) {
+                if (buttons.busy) {
+                    CircularProgressIndicator(
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.padding(end = 8.dp).size(16.dp),
+                    )
+                }
+                Text(stringResource(buttons.nextLabel))
             }
-            Text(
-                "$mark ${stringResource(name)}" + if (k < steps.lastIndex) "  —  " else "",
-                color = if (k == step) c.accent else c.dim,
-                fontWeight = if (k == step) FontWeight.Bold else null,
-                style = SmallStyle,
-            )
         }
     }
 }
@@ -122,17 +169,39 @@ private fun Steps(step: Int) {
 fun StepTitle(title: String, sub: String) {
     val c = LocalLm.current
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text(sub, color = c.dim, style = BodyStyle, modifier = Modifier.padding(top = 4.dp))
+        Text(title, color = c.text, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
+        Text(sub, color = c.dim, style = BodyStyle, modifier = Modifier.padding(top = 6.dp))
     }
 }
 
-/** 第四步：完成。接上了模型的写出默认对话模型；没接的说明可以在设置里接。 */
+/** 最后一步：完成。写出默认对话模型和预设（照终端「模型 … · 预设 …」，这里是两行的小卡片）；没接模型的说明可以在设置里接。 */
 @Composable
-private fun DoneStep(state: SettingsState) {
+private fun DoneStep(state: SettingsState, hub: SettingsHub) {
+    LaunchedEffect(state.supported) { if (state.supported == true && state.items == null) hub.loadItems() }
     val chat = state.providers?.chat
-    StepTitle(
-        stringResource(R.string.done_title),
-        if (state.hasUsableModel && chat != null) stringResource(R.string.done_sub_model, chat) else stringResource(R.string.done_sub_no_model),
-    )
+    val ready = state.hasUsableModel && chat != null
+    StepTitle(stringResource(R.string.done_title), stringResource(if (ready) R.string.done_sub_ready else R.string.done_sub_no_model))
+    if (!ready) return
+    val preset = state.items?.firstOrNull { it.key == OnboardingPlan.PRESET_KEY }
+    val presetName = preset?.choices?.firstOrNull { it.value == preset.value }?.label
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(16.dp))
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .testTag("done_summary"),
+    ) {
+        SummaryRow(stringResource(R.string.done_model), chat)
+        if (presetName != null) SummaryRow(stringResource(R.string.done_preset), presetName)
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String) {
+    val c = LocalLm.current
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+        Text(label, color = c.dim, style = BodyStyle, modifier = Modifier.weight(1f))
+        Text(value, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }

@@ -1,0 +1,88 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.ProviderModel
+import io.github.miyu_agent.litemiyu.acp.SettingChoice
+import io.github.miyu_agent.litemiyu.acp.SettingItem
+import io.github.miyu_agent.litemiyu.acp.SettingKind
+
+/** 首次引导的一步（docs/02 第七节第 5 条；终端首次引导里手机用不上的语言、操作方式、图标、shell 集成不要）。 */
+enum class OnbStep {
+    MODEL,
+
+    /** 配色方案：对应设置里的「外观」，那一页做出来以前不显示（[OnboardingPlan.steps] 的 theme）。 */
+    THEME,
+    PROMPT,
+    PROFILE,
+    PRESET,
+    FILES,
+    DONE,
+}
+
+/** 首次引导的规矩：有哪几步、进来从哪一步开始、要不要提、选默认模型的列表怎么排。不碰界面，JVM 测试守着。 */
+object OnboardingPlan {
+    /** 用户身份那三项（核心 `settings/list` 里的键）。 */
+    val PROFILE_KEYS = listOf("profile.name", "profile.preferred_reply_language", "profile.about")
+
+    /** 默认预设那一项。 */
+    const val PRESET_KEY = "sessions.default"
+
+    /** 内置的两个预设（全部功能、最精简）；引导里只在这两个之间选，自定义的预设第一版不做。 */
+    val BUILTIN_PRESETS = listOf("full", "bare")
+
+    /** 现在显示的步骤。[theme] 为假（外观那一页还没做）时不显示配色方案一步。 */
+    fun steps(theme: Boolean = false): List<OnbStep> = OnbStep.entries.filter { theme || it != OnbStep.THEME }
+
+    /**
+     * 已经做过的步骤：人走过的（点了下一步或者跳过，[seen]），加上模型已经接好的（[modelReady]：有能用的供应商、也设了默认对话模型）、
+     * 文件权限已经给了的。模型没接好时「模型」一步不算做过（哪怕以前跳过）：引导就是因为没有模型才又提的。
+     */
+    fun done(seen: Set<OnbStep>, modelReady: Boolean, filesGranted: Boolean): Set<OnbStep> {
+        val out = seen.filterTo(HashSet()) { it != OnbStep.MODEL && it != OnbStep.DONE }
+        if (modelReady) out += OnbStep.MODEL
+        if (filesGranted) out += OnbStep.FILES
+        return out
+    }
+
+    /** 进来时从第几步开始：第一个没做过的；都做过了就是「完成」。 */
+    fun start(steps: List<OnbStep>, done: Set<OnbStep>): Int =
+        steps.indexOfFirst { it !in done }.let { if (it < 0) steps.lastIndex else it }
+
+    /** 下一步：跳过做过的（中途退出再进来、或者模型这一步之后后面几步早就做过了）；没有了就是「完成」。 */
+    fun next(steps: List<OnbStep>, from: Int, done: Set<OnbStep>): Int {
+        for (k in from + 1 until steps.size) if (steps[k] !in done || steps[k] == OnbStep.DONE) return k
+        return steps.lastIndex
+    }
+
+    /**
+     * 要不要提引导：没有能用的模型时提（判断来自核心）；有模型、但上次走到一半没走完（[seen] 不空、没 [finished]）也提，接着走。
+     * 有模型、从来没进过引导的（例如升级以前就配好了的人）不提。
+     */
+    fun shouldOffer(hasUsableModel: Boolean, seen: Set<OnbStep>, finished: Boolean): Boolean =
+        !hasUsableModel || (seen.isNotEmpty() && !finished)
+
+    /** 选默认模型的列表：核心测试时用的那个（[tested]，模型编号）排在最前面，别的照核心给的次序；只列能选的。 */
+    fun orderModels(models: List<ProviderModel>, tested: String?): List<ProviderModel> {
+        val pick = models.filter { it.selectable }
+        val first = pick.firstOrNull { it.id == tested } ?: return pick
+        return listOf(first) + (pick - first)
+    }
+
+    /** 预设那一步列哪几个：核心给的选项里内置的两个；核心没给这两个（改了名字）时照核心给的全列。 */
+    fun presetChoices(item: SettingItem): List<SettingChoice> =
+        item.choices.filter { it.value in BUILTIN_PRESETS }.ifEmpty { item.choices }
+
+    /**
+     * 用户身份一步要交给核心的改动：[typed] 是框里的字（键 → 字），和核心现在的值不一样的才交；清空的交 null（恢复默认，同设置页）。
+     */
+    fun profileChanges(items: List<SettingItem>, typed: Map<String, String>): Map<String, Any?> {
+        val out = LinkedHashMap<String, Any?>()
+        for (item in items) {
+            val t = typed[item.key] ?: continue
+            val now = item.value?.toString().orEmpty()
+            val v = if (item.kind == SettingKind.MULTILINE) t.trimEnd() else t.trim()
+            if (v == now) continue
+            out[item.key] = v.ifEmpty { null }
+        }
+        return out
+    }
+}

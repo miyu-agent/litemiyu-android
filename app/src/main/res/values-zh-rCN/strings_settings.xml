@@ -156,26 +156,44 @@
 
     <!-- 首次引导 -->
     <string name="onboarding_title">欢迎使用 LiteMiyu</string>
-    <string name="step_language">语言</string>
     <string name="step_model">模型</string>
     <string name="step_files">文件</string>
+    <string name="step_theme">配色方案</string>
+    <string name="step_prompt">AI 提示词</string>
+    <string name="step_profile">用户身份</string>
+    <string name="step_preset">选择预设</string>
+    <string name="step_count">第 %1$d 步，共 %2$d 步</string>
+    <string name="onb_pick_title">选择默认模型</string>
+    <string name="onb_pick_sub">选择 AI 默认使用的模型。</string>
+    <plurals name="onb_connected">
+        <item quantity="other">已连接 %2$s，找到 %1$d 个模型</item>
+    </plurals>
+    <string name="onb_tested_model">测试连接时用的模型</string>
+    <string name="onb_pick_saved">默认对话模型：%1$s</string>
+    <string name="onb_prompt_title">AI 提示词</string>
+    <string name="onb_prompt_sub">提示词是每次对话开头交给 AI 的一段话，AI 会按照其中的要求工作。你可以在这里写下希望 AI 遵守的规则，也可以跳过这一步。</string>
+    <string name="onb_profile_title">AI 怎么认识你</string>
+    <string name="onb_profile_sub">用户身份告诉 AI 你是谁、希望 AI 用哪种语言回答，AI 会据此调整回答方式。你可以只填其中几项，也可以跳过这一步。</string>
+    <string name="onb_profile_hint_name">例如：小林</string>
+    <string name="onb_profile_hint_language">不设</string>
+    <string name="onb_profile_hint_about">例如你的职业、希望 AI 怎样和你交流</string>
+    <string name="onb_preset_title">选择预设</string>
+    <string name="onb_preset_sub">预设决定 AI 可以使用的功能，默认预设开启了全部功能。</string>
+    <string name="done_model">默认对话模型</string>
+    <string name="done_preset">默认预设</string>
+    <string name="ask_default_title">设一个默认的对话模型？</string>
+    <string name="ask_default_sub">还没有默认的对话模型。选一个这一家的模型作为默认。</string>
+    <string name="set_default">设为默认</string>
     <string name="step_done">完成</string>
-    <string name="onb_language_title">语言</string>
-    <string name="onb_language_sub">应用的语言跟随系统。LiteMiyu 核心使用的语言在下面设置。</string>
-    <string name="app_language_now">应用现在的语言：%1$s</string>
-    <string name="app_language_system">可以在系统设置的「应用语言」里单独给 LiteMiyu 选择语言。</string>
-    <string name="app_language_old">要换应用的语言，请修改系统的语言。</string>
-    <string name="open_app_language">打开「应用语言」</string>
     <string name="onb_model_title">选择模型供应商</string>
     <string name="onb_model_sub">模型供应商提供 AI 使用的模型。选择一家供应商并填写它的密钥。</string>
     <string name="onb_retry_sub">连接测试没有通过。可以换一个密钥再试，也可以换一家供应商。</string>
     <string name="test_and_use">测试连接</string>
     <string name="testing">正在连接…</string>
-    <string name="connected">已连接 %1$s，默认对话模型：%2$s</string>
     <string name="choose_another">换一家供应商</string>
     <string name="files_title">文件访问</string>
     <string name="done_title">准备好了</string>
-    <string name="done_sub_model">默认对话模型是 %1$s。供应商、模型和别的设置随时可以在「设置」里修改。</string>
+    <string name="done_sub_ready">供应商、模型和别的设置随时可以在「设置」里修改。</string>
     <string name="done_sub_no_model">还没有设置模型。随时可以在「设置」里添加供应商。</string>
     <string name="start_using">开始使用 LiteMiyu</string>
 </resources>

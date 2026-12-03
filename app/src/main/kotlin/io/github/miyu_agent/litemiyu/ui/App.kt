@@ -70,7 +70,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     BackHandler(enabled = !drawer.isOpen && nav.canPop) { nav.pop() }
 
     LaunchedEffect(page, settings.providers) {
-        if (page == Page.Chat && engine.offerOnboarding(settings)) nav.push(Page.Onboarding)
+        val progress = platform.onboarding
+        if (page == Page.Chat && engine.offerOnboarding(settings, progress.seen, progress.finished)) nav.push(Page.Onboarding)
     }
     LaunchedEffect(page) {
         if (page == Page.Chat) engine.backToChat() else drawer.snapTo(DrawerValue.Closed)

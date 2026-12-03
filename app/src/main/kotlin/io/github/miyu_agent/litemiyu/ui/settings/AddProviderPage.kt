@@ -36,6 +36,16 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 @Composable
 fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
     var choice by remember { mutableStateOf<NewChoice?>(null) }
+    // 加上了的那一家：问默认模型、设默认模型时核心的回答会清掉 Note.Added，这里留着，页面停在结果上。
+    var kept by remember { mutableStateOf<Provider?>(null) }
+    // 加上的时候还没有默认的对话模型：问一句（设好以后这一块写结果，不再问）。
+    var ask by remember { mutableStateOf(false) }
+    LaunchedEffect(state.note) {
+        (state.note as? Note.Added)?.let {
+            kept = it.provider
+            ask = state.providers?.chat == null
+        }
+    }
     LaunchedEffect(state.supported) {
         if (state.supported == true) {
             hub.clearNote()
@@ -54,21 +64,29 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
         if (busy != null) hub.cancel()
         if (choice != null) {
             choice = null
+            kept = null
             hub.clearNote()
         } else {
             nav.pop()
         }
     }
-    val added = (state.note as? Note.Added)?.provider
+    val added = (state.note as? Note.Added)?.provider ?: kept
     SettingsPage(stringResource(R.string.add_provider), onBack = back, scroll = added != null || choice != null) {
         SettingsGate(state) { readOnly ->
             val c = choice
             when {
-                added != null -> AddedResult(
-                    added,
-                    onOpen = { nav.replace(Page.Provider(added.id)) },
-                    onDone = { nav.pop() },
-                )
+                added != null -> {
+                    AddedResult(
+                        added,
+                        onOpen = { nav.replace(Page.Provider(added.id)) },
+                        onDone = { nav.pop() },
+                    )
+                    // 还没有默认的对话模型：问一句要不要把这一家的哪个模型设成默认（列表照重读以后的）。
+                    val now = state.providers?.providers?.firstOrNull { it.id == added.id } ?: added
+                    if (!readOnly && ask && now.models.any { it.selectable }) {
+                        AskDefaultModel(now, state, hub)
+                    }
+                }
                 c == null -> ProviderPicker(
                     state,
                     configured = state.providers?.providers.orEmpty().mapNotNull { it.catalog }.toSet(),
