@@ -42,20 +42,29 @@ object Notices {
         nm.createNotificationChannels(listOf(working, attention))
     }
 
-    /** 前台服务的通知：「LiteMiyu 正在工作」、会话的标题、「停止」。 */
-    fun working(context: Context, sessionTitle: String?): Notification {
-        val stop = PendingIntent.getService(
-            context,
-            REQ_STOP,
-            Intent(context, WorkService::class.java).setAction(WorkService.ACTION_STOP_TURN),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        return NotificationCompat.Builder(context, CH_WORKING)
+    /**
+     * 前台服务的通知：「LiteMiyu 正在工作」；一个会话在跑时写它的标题、带「停止」（停它）、点了回到它；几个在跑时写「N 个会话正在工作」、
+     * 不带「停止」（不一下全停），点了进应用。
+     */
+    fun working(context: Context, note: WorkNote): Notification {
+        val one = note.count <= 1
+        val text = if (one) note.title ?: context.getString(R.string.untitled)
+        else context.resources.getQuantityString(R.plurals.notif_working_many, note.count, note.count)
+        val b = NotificationCompat.Builder(context, CH_WORKING)
             .setSmallIcon(R.drawable.ic_notify)
             .setContentTitle(context.getString(R.string.notif_working))
-            .setContentText(sessionTitle ?: context.getString(R.string.untitled))
-            .setContentIntent(openApp(context, null))
-            .addAction(0, context.getString(R.string.stop), stop)
+            .setContentText(text)
+            .setContentIntent(openApp(context, if (one) note.sessionId else null))
+        if (one && note.sessionId != null) {
+            val stop = PendingIntent.getService(
+                context,
+                REQ_STOP,
+                Intent(context, WorkService::class.java).setAction(WorkService.ACTION_STOP_TURN).putExtra(EXTRA_SESSION, note.sessionId),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, context.getString(R.string.stop), stop)
+        }
+        return b
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

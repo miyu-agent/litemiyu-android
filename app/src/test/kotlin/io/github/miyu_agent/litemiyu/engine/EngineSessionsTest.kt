@@ -83,14 +83,16 @@ class EngineSessionsTest {
     }
 
     @Test
-    fun noSwitchWhileATurnIsRunning() = harness { h ->
+    fun switchingWhileATurnIsRunningLeavesItRunning() = harness { h ->
         run {
             val peer = open()
             assertTrue(engine.send("慢慢说"))
             peer.expect("session/prompt")
             awaitOpen("running") { it.running }
-            assertFalse(engine.switchTo(other))
-            peer.expectNothing()
+            // 能切：不拦、不停那一轮、不关那个会话，直接载入另一个
+            assertTrue(engine.switchTo(other))
+            val load = peer.expect("session/load")
+            assertEquals(other.sessionId, load.getJSONObject("params").getString("sessionId"))
         }
     }
 
@@ -115,6 +117,7 @@ class EngineSessionsTest {
         run {
             val peer = open()
             engine.deleteSession(other.sessionId)
+            peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
             val del = peer.expect("session/delete")
             assertEquals(other.sessionId, del.getJSONObject("params").getString("sessionId"))
             // 别处开着的回 -32603：照样重取列表，当前会话不动。
@@ -148,8 +151,7 @@ class EngineSessionsTest {
             peer.result(prompt.get("id"), json("""{"stopReason":"end_turn"}"""))
             awaitOpen("done") { !it.running }
             engine.newSession()
-            peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
-            // 说过话的不删。
+            // 说过话的不关、不删（留着，切回去还在）。
             val new = peer.expect("session/new")
             peer.result(new.get("id"), JSONObject().put("sessionId", "second").put("configOptions", EngineHarness.OPTIONS))
             awaitOpen("second") { it.sessionId == "second" }

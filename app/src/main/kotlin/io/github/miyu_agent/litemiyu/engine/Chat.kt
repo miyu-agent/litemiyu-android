@@ -1,0 +1,59 @@
+package io.github.miyu_agent.litemiyu.engine
+
+/**
+ * 一个打开过的会话在应用这一头的全部状态（docs/02 第二节）：消息列表、在不在跑、配置项、用量……（[session]），和这一轮要记的几样。
+ * Engine 按会话编号存着几份（[Engine.chats]），「正在看的会话」只是指向其中一份（[Engine.view]）。只在 Engine 的那一条线程上改。
+ */
+internal class Chat(wallClock: () -> Long) {
+    /** 会话本身（[OpenSession.items] 在这里不用：交给页面时才照 [transcript] 填）。 */
+    var session = OpenSession()
+    val transcript = Transcript(wallClock)
+
+    /** 这一轮发出时用的模型（脚注写它）。 */
+    var turnModel: String? = null
+
+    /** 列表里显示着的、界面发的图（这一份收掉、删会话时交给 Engine 的 discard 删掉）。 */
+    val shownPictures = ArrayList<String>()
+
+    /** 打开以后设置改过（[Engine.reattach]）。 */
+    var stale = false
+
+    /** 「立即发送」：已经发了取消，这一轮一结束就发排着的。 */
+    var sendNowAfterCancel = false
+
+    /**
+     * 这一份的消息列表不全，要用时得 session/load 重来：核心对一个没在内存里的会话发来了东西（核心自己开的一轮），
+     * 或者核心重新起过（新的核心里这个会话还没打开）。
+     */
+    var reload = false
+
+    /** 最近一次被看、被用的先后（收掉最久没用的那几份）。 */
+    var used = 0L
+
+    val id: String? get() = session.sessionId
+}
+
+/** 一个会话在会话列表上的标记（docs/02 第十节，照 miyu-web 侧边栏）。默认的（都没有）不进 [Engine.activity]。 */
+data class SessionActivity(
+    /** 有一轮在跑。 */
+    val running: Boolean = false,
+    /** 在等你回答提问、确认一步操作。 */
+    val waiting: Boolean = false,
+    /** 做完了还没看（不在看的时候结束的）。 */
+    val unseen: Unseen? = null,
+    /** 标题（「正在工作」的通知上写）。 */
+    val title: String? = null,
+) {
+    val quiet: Boolean get() = !running && !waiting && unseen == null
+}
+
+/** 做完了还没看的那一轮是怎么结束的。 */
+enum class Unseen { DONE, FAILED }
+
+/** 不在看的会话有事了（应用里的横幅，点了切过去）：做完、出错、在等你。 */
+data class OtherNote(val sessionId: String, val kind: Kind, val title: String?) {
+    enum class Kind { DONE, FAILED, WAITING }
+}
+
+/** 一轮结束了（不管在不在看；系统通知用）。[outcome] 是怎么结束的。 */
+data class TurnEnd(val sessionId: String, val outcome: TurnOutcome, val title: String?)

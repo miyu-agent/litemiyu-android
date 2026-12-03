@@ -14,19 +14,18 @@ import kotlinx.coroutines.launch
  */
 fun Engine.refreshModelFacts() {
     scope.launch {
-        val current = session.model?.currentValue ?: return@launch
+        val chat = view
+        val current = chat.session.model?.currentValue ?: return@launch
         val provider = providerOf(current) ?: return@launch
         settings.refreshQuietly(listOf(provider)) {
             val c = client ?: return@refreshQuietly
-            val id = session.sessionId ?: return@refreshQuietly
-            if (optionCalls > 0 || session.model?.currentValue != current) return@refreshQuietly
+            val id = chat.id ?: return@refreshQuietly
+            if (optionCalls > 0 || chat.session.model?.currentValue != current) return@refreshQuietly
             optionCalls++
             try {
                 val options = c.setConfigOption(id, "model", current)
-                if (session.sessionId == id) {
-                    session = session.copy(options = options)
-                    publish()
-                }
+                chat.session = chat.session.copy(options = options)
+                if (chat === view) publish()
             } catch (e: RpcException) {
                 log("set_config_option (refresh) failed quietly: ${e.code}")
             } catch (e: java.io.IOException) {

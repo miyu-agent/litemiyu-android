@@ -146,18 +146,18 @@ class EngineQueueTest {
             awaitOpen("idle") { !it.running }
             // 切到别的会话：那边没有排着的。
             assertTrue(engine.switchTo(other))
-            peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
+            // 离开的会话说过话：不关它（留在内存里、核心里接着开着）
             peer.expect("session/load").let { peer.result(it.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS)) }
             awaitOpen("other") { it.sessionId == other.sessionId && !it.replaying }
             awaitQueue("other session has no queue") { it.isEmpty }
-            // 切回来：还在，照样停着。
+            // 切回来：还在内存里，不再载入；队还在，照样停着。
             val back = SessionInfo(EngineHarness.SID, EngineHarness.WORK, "第一个", null)
             assertTrue(engine.switchTo(back))
+            // 那边一句话都没说过：离开时关掉、删掉。
             peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
-            // 那边一句话都没说过：离开时删掉。
             peer.expect("session/delete").let { peer.result(it.get("id"), JSONObject()) }
-            peer.expect("session/load").let { peer.result(it.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS)) }
             awaitOpen("back") { it.sessionId == EngineHarness.SID && !it.replaying }
+            peer.expectNothing()
             val q = awaitQueue("queue is back") { !it.isEmpty }
             assertEquals(listOf("留在第一个会话"), q.items.map { it.text })
             assertEquals(Hold.STOPPED, q.held)

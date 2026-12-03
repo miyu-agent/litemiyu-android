@@ -13,7 +13,8 @@ import io.github.miyu_agent.litemiyu.LiteMiyuApp
 
 /**
  * 一轮在跑时的前台服务：只是让系统知道这个进程在做用户看得见的事，[io.github.miyu_agent.litemiyu.engine.Engine]
- * 照旧由 Application 持有，不在这里。通知上是「LiteMiyu 正在工作」、会话的标题和「停止」（等于 session/cancel）。
+ * 照旧由 Application 持有，不在这里。通知上是「LiteMiyu 正在工作」、在跑的会话的标题和「停止」（停那个会话这一轮）；
+ * 几个会话在跑时写「N 个会话正在工作」、没有「停止」，点了进应用。
  * 起停由 [TurnGuard] 经 [show]、[hide] 决定；不常驻：START_NOT_STICKY，系统结束了它不会再自己起来。
  *
  * 起和停可能挨得很近（一轮很快就完了）：startForegroundService 以后服务必须先 startForeground，所以
@@ -34,10 +35,11 @@ class WorkService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP_TURN) {
-            (application as LiteMiyuApp).engine.cancel()
+            // 只有一个会话在跑时通知上才有「停止」，停的是它（几个在跑时点通知进应用，不一下全停）
+            intent.getStringExtra(Notices.EXTRA_SESSION)?.let { (application as LiteMiyuApp).engine.cancel(it) }
             return START_NOT_STICKY
         }
-        post(title)
+        post(note)
         if (!wanted) {
             // 一轮已经完了（或者是系统重建的服务）：不留着。
             finish()
@@ -45,11 +47,11 @@ class WorkService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun post(sessionTitle: String?) {
+    private fun post(note: WorkNote) {
         // Android 14 起前台服务要带类型：specialUse（应用不上 Google Play，用途写在清单的属性里）。ServiceCompat 在旧版本上
         // 不带类型。
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, Notices.ID_WORKING, Notices.working(this, sessionTitle), type)
+        ServiceCompat.startForeground(this, Notices.ID_WORKING, Notices.working(this, note), type)
     }
 
     private fun finish() {
@@ -64,15 +66,15 @@ class WorkService : Service() {
         // 只在主线程上读写（服务的回调、TurnGuard 都在主线程）。
         private var running: WorkService? = null
         private var wanted = false
-        private var title: String? = null
+        private var note = WorkNote(1, null, null)
 
-        /** 起服务、或者换通知上的标题。在应用在前台、用户刚点了发送时调（Android 12 起后台不许起前台服务）。 */
-        fun show(context: Context, sessionTitle: String?) {
+        /** 起服务、或者换通知上写的。在应用在前台、用户刚点了发送时调（Android 12 起后台不许起前台服务）。 */
+        fun show(context: Context, now: WorkNote) {
             wanted = true
-            title = sessionTitle
+            note = now
             val s = running
             if (s != null) {
-                s.post(sessionTitle)
+                s.post(now)
                 return
             }
             val intent = Intent(context, WorkService::class.java)

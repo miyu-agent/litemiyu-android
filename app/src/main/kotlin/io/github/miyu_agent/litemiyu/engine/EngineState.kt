@@ -71,6 +71,9 @@ data class OpenSession(
 sealed interface Pending {
     val id: Any
 
+    /** 哪个会话的（核心的请求里带的；提问可能不带，见 [Engine] 怎么归）。 */
+    val sessionId: String?
+
     /**
      * 一步操作要人确认。[title] 是这一步要做什么，[command] 是完整的命令（有的话），[hazard] 是核心给的危险的种类（核心现在只写
      * `agent`，是代码、不给人看），[options] 是核心给的选项（文字用核心给的）。[arrivedAt] 是请求到的时刻（墙上时间，毫秒）：
@@ -83,6 +86,7 @@ sealed interface Pending {
         val hazard: String?,
         val options: List<Choice>,
         val arrivedAt: Long = 0L,
+        override val sessionId: String? = null,
     ) : Pending
 
     /** 模型问人：[message] 是说明，[questions] 是题，[toolCallId] 是 ask_user 那一步的编号。 */
@@ -91,6 +95,7 @@ sealed interface Pending {
         val message: String,
         val questions: List<AskQuestion>,
         val toolCallId: String? = null,
+        override val sessionId: String? = null,
     ) : Pending
 
     data class Choice(val id: String, val name: String, val allow: Boolean)

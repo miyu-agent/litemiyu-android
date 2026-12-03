@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
- * 把 [TurnGuard] 接到 Engine 和系统上：Engine 每交出一次新状态就告诉它（有一轮在跑、核心在不在、会话标题），
+ * 把 [TurnGuard] 接到 Engine 和系统上：会话的标记、核心、新内容变了就告诉它（有没有会话在跑、几个、核心在不在、会话标题），
  * 唤醒锁用 PowerManager 的 `PARTIAL_WAKE_LOCK`（不计次数、带超时），前台服务是 [WorkService]。
  * 有一轮在跑时每 [TurnGuard.TICK_MS] 查一次「是不是太久没有新内容」。[scope] 是主线程的。
  */
@@ -34,7 +34,7 @@ class WorkKeeper(context: Context, engine: Engine, private val scope: CoroutineS
             }
         },
         foreground = object : TurnGuard.Foreground {
-            override fun show(title: String?) = WorkService.show(app, title)
+            override fun show(note: WorkNote) = WorkService.show(app, note)
             override fun stop() {
                 WorkService.hide()
                 log("turn guard: foreground service stopped")
@@ -47,11 +47,11 @@ class WorkKeeper(context: Context, engine: Engine, private val scope: CoroutineS
 
     init {
         scope.launch {
-            // 流式时正在长的那一块只换 engine.live（不换 open）：也算有新内容。
-            combine(engine.open, engine.core, engine.live) { s, core, _ -> Triple(s.running, core is CoreStatus.Ready, s.title) }
-                .collect { (running, alive, title) ->
+            // 任何一个会话在跑就留着，全都闲了才停；任何一个会话来了新内容（engine.beat，最多一秒一次）都算有新内容。
+            combine(engine.activity, engine.core, engine.beat) { a, core, _ -> WorkNote.of(a) to (core is CoreStatus.Ready) }
+                .collect { (note, alive) ->
                     val was = guard.isActive
-                    guard.onState(running, alive, title)
+                    guard.onState(note != null, alive, note?.title, note?.count ?: 0, note?.sessionId)
                     if (guard.isActive && !was) log("turn guard: turn started, wake lock taken, foreground service started")
                     follow()
                 }

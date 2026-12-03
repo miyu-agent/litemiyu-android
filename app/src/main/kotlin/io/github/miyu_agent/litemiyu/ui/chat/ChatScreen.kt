@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +62,8 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
+import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
 import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
@@ -108,6 +109,7 @@ fun ChatScreen(
     attacher: Attacher? = null,
     sharedRoot: String? = null,
     sessionsOpen: Boolean = false,
+    menuDot: Boolean = false,
 ) {
     val s by engine.open.collectAsState()
     val queue by engine.queue.collectAsState()
@@ -115,7 +117,10 @@ fun ChatScreen(
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
     val input = rememberTextFieldState()
-    val listState = rememberLazyListState()
+    // 滚到哪儿：一个会话一份（切会话时不带着上一个会话的位置）
+    val listState = rememberSaveable(s.sessionId, saver = LazyListState.Saver) { LazyListState() }
+    // 输入框里没发的字、附件区：一个会话一份，切走时记在原来那个名下，切回来放回去（io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession）
+    KeepDraftPerSession(s.sessionId, input, attacher, engine.drafts)
     // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
@@ -175,7 +180,7 @@ fun ChatScreen(
     }
 
     // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
-    val animClock = rememberAnimClock()
+    val animClock = LocalAnimClock.current ?: rememberAnimClock()
     CompositionLocalProvider(
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
@@ -198,6 +203,7 @@ fun ChatScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                     IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
                         Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
+                        if (menuDot) MenuDot()
                     }
                     Text(
                         s.title ?: stringResource(R.string.untitled),

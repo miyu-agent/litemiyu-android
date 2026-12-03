@@ -48,12 +48,12 @@ class LiteMiyuApp : Application() {
     private lateinit var notifier: AttentionNotifier
 
     /**
-     * 点了通知回到应用：回到对话页；通知是别的会话的（一般不会：一轮在跑时不能换会话）就切过去。在主线程上调。
+     * 点了通知回到应用：回到对话页；通知是别的会话的就切过去（会话列表里还没有它的，照编号切）。在主线程上调。
      */
     fun openFromNotice(sessionId: String?) {
         navigator.home()
         if (sessionId == null || sessionId == engine.open.value.sessionId) return
-        engine.sessions.value.firstOrNull { it.sessionId == sessionId }?.let { engine.switchTo(it) }
+        engine.switchTo(sessionId)
     }
 
     /** 别的应用分享来的：回到对话页；字交给输入框（[Attacher.offerText]），图、文件进附件区（拷进当前会话的工作目录）。 */

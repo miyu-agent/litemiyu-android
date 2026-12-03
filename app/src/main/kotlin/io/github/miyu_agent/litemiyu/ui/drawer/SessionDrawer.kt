@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.engine.SessionActivity
 import io.github.miyu_agent.litemiyu.engine.Times
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
@@ -50,15 +52,17 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 会话抽屉（docs/02 第三节的 2）：最上面「新会话」，中间会话列表（标题、最后活动的时间，当前会话有标记），最下面「设置」。
- * 点一个会话切过去；长按一个会话，它变成「再点一次删除」，再点一下才删，点别处、换一个就不删。
- * [hint] 是一句提示（有一轮在跑、切不了的时候）。
+ * 会话抽屉（docs/02 第三节的 2、第十节）：最上面「新会话」，中间会话列表（标题、最后活动的时间，正在看的那个底色深一档、字粗），
+ * 最下面「设置」。标题前面那一格是这个会话的标记（[SessionMark]：在等你、在跑、做完了没看，照 miyu-web 的侧边栏）。
+ * 任何时候都能点一个会话切过去、点「新会话」（别的会话在跑也行）。长按一个会话，它变成「再点一次删除」（在跑的是「再点一次停止并删除」），
+ * 再点一下才删，点别处、换一个就不删。[moving]：抽屉开着（转圈只在这时走表）。
  */
 @Composable
 fun SessionDrawer(
     sessions: List<SessionInfo>,
     current: String?,
-    hint: String?,
+    activity: Map<String, SessionActivity>,
+    moving: Boolean,
     onNew: () -> Unit,
     onOpen: (SessionInfo) -> Unit,
     onDelete: (SessionInfo) -> Unit,
@@ -93,9 +97,6 @@ fun SessionDrawer(
             },
             modifier = Modifier.padding(horizontal = 12.dp).testTag("new_session"),
         )
-        hint?.let {
-            Text(it, color = c.warn, style = SmallStyle, modifier = Modifier.padding(horizontal = 28.dp, vertical = 4.dp))
-        }
         Text(
             stringResource(R.string.sessions_header) + if (sessions.isEmpty()) "" else "  " + sessions.size,
             color = c.dim,
@@ -127,6 +128,8 @@ fun SessionDrawer(
                 SessionRow(
                     s,
                     current = s.sessionId == current,
+                    activity = activity[s.sessionId],
+                    moving = moving,
                     armed = armed == s.sessionId,
                     onClick = {
                         when (armed) {
@@ -163,7 +166,15 @@ fun SessionDrawer(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SessionRow(s: SessionInfo, current: Boolean, armed: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun SessionRow(
+    s: SessionInfo,
+    current: Boolean,
+    activity: SessionActivity?,
+    moving: Boolean,
+    armed: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val c = LocalLm.current
     val untitled = stringResource(R.string.untitled)
     val currentLabel = stringResource(R.string.current_session)
@@ -180,10 +191,12 @@ private fun SessionRow(s: SessionInfo, current: Boolean, armed: Boolean, onClick
             .testTag("session_${s.sessionId}")
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Text(if (current) "●" else "", color = c.accent, style = BodyStyle, modifier = Modifier.width(18.dp))
+        SessionMark(activity, moving)
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             if (armed) {
-                Text(stringResource(R.string.delete_confirm), color = c.error, style = BodyStyle, fontWeight = FontWeight.Medium)
+                val ask = if (activity?.running == true) R.string.delete_running_confirm else R.string.delete_confirm
+                Text(stringResource(ask), color = c.error, style = BodyStyle, fontWeight = FontWeight.Medium)
                 Text(s.title ?: untitled, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
                 Text(

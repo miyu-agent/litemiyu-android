@@ -1,5 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
+import io.github.miyu_agent.litemiyu.acp.RpcException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -14,65 +16,110 @@ fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Bool
     val s = _open.value
     if ((text.isBlank() && attachments.isEmpty()) || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) return false
     scope.launch {
-        val id = session.sessionId ?: return@launch
-        if (session.running || !queues.of(id).isEmpty) {
+        // 发给页面上看着的那个会话（交出 open 以后又切走了的，照旧发给原来那个）
+        val chat = chatOf(s.sessionId) ?: return@launch
+        val id = chat.id ?: return@launch
+        if (chat.session.running || !queues.of(id).isEmpty) {
             queues.add(id, text, attachments)
             showQueue()
             // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
-            if (!session.running) drain()
+            if (!chat.session.running) drain(chat)
         } else {
-            startTurn(text, attachments)
+            startTurn(chat, text, attachments)
         }
     }
     return true
 }
 
-/** 「立即发送」：有一轮在跑就停下它，结束以后发排着的；没在跑（队停着）就马上发最前面那条。 */
+/** 「立即发送」（正在看的会话）：有一轮在跑就停下它，结束以后发排着的；没在跑（队停着）就马上发最前面那条。 */
 fun Engine.sendNow() {
     scope.launch {
-        val id = session.sessionId ?: return@launch
+        val chat = view
+        val id = chat.id ?: return@launch
         if (queues.of(id).isEmpty) return@launch
-        if (!session.running) return@launch drain()
-        val c = client ?: return@launch
-        sendNowAfterCancel = true
-        replies.cancelAll()
-        runCatching { c.cancel(id) }.onFailure { log("cancel failed: $it") }
+        if (!chat.session.running) return@launch drain(chat)
+        chat.sendNowAfterCancel = true
+        cancelTurn(id)
     }
 }
 
 /** 撤回排着的 [id]：交回它（字放回输入框、附件放回附件区）；已经发出去了的交回 null。 */
 suspend fun Engine.withdraw(id: Long): Queued? = withContext(dispatcher) {
-    val sid = session.sessionId ?: return@withContext null
+    val sid = view.id ?: return@withContext null
     queues.withdraw(sid, id).also { showQueue() }
 }
 
-/** 发排着的最前面那条（空闲、会话开着、核心在的时候）。 */
-internal suspend fun Engine.drain() {
-    val id = session.sessionId ?: return
-    if (session.running || session.status != SessionStatus.Open || client == null || disconnected) return
+/** 发会话 [chat] 排着的最前面那条（空闲、会话开着、核心在的时候）。 */
+internal suspend fun Engine.drain(chat: Chat) {
+    val id = chat.id ?: return
+    if (chat.session.running || chat.session.status != SessionStatus.Open || client == null || disconnected) return
     val next = queues.take(id) ?: return
     showQueue()
-    startTurn(next.text, next.attachments)
+    startTurn(chat, next.text, next.attachments)
 }
 
-/** 当前会话的队交给页面。 */
+/** 正在看的会话的队交给页面。 */
 internal fun Engine.showQueue() {
-    _queue.value = queues.of(session.sessionId)
+    val q = queues.of(view.id)
+    if (q != _queue.value) _queue.value = q
 }
 
 /**
  * 一轮结束以后排着的话：好好结束的（做完、到了步数上限）接着发下一条；点过「立即发送」的也发；出错、被停下的不自动发，
  * 留在队里停着（[Hold]），等人再点发送或者撤回。
  */
-internal fun Engine.afterTurn(outcome: TurnOutcome) {
-    val id = session.sessionId ?: return
-    val now = sendNowAfterCancel
-    sendNowAfterCancel = false
+internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
+    val id = chat.id ?: return
+    val now = chat.sendNowAfterCancel
+    chat.sendNowAfterCancel = false
     when {
-        now || outcome == TurnOutcome.Done || outcome == TurnOutcome.StepLimit -> scope.launch { drain() }
+        now || outcome == TurnOutcome.Done || outcome == TurnOutcome.StepLimit -> scope.launch { drain(chat) }
         outcome is TurnOutcome.Failed -> queues.hold(id, Hold.FAILED)
         outcome == TurnOutcome.Cancelled -> queues.hold(id, Hold.STOPPED)
         else -> queues.hold(id, Hold.CORE_EXITED)
     }
     showQueue()
+}
+
+/** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；这个会话有一轮在跑时什么都不做。 */
+internal suspend fun Engine.startTurn(chat: Chat, text: String, attachments: List<Attachment> = emptyList()) {
+    val c = client ?: return
+    val id = chat.id ?: return
+    if (chat.session.running) return
+    val pictures = attachments.filterIsInstance<Attachment.Picture>().map { it.path }
+    val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
+    chat.shownPictures += pictures
+    chat.transcript.userMessage(text, live = true, pictures = pictures, files = files)
+    chat.session = chat.session.copy(running = true)
+    touch(chat)
+    if (chat === view) throttle.flushNow()
+    markChanged()
+    startHeartbeat()
+    if (chat.stale) {
+        val why = reattach(c, chat)
+        if (why != null) {
+            // 重接不成（例如核心没有能用的模型了）：这一轮写出核心的话；会话还算过期，改好设置以后下一句再试。
+            finishTurn(chat, TurnOutcome.Failed(why, null))
+            return
+        }
+    }
+    chat.turnModel = chat.session.model?.currentValue
+    try {
+        val blocks = try {
+            PromptBlocks.build(text, attachments, readFile)
+        } catch (e: java.io.IOException) {
+            // 附件的文件没了（缓存被系统清掉、文件被删）：这一轮不发，写出原因。
+            finishTurn(chat, TurnOutcome.Failed(e.message ?: e.toString(), Engine.ATTACHMENT_UNREADABLE))
+            return
+        }
+        c.prompt(id, blocks)
+    } catch (e: RpcException) {
+        // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
+        log("prompt failed: ${e.code} ${e.message}")
+    } catch (_: ConnectionClosedException) {
+        // 连接断了：事件流里的 Disconnected 收尾。
+    } catch (e: Exception) {
+        // 回答的形状不对：没有 PromptFinished，在这里收尾。
+        finishTurn(chat, TurnOutcome.Failed(e.message ?: e.toString(), null))
+    }
 }

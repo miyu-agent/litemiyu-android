@@ -19,19 +19,16 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToChat
@@ -46,7 +43,11 @@ import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
+import io.github.miyu_agent.litemiyu.ui.drawer.OtherBanner
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
+import io.github.miyu_agent.litemiyu.ui.chat.LocalAnimClock
+import io.github.miyu_agent.litemiyu.ui.chat.rememberAnimClock
+import io.github.miyu_agent.litemiyu.engine.dismissOtherNote
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -69,8 +70,11 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
         engine.open.map { AppFacts(it.sessionId, it.running, it.cwd, !it.running && it.items.lastOrNull() is ChatItem.Footer) }.distinctUntilChanged()
     }
     val open by openFlow.collectAsState(AppFacts(null, false, "", false))
-    var drawerHint by remember { mutableStateOf<String?>(null) }
-    val busyHint = stringResource(R.string.switch_busy)
+    // 会话列表上的标记（在跑、在等你、做完了没看）；不在看的会话有事时的横幅
+    val activity by engine.activity.collectAsState()
+    val otherNote by engine.otherNote.collectAsState()
+    // 抽屉和对话页共用一块表：同一屏上转圈、流光不管几处在动，每秒只多那几拍
+    val animClock = rememberAnimClock()
     val settings by engine.settings.state.collectAsState()
     val filesGranted by platform.files.granted.collectAsState()
     val notify by platform.notify.state.collectAsState()
@@ -95,81 +99,89 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
 
     // 打开抽屉时重取会话列表（别处删了、核心起了标题）。
     LaunchedEffect(drawer.isOpen) {
-        if (drawer.isOpen) engine.refreshSessions() else drawerHint = null
+        if (drawer.isOpen) engine.refreshSessions()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .semantics { testTagsAsResourceId = true },
-    ) {
-        ModalNavigationDrawer(
-            drawerState = drawer,
-            // 对话页上向右滑打开（加了门槛的，[drawerSwipeGate]）；开着时照常拖回去、点外面关；别的页面上不认手势。
-            gesturesEnabled = drawer.isOpen || page == Page.Chat,
-            drawerContent = {
-                SessionDrawer(
-                    sessions = sessions,
-                    current = open.sessionId,
-                    hint = drawerHint,
-                    onNew = {
-                        if (open.running) {
-                            drawerHint = busyHint
-                        } else {
+    CompositionLocalProvider(LocalAnimClock provides animClock) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .semantics { testTagsAsResourceId = true },
+        ) {
+            ModalNavigationDrawer(
+                drawerState = drawer,
+                // 对话页上向右滑打开（加了门槛的，[drawerSwipeGate]）；开着时照常拖回去、点外面关；别的页面上不认手势。
+                gesturesEnabled = drawer.isOpen || page == Page.Chat,
+                drawerContent = {
+                    SessionDrawer(
+                        sessions = sessions,
+                        current = open.sessionId,
+                        activity = activity,
+                        // 抽屉开着、或者正在拉开时转圈才走表
+                        moving = drawer.isOpen || drawer.isAnimationRunning,
+                        onNew = {
                             engine.newSession()
                             scope.launch { drawer.close() }
+                        },
+                        onOpen = { info ->
+                            if (engine.switchTo(info)) scope.launch { drawer.close() }
+                        },
+                        onDelete = { info -> engine.deleteSession(info.sessionId) },
+                        onSettings = {
+                            nav.push(Page.Settings)
+                            scope.launch { drawer.close() }
+                        },
+                    )
+                },
+            ) {
+                // 页面切换：往里走的新页从右边滑进来一点、淡入；退回来的旧页往右滑出、淡出（[Motion.SHORT] 毫秒）。
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = { pageTransition(nav.depth > depthBefore[0], motion) },
+                    label = "page",
+                ) { shown ->
+                    if (shown == Page.Chat) {
+                        saved.SaveableStateProvider("chat") {
+                            Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen)) {
+                                ChatScreen(
+                                    engine,
+                                    onOpenDrawer = { scope.launch { drawer.open() } },
+                                    // 别的会话在等你、做完了没看：菜单按钮上一个小点（抽屉关着时也知道）
+                                    menuDot = activity.any { (id, a) -> id != open.sessionId && (a.waiting || a.unseen != null) },
+                                    sessionsOpen = drawer.isOpen,
+                                    onOpenSettings = { nav.push(Page.Providers) },
+                                    // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
+                                    noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
+                                    onPickDir = { nav.push(Page.Folders) },
+                                    onGrantFiles = { nav.push(Page.FileAccess) },
+                                    onBackgroundHelp = { nav.push(Page.Background) },
+                                    attacher = platform.attacher,
+                                    sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
+                                    banner = {
+                                        // 不在看的会话有事了：一条小横幅，点了切过去
+                                        otherNote?.let { n ->
+                                            if (n.sessionId != open.sessionId) {
+                                                OtherBanner(n, onOpen = { engine.switchTo(n.sessionId) }, onDismiss = engine::dismissOtherNote)
+                                            }
+                                        }
+                                        // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
+                                        val f = freeze
+                                        if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
+                                            FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
+                                        }
+                                        if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
+                                            NotifyBanner(platform.notify)
+                                        }
+                                    },
+                                )
+                            }
                         }
-                    },
-                    onOpen = { info ->
-                        if (engine.switchTo(info)) scope.launch { drawer.close() } else drawerHint = busyHint
-                    },
-                    onDelete = { info -> engine.deleteSession(info.sessionId) },
-                    onSettings = {
-                        nav.push(Page.Settings)
-                        scope.launch { drawer.close() }
-                    },
-                )
-            },
-        ) {
-            // 页面切换：往里走的新页从右边滑进来一点、淡入；退回来的旧页往右滑出、淡出（[Motion.SHORT] 毫秒）。
-            AnimatedContent(
-                targetState = page,
-                transitionSpec = { pageTransition(nav.depth > depthBefore[0], motion) },
-                label = "page",
-            ) { shown ->
-                if (shown == Page.Chat) {
-                    saved.SaveableStateProvider("chat") {
-                        Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen)) {
-                            ChatScreen(
-                                engine,
-                                onOpenDrawer = { scope.launch { drawer.open() } },
-                                sessionsOpen = drawer.isOpen,
-                                onOpenSettings = { nav.push(Page.Providers) },
-                                // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
-                                noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
-                                onPickDir = { nav.push(Page.Folders) },
-                                onGrantFiles = { nav.push(Page.FileAccess) },
-                                onBackgroundHelp = { nav.push(Page.Background) },
-                                attacher = platform.attacher,
-                                sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
-                                banner = {
-                                    // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
-                                    val f = freeze
-                                    if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
-                                        FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
-                                    }
-                                    if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
-                                        NotifyBanner(platform.notify)
-                                    }
-                                },
-                            )
-                        }
+                    } else {
+                        OtherPage(shown, engine, nav, platform)
                     }
-                } else {
-                    OtherPage(shown, engine, nav, platform)
                 }
+                SideEffect { depthBefore[0] = nav.depth }
             }
-            SideEffect { depthBefore[0] = nav.depth }
         }
     }
 }

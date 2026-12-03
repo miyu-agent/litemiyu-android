@@ -85,7 +85,16 @@
     <string name="no_sessions">No sessions yet</string>
     <string name="current_session">Current session</string>
     <string name="delete_confirm">Tap again to delete</string>
-    <string name="switch_busy">You can switch sessions after this reply finishes</string>
+    <string name="delete_running_confirm">Tap again to stop and delete</string>
+    <string name="mark_running">Running</string>
+    <string name="mark_waiting">Waiting for you</string>
+    <string name="mark_unseen">Finished, not viewed yet</string>
+    <string name="mark_unseen_failed">Failed, not viewed yet</string>
+    <string name="menu_attention">Another session needs you</string>
+    <string name="other_done">Reply finished</string>
+    <string name="other_failed">Reply failed</string>
+    <string name="other_waiting">Waiting for you</string>
+    <string name="other_open">Open</string>
     <string name="just_now">just now</string>
     <string name="settings_title">Settings</string>
     <string name="back">Back</string>

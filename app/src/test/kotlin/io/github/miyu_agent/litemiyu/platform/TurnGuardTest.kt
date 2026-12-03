@@ -25,8 +25,8 @@ class TurnGuardTest {
             }
         },
         foreground = object : TurnGuard.Foreground {
-            override fun show(title: String?) {
-                events += "show $title"
+            override fun show(note: WorkNote) {
+                events += "show ${note.title}"
                 shown = true
             }
 

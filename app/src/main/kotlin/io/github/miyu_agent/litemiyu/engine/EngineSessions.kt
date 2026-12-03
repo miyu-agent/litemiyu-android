@@ -4,69 +4,114 @@ import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.UnexpectedResponseException
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Engine 里会话抽屉要的那几个方法：开新会话、切换、删除、重取列表；还有从设置页回来、首次引导的判断、过期的会话重接。
 // 和 Engine.kt 是一个东西，只是分开放（Engine.kt 不超过 400 行）；线程的规矩同 Engine：活都交给 scope。
 //
+// 几个会话同时运行（docs/02 第十节）：切会话、开新会话任何时候都行，切走的会话接着跑（不关它），切回来是它现在的样子；
+// 已经在内存里的会话切回来不发 session/load，不在内存里的（刚启动、收掉了的、核心重新起过的）照编号载入。
+//
 // 空的会话（一句话都没说过的）离开时删掉：核心对 session/new 开的会话都记在磁盘上、列进 session/list，不删的话每次启动、
 // 每点一次「新会话」，抽屉里就多一个空的「新会话」。
 
-/** 开一个新会话（[cwd] 不给用默认的工作目录）。有一轮在跑时不开；现在这个就是空的、目录也一样时不另开。 */
+/** 开一个新会话（[cwd] 不给用默认的工作目录）。正在看的这个就是空的、目录也一样时不另开。别的会话在跑也照开。 */
 fun Engine.newSession(cwd: String? = null) {
     scope.launch {
         val c = client ?: return@launch
-        if (session.running) return@launch
         val dir = cwd?.let(resolveDir) ?: workDir()
-        if (session.status == SessionStatus.Open && transcript.isEmpty && session.cwd == dir) return@launch
-        leave(c)
+        val s = view.session
+        if (s.status == SessionStatus.Open && !s.running && view.transcript.isEmpty && s.cwd == dir) return@launch
+        leave(c, view)
         openNew(c, dir)
+        trim()
     }
 }
 
 /**
- * 默认的工作目录变了（文件权限给了或者收回了）：当前会话还是空的（没说过话、没在跑）并且就在旧的默认目录 [from] 里，
+ * 默认的工作目录变了（文件权限给了或者收回了）：正在看的会话还是空的（没说过话、没在跑）并且就在旧的默认目录 [from] 里，
  * 就换成新的默认目录里的新会话。人自己选过目录的、说过话的会话不动。
  */
 fun Engine.defaultDirChanged(from: String) {
     scope.launch {
         val c = client ?: return@launch
-        if (session.running || session.replaying || !transcript.isEmpty || session.cwd != from) return@launch
+        val s = view.session
+        if (s.running || s.replaying || !view.transcript.isEmpty || s.cwd != from) return@launch
         val dir = workDir()
         if (dir == from) return@launch
-        leave(c)
+        leave(c, view)
         openNew(c, dir)
     }
 }
 
-/** 切到会话 [info]（session/load，历史由核心重放）。有一轮在跑、正在载入、核心不在时不切，交回 false。 */
-fun Engine.switchTo(info: SessionInfo): Boolean {
-    val s = _open.value
-    if (s.running || s.replaying || _core.value !is CoreStatus.Ready) return false
-    if (info.sessionId == s.sessionId) return true
+/** 切到会话 [info]。任何时候都能切（别的会话在跑也行）；核心不在时交回 false。 */
+fun Engine.switchTo(info: SessionInfo): Boolean = switchTo(info.sessionId, info.cwd)
+
+/** 照编号切（点了通知、横幅）：工作目录照内存里那一份、会话列表里的（[cwd] 给了用它）。 */
+fun Engine.switchTo(sessionId: String, cwd: String = ""): Boolean {
+    if (_core.value !is CoreStatus.Ready) return false
     scope.launch {
         val c = client ?: return@launch
-        if (session.running || session.replaying) return@launch
-        leave(c)
-        load(c, info.sessionId, info.cwd.ifEmpty { workDir() })
+        if (sessionId == view.id) return@launch
+        val dir = cwd.ifEmpty { chats[sessionId]?.session?.cwd.orEmpty() }
+            .ifEmpty { _sessions.value.firstOrNull { it.sessionId == sessionId }?.cwd.orEmpty() }
+            .ifEmpty { workDir() }
+        leave(c, view)
+        val known = chats[sessionId]
+        if (known != null && (!known.reload || known.session.running)) {
+            // 在内存里：换指向就是了（核心自己开的一轮还没完的，先照收到的显示，完了再切过来时载入）。
+            view = known
+            touch(known)
+            seen(known)
+            publishView()
+        } else {
+            load(c, known ?: chatFor(sessionId), sessionId, dir)
+        }
+        trim()
     }
     return true
 }
 
-/** 删掉会话 [id]（磁盘上的）。删的是当前会话时先关掉它，再开一个新的。删完重取列表。 */
+/**
+ * 删掉会话 [id]（磁盘上的）。在跑的先停下它（界面先问过一句），等它这一轮收尾再删。删的是正在看的会话时再开一个新的。
+ * 删完重取列表。
+ */
 fun Engine.deleteSession(id: String) {
     scope.launch {
         val c = client ?: return@launch
-        val current = id == session.sessionId
-        if (current && session.running) return@launch
-        if (current) close(c, id)
+        val chat = chatOf(id)
+        if (chat != null && chat.session.running) {
+            cancelTurn(id)
+            // 等核心回 cancelled（一般很快）；最多 5 秒，过了照样删
+            var waited = 0
+            while (chat.session.running && waited < 50) {
+                delay(100)
+                waited++
+            }
+        }
+        try {
+            c.closeSession(id)
+        } catch (e: Exception) {
+            log("session/close failed: $e")
+        }
         queues.drop(id)
+        unseen.remove(id)
+        freezeNotes.remove(id)
+        if (_otherNote.value?.sessionId == id) _otherNote.value = null
+        if (chat != null) {
+            chats.remove(id)
+            drop(chat)
+            if (chat.session.running) chat.session = chat.session.copy(running = false)
+        }
+        if (none { it.session.running }) stopHeartbeat()
         try {
             c.deleteSession(id)
         } catch (e: Exception) {
             log("session/delete failed: $e")
         }
-        if (current) openNew(c, session.cwd.ifEmpty { workDir() })
+        if (chat != null && chat === view) openNew(c, chat.session.cwd.ifEmpty { workDir() })
+        markChanged()
         refreshTitle(c)
     }
 }
@@ -88,17 +133,18 @@ fun Engine.offerOnboarding(state: SettingsState, seen: Set<OnbStep> = emptySet()
 }
 
 /**
- * 从设置页、首次引导回到对话页时调：设置里写过配置，并且当前会话还是空的（没说过话）、或者开不成（没有模型），就新开一个
- * 会话换掉它，让新的配置生效（核心改了配置以后下一个新会话才认）。已经有内容的会话不动。
+ * 从设置页、首次引导回到对话页时调：设置里写过配置，并且正在看的会话还是空的（没说过话）、或者开不成（没有模型），就新开一个
+ * 会话换掉它，让新的配置生效（核心改了配置以后下一个新会话才认）。已经有内容的会话不动（下一句话以前重接，[reattach]）。
  */
 fun Engine.backToChat() {
     scope.launch {
         if (!settings.consumeChanged()) return@launch
         val c = client ?: return@launch
-        if (session.running || session.replaying) return@launch
-        if (transcript.isEmpty || session.status !is SessionStatus.Open) {
-            leave(c)
-            openNew(c, session.cwd.ifEmpty { workDir() })
+        val s = view.session
+        if (s.running || s.replaying) return@launch
+        if (view.transcript.isEmpty || s.status !is SessionStatus.Open) {
+            leave(c, view)
+            openNew(c, s.cwd.ifEmpty { workDir() })
         }
     }
 }
@@ -114,36 +160,107 @@ internal suspend fun Engine.openFirst(c: AcpClient, cwd: String) {
         log("session/list failed: $e")
         null
     }
-    if (empty != null) load(c, empty.sessionId, cwd) else openNew(c, cwd)
+    if (empty != null) load(c, chatFor(empty.sessionId), empty.sessionId, cwd) else openNew(c, cwd)
 }
 
-/** 离开当前会话：关掉它；一句话都没说过的顺便删掉（见文件开头）。 */
-private suspend fun Engine.leave(c: AcpClient) {
-    val id = session.sessionId ?: return
-    close(c, id)
-    if (transcript.isEmpty && !session.replaying) {
-        try {
-            c.deleteSession(id)
-        } catch (e: Exception) {
-            log("session/delete of the empty session failed: $e")
+/** 新开一个会话，开好了就是正在看的。 */
+internal suspend fun Engine.openNew(c: AcpClient, cwd: String) {
+    val chat = Chat(wallClock)
+    chat.session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
+    view = chat
+    touch(chat)
+    publishView()
+    var opened = chat
+    chat.session = try {
+        val s = c.newSession(cwd)
+        // 核心回了新建以后才报命令；万一先到了（那时还不认这个会话编号），从 commandsSeen 补上；先到的别的东西已经收在 chats 里
+        val early = chats[s.sessionId]
+        val commands = early?.session?.commands?.takeIf { it.isNotEmpty() }
+            ?: commandsSeen?.takeIf { it.first == s.sessionId }?.second.orEmpty()
+        val next = chat.session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions, commands = commands)
+        if (early != null) {
+            early.reload = false
+            opened = early
+            if (view === chat) view = early
         }
+        chats[s.sessionId] = opened
+        next
+    } catch (e: RpcException) {
+        // 核心开不成会话时回 -32603：没有能用的模型（没配，或者配置读不了）；cwd 不对回 -32602。
+        val status = if (e.code == RpcException.INTERNAL_ERROR) SessionStatus.NoModel(e.message.orEmpty())
+        else SessionStatus.Failed(e.message.orEmpty())
+        chat.session.copy(status = status)
+    } catch (e: Exception) {
+        chat.session.copy(status = SessionStatus.Failed(e.message ?: e.toString()))
     }
+    opened.session = chat.session
+    if (opened === view) publishView()
+    markChanged()
 }
 
-/** 关掉会话（停下在做的事）；关不成只记一笔。 */
-private suspend fun Engine.close(c: AcpClient, id: String) {
+/** 照编号载入会话（session/load，历史由核心重放），载入的就是正在看的。载入不成开一个新的。 */
+internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: String) {
+    chat.stale = false
+    chat.reload = false
+    drop(chat)
+    chat.transcript.clear()
+    // 用量、命令照这个会话重放来的（核心会再报）。
+    val title = _sessions.value.firstOrNull { it.sessionId == id }?.title ?: chat.session.title
+    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true)
+    chats[id] = chat
+    view = chat
+    touch(chat)
+    seen(chat)
+    publishView()
+    try {
+        val s = c.loadSession(id, cwd)
+        chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions)
+    } catch (e: Exception) {
+        log("load $id failed: $e")
+        chats.remove(id)
+        chat.session = chat.session.copy(replaying = false)
+        if (!disconnected && chat === view) openNew(c, cwd)
+        return
+    }
+    if (chat === view) publish()
+    markChanged()
+    refreshTitle(c)
+}
+
+/** 正在看的会话换了：消息列表、排队、提问、被冻住的提示都换成它的。 */
+internal fun Engine.publishView() {
+    throttle.flushNow()
+    showQueue()
+    showPending()
+    showFreeze()
+}
+
+/** 离开会话 [chat]：一句话都没说过的（空闲、开着）关掉并删掉（见文件开头）；别的留着，接着跑、接着开着。 */
+private suspend fun Engine.leave(c: AcpClient, chat: Chat) {
+    val id = chat.id ?: return
+    val s = chat.session
+    if (!chat.transcript.isEmpty || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
     try {
         c.closeSession(id)
     } catch (e: Exception) {
         log("session/close failed: $e")
     }
+    try {
+        c.deleteSession(id)
+    } catch (e: Exception) {
+        log("session/delete of the empty session failed: $e")
+    }
+    chats.remove(id)
+    drop(chat)
 }
 
 /**
- * 过期的会话（[Engine.stale]）重接：先 session/close 再 session/resume（接上、不重放），核心照日志重开它、读新的配置。
- * 只在它空闲、发下一句话以前调（[Engine.send]）。成了交回 null（会话的配置项换成核心新给的）；不成交回核心给人看的话。
+ * 过期的会话（[Chat.stale]）重接：先 session/close 再 session/resume（接上、不重放），核心照日志重开它、读新的配置。
+ * 只在它空闲、发下一句话以前调（[Engine.startTurn]）；在跑的会话等这一轮完了、下一句话以前才轮到。
+ * 成了交回 null（会话的配置项换成核心新给的）；不成交回核心给人看的话。
  */
-internal suspend fun Engine.reattach(c: AcpClient, id: String): String? {
+internal suspend fun Engine.reattach(c: AcpClient, chat: Chat): String? {
+    val id = chat.id ?: return null
     try {
         c.closeSession(id)
     } catch (e: RpcException) {
@@ -153,9 +270,9 @@ internal suspend fun Engine.reattach(c: AcpClient, id: String): String? {
         return e.message ?: e.javaClass.simpleName
     }
     return try {
-        val s = c.resumeSession(id, session.cwd.ifEmpty { workDir() })
-        session = session.copy(options = s.configOptions, error = null)
-        stale = false
+        val s = c.resumeSession(id, chat.session.cwd.ifEmpty { workDir() })
+        chat.session = chat.session.copy(options = s.configOptions, error = null)
+        chat.stale = false
         null
     } catch (e: RpcException) {
         log("session/resume failed: ${e.code}")
@@ -168,16 +285,21 @@ internal suspend fun Engine.reattach(c: AcpClient, id: String): String? {
     }
 }
 
-/** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
+/** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的），内存里每个会话的都换上。 */
 internal suspend fun Engine.refreshTitle(c: AcpClient) {
     try {
         val list = c.listSessions()
         _sessions.value = list.sessions
-        val title = list.sessions.firstOrNull { it.sessionId == session.sessionId }?.title
-        if (title != null && title != session.title) {
-            session = session.copy(title = title)
-            publish()
+        var changed = false
+        for (info in list.sessions) {
+            val chat = chatOf(info.sessionId) ?: continue
+            val title = info.title ?: continue
+            if (title == chat.session.title) continue
+            chat.session = chat.session.copy(title = title)
+            changed = true
+            if (chat === view) publish()
         }
+        if (changed) markChanged()
     } catch (e: Exception) {
         log("session/list failed: $e")
     }

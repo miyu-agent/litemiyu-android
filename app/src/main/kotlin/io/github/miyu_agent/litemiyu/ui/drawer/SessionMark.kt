@@ -1,0 +1,81 @@
+package io.github.miyu_agent.litemiyu.ui.drawer
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.SessionActivity
+import io.github.miyu_agent.litemiyu.engine.Unseen
+import io.github.miyu_agent.litemiyu.ui.chat.AnimClock
+import io.github.miyu_agent.litemiyu.ui.chat.TlIcons
+import io.github.miyu_agent.litemiyu.ui.chat.animClock
+import io.github.miyu_agent.litemiyu.ui.chat.reducedMotion
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import io.github.miyu_agent.litemiyu.ui.theme.Mono
+
+/**
+ * 会话列表上标题前面那一格的记号（照 miyu-web `src/ui/sidebar.js` 的 `lead()`、`styles/sidebar.css` 的 `.session-lead`）：
+ * 在等你回答、确认的是警告色的问号（先于别的）；在跑的是金色的点阵转圈（⠋⠙⠹…，每 [SPIN_MS] 毫秒一帧，照墙上的钟算、同一屏的
+ * 转圈都是同一帧）；做完了还没看的是强调色的小圆点；出错了还没看的同一个圆点画成错误色（miyu-web 没有这一样，应用自己加的）。
+ * 别的空着。
+ *
+ * [moving] 为假（抽屉关着）时转圈停在第一帧、不走表：抽屉关着时一拍都不多画。走的是共用的那一块表（[AnimClock]，每秒 20 拍），
+ * 只在画的那一步读，不重组。
+ */
+@Composable
+fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modifier) {
+    val c = LocalLm.current
+    Box(modifier.size(18.dp), contentAlignment = Alignment.Center) {
+        when {
+            a == null -> Unit
+            a.waiting -> {
+                val label = stringResource(R.string.mark_waiting)
+                Icon(TlIcons.Help, label, tint = c.warn, modifier = Modifier.size(15.dp))
+            }
+            a.running -> Spinner(c.warn, moving && !reducedMotion())
+            a.unseen != null -> {
+                val label = stringResource(if (a.unseen == Unseen.FAILED) R.string.mark_unseen_failed else R.string.mark_unseen)
+                val color = if (a.unseen == Unseen.FAILED) c.error else c.accent
+                Canvas(Modifier.size(11.dp).semantics { contentDescription = label }) {
+                    drawCircle(color, radius = 3.5.dp.toPx())
+                }
+            }
+        }
+    }
+}
+
+/** 点阵转圈（miyu-web `resources/layout.json` 的 `session_spinner`）：十帧先排好版，走表时只换画哪一帧。 */
+@Composable
+private fun Spinner(color: Color, moving: Boolean) {
+    val label = stringResource(R.string.mark_running)
+    val measurer = rememberTextMeasurer()
+    val frames = remember(measurer, color) {
+        FRAMES.map { measurer.measure(it, TextStyle(fontFamily = Mono, fontSize = 17.sp, lineHeight = 17.sp, color = color)) }
+    }
+    val clock: AnimClock? = if (moving) animClock() else null
+    Canvas(Modifier.size(14.dp).semantics { contentDescription = label }) {
+        val k = clock?.let { ((it.millis / SPIN_MS) % FRAMES.size).toInt() } ?: 0
+        val f = frames[k]
+        drawText(f, topLeft = Offset((size.width - f.size.width) / 2f, (size.height - f.size.height) / 2f))
+    }
+}
+
+private val FRAMES = listOf("⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏")
+
+/** 一帧多久（miyu-web `session_spinner_ms`）。 */
+private const val SPIN_MS = 90L

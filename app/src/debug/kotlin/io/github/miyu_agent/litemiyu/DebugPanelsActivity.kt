@@ -49,7 +49,9 @@ class DebugPanelsActivity : ComponentActivity() {
             }
             "permission", "question" -> {
                 val engine = app.engine
-                val p = if (panel == "question") QUESTION else PERMISSION.copy(arrivedAt = System.currentTimeMillis())
+                // 摆在正在看的会话上（「session」给了编号的摆在那个会话上）
+                val sid = intent.getStringExtra("session") ?: engine.open.value.sessionId
+                val p = if (panel == "question") QUESTION.copy(sessionId = sid) else PERMISSION.copy(arrivedAt = System.currentTimeMillis(), sessionId = sid)
                 engine.scope.launch { engine.replies.show(p) }
                 finish()
                 return

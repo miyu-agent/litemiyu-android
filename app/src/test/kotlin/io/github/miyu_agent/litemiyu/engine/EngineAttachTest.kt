@@ -103,7 +103,7 @@ class EngineAttachTest {
     }
 
     @Test
-    fun picturesShownInTheListAreHandedBackWhenTheSessionChanges() = harness { h ->
+    fun picturesShownInTheListStayWhileTheSessionIsKeptAndAreHandedBackWhenItIsDeleted() = harness { h ->
         run {
             val peer = open()
             val pic = picture(7)
@@ -111,11 +111,17 @@ class EngineAttachTest {
             peer.endTurn(peer.expect("session/prompt"))
             awaitOpen("idle") { !it.running }
             assertTrue(discarded.isEmpty())
+            // 换到新会话：原来那个留在内存里（切回去还要显示），图不删，也不关它
             engine.newSession()
-            peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
             val new = peer.expect("session/new")
             peer.result(new.get("id"), JSONObject().put("sessionId", "second").put("configOptions", EngineHarness.OPTIONS))
             awaitOpen("second") { it.sessionId == "second" }
+            peer.expectNothing()
+            assertTrue(discarded.isEmpty())
+            // 删掉原来那个：图交回去删
+            engine.deleteSession(EngineHarness.SID)
+            peer.expect("session/close").let { peer.result(it.get("id"), JSONObject()) }
+            peer.expect("session/delete").let { peer.result(it.get("id"), JSONObject()) }
             await<List<String>>("discarded", read = { discarded.toList() }) { it == listOf(pic.path) }
         }
     }

@@ -26,8 +26,8 @@ class TurnGuard(
     }
 
     interface Foreground {
-        /** 起前台服务（或者换通知上的会话标题）。 */
-        fun show(title: String?)
+        /** 起前台服务（或者换通知上写的：在跑的会话的标题、几个会话在跑）。 */
+        fun show(note: WorkNote)
         fun stop()
     }
 
@@ -37,15 +37,16 @@ class TurnGuard(
         private set
 
     private var active = false
-    private var title: String? = null
+    private var note: WorkNote? = null
     private var lastProgress = 0L
     private var lastAcquire = 0L
 
     /**
-     * Engine 交出了新的状态（每次都算有新内容）。[running]：有一轮在跑；[coreAlive]：核心握过手、还在；
-     * [sessionTitle]：通知上显示的会话标题。
+     * Engine 交出了新的状态（每次都算有新内容）。[running]：有一轮在跑（任何一个会话）；[coreAlive]：核心握过手、还在；
+     * [sessionTitle]：通知上显示的会话标题（一个会话在跑时）；[count]：几个会话在跑；[sessionId]：只有一个在跑时是它。
      */
-    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?) {
+    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?, count: Int = 1, sessionId: String? = null) {
+        val now = WorkNote(count, sessionTitle, sessionId)
         val t = now()
         if (!(running && coreAlive)) {
             if (active) stopAll()
@@ -54,15 +55,15 @@ class TurnGuard(
         lastProgress = t
         if (!active) {
             active = true
-            title = sessionTitle
-            foreground.show(sessionTitle)
+            note = now
+            foreground.show(now)
             serviceOn = true
             take(t)
             return
         }
-        if (sessionTitle != title) {
-            title = sessionTitle
-            foreground.show(sessionTitle)
+        if (now != note) {
+            note = now
+            foreground.show(now)
         }
         if (!lockHeld || t - lastAcquire >= REFRESH_MS) take(t)
     }
@@ -109,5 +110,18 @@ class TurnGuard(
 
         /** 查「没有新内容」的间隔。 */
         const val TICK_MS = 30_000L
+    }
+}
+
+/** 「正在工作」的通知上写什么：[count] 个会话在跑；只有一个时是它的标题 [title] 和编号 [sessionId]（「停止」停它）。 */
+data class WorkNote(val count: Int, val title: String?, val sessionId: String?) {
+    companion object {
+        /** 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在跑的有几个、只有一个时是哪个。没有在跑的交回 null。 */
+        fun of(activity: Map<String, io.github.miyu_agent.litemiyu.engine.SessionActivity>): WorkNote? {
+            val running = activity.filterValues { it.running }
+            if (running.isEmpty()) return null
+            val one = running.entries.singleOrNull()
+            return WorkNote(running.size, one?.value?.title, one?.key)
+        }
     }
 }
