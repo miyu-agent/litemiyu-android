@@ -36,6 +36,9 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
     private var turnStartedAt: Long? = null
 
+    /** 这一轮用户那句话在 items 里的位置（一轮结束时把这一轮的时间线标成「这一轮结束了」）。 */
+    private var turnStart = -1
+
     val isEmpty: Boolean get() = items.isEmpty()
 
     /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
@@ -50,6 +53,7 @@ class Transcript(private val clock: () -> Long) {
         turn++
         piece = 0
         turnStartedAt = if (live) clock() else null
+        turnStart = items.size
         items.add(ChatItem.User("u$turn", text, images))
     }
 
@@ -125,6 +129,13 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
     fun finishTurn(outcome: TurnOutcome, model: String?) {
         closeLive()
+        // 这一轮的时间线：「这一轮还在跑」改成结束（界面上自动收起）。只换这几行，别的行原样。
+        if (turnStart >= 0) {
+            for (k in turnStart until items.size) {
+                val row = items[k]
+                if (row is ChatItem.Steps && row.turnRunning) items[k] = row.copy(turnRunning = false)
+            }
+        }
         val started = turnStartedAt ?: return
         val now = clock()
         items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome))
@@ -154,6 +165,7 @@ class Transcript(private val clock: () -> Long) {
         turn = 0
         piece = 0
         turnStartedAt = null
+        turnStart = -1
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
@@ -169,7 +181,7 @@ class Transcript(private val clock: () -> Long) {
         segment = seg
         segmentKey = "t$turn.${piece++}"
         segmentIndex = items.size
-        items.add(ChatItem.Steps(segmentKey, emptyList(), true))
+        items.add(ChatItem.Steps(segmentKey, emptyList(), true, turnRunning = turnStartedAt != null))
         return seg
     }
 
@@ -210,7 +222,7 @@ class Transcript(private val clock: () -> Long) {
             val k = steps.size - 1
             steps[k] = steps[k].copy(text = t.toString())
         }
-        items[segmentIndex] = ChatItem.Steps(segmentKey, steps, live)
+        items[segmentIndex] = old.copy(steps = steps, live = live)
         segmentDirty = false
     }
 

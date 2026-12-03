@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 时间线的步骤：工具的叫法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/human/basesystem/zh.json 的 name、text/zh.json）。 -->
+<resources>
+    <string name="step_thinking">思考中</string>
+    <string name="step_thought">已思考</string>
+    <string name="step_run">执行命令</string>
+    <string name="step_read">读取</string>
+    <string name="step_write">写入</string>
+    <string name="step_edit">编辑</string>
+    <string name="step_history">翻历史</string>
+    <string name="step_subagent">子代理</string>
+    <string name="step_jobs">后台任务</string>
+    <string name="step_message">留言</string>
+    <string name="step_load_tools">加载工具</string>
+    <string name="step_sessions">列出会话</string>
+    <string name="step_usage">查用量</string>
+    <string name="step_ask">提问</string>
+    <string name="step_packages">查看软件包</string>
+    <string name="step_package">管理软件包</string>
+    <string name="step_send_message">跨会话消息</string>
+    <string name="step_schedule">定时触发</string>
+    <string name="step_not_run">未执行</string>
+    <string name="step_status_running">进行中</string>
+    <string name="step_status_done">已完成</string>
+    <string name="step_status_failed">失败</string>
+    <string name="step_show_detail">查看详情</string>
+    <string name="step_output">输出</string>
+    <plurals name="steps_done">
+        <item quantity="other">已完成 %d 个步骤</item>
+    </plurals>
+</resources>

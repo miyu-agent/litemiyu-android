@@ -46,24 +46,6 @@
     <string name="expand_steps">展开步骤</string>
     <string name="collapse_steps">收起步骤</string>
     <string name="output_omitted">已省略 %1$d 行</string>
-    <plurals name="summary_ran">
-        <item quantity="other">执行了 %d 条命令</item>
-    </plurals>
-    <plurals name="summary_used">
-        <item quantity="other">使用了 %d 个工具</item>
-    </plurals>
-    <plurals name="summary_made">
-        <item quantity="other">编辑了 %d 处</item>
-    </plurals>
-    <plurals name="summary_edits">
-        <item quantity="other">%d 处编辑</item>
-    </plurals>
-    <plurals name="summary_tools">
-        <item quantity="other">%d 个工具</item>
-    </plurals>
-    <plurals name="summary_thoughts">
-        <item quantity="other">%d 次思考</item>
-    </plurals>
     <plurals name="summary_errors">
         <item quantity="other">%d 个错误</item>
     </plurals>

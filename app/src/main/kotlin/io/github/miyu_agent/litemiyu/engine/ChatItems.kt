@@ -17,8 +17,16 @@ sealed interface ChatItem {
     /** 回答里的一块 Markdown。[live] 为真表示它是正在增长的那一块。 */
     data class Answer(override val key: String, val block: MdBlock, val live: Boolean) : ChatItem
 
-    /** 一段连着的思考、工具调用（收起来是一行摘要）。[live] 为真表示这一段还在进行。 */
-    data class Steps(override val key: String, val steps: List<Step>, val live: Boolean) : ChatItem
+    /**
+     * 一段连着的思考、工具调用（界面上是一个圆角的容器）。[live] 为真表示这一段还在进行（最后一步可能还在长）；
+     * [turnRunning] 为真表示它所在的那一轮还没结束（容器展开；结束以后自动收成一行，人自己展开、收起过的照人的）。
+     */
+    data class Steps(
+        override val key: String,
+        val steps: List<Step>,
+        val live: Boolean,
+        val turnRunning: Boolean = false,
+    ) : ChatItem
 
     /** 一轮的脚注。[endedAt] 是结束的时刻（墙上时间，毫秒），[elapsedMs] 是这一轮用了多久（载入的历史里没有）。 */
     data class Footer(
@@ -71,6 +79,8 @@ data class Step(
     val refusal: String?,
     val startedAt: Long,
     val endedAt: Long?,
+    /** 次要的信息取的那一格参数（照终端每个工具的 `subject`，[StepLines.argOf]）：查历史的 query、子代理的 description…… */
+    val arg: String? = null,
 )
 
 enum class StepKind { THOUGHT, COMMAND, EDIT, READ, OTHER }

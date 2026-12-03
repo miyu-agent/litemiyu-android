@@ -51,30 +51,6 @@
     <string name="expand_steps">Show the steps</string>
     <string name="collapse_steps">Hide the steps</string>
     <string name="output_omitted">%1$d line(s) omitted</string>
-    <plurals name="summary_ran">
-        <item quantity="one">Ran %d command</item>
-        <item quantity="other">Ran %d commands</item>
-    </plurals>
-    <plurals name="summary_used">
-        <item quantity="one">Used %d tool</item>
-        <item quantity="other">Used %d tools</item>
-    </plurals>
-    <plurals name="summary_made">
-        <item quantity="one">Made %d edit</item>
-        <item quantity="other">Made %d edits</item>
-    </plurals>
-    <plurals name="summary_edits">
-        <item quantity="one">%d edit</item>
-        <item quantity="other">%d edits</item>
-    </plurals>
-    <plurals name="summary_tools">
-        <item quantity="one">%d tool</item>
-        <item quantity="other">%d tools</item>
-    </plurals>
-    <plurals name="summary_thoughts">
-        <item quantity="one">%d thought</item>
-        <item quantity="other">%d thoughts</item>
-    </plurals>
     <plurals name="summary_errors">
         <item quantity="one">%d err</item>
         <item quantity="other">%d err</item>

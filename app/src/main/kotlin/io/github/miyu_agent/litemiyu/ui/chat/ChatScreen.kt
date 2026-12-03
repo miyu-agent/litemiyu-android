@@ -116,7 +116,7 @@ fun ChatScreen(
                     status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
                     // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                     s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                    s.items.isNotEmpty() -> MessageList(s.items, s.running, listState, open)
+                    s.items.isNotEmpty() -> MessageList(s.items, s.cwd, s.running, listState, open)
                     core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                     status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                     else -> EmptySession(s.cwd, noFileAccess, onPickDir = onPickDir, onGrantFiles = onGrantFiles)

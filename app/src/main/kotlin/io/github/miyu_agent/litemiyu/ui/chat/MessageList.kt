@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -49,6 +50,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MessageList(
     items: List<ChatItem>,
+    cwd: String,
     running: Boolean,
     state: LazyListState,
     open: SnapshotStateMap<String, Boolean>,
@@ -89,7 +91,7 @@ fun MessageList(
                 key = { items[n - 1 - it].key },
                 contentType = { items[n - 1 - it]::class },
             ) { i ->
-                ItemView(items[n - 1 - i], open)
+                ItemView(items[n - 1 - i], cwd, open)
             }
         }
         if (awayFromBottom) {
@@ -122,19 +124,19 @@ private fun WaitingRow() {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 28.dp, vertical = 12.dp),
     ) {
-        Spinner()
+        Spinner(Modifier.size(16.dp))
         Text(
-            " " + stringResource(R.string.thinking) + " · " + Format.seconds(now - start),
+            "  " + stringResource(R.string.thinking) + " · " + Format.seconds(now - start),
             color = LocalLm.current.dim,
-            style = SmallStyle,
+            style = LabelStyle,
         )
     }
 }
 
 @Composable
-private fun ItemView(item: ChatItem, open: SnapshotStateMap<String, Boolean>) {
+private fun ItemView(item: ChatItem, cwd: String, open: SnapshotStateMap<String, Boolean>) {
     when (item) {
         is ChatItem.User -> UserMessage(item, Modifier.padding(top = 8.dp))
         is ChatItem.Answer -> {
@@ -147,7 +149,7 @@ private fun ItemView(item: ChatItem, open: SnapshotStateMap<String, Boolean>) {
                 MarkdownBlock(item.block)
             }
         }
-        is ChatItem.Steps -> StepsView(item, open)
+        is ChatItem.Steps -> StepsView(item, cwd, open)
         is ChatItem.Footer -> FooterView(item)
         is ChatItem.Notice -> NoticeView(item)
     }

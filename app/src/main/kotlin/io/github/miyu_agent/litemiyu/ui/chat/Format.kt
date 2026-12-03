@@ -1,10 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.content.res.Resources
-import io.github.miyu_agent.litemiyu.R
-import io.github.miyu_agent.litemiyu.engine.Step
-import io.github.miyu_agent.litemiyu.engine.StepKind
-import io.github.miyu_agent.litemiyu.engine.Tally
 import java.util.Locale
 
 /** 对话页上的数和几行字的写法（照终端界面）。 */
@@ -46,59 +41,5 @@ object Format {
             m < 60 -> "${m}m ${s}s"
             else -> "${m / 60}h ${m % 60}m"
         }
-    }
-
-    /**
-     * 收起的那一行（照终端 `ui/timeline/summary.rs`）：
-     * - 只想过：「思考了 3s」；
-     * - 一段里只有一条命令、它有短标题：短标题打头；
-     * - 别的按类数：执行了 N 条命令 / 使用了 N 个工具 / 编辑了 N 处 打头，后面跟别的类、思考、错误，最后是用时。
-     * 编辑的那一格后面另接加减的行数（由界面上色），这里交回各格的字和「编辑」那一格的下标。
-     */
-    fun summary(res: Resources, t: Tally): Summary {
-        if (t.doers == 0) {
-            return Summary(listOf(res.getString(R.string.thought_for, seconds(t.thinkingMs))), -1, -1)
-        }
-        val parts = ArrayList<String>()
-        var editsAt = -1
-        fun plural(id: Int, n: Int) = res.getQuantityString(id, n, n)
-        when {
-            t.commandTitle != null -> parts += t.commandTitle
-            t.commands > 0 -> parts += plural(R.plurals.summary_ran, t.commands)
-            t.tools > 0 -> parts += plural(R.plurals.summary_used, t.tools)
-            else -> {
-                editsAt = 0
-                parts += plural(R.plurals.summary_made, t.edits)
-            }
-        }
-        val lead = when {
-            t.commandTitle != null || t.commands > 0 -> "commands"
-            t.tools > 0 -> "tools"
-            else -> "edits"
-        }
-        if (lead != "edits" && t.edits > 0) {
-            editsAt = parts.size
-            parts += plural(R.plurals.summary_edits, t.edits)
-        }
-        if (lead != "tools" && t.tools > 0) parts += plural(R.plurals.summary_tools, t.tools)
-        if (t.thoughts > 0) parts += plural(R.plurals.summary_thoughts, t.thoughts)
-        var errorsAt = -1
-        if (t.errors > 0) {
-            errorsAt = parts.size
-            parts += plural(R.plurals.summary_errors, t.errors)
-        }
-        parts += seconds(t.spanMs)
-        return Summary(parts, editsAt, errorsAt)
-    }
-
-    /** 收起那一行的各格；[editsAt] 后面接加减的行数，[errorsAt] 那一格用错误色（-1 是没有）。 */
-    data class Summary(val parts: List<String>, val editsAt: Int, val errorsAt: Int)
-
-    /** 正在进行时那一行写当前这一步在做什么。 */
-    fun activity(res: Resources, step: Step?): String = when {
-        step == null -> res.getString(R.string.thinking)
-        step.kind == StepKind.THOUGHT -> res.getString(R.string.thinking)
-        step.kind == StepKind.COMMAND -> step.description ?: step.command ?: step.title
-        else -> step.title
     }
 }

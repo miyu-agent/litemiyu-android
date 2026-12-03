@@ -16,6 +16,8 @@
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
+    SCENE-REAL    照真模型的一轮（2026-12-03 真机上 deepseek 的样子）：先说一句，再连着读工作目录（绝对路径）、跑命令、
+                  思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
     别的          说一句话结束；起标题的请求回一个短标题
 
 GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）。
@@ -88,6 +90,12 @@ def long_markdown():
 
 这一段说明 `section_{n}` 是怎么工作的。**粗体**、*斜体*、`行内代码` 和 [一个链接](https://example.com/{n}) 都在同一行里。
 A longer English sentence follows so that the line wraps on a phone screen and the layout has to break it in the middle 🚀.
+
+### {n}.1 三级标题：步骤
+
+#### 四级标题：细节
+
+路径一长就要折行：`/storage/emulated/0/LiteMiyu/projects/demo-{n}/src/main/kotlin/io/github/example/App.kt`。
 
 - 第一项：读取配置
 - 第二项：处理 **{n * 10}** 个文件
@@ -178,6 +186,44 @@ def longrun_scene(msgs, words, step):
 LONGRUN_START = {}
 
 
+def cwd_of(msgs):
+    """核心写给模型的工作目录（`<env … cwd="…"/>`，在系统提示或者用户那一条里）。"""
+    import re
+    for m in msgs:
+        hit = re.search(r'cwd=\\?"([^"\\]+)', said(m))
+        if hit:
+            return hit.group(1)
+    return "/storage/emulated/0/LiteMiyu"
+
+
+NOTES = "# Rust 学习计划\n\n- [ ] 安装 Rust 工具链（rustup），跑通第一个 `cargo new`\n- [ ] 掌握所有权、借用与生命周期\n" \
+        "- [ ] 学会结构体、枚举、`Option` / `Result`\n- [ ] 练习 trait、泛型和集合（`Vec`、`HashMap`）\n" \
+        "- [ ] 了解异步与测试：`cargo test`、`tokio`\n"
+
+
+def real_scene(msgs, step):
+    """照真模型：先一句话，再一串工具（路径都是绝对路径），中间思考，最后一段带格式的总结。"""
+    cwd = cwd_of(msgs)
+    pause = [(delta({"role": "assistant", "content": ""}), 1.2)]
+    if step == 0:
+        return stream_text("我先看看当前文件夹里有什么，然后再建笔记文件。\n", gap=0.05) + pause + call(1, "read", {"file_path": cwd})
+    if step == 1:
+        return pause + call(2, "shell", {"command": "sleep 3 && date", "description": "查看今天的日期"})
+    if step == 2:
+        think = stream_text("文件夹是空的。先建 notes.md，写 5 条 Rust 的待办，再用 cat 核对一遍。",
+                            "reasoning_content", piece=6, gap=0.12)
+        return think + call(3, "write", {"file_path": f"{cwd}/notes.md", "content": NOTES})
+    if step == 3:
+        return pause + call(4, "shell", {"command": f"cat {cwd}/notes.md && ls -la {cwd}", "description": "核对笔记和文件夹"})
+    return text(
+        "都完成了：\n\n"
+        f"1. **当前文件夹**：`{cwd}` 原来是空的。\n"
+        "2. **已创建 `notes.md`**，内容为 5 项 Rust 学习待办：\n\n"
+        "```markdown\n" + NOTES + "```\n\n"
+        "3. **今天的日期**：`date` 输出为 `Thu Dec  3 09:16:19 JST 2026`，即 **2026 年 12 月 3 日，星期四**。\n\n"
+        "需要我按这个顺序帮你展开某一项的学习要点，或者把某项换成你更关心的方向吗？\n")
+
+
 def said(msg):
     content = msg.get("content")
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
@@ -197,7 +243,7 @@ def scene_and_step(msgs):
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -214,6 +260,8 @@ def script(req):
         return text("好的，收到了🙂")
     if scene == "SCENE-LONG":
         return text(long_markdown())
+    if scene == "SCENE-REAL":
+        return real_scene(msgs, step)
     if scene == "SCENE-THINK":
         # 思考出得慢一点（约 4 秒），界面上看得到「思考中」。
         return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。",
@@ -280,7 +328,7 @@ class H(http.server.BaseHTTPRequestHandler):
             req = {}
         msgs = req.get("messages") or [{}]
         with open(LOG, "a") as out:
-            out.write(json.dumps({"t": time.time(), "model": req.get("model"), "last": msgs[-1]},
+            out.write(json.dumps({"t": time.time(), "model": req.get("model"), "cwd": cwd_of(msgs), "last": msgs[-1]},
                                  ensure_ascii=False) + "\n")
         events = script(req)
         if events in ("SCENE-500", "SCENE-429"):
