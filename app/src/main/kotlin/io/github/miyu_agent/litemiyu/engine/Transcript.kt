@@ -46,6 +46,9 @@ class Transcript(private val clock: () -> Long) {
     /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
     private var earlyUsage: TurnUsage? = null
 
+    /** 上一轮界面发起的、已经结束的那一轮的脚注（它的用量在 session/prompt 的回答之后才到，这时排队的下一轮可能已经开始了）。 */
+    private var lastFooterKey: String? = null
+
     val isEmpty: Boolean get() = items.isEmpty()
 
     /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
@@ -148,16 +151,28 @@ class Transcript(private val clock: () -> Long) {
         val started = turnStartedAt ?: return
         val now = clock()
         items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome, earlyUsage, turnAnswer.toString()))
+        lastFooterKey = if (earlyUsage == null) "f$turn" else null
         earlyUsage = null
         turnStartedAt = null
     }
 
     /**
-     * 核心交来这一轮的用量（一轮结束时那条 usage_update 的 `turn`，在 session/prompt 的回答之后到）：放进这一轮的脚注。
-     * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；界面发起、还没结束的轮先记着。
+     * 核心交来一轮的用量（一轮结束时那条 usage_update 的 `turn`）。核心 42127e6 起它在 session/prompt 的回答之后到，归到刚拿到
+     * 回答的那一轮：放进那一轮的脚注。排着队的下一轮可能已经开始了（B-6），所以先看刚结束的那一轮的脚注还空着没有。
+     * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；更早的核心在一轮结束以前就发，先记着。
      */
     fun turnUsage(usage: TurnUsage) {
         if (turn == 0) return
+        val last = lastFooterKey
+        lastFooterKey = null
+        if (last != null) {
+            val at = items.indexOfLast { it.key == last }
+            val f = items.getOrNull(at) as? ChatItem.Footer
+            if (f != null && f.usage == null) {
+                items[at] = f.copy(usage = usage)
+                return
+            }
+        }
         if (turnStartedAt != null) {
             earlyUsage = usage
             return
@@ -198,6 +213,7 @@ class Transcript(private val clock: () -> Long) {
         turnStart = -1
         turnAnswer.setLength(0)
         earlyUsage = null
+        lastFooterKey = null
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */

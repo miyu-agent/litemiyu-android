@@ -51,7 +51,9 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
     val copy = rememberCopier()
-    val parts = item.usage?.parts?.takeIf { it.isNotEmpty() } ?: listOfNotNull(
+    // 核心给的字：出错的一轮是空的，被打断的只有「已中断」一段（上面已经另写了一行原因）：这两种照第一版写时间、模型、用时。
+    val given = item.usage?.parts?.takeIf { it.isNotEmpty() && (item.outcome == TurnOutcome.Done || it.size > 1) }
+    val parts = given ?: listOfNotNull(
         item.endedAt?.let { DateFormat.getTimeFormat(context).format(Date(it)) },
         item.model,
         item.elapsedMs?.let(Format::elapsed),
