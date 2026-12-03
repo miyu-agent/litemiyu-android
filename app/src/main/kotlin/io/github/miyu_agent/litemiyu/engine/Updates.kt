@@ -20,7 +20,11 @@ internal object Updates {
             is SessionUpdate.ToolCallUpdate ->
                 t.toolUpdate(u.toolCallId, { Steps.apply(it, u, clock()) }, { Steps.fromUpdate(u, clock()) })
             is SessionUpdate.Notice -> t.notice(listOfNotNull(u.title, u.description).joinToString("\n"))
-            is SessionUpdate.UsageUpdate -> return { it.copy(usage = Usage(u.used, u.size, u.cost)) }
+            is SessionUpdate.UsageUpdate -> {
+                u.meta?.turn?.let(t::turnUsage)
+                val session = u.meta?.session
+                return { it.copy(usage = Usage(u.used, u.size, u.cost), sessionUsage = session ?: it.sessionUsage) }
+            }
             is SessionUpdate.CompactionUpdate ->
                 return { it.copy(compacting = u.status == CompactionStatus.IN_PROGRESS) }
             is SessionUpdate.ConfigOptionUpdate -> return { it.copy(options = u.configOptions) }

@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.markdown.MdBlock
 
 /**
@@ -28,13 +29,18 @@ sealed interface ChatItem {
         val turnRunning: Boolean = false,
     ) : ChatItem
 
-    /** 一轮的脚注。[endedAt] 是结束的时刻（墙上时间，毫秒），[elapsedMs] 是这一轮用了多久（载入的历史里没有）。 */
+    /**
+     * 一轮下面的那一行。[endedAt] 是结束的时刻（墙上时间，毫秒；载入的历史里是 null），[elapsedMs] 是这一轮用了多久（载入的
+     * 历史里没有）。[usage] 是核心写好的那一行（用量明细扩展，旧的核心没有）。[answer] 是这一轮回答的原文（「复制」用）。
+     */
     data class Footer(
         override val key: String,
-        val endedAt: Long,
+        val endedAt: Long?,
         val model: String?,
         val elapsedMs: Long?,
         val outcome: TurnOutcome,
+        val usage: TurnUsage? = null,
+        val answer: String = "",
     ) : ChatItem
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */

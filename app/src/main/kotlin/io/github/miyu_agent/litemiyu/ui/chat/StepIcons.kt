@@ -181,6 +181,25 @@ object StepIcons {
         moveTo(3.5f, 17f); lineTo(5.3f, 18.8f); lineTo(8f, 15.5f)
     }
 
+    /** 一轮下面那一行开头的符号（终端上是「⊡」）：圆角的方框，中间一个点。 */
+    val TurnEnd = icon("turn_end") {
+        roundRect(4f, 4f, 20f, 20f, 3.5f)
+        moveTo(12f, 12f); lineTo(12.01f, 12f)
+    }
+
+    /** 复制：两张叠着的纸。 */
+    val Copy = icon("copy") {
+        roundRect(8.5f, 8.5f, 20f, 20f, 2.5f)
+        moveTo(5.5f, 15.5f)
+        lineTo(5f, 15.5f)
+        arcToRelative(1.5f, 1.5f, 0f, false, true, -1.5f, -1.5f)
+        lineTo(3.5f, 5f)
+        arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, -1.5f)
+        lineTo(14f, 3.5f)
+        arcToRelative(1.5f, 1.5f, 0f, false, true, 1.5f, 1.5f)
+        lineTo(15.5f, 5.5f)
+    }
+
     /** 状态：做完了。 */
     val Done = icon("done") { moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f) }
 

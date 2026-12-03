@@ -14,7 +14,6 @@
     <string name="stop">停止</string>
     <string name="to_bottom">回到底部</string>
     <string name="choose_model">选择模型</string>
-    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
     <string name="compacting">正在压缩上下文</string>
     <string name="replaying">正在载入历史…</string>
 
@@ -56,7 +55,7 @@
     <string name="core_exited_turn">核心在这一轮回答结束前退出了</string>
 
     <string name="context">上下文</string>
-    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="context_value">%1$s / %2$s（%3$s%%）</string>
     <string name="usage">用量</string>
     <string name="spent">花费 %1$s</string>
     <string name="usage_unreported">核心还没有报告</string>

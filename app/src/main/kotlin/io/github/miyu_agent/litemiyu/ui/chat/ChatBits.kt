@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,12 +31,9 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
-import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import io.github.miyu_agent.litemiyu.ui.theme.Mono
-import java.util.Date
 
 /** 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。 */
 @Composable
@@ -68,32 +64,6 @@ private fun Modifier.bubbleWidth(fraction: Float) = layout { measurable, constra
 }
 
 private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
-
-/** 一轮的脚注：小字、暗色；时间、模型、用时；没有正常结束的写原因。 */
-@Composable
-fun FooterView(item: ChatItem.Footer, modifier: Modifier = Modifier) {
-    val c = LocalLm.current
-    val context = LocalContext.current
-    val time = DateFormat.getTimeFormat(context).format(Date(item.endedAt))
-    val parts = listOfNotNull(time, item.model, item.elapsedMs?.let(Format::elapsed))
-    Column(modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        when (val o = item.outcome) {
-            TurnOutcome.Done -> Unit
-            TurnOutcome.Cancelled -> Outcome(stringResource(R.string.interrupted), c.warn)
-            TurnOutcome.StepLimit -> Outcome(stringResource(R.string.step_limit), c.warn)
-            TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
-            is TurnOutcome.Failed -> Outcome(stringResource(R.string.failed, o.message), c.error)
-        }
-        Text(parts.joinToString(" · "), color = c.faint, fontFamily = Mono, fontSize = 12.sp)
-    }
-}
-
-@Composable
-private fun Outcome(text: String, color: androidx.compose.ui.graphics.Color) {
-    SelectionContainer {
-        Text(text, color = color, style = SmallStyle, modifier = Modifier.padding(bottom = 4.dp))
-    }
-}
 
 /** 核心发来的提示。 */
 @Composable

@@ -27,6 +27,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 只在 debug 包里的入口：照核心真实会发的形状摆一个确认面板（`--es panel permission`）或者提问面板（`question`），
  * 点了的结果写在下面。核心只在对方 agent 要确认时才发 session/request_permission，假模型触发不了，所以界面在这里看。
+ * `usage`、`usage_sheet`：照约定「用量明细」的例子摆一轮下面那一行、输入框下面那一行的几种样子和「这个会话」面板
+ * （现在装着的核心还不带这个扩展，见 [DebugUsage]）。
  */
 class DebugPanelsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +45,9 @@ class DebugPanelsActivity : ComponentActivity() {
                         .semantics { testTagsAsResourceId = true },
                 ) {
                     Text("answer: ${answer ?: "—"}", color = LocalLm.current.dim, modifier = Modifier.padding(32.dp))
-                    if (answer == null) {
+                    if (panel.startsWith("usage")) {
+                        DebugUsage(sheet = panel == "usage_sheet")
+                    } else if (answer == null) {
                         when (panel) {
                             "question" -> QuestionPanel(QUESTION) { answer = it.toString() }
                             else -> PermissionPanel(PERMISSION) { answer = it ?: "back = reject" }

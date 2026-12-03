@@ -16,7 +16,6 @@
     <string name="stop">Stop</string>
     <string name="to_bottom">Jump to bottom</string>
     <string name="choose_model">Choose a model</string>
-    <string name="context_usage">%1$s/%2$s(%3$s%%)</string>
     <string name="compacting">Compacting context</string>
     <string name="replaying">Loading the history…</string>
 
@@ -64,7 +63,7 @@
 
     <!-- 「这个会话」 -->
     <string name="context">Context</string>
-    <string name="context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="context_value">%1$s / %2$s (%3$s%%)</string>
     <string name="usage">Usage</string>
     <string name="spent">Spent %1$s</string>
     <string name="usage_unreported">Not reported by the core yet</string>

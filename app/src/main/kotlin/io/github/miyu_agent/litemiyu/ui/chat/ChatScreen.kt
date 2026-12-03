@@ -141,7 +141,7 @@ fun ChatScreen(
                 onSend = { if (engine.send(input.text.toString().trim())) input.clearText() },
                 onStop = engine::cancel,
             )
-            StatusLine(s, onModel = { sheet = SHEET_MODEL })
+            StatusLine(s, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
         }
     }
 

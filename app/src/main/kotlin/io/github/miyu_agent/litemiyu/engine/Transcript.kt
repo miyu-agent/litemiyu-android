@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
 
 /**
@@ -39,6 +40,12 @@ class Transcript(private val clock: () -> Long) {
     /** 这一轮用户那句话在 items 里的位置（一轮结束时把这一轮的时间线标成「这一轮结束了」）。 */
     private var turnStart = -1
 
+    /** 这一轮回答的原文（几段回答之间空一行），「复制」用。 */
+    private val turnAnswer = StringBuilder()
+
+    /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
+    private var earlyUsage: TurnUsage? = null
+
     val isEmpty: Boolean get() = items.isEmpty()
 
     /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
@@ -54,6 +61,8 @@ class Transcript(private val clock: () -> Long) {
         piece = 0
         turnStartedAt = if (live) clock() else null
         turnStart = items.size
+        turnAnswer.setLength(0)
+        earlyUsage = null
         items.add(ChatItem.User("u$turn", text, images))
     }
 
@@ -138,8 +147,29 @@ class Transcript(private val clock: () -> Long) {
         }
         val started = turnStartedAt ?: return
         val now = clock()
-        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome))
+        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome, earlyUsage, turnAnswer.toString()))
+        earlyUsage = null
         turnStartedAt = null
+    }
+
+    /**
+     * 核心交来这一轮的用量（一轮结束时那条 usage_update 的 `turn`，在 session/prompt 的回答之后到）：放进这一轮的脚注。
+     * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；界面发起、还没结束的轮先记着。
+     */
+    fun turnUsage(usage: TurnUsage) {
+        if (turn == 0) return
+        if (turnStartedAt != null) {
+            earlyUsage = usage
+            return
+        }
+        val key = "f$turn"
+        val at = items.indexOfLast { it.key == key }
+        if (at >= 0) {
+            items[at] = (items[at] as ChatItem.Footer).copy(usage = usage)
+            return
+        }
+        closeLive()
+        items.add(ChatItem.Footer(key, null, usage.model, null, TurnOutcome.Done, usage, turnAnswer.toString()))
     }
 
     /** 这一轮还在进行时，正在进行的工具调用（核心退出了）都算失败。 */
@@ -166,6 +196,8 @@ class Transcript(private val clock: () -> Long) {
         piece = 0
         turnStartedAt = null
         turnStart = -1
+        turnAnswer.setLength(0)
+        earlyUsage = null
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
@@ -202,8 +234,10 @@ class Transcript(private val clock: () -> Long) {
     }
 
     private fun closeAnswer() {
-        if (answer == null) return
+        val a = answer ?: return
         materializeAnswer(live = false)
+        if (turnAnswer.isNotEmpty()) turnAnswer.append("\n\n")
+        turnAnswer.append(a.text().trim())
         answer = null
     }
 

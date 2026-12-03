@@ -62,9 +62,17 @@ sealed interface SessionUpdate {
     data class AvailableCommandsUpdate(val commands: List<AvailableCommand>, override val raw: JSONObject) :
         SessionUpdate
 
-    /** 上下文用了多少、窗口多大（单位是 token），花了多少钱。核心在 session/prompt 的回答之后才发，和上次一样的不发。 */
-    data class UsageUpdate(val used: Long, val size: Long, val cost: Cost?, override val raw: JSONObject) :
-        SessionUpdate
+    /**
+     * 上下文用了多少、窗口多大（单位是 token），花了多少钱。核心在 session/prompt 的回答之后才发，和上次一样的不发。
+     * [meta] 是核心的用量明细扩展（[UsageMeta]），旧的核心没有。
+     */
+    data class UsageUpdate(
+        val used: Long,
+        val size: Long,
+        val cost: Cost?,
+        override val raw: JSONObject,
+        val meta: UsageMeta? = null,
+    ) : SessionUpdate
 
     /** 一次压缩开始、结束。同一个 [compactionId] 先 in_progress，再是一个结束的状态。 */
     data class CompactionUpdate(
@@ -132,6 +140,7 @@ sealed interface SessionUpdate {
                 need(o.long("size"), "size"),
                 o.obj("cost")?.let(Cost::parse),
                 o,
+                UsageMeta.parse(o),
             )
             "compaction_update" -> CompactionUpdate(
                 need(o.str("compactionId"), "compactionId"),

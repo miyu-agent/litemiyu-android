@@ -30,15 +30,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
-import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import io.github.miyu_agent.litemiyu.ui.theme.Mono
 
 /**
  * 输入区（docs/02 第七节第 1 条）：圆角的输入框，右边圆形的发送或停止键（停止发 session/cancel）。输入框左边留着「＋」（附件）
@@ -146,54 +142,3 @@ private fun RoundButton(
 }
 
 private val FieldShape = RoundedCornerShape(24.dp)
-
-/** 状态行：模型名和供应商（点了换模型）、上下文占用。 */
-@Composable
-fun StatusLine(s: OpenSession, onModel: () -> Unit, modifier: Modifier = Modifier) {
-    val c = LocalLm.current
-    val option = s.modelOption
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .heightIn(min = 48.dp)
-                .clickable(enabled = s.model != null, onClickLabel = stringResource(R.string.choose_model), onClick = onModel)
-                .testTag("model")
-                .padding(horizontal = 12.dp),
-        ) {
-            Text(
-                option?.name.orEmpty(),
-                color = c.text,
-                fontWeight = FontWeight.Bold,
-                style = SmallStyle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            option?.description?.let {
-                Text(" $it", color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            s.effort?.takeIf { it.currentValue != "default" }?.let {
-                Text(" · ${it.currentValue}", color = c.dim, style = SmallStyle, maxLines = 1)
-            }
-        }
-        Spacer(Modifier.weight(0.01f))
-        val right = when {
-            s.compacting -> stringResource(R.string.compacting)
-            s.replaying -> stringResource(R.string.replaying)
-            s.usage != null -> stringResource(
-                R.string.context_usage,
-                Format.tokens(s.usage.used),
-                Format.tokens(s.usage.size),
-                Format.percent(s.usage.used, s.usage.size),
-            )
-            else -> ""
-        }
-        Text(right, color = c.dim, fontFamily = Mono, style = SmallStyle, maxLines = 1, modifier = Modifier.padding(end = 12.dp))
-    }
-}

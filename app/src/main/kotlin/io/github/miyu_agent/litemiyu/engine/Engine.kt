@@ -229,8 +229,9 @@ class Engine(
     internal suspend fun load(c: AcpClient, id: String, cwd: String) {
         stale = false
         transcript.clear()
+        // 用量是上一个会话的，换会话时清掉（重放里核心会再报这个会话的）。
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
-            running = false, compacting = false)
+            running = false, compacting = false, usage = null, sessionUsage = null)
         publish()
         try {
             val s = c.loadSession(id, cwd)

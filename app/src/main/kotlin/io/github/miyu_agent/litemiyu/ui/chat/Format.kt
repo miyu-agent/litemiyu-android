@@ -42,4 +42,14 @@ object Format {
             else -> "${m / 60}h ${m % 60}m"
         }
     }
+
+    /** 核心给的原始的数照本地习惯分组（27100 → 27,100）；带小数的留一位。明细里用，不换算单位。 */
+    fun plain(n: Long): String = java.text.NumberFormat.getIntegerInstance().format(n)
+
+    fun plain(v: Double): String =
+        if (v == Math.rint(v)) plain(v.toLong()) else java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(v)
+
+    /** 旧的核心（不带用量明细）报的花费：照第一版的写法。带明细的核心自己写好了字（`cost`）。 */
+    fun money(amount: Double, currency: String): String =
+        if (currency == "USD") String.format(Locale.ROOT, "$%.5f", amount) else String.format(Locale.ROOT, "%.5f %s", amount, currency)
 }

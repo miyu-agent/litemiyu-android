@@ -150,7 +150,7 @@ private fun ItemView(item: ChatItem, cwd: String, open: SnapshotStateMap<String,
             }
         }
         is ChatItem.Steps -> StepsView(item, cwd, open)
-        is ChatItem.Footer -> FooterView(item)
+        is ChatItem.Footer -> TurnFooter(item)
         is ChatItem.Notice -> NoticeView(item)
     }
 }

@@ -27,6 +27,7 @@ GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新�
     fake-model-scenes.py <端口> <请求日志>
 """
 import http.server
+import os
 import json
 import sys
 import time
@@ -204,6 +205,9 @@ NOTES = "# Rust 学习计划\n\n- [ ] 安装 Rust 工具链（rustup），跑通
 def real_scene(msgs, step):
     """照真模型：先一句话，再一串工具（路径都是绝对路径），中间思考，最后一段带格式的总结。"""
     cwd = cwd_of(msgs)
+    # 重复演时 notes.md 已经在了（写入会被核心拒：没读过的已有文件），每次起一个新名字，这一轮里沿用同一个。
+    name = scene_file(msgs)
+    name = os.path.basename(name) if "/" in name else f"notes-{name.split('-')[-1].split('.')[0]}.md"
     pause = [(delta({"role": "assistant", "content": ""}), 1.2)]
     if step == 0:
         return stream_text("我先看看当前文件夹里有什么，然后再建笔记文件。\n", gap=0.05) + pause + call(1, "read", {"file_path": cwd})
@@ -212,13 +216,13 @@ def real_scene(msgs, step):
     if step == 2:
         think = stream_text("文件夹是空的。先建 notes.md，写 5 条 Rust 的待办，再用 cat 核对一遍。",
                             "reasoning_content", piece=6, gap=0.12)
-        return think + call(3, "write", {"file_path": f"{cwd}/notes.md", "content": NOTES})
+        return think + call(3, "write", {"file_path": f"{cwd}/{name}", "content": NOTES})
     if step == 3:
-        return pause + call(4, "shell", {"command": f"cat {cwd}/notes.md && ls -la {cwd}", "description": "核对笔记和文件夹"})
+        return pause + call(4, "shell", {"command": f"cat {cwd}/{name} && ls -la {cwd}", "description": "核对笔记和文件夹"})
     return text(
         "都完成了：\n\n"
         f"1. **当前文件夹**：`{cwd}` 原来是空的。\n"
-        "2. **已创建 `notes.md`**，内容为 5 项 Rust 学习待办：\n\n"
+        f"2. **已创建 `{name}`**，内容为 5 项 Rust 学习待办：\n\n"
         "```markdown\n" + NOTES + "```\n\n"
         "3. **今天的日期**：`date` 输出为 `Thu Dec  3 09:16:19 JST 2026`，即 **2026 年 12 月 3 日，星期四**。\n\n"
         "需要我按这个顺序帮你展开某一项的学习要点，或者把某项换成你更关心的方向吗？\n")
