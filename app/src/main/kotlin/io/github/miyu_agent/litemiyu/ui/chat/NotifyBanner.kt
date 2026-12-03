@@ -36,7 +36,8 @@ fun NotifyBanner(notify: NotifyAccess) {
             .padding(start = 12.dp, end = 2.dp)
             .testTag("notify_banner"),
     ) {
-        Text(stringResource(R.string.notify_why), color = c.text, style = SmallStyle, modifier = Modifier.weight(1f))
+        // 上下各留 10dp：一行时这一条照旧是按钮的高（48dp），字体放大折成两行时字不贴着底色的边
+        Text(stringResource(R.string.notify_why), color = c.text, style = SmallStyle, modifier = Modifier.weight(1f).padding(vertical = 10.dp))
         TextButton(onClick = notify::markAsked, modifier = Modifier.testTag("notify_later")) {
             Text(stringResource(R.string.notify_no))
         }
