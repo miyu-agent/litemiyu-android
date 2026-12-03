@@ -68,7 +68,7 @@ class EngineAskTest {
         assertEquals(listOf("2/c1"), (s.items[1] as ChatItem.Steps).steps.filter { it.tool == "ask_user" }.map { it.id })
         val record = (s.items[2] as ChatItem.Asked).record as AskRecord.Answered
         assertEquals(
-            listOf(AskRow("数据库", "SQLite (Recommended), 以后可能换", null), AskRow("给项目起个名字", "小米🙂", null)),
+            listOf(AskRow("数据库", "SQLite, 以后可能换", null), AskRow("给项目起个名字", "小米🙂", null)),
             record.rows,
         )
     }

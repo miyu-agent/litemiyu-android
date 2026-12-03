@@ -52,9 +52,17 @@ object AskRecords {
             if (at < 0) return@mapIndexed AskRow(label, null, null)
             val begin = at + prefix(q.question).length
             val end = starts.drop(k + 1).firstOrNull { it >= 0 }?.let { it - 1 } ?: text.length
-            row(label, text.substring(begin, end.coerceAtLeast(begin)))
+            val r = row(label, text.substring(begin, end.coerceAtLeast(begin)))
+            r.copy(answer = r.answer?.let { plain(q, it) })
         }
     }
+
+    /** 选了的项照抽屉里画的字写：模型写在选项里的「(Recommended)」这一类去掉（抽屉里画成了标记）。 */
+    private fun plain(q: AskedQuestion, answer: String): String =
+        q.options.fold(answer) { a, o ->
+            val (shown, rec) = AskQuestions.recommended(o.label)
+            if (rec) a.replace(o.label, shown) else a
+        }
 
     private fun prefix(question: String) = "\"$question\" = "
 

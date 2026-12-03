@@ -63,7 +63,7 @@ class AskRecordsTest {
         val rows = AskRecords.rows(asked, output)
         assertEquals(
             listOf(
-                AskRow("数据库", "SQLite (Recommended), 以后可能换成 PostgreSQL", null),
+                AskRow("数据库", "SQLite, 以后可能换成 PostgreSQL", null),
                 AskRow("功能", null, null),
                 AskRow("为什么？\n说说原因", "因为快🚀\n第二行", "补一句"),
             ),
