@@ -1,5 +1,12 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
+import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.miyu_agent.litemiyu.ui.settings.PickRow
+import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.NoMatch
+import io.github.miyu_agent.litemiyu.engine.Search
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
@@ -41,37 +48,32 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val model = s.model ?: return
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Text(
             stringResource(R.string.models) + "  " + model.options.size,
             color = c.dim,
             style = SmallStyle,
             modifier = Modifier.padding(horizontal = 20.dp),
         )
-        LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 4.dp)) {
-            items(model.options.size) { k ->
-                val o = model.options[k]
+        // 模型多于 8 个时上面有搜索框，按模型名（显示名、编号）筛。
+        val search = rememberTextFieldState()
+        val query = search.text.toString()
+        val searching = Search.shown(model.options.size)
+        val shown = if (searching) Search.filter(model.options, query) { listOf(it.name, it.value) } else model.options
+        if (searching) {
+            SearchField(
+                search,
+                stringResource(R.string.search_models),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                tag = "model_search",
+            )
+        }
+        LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 4.dp)) {
+            if (shown.isEmpty()) item { NoMatch() }
+            items(shown, key = { it.value }) { o ->
                 val current = o.value == model.currentValue
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable { if (!current) onPick(ConfigOption.MODEL, o.value) }
-                        .testTag("model_${o.value}")
-                        .padding(horizontal = 20.dp),
-                ) {
-                    Text(if (current) "●" else " ", color = c.accent, style = BodyStyle, modifier = Modifier.width(22.dp))
-                    Text(
-                        o.name,
-                        color = c.text,
-                        fontWeight = if (current) FontWeight.Bold else null,
-                        style = BodyStyle,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    o.description?.let { Text(it, color = c.dim, style = SmallStyle, maxLines = 1) }
+                PickRow(o.name, o.description, selected = current, enabled = true, tag = "model_${o.value}") {
+                    onPick(ConfigOption.MODEL, o.value)
                 }
             }
         }

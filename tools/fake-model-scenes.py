@@ -20,11 +20,12 @@
                   思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
     别的          说一句话结束；起标题的请求回一个短标题
 
-GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）。
+GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
+在 m1、m2 后面再给这么多个名字像真供应商的模型（测模型列表的搜索）。
 
 每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
 
-    fake-model-scenes.py <端口> <请求日志>
+    fake-model-scenes.py <端口> <请求日志> [模型个数]
 """
 import http.server
 import os
@@ -33,6 +34,22 @@ import sys
 import time
 
 PORT, LOG = int(sys.argv[1]), sys.argv[2]
+EXTRA_MODELS = int(sys.argv[3]) if len(sys.argv) > 3 else 0
+
+
+def model_ids():
+    """m1、m2，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
+    ids = ["m1", "m2"]
+    families = ["deepseek", "qwen", "glm", "kimi", "llama", "mistral", "gemma", "gpt-oss", "minimax", "hunyuan"]
+    sizes = ["mini", "flash", "pro", "max", "turbo"]
+    k = 0
+    while len(ids) < 2 + EXTRA_MODELS:
+        fam = families[k % len(families)]
+        size = sizes[(k // len(families)) % len(sizes)]
+        ver = 1 + k // (len(families) * len(sizes))
+        ids.append(f"{fam}-v{ver}.{k % 3}-{size}")
+        k += 1
+    return ids
 
 
 def scene_file(msgs):
@@ -366,12 +383,11 @@ class H(http.server.BaseHTTPRequestHandler):
         self.close_connection = True
 
     def do_GET(self):  # noqa: N802
-        # 取模型列表（核心加供应商、刷新模型时调 GET <base_url>/models）：OpenAI 的形状，两个模型。
+        # 取模型列表（核心加供应商、刷新模型时调 GET <base_url>/models）：OpenAI 的形状，两个模型（或者再多给一些）。
         if self.path.split("?")[0].endswith("/models"):
             with open(LOG, "a") as f:
                 f.write(json.dumps({"GET": self.path}) + "\n")
-            body = json.dumps({"object": "list", "data": [{"id": "m1", "object": "model"},
-                                                          {"id": "m2", "object": "model"}]}).encode()
+            body = json.dumps({"object": "list", "data": [{"id": m, "object": "model"} for m in model_ids()]}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))

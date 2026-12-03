@@ -116,6 +116,15 @@ object LmIcons {
         moveTo(4f, 4f); lineTo(20f, 20f)
     }
 
+    /** 搜索：放大镜。 */
+    val Search = icon("search") {
+        moveTo(17f, 10.5f)
+        arcToRelative(6.5f, 6.5f, 0f, true, true, -13f, 0f)
+        arcToRelative(6.5f, 6.5f, 0f, true, true, 13f, 0f)
+        close()
+        moveTo(15.5f, 15.5f); lineTo(20f, 20f)
+    }
+
     val Close = icon("close") {
         moveTo(6f, 6f); lineTo(18f, 18f)
         moveTo(18f, 6f); lineTo(6f, 18f)

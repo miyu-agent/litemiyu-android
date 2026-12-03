@@ -1,5 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.NoMatch
+import io.github.miyu_agent.litemiyu.engine.Search
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,9 +88,24 @@ fun ModelChoiceList(
     modifier: Modifier = Modifier,
     header: @Composable () -> Unit = {},
 ) {
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
+    val searching = Search.shown(models.size)
+    val shown = if (searching) Search.filter(models, query) { listOf(it.name, it.id) } else models
     LazyColumn(modifier.testTag("model_choices")) {
         item { header() }
-        items(models, key = { it.id }) { m ->
+        if (searching) {
+            item {
+                SearchField(
+                    search,
+                    stringResource(R.string.search_models),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    tag = "model_search",
+                )
+            }
+            if (shown.isEmpty()) item { NoMatch() }
+        }
+        items(shown, key = { it.id }) { m ->
             PickRow(
                 m.name,
                 m.id.takeIf { it != m.name },
@@ -114,7 +133,21 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub) {
     val busy = state.busy
     SectionLabel(stringResource(R.string.ask_default_title))
     Hint(stringResource(R.string.ask_default_sub))
-    for (m in OnboardingPlan.orderModels(p.models, null)) {
+    val models = OnboardingPlan.orderModels(p.models, null)
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
+    val searching = Search.shown(models.size)
+    val shown = if (searching) Search.filter(models, query) { listOf(it.name, it.id) } else models
+    if (searching) {
+        SearchField(
+            search,
+            stringResource(R.string.search_models),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            tag = "model_search",
+        )
+        if (shown.isEmpty()) NoMatch()
+    }
+    for (m in shown) {
         PickRow(m.name, m.id.takeIf { it != m.name }, picked == m.id, busy == null, "pick_${p.id}/${m.id}") { picked = m.id }
     }
     (state.note as? Note.Failed)?.takeIf { it.op == Op.DEFAULTS }?.let { Outcome(it.message, ok = false) }

@@ -1,5 +1,12 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.NoMatch
+import io.github.miyu_agent.litemiyu.engine.Search
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +34,8 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
     }
     DisposableEffect(Unit) { onDispose { hub.clearNote() } }
     val title = stringResource(if (vision) R.string.default_vision else R.string.default_chat)
+    val search = rememberTextFieldState()
+    val query = search.text.toString()
     SettingsPage(title, onBack = { nav.pop() }) {
         SettingsGate(state) { readOnly ->
             val list = state.providers ?: return@SettingsGate Working(stringResource(R.string.loading))
@@ -40,11 +49,25 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
                     hub.setDefaults(vision = Patch.Clear)
                 }
             }
+            // 模型一共多于 8 个时上面有搜索框，按模型名（显示名、编号）筛；筛出来是空的写明。
+            val all = list.providers.map { p -> p to p.models.filter { it.selectable && (!vision || it.images) } }
+            val searching = Search.shown(all.sumOf { it.second.size })
+            if (searching) {
+                SearchField(
+                    search,
+                    stringResource(R.string.search_models),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    tag = "model_search",
+                )
+            }
             var any = false
-            for (p in list.providers) {
-                val models = p.models.filter { it.selectable && (!vision || it.images) }
-                if (models.isEmpty()) continue
+            var matched = false
+            for ((p, listed) in all) {
+                if (listed.isEmpty()) continue
                 any = true
+                val models = if (searching) Search.filter(listed, query) { listOf(it.name, it.id) } else listed
+                if (models.isEmpty()) continue
+                matched = true
                 SectionLabel(p.name)
                 if (!p.usable) Hint(p.reason ?: stringResource(R.string.provider_unusable), color = LocalLm.current.warn)
                 for (m in models) {
@@ -55,6 +78,7 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
                 }
             }
             if (!any) Hint(stringResource(if (vision) R.string.no_vision_models else R.string.no_models_to_pick))
+            else if (!matched) NoMatch()
         }
     }
 }

@@ -98,4 +98,8 @@
     <string name="just_now">just now</string>
     <string name="settings_title">Settings</string>
     <string name="back">Back</string>
+    <string name="clear_search">Clear the search</string>
+    <string name="search_empty">No matches</string>
+    <string name="search_models">Search models</string>
+    <string name="search_sessions">Search sessions</string>
 </resources>

@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
+import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,7 @@ fun SessionSheet(s: OpenSession, onJump: (key: String) -> Unit, onDismiss: () ->
     val c = LocalLm.current
     val files = remember(s.items) { changedFiles(s.items) }
     val said = remember(s.items) { s.items.filterIsInstance<ChatItem.User>() }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
