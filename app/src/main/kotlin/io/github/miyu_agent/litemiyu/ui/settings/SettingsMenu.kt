@@ -30,7 +30,9 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
             MenuRow(stringResource(R.string.menu_prompt), stringResource(R.string.menu_prompt_note), "menu_prompt",
                 onClick = { nav.push(Page.Prompt) }) { Chevron() }
         }
-        // 文件访问、保持后台运行是应用自己的事（权限、系统设置），核心不支持设置扩展时也能进。
+        // 外观、文件访问、保持后台运行是应用自己的事（应用自己的偏好、权限、系统设置），核心不支持设置扩展时也能进。
+        MenuRow(stringResource(R.string.look_title), stringResource(R.string.menu_look_note), "menu_look",
+            onClick = { nav.push(Page.Appearance) }) { Chevron() }
         MenuRow(
             stringResource(R.string.files_title),
             stringResource(if (filesGranted) R.string.menu_files_granted else R.string.menu_files_not_granted),

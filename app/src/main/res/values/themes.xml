@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用的窗口主题：页面都是 Compose 画的，这里只管第一帧以前露出来的窗口底色（和 Android 12 起系统画的启动画面的底色）。
+         底色取生成配色浅色的 surface（中性色调 98）一带，跟随壁纸、自选强调色时和第一帧几乎一样，不闪。深色的在 values-night。 -->
+    <style name="Theme.LiteMiyu" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+    <color name="window_background">#FFF9F9FB</color>
+</resources>

@@ -35,10 +35,12 @@
         android:localeConfig="@xml/locales_config"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
-        <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。 -->
+        android:theme="@style/Theme.LiteMiyu">
+        <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。
+             configChanges 的 uiMode：系统、应用的明暗变了不重建页面，Compose 照新的配置重画（外观页上点「深色」时不闪）。 -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

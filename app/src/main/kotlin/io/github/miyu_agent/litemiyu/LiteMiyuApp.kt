@@ -10,6 +10,7 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.platform.AppearanceStore
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -57,7 +58,9 @@ class LiteMiyuApp : Application() {
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this))
+        val appearance = AppearanceStore(this)
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), appearance)
+        appearance.start(main)
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
