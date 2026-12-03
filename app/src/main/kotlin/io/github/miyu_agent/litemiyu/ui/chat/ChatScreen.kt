@@ -59,6 +59,7 @@ import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
 import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
+import io.github.miyu_agent.litemiyu.engine.retryLoad
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -231,6 +232,7 @@ fun ChatScreen(
                             when {
                                 status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
                                 status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
+                                status is SessionStatus.LoadFailed -> LoadFailedNote(status, onRetry = engine::retryLoad)
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
                                 s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)

@@ -30,6 +30,9 @@ internal class Chat(wallClock: () -> Long) {
      */
     var reload = false
 
+    /** 载入不成以后自动再试了几次（[Engine.retryLoad]）。 */
+    var loadTries = 0
+
     /** 最近一次被看、被用的先后（收掉最久没用的那几份）。 */
     var used = 0L
 

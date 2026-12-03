@@ -30,6 +30,8 @@
     <string name="go_to_settings">Go to settings</string>
     <string name="opening_session">Opening the session…</string>
     <string name="open_failed">Couldn\'t open a session: %1$s</string>
+    <string name="load_retrying">The session can\'t be read right now; retrying in %1$d s</string>
+    <string name="load_gave_up">The session can\'t be read right now. Please try again later</string>
     <string name="core_starting">Starting LiteMiyu…</string>
     <string name="core_exited_code">LiteMiyu\'s core exited (exit code %1$d)</string>
     <string name="core_exited">LiteMiyu\'s core exited</string>

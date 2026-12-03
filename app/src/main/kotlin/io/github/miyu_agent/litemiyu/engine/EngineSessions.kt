@@ -160,7 +160,9 @@ internal suspend fun Engine.openFirst(c: AcpClient, cwd: String) {
         log("session/list failed: $e")
         null
     }
-    if (empty != null) load(c, chatFor(empty.sessionId), empty.sessionId, cwd) else openNew(c, cwd)
+    if (empty != null) load(c, chatFor(empty.sessionId), empty.sessionId, cwd)
+    // 接着用的那个空会话载入不成：它是空的，不留在它上面，开一个新的
+    if (empty == null || view.session.status is SessionStatus.LoadFailed) openNew(c, cwd)
 }
 
 /** 新开一个会话，开好了就是正在看的。 */
@@ -215,17 +217,56 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     try {
         val s = c.loadSession(id, cwd)
         chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions)
+        chat.loadTries = 0
     } catch (e: Exception) {
         log("load $id failed: $e")
-        chats.remove(id)
-        chat.session = chat.session.copy(replaying = false)
-        if (!disconnected && chat === view) openNew(c, cwd)
+        loadFailed(c, chat, id, cwd, e)
         return
     }
     if (chat === view) publish()
     markChanged()
     refreshTitle(c)
 }
+
+/**
+ * 载入不成（照终端 `lm2-ui/src/app/unread.rs`）：留在这个会话上、写核心的话，不悄悄换成新会话。一时读不了的每 [LOAD_WAIT_MS] 自动再试，
+ * 最多 [LOAD_TRIES] 次，还看着它才试；核心说没有这个会话的不自动试。人随时可以点「重试」（[retryLoad]）。核心不在了的另有核心的提示。
+ */
+private fun Engine.loadFailed(c: AcpClient, chat: Chat, id: String, cwd: String, e: Exception) {
+    chat.transcript.clear()
+    val missing = (e as? RpcException)?.code == RpcException.NOT_FOUND
+    val again = !missing && !disconnected && chat.loadTries < LOAD_TRIES
+    val detail = e.message ?: e.javaClass.simpleName
+    chat.session = chat.session.copy(
+        status = SessionStatus.LoadFailed(detail, if (again) wallClock() + LOAD_WAIT_MS else null, missing),
+        replaying = false,
+    )
+    // 下次切过来、点「重试」时照编号再载入
+    chat.reload = true
+    if (chat === view) publish()
+    if (!again) return
+    chat.loadTries++
+    scope.launch {
+        delay(LOAD_WAIT_MS)
+        if (chat === view && client === c && chat.session.status is SessionStatus.LoadFailed) load(c, chat, id, cwd)
+    }
+}
+
+/** 载入不成的会话再试一次（「重试」）。 */
+fun Engine.retryLoad() {
+    scope.launch {
+        val c = client ?: return@launch
+        val chat = view
+        val id = chat.id ?: return@launch
+        if (chat.session.status !is SessionStatus.LoadFailed) return@launch
+        chat.loadTries = 0
+        load(c, chat, id, chat.session.cwd.ifEmpty { workDir() })
+    }
+}
+
+/** 一时读不了以后隔多久自动再试、最多几次（终端 `unread.rs` 的 WAIT、TRIES）。 */
+internal const val LOAD_WAIT_MS = 5_000L
+internal const val LOAD_TRIES = 6
 
 /** 正在看的会话换了：消息列表、排队、提问、被冻住的提示都换成它的。 */
 internal fun Engine.publishView() {

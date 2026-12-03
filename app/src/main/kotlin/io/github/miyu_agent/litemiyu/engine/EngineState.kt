@@ -29,6 +29,13 @@ sealed interface SessionStatus {
     data class NoModel(val detail: String) : SessionStatus
 
     data class Failed(val message: String) : SessionStatus
+
+    /**
+     * 载入不成（session/load 回了错）：留在这个会话上，写核心的话 [detail]（照终端 `app/unread.rs`）。[retryAt] 不是 null：
+     * 一时读不了，到这个时刻（墙上时间，毫秒）自动再试；是 null：不再自动试（试够了，或者核心说没有这个会话），人可以点「重试」。
+     * [missing]：核心说没有这个会话。
+     */
+    data class LoadFailed(val detail: String, val retryAt: Long?, val missing: Boolean = false) : SessionStatus
 }
 
 /** 上下文用了多少、窗口多大（token），花了多少钱。 */
