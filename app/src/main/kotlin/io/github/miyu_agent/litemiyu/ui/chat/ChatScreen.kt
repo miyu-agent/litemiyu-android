@@ -138,9 +138,12 @@ fun ChatScreen(
                 )
             }
             banner()
-            QueueBar(
-                queue,
+            PulseDock(
                 running = s.running,
+                items = s.items,
+                live = engine.live,
+                asking = engine.pending,
+                queue = queue,
                 onWithdraw = { q ->
                     // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
                     scope.launch {

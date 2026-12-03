@@ -13,10 +13,6 @@
     <string name="input_hint">Message LiteMiyu</string>
     <string name="send">Send</string>
     <string name="stop">Stop</string>
-    <plurals name="queue_header">
-        <item quantity="one">%d message queued · sent after this reply</item>
-        <item quantity="other">%d messages queued · sent one by one after this reply</item>
-    </plurals>
     <string name="queue_held_failed">The last reply failed, so the queued messages weren\'t sent</string>
     <string name="queue_held_stopped">You stopped the reply, so the queued messages weren\'t sent</string>
     <string name="queue_held_exited">LiteMiyu\'s core exited, so the queued messages weren\'t sent</string>
@@ -105,4 +101,8 @@
     <string name="no_model_why">LiteMiyu needs a model provider to answer. Add a provider and choose a default chat model in Settings to get started.</string>
     <string name="details">Details</string>
     <string name="hide_details">Hide details</string>
+    <!-- 排着的那一行末尾（miyu-web pulse 包的 withdraw） -->
+    <string name="withdraw_short">Withdraw</string>
+    <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
+    <string name="pulse_waiting">Waiting for your answer</string>
 </resources>

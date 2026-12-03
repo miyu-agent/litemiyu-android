@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -11,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -18,6 +20,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.drawWithContent
@@ -110,21 +113,57 @@ fun reducedMotion(): Boolean {
 }
 
 /**
- * 流光（miyu-web `tl-shimmer`：字的颜色是一道「字色 30% → 强调色 50% → 字色 70%」的渐变，1.6 秒从右扫到左）。时间线里「正在思考」
- * 的名字和输入框上面的运行状态行共用这一个。动画值只在画的时候读（不重组、不重排）；[on] 为假或者系统移除了动画时照原样画字。
+ * 流光：字的颜色是一道渐变，从左往右扫（CSS 的渐变加 `background-clip: text`）。时间线里「正在思考」的名字和输入框上面的运行状态行
+ * 共用这一个，各用各的参数（[Shimmer.timeline]、[Shimmer.pulse]）。
+ *
+ * 渐变宽是字宽的 [widthFactor] 倍，[stops] 是渐变上「底色 → 亮色 → 底色」三处的位置；一趟 [periodMs] 毫秒，渐变的左边从
+ * [from] 倍字宽走到 [to] 倍字宽（照 CSS 的 `background-position` 换算）；[repeat] 为真时渐变左右接着重复。
  */
-fun Modifier.shimmer(on: Boolean, base: Color, accent: Color): Modifier = if (!on) this else composed {
+@Immutable
+data class Shimmer(
+    val base: Color,
+    val peak: Color,
+    val stops: Triple<Float, Float, Float>,
+    val widthFactor: Float,
+    val from: Float,
+    val to: Float,
+    val periodMs: Int,
+    val repeat: Boolean,
+) {
+    companion object {
+        /** miyu-web `tl-shimmer`：「字色 30% → 强调色 50% → 字色 70%」，两倍宽，1.6 秒，position 0 → -200%。 */
+        fun timeline(text: Color, accent: Color) = Shimmer(text, accent, Triple(0.3f, 0.5f, 0.7f), 2f, 0f, 2f, Tl.SHIMMER_MS, true)
+
+        /**
+         * miyu-web `pulse` 包：底色是强调色压暗（85%，`dim`），亮光是强调色往白里偏（35%，`lift`）；亮带 45%–55%，2.5 倍宽，
+         * 3 秒一趟，position 100% → 0%。
+         */
+        fun pulse(accent: Color) = Shimmer(
+            lerp(Color.Black, accent, 0.85f), lerp(accent, Color.White, 0.35f), Triple(0.45f, 0.5f, 0.55f), 2.5f, -1.5f, 0f, 3000, false,
+        )
+    }
+}
+
+/**
+ * 照 [spec] 给这一块字加流光。动画值只在画的时候读（不重组、不重排）；[on] 为假或者系统移除了动画时照原样画字。
+ * [restartKey] 变了流光从头扫（运行状态行换了词）。
+ */
+fun Modifier.shimmer(on: Boolean, spec: Shimmer, restartKey: Any? = null): Modifier = if (!on) this else composed {
     if (reducedMotion()) return@composed this
-    val t = rememberInfiniteTransition("shimmer")
-    val phase = t.animateFloat(0f, 1f, infiniteRepeatable(tween(Tl.SHIMMER_MS, easing = LinearEasing), RepeatMode.Restart), "phase")
+    val phase = remember(restartKey) { Animatable(0f) }
+    LaunchedEffect(phase, spec.periodMs) {
+        phase.animateTo(1f, infiniteRepeatable(tween(spec.periodMs, easing = LinearEasing), RepeatMode.Restart))
+    }
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        // 渐变两倍宽，从 0 移到 -1 倍宽（background-size: 200%，background-position 0 → -200%）
-        val w = size.width * 2
-        val x = -phase.value * w + size.width
+        val w = size.width
+        val g = w * spec.widthFactor
+        val left = w * (spec.from + (spec.to - spec.from) * phase.value)
+        val (a, b, c) = spec.stops
         val brush = Brush.linearGradient(
-            0f to base, 0.3f to base, 0.5f to accent, 0.7f to base, 1f to base,
-            start = Offset(x - w / 2, 0f), end = Offset(x + w / 2, 0f),
+            0f to spec.base, a to spec.base, b to spec.peak, c to spec.base, 1f to spec.base,
+            start = Offset(left, 0f), end = Offset(left + g, 0f),
+            tileMode = if (spec.repeat) TileMode.Repeated else TileMode.Clamp,
         )
         drawRect(brush, blendMode = BlendMode.SrcIn)
     }

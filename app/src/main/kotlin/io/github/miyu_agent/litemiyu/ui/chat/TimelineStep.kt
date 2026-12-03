@@ -173,7 +173,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .then(if (line.titled) Modifier.weight(1f, fill = false) else Modifier)
-                .shimmer(thinking, tc.text, c.accent),
+                .shimmer(thinking, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }),
         )
         StepTime(step, soft)
         val subject = when (val s = line.subject) {
