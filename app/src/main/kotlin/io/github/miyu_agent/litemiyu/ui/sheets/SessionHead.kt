@@ -18,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.OpenSession
@@ -38,8 +41,13 @@ fun SessionHeadActions(s: OpenSession, onDismiss: () -> Unit) {
     val actions = LocalSessionActions.current
     val id = s.sessionId ?: return
     var renaming by remember { mutableStateOf(false) }
+    // 名字那一列照最长的名字定宽（英文、大字体时「Session ID」不折行），两行对齐（终端 /status 的样子）
+    val labels = listOf(stringResource(R.string.status_id), stringResource(R.string.status_model))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val labelWidth = with(density) { labels.maxOf { measurer.measure(it, SmallStyle).size.width }.toDp() } + 12.dp
     Column(Modifier.padding(top = 8.dp)) {
-        KeyRow(stringResource(R.string.status_id)) {
+        KeyRow(labels[0], labelWidth) {
             Text(
                 id,
                 color = c.text,
@@ -60,7 +68,7 @@ fun SessionHeadActions(s: OpenSession, onDismiss: () -> Unit) {
                 window?.let { stringResource(R.string.status_window, Format.tokens(it)) },
                 effort?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.status_effort, it) },
             )
-            KeyRow(stringResource(R.string.status_model)) {
+            KeyRow(labels[1], labelWidth) {
                 Text(parts.joinToString(" · "), color = c.text, style = SmallStyle, modifier = Modifier.testTag("sheet_model"))
             }
         }
@@ -86,9 +94,9 @@ fun SessionHeadActions(s: OpenSession, onDismiss: () -> Unit) {
 
 /** 一行：左边暗色的名字（固定宽，终端 `/status` 那样对齐），右边内容（放不下折行）。 */
 @Composable
-private fun KeyRow(label: String, content: @Composable () -> Unit) {
+private fun KeyRow(label: String, width: Dp, content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth().heightIn(min = 28.dp).padding(vertical = 2.dp)) {
-        Text(label, color = LocalLm.current.dim, style = SmallStyle, modifier = Modifier.width(64.dp))
+        Text(label, color = LocalLm.current.dim, style = SmallStyle, maxLines = 1, modifier = Modifier.width(width))
         Column(Modifier.weight(1f)) { content() }
     }
 }

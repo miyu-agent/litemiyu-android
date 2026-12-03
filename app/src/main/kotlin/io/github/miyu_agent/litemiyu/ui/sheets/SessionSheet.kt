@@ -3,6 +3,8 @@ package io.github.miyu_agent.litemiyu.ui.sheets
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -46,7 +48,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 「这个会话」（顶栏 ⋯ 打开）：对应终端界面右边那一栏——工作目录、上下文、用量、改过的文件、跳到某一句用户的话。
  * 用量：核心带用量明细时照它写上下文、token 的明细、花费；旧的核心只有上下文的 token 数和窗口、花费。
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SessionSheet(
     s: OpenSession,
@@ -76,7 +78,8 @@ fun SessionSheet(
             Text(s.cwd, color = c.text, style = SmallStyle)
             // 更换工作目录、授权文件访问（docs/02 第八节第 2 条：从空会话挪到这里）；和输入框「＋」菜单里的是同一套：
             // 换目录是在新的目录里开一个新会话，只有空会话能换（说过话的灰着、写原因）
-            Row {
+            // 英文、大字体时两个按钮放不下一行：折到下一行（第一版一个按钮被挤成一个字母一行）
+            FlowRow {
                 TextButton(onClick = onPickDir, enabled = canChangeDir, modifier = Modifier.testTag("change_work_dir")) {
                     Text(stringResource(R.string.attach_change_dir))
                 }
