@@ -8,7 +8,11 @@ import io.github.miyu_agent.litemiyu.engine.AndroidCore
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
+import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
+import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
+import io.github.miyu_agent.litemiyu.platform.Visibility
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.platform.NotifyAccess
 import io.github.miyu_agent.litemiyu.platform.WorkKeeper
@@ -32,12 +36,25 @@ class LiteMiyuApp : Application() {
     /** 一轮在跑时的唤醒锁和前台服务（[WorkKeeper]）。Engine 照旧在这里，服务只是标记。 */
     private lateinit var keeper: WorkKeeper
 
+    /** 应用在不在前台；不在前台时要人回应、一轮结束发通知（[AttentionNotifier]）。 */
+    private val visibility = Visibility()
+    private lateinit var notifier: AttentionNotifier
+
+    /**
+     * 点了通知回到应用：回到对话页；通知是别的会话的（一般不会：一轮在跑时不能换会话）就切过去。在主线程上调。
+     */
+    fun openFromNotice(sessionId: String?) {
+        navigator.home()
+        if (sessionId == null || sessionId == engine.open.value.sessionId) return
+        engine.sessions.value.firstOrNull { it.sessionId == sessionId }?.let { engine.switchTo(it) }
+    }
+
     override fun onCreate() {
         super.onCreate()
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
-        platform = Platform(files, workDirs, NotifyAccess(this))
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this))
         engine = Engine(
             launcher = AndroidCore(paths),
             workDir = { workDirs.defaultDir().path },
@@ -49,6 +66,8 @@ class LiteMiyuApp : Application() {
         followFileAccess(files, workDirs)
         Notices.createChannels(this)
         keeper = WorkKeeper(this, engine, main) { Log.i(TAG, it) }
+        registerActivityLifecycleCallbacks(visibility)
+        notifier = AttentionNotifier(this, engine, visibility, main) { Log.i(TAG, it) }
     }
 
     /** 文件权限给了、收回了：还空着的会话从旧的默认目录换到新的（[defaultDirChanged]）。 */

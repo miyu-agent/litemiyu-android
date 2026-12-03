@@ -119,6 +119,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
                         onPickDir = { nav.push(Page.Folders) },
                         onGrantFiles = { nav.push(Page.FileAccess) },
+                        onBackgroundHelp = { nav.push(Page.Background) },
                         banner = {
                             if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
                                 NotifyBanner(platform.notify)

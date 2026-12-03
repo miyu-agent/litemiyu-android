@@ -39,4 +39,27 @@
     <string name="notify_why">Allow LiteMiyu to send notifications? They show that a task is running in the background, and tell you when it needs your response or has finished. LiteMiyu works without them.</string>
     <string name="notify_allow">Allow</string>
     <string name="notify_no">No, thanks</string>
+    <!-- 应用不在前台时的通知 -->
+    <string name="notice_permission">LiteMiyu needs your confirmation</string>
+    <string name="notice_question">LiteMiyu has a question for you</string>
+    <string name="notice_done">Task finished</string>
+    <string name="notice_failed">Task did not finish</string>
+    <string name="notice_failed_text">This reply did not finish normally. Open LiteMiyu to see why.</string>
+
+    <!-- 保持后台运行 -->
+    <string name="bg_title">Keep running in the background</string>
+    <string name="menu_bg_note">Battery optimization, background settings of the system, notifications</string>
+    <string name="core_exited_why">If LiteMiyu was in the background at that time, this was most likely caused by the background restrictions of the system.</string>
+    <string name="bg_why">To save battery, Android restricts apps that are not on the screen, and some systems end their background processes. While a reply is running, LiteMiyu shows a \"LiteMiyu is working\" notification so that the system knows it is doing work you started. Some systems still end it; the settings below make that less likely.</string>
+    <string name="bg_battery">Battery optimization</string>
+    <string name="bg_battery_ok">LiteMiyu is not restricted by battery optimization.</string>
+    <string name="bg_battery_note">LiteMiyu is restricted by battery optimization, so the system may stop it while it is in the background.</string>
+    <string name="bg_battery_button">Don\'t restrict LiteMiyu</string>
+    <string name="bg_vendor">Other settings of the system</string>
+    <string name="bg_vendor_note">Some phone makers add their own switches, such as auto-start, high background power use or background activity, and each one names them differently. Find LiteMiyu in the app management of the system settings and turn these switches on.</string>
+    <string name="bg_notify">Notifications</string>
+    <string name="bg_notify_on">Notifications are allowed. LiteMiyu tells you when a task needs your response or has finished.</string>
+    <string name="bg_notify_off">Notifications are not allowed. LiteMiyu keeps working, but it can\'t tell you when a task needs your response or has finished.</string>
+    <string name="bg_notify_button">Notification settings</string>
+    <string name="bg_no_page">This device has no such settings page.</string>
 </resources>

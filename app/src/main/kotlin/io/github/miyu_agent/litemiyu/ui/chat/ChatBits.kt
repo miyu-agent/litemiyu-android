@@ -161,9 +161,9 @@ fun CenterNote(text: String, modifier: Modifier = Modifier, working: Boolean = f
     }
 }
 
-/** 核心退出了、起不来：一条提示（退出码、标准错误的最后几行）和「重新启动」。 */
+/** 核心退出了、起不来：一条提示（退出码、标准错误的最后几行）和「重新启动」；退出的另说一句多半是后台限制，给帮助页的入口。 */
 @Composable
-fun CoreBanner(core: CoreStatus, onRestart: () -> Unit, modifier: Modifier = Modifier) {
+fun CoreBanner(core: CoreStatus, onRestart: () -> Unit, onHelp: () -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val (title, tail) = when (core) {
         is CoreStatus.Exited -> (core.code?.let { stringResource(R.string.core_exited_code, it) }
@@ -185,6 +185,11 @@ fun CoreBanner(core: CoreStatus, onRestart: () -> Unit, modifier: Modifier = Mod
             SelectionContainer {
                 Text(tail.takeLast(4).joinToString("\n"), color = c.dim, style = MonoStyle, maxLines = 4)
             }
+        }
+        // 退出（不是起不来）：多半是系统在后台把它结束了。
+        if (core is CoreStatus.Exited) {
+            Text(stringResource(R.string.core_exited_why), color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 4.dp))
+            TextButton(onClick = onHelp, modifier = Modifier.testTag("background_help")) { Text(stringResource(R.string.bg_title)) }
         }
     }
 }

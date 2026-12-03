@@ -21,6 +21,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android 13 起发通知（正在工作、需要你回应、任务完成）要申请。 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 「保持后台运行」页上的「不限制 LiteMiyu」：弹系统标准的「忽略电池优化」对话框要这项权限。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- 核心要在安装时解压到 nativeLibraryDir 才能执行。android:extractNativeLibs="true" 不写在这里：
          AGP 不许源清单写它（会报警告），由 build.gradle.kts 里的 useLegacyPackaging = true 写进合并后的清单。 -->

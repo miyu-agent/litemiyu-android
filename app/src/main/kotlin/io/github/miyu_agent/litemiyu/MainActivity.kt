@@ -1,9 +1,11 @@
 package io.github.miyu_agent.litemiyu
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.ui.App
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 
@@ -15,6 +17,7 @@ class MainActivity : ComponentActivity() {
         val engine = app.engine
         // 只在 debug 包里：Android 12 以上也能看内置的那套配色（截图对照终端界面时用）。
         val builtin = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_BUILTIN_PALETTE, false)
+        if (savedInstanceState == null) fromNotice(intent)
         enableEdgeToEdge()
         setContent {
             LiteMiyuTheme(dynamic = !builtin) {
@@ -23,12 +26,24 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        fromNotice(intent)
+    }
+
+    /** 从通知进来（[Notices.EXTRA_SESSION]）：回到那个会话的对话页。 */
+    private fun fromNotice(intent: Intent?) {
+        if (intent?.hasExtra(Notices.EXTRA_SESSION) != true) return
+        (application as LiteMiyuApp).openFromNotice(intent.getStringExtra(Notices.EXTRA_SESSION))
+    }
+
     override fun onResume() {
         super.onResume()
         // 从系统的授权页、设置页回来：重查文件权限、发通知的权限。
         val platform = (application as LiteMiyuApp).platform
         platform.files.refresh()
         platform.notify.refresh()
+        platform.battery.refresh()
     }
 
     companion object {

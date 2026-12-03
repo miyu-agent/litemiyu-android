@@ -37,6 +37,8 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
             "menu_files",
             onClick = { nav.push(Page.FileAccess) },
         ) { Chevron() }
+        MenuRow(stringResource(R.string.bg_title), stringResource(R.string.menu_bg_note), "menu_background",
+            onClick = { nav.push(Page.Background) }) { Chevron() }
         MenuRow(stringResource(R.string.menu_about), stringResource(R.string.menu_about_note), "menu_about",
             onClick = { nav.push(Page.About) }) { Chevron() }
     }

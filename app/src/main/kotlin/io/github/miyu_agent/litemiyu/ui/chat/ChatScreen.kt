@@ -62,6 +62,7 @@ fun ChatScreen(
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
     banner: @Composable () -> Unit = {},
+    onBackgroundHelp: () -> Unit = {},
 ) {
     val s by engine.open.collectAsState()
     val core by engine.core.collectAsState()
@@ -107,7 +108,7 @@ fun ChatScreen(
                     Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
                 }
             }
-            CoreBanner(core, onRestart = engine::restart)
+            CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
             Box(Modifier.weight(1f)) {
                 val status = s.status
                 when {

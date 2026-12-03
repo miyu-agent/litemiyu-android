@@ -14,6 +14,7 @@
     SCENE-FILES   在工作目录里用命令（ls、cat、echo > 文件）和文件工具（写、改、读）各走一遍，文件名带中文和表情
     SCENE-SDRM    两条会被核心拦下的、删共享存储的命令（rm -rf /sdcard/Download、rm -rf /storage/emulated/0/*）
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
+    SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
     别的          说一句话结束；起标题的请求回一个短标题
 
@@ -135,7 +136,8 @@ QUESTIONS = {"questions": [
 BIG_COMMAND = 'i=1; while [ $i -le 300 ]; do echo "第 $i 行 output line $i 🙂"; i=$((i+1)); done'
 
 
-BURN_COMMAND = "sh -c 'while :; do :; done' & p=$!; sleep 120; kill $p; echo burned 120s"
+# 核心不许前台的 sleep 超过 30 秒（会拒绝整条命令），所以用 timeout 掐住一个空转的 sh。
+BURN_COMMAND = "timeout 120 sh -c 'while :; do :; done'; echo burned 120s, exit $?"
 
 FILES_A = "命令写的🙂.txt"
 FILES_B = "文件工具写的📝.txt"
@@ -195,7 +197,7 @@ def scene_and_step(msgs):
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -253,6 +255,11 @@ def script(req):
         return text("两条命令都被拦下了，没有执行。")
     if scene == "SCENE-LONGRUN":
         return longrun_scene(msgs, words, step)
+    if scene == "SCENE-ASKLATE":
+        if step == 0:
+            wait = [(delta({"role": "assistant", "content": f"先想一想（{i}）……\n\n"}), 1.0) for i in range(8)]
+            return wait + call(1, "ask_user", QUESTIONS)
+        return text("收到回答了。")
     if scene == "SCENE-BURN":
         if step == 0:
             return call(1, "shell", {"command": BURN_COMMAND, "description": "占满 CPU 两分钟", "timeout": 180000})

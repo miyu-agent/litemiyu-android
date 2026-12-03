@@ -30,6 +30,9 @@ sealed interface Page {
 
     /** 文件访问（权限）。 */
     data object FileAccess : Page
+
+    /** 帮助页「保持后台运行」。 */
+    data object Background : Page
 }
 
 /**

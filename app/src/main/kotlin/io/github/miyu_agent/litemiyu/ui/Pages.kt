@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.platform.Platform
+import io.github.miyu_agent.litemiyu.ui.background.BackgroundPage
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPage
 import io.github.miyu_agent.litemiyu.ui.files.FolderPage
 import io.github.miyu_agent.litemiyu.ui.about.AboutPage
@@ -42,5 +43,6 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.Onboarding -> OnboardingPage(state, hub, nav, platform)
         Page.Folders -> FolderPage(engine, platform, nav)
         Page.FileAccess -> FileAccessPage(platform, nav)
+        Page.Background -> BackgroundPage(platform, nav)
     }
 }
