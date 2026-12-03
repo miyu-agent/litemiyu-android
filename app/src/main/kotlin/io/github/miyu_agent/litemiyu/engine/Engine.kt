@@ -1,12 +1,13 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.AvailableCommand
 import io.github.miyu_agent.litemiyu.acp.AcpClient
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.ConnectionClosedException
-import io.github.miyu_agent.litemiyu.acp.ContentBlock
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 import io.github.miyu_agent.litemiyu.acp.StopReason
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,8 @@ import kotlinx.coroutines.launch
  * @param monoClock 单调时钟（毫秒），节流用。
  * @param realtime 开机以来的时钟（毫秒，冻住、深睡都照走；Android 上是 `SystemClock.elapsedRealtime`），察觉被冻住（[FreezeWatch]）用。
  * @param isForeground 应用在不在前台（别的线程上读）。
+ * @param readFile 读一个本机文件的全部字节（发图时编 base64）。
+ * @param discard 不再显示的图片文件（发出去的话里的图；换会话、清空列表时）交给它删掉。
  */
 class Engine(
     private val launcher: CoreLauncher,
@@ -45,6 +48,8 @@ class Engine(
     internal val log: (String) -> Unit = {},
     internal val realtime: () -> Long = monoClock,
     internal val isForeground: () -> Boolean = { true },
+    private val readFile: (String) -> ByteArray = { java.io.File(it).readBytes() },
+    private val discard: (List<String>) -> Unit = {},
 ) {
     // 下面几样是 internal：会话抽屉的那几个方法在同一个包的 EngineSessions.kt 里（Engine.kt 不超过 400 行）。
     internal val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -54,17 +59,17 @@ class Engine(
     internal val replies = Replies(scope, log)
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
 
-    private val _live = MutableStateFlow<ChatItem.Answer?>(null)
+    private val _live = MutableStateFlow<ChatItem?>(null)
 
     val core: StateFlow<CoreStatus> = _core.asStateFlow()
     val open: StateFlow<OpenSession> = _open.asStateFlow()
 
     /**
-     * 正在长的那一块回答（流式时）。只有它变了的时候（会话别的都没变、列表里别的行都是同一个实例），Engine 不再交一份新的
+     * 正在长的那一块回答、或者在进行的那一段时间线（流式时）。只有它变了的时候（会话别的都没变、列表里别的行都是同一个实例），Engine 不再交一份新的
      * [open]，只换这里：页面上只有那一行读它、只有那一行重组重排，整个对话页和列表不跟着重组。[open] 里那一行的块可能是
      * 旧的，界面照 key 对上了就用这里的。
      */
-    val live: StateFlow<ChatItem.Answer?> = _live.asStateFlow()
+    val live: StateFlow<ChatItem?> = _live.asStateFlow()
     val pending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
 
@@ -110,6 +115,11 @@ class Engine(
     /** 当前会话的状态（[publish] 时连同消息列表一起交出去）。 */
     internal var session = OpenSession()
 
+    /** 列表里显示着的、界面发的图（换会话、清空列表时交给 [discard] 删掉）。 */
+    private val shownPictures = ArrayList<String>()
+    /** 最近一次核心报告的可用命令和是哪个会话的（[openNew] 拿到会话编号以前就到了的也不丢）。 */
+    private var commandsSeen: Pair<String, List<AvailableCommand>>? = null
+
     /** 这一轮发出时用的模型（脚注写它）。 */
     private var turnModel: String? = null
 
@@ -123,32 +133,15 @@ class Engine(
         scope.launch { connect(resume = session.sessionId) }
     }
 
-    /**
-     * 说一句。有一轮在跑、或者前面还有排着的话时排进队里（[queue]），轮到了再发。会话没开成、核心不在时交回 false（什么都不做）。
-     */
-    fun send(text: String): Boolean {
-        val s = _open.value
-        if (text.isBlank() || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) return false
-        scope.launch {
-            val id = session.sessionId ?: return@launch
-            if (session.running || !queues.of(id).isEmpty) {
-                queues.add(id, text)
-                showQueue()
-                // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
-                if (!session.running) drain()
-            } else {
-                startTurn(text)
-            }
-        }
-        return true
-    }
-
     /** 发一句、开始一轮（会话过期了先重接）。只在 [scope] 的线程上调；有一轮在跑时什么都不做。 */
-    internal suspend fun startTurn(text: String) {
+    internal suspend fun startTurn(text: String, attachments: List<Attachment> = emptyList()) {
         val c = client ?: return
         val id = session.sessionId ?: return
         if (session.running) return
-        transcript.userMessage(text, live = true)
+        val pictures = attachments.filterIsInstance<Attachment.Picture>().map { it.path }
+        val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
+        shownPictures += pictures
+        transcript.userMessage(text, live = true, pictures = pictures, files = files)
         session = session.copy(running = true)
         throttle.flushNow()
         startHeartbeat()
@@ -162,7 +155,14 @@ class Engine(
         }
         turnModel = session.model?.currentValue
         try {
-            c.prompt(id, listOf(ContentBlock.Text(text)))
+            val blocks = try {
+                PromptBlocks.build(text, attachments, readFile)
+            } catch (e: java.io.IOException) {
+                // 附件的文件没了（缓存被系统清掉、文件被删）：这一轮不发，写出原因。
+                finishTurn(TurnOutcome.Failed(e.message ?: e.toString(), ATTACHMENT_UNREADABLE))
+                return
+            }
+            c.prompt(id, blocks)
         } catch (e: RpcException) {
             // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
             log("prompt failed: ${e.code} ${e.message}")
@@ -190,15 +190,21 @@ class Engine(
         scope.launch {
             val c = client ?: return@launch
             val id = session.sessionId ?: return@launch
+            optionCalls++
             try {
                 val options = c.setConfigOption(id, configId, value)
-                session = session.copy(options = options)
+                if (session.sessionId == id) session = session.copy(options = options)
             } catch (e: Exception) {
                 session = session.copy(error = e.message ?: e.toString())
+            } finally {
+                optionCalls--
             }
             publish()
         }
     }
+
+    /** 在途的 session/set_config_option 有几个（[refreshModelFacts] 看它，免得把人刚换的模型换回去）。 */
+    internal var optionCalls = 0
 
     /** 回答确认：[optionId] 是核心给的选项；null 是拒绝（返回键）。 */
     fun answerPermission(id: Any, optionId: String?) = replies.answerPermission(id, optionId)
@@ -251,15 +257,26 @@ class Engine(
         if (resume != null) load(c, resume, cwd) else openFirst(c, cwd)
     }
 
+    /** 清空消息列表；列表里显示着的图交给 [discard]。 */
+    private fun clearTranscript() {
+        transcript.clear()
+        if (shownPictures.isNotEmpty()) {
+            discard(ArrayList(shownPictures))
+            shownPictures.clear()
+        }
+    }
+
     internal suspend fun openNew(c: AcpClient, cwd: String) {
         stale = false
-        transcript.clear()
+        clearTranscript()
         session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
         showQueue()
         publish()
         session = try {
             val s = c.newSession(cwd)
-            session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions)
+            // 核心回了新建以后才报命令；万一先到了（那时还不认这个会话编号），从 commandsSeen 补上
+            session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions,
+                commands = commandsSeen?.takeIf { it.first == s.sessionId }?.second.orEmpty())
         } catch (e: RpcException) {
             // 核心开不成会话时回 -32603：没有能用的模型（没配，或者配置读不了）；cwd 不对回 -32602。
             val status = if (e.code == RpcException.INTERNAL_ERROR) SessionStatus.NoModel(e.message.orEmpty())
@@ -273,10 +290,10 @@ class Engine(
 
     internal suspend fun load(c: AcpClient, id: String, cwd: String) {
         stale = false
-        transcript.clear()
+        clearTranscript()
         // 用量是上一个会话的，换会话时清掉（重放里核心会再报这个会话的）。
         session = session.copy(status = SessionStatus.Opening, sessionId = id, cwd = cwd, replaying = true,
-            running = false, compacting = false, usage = null, sessionUsage = null)
+            running = false, compacting = false, usage = null, sessionUsage = null, commands = emptyList())
         showQueue()
         publish()
         try {
@@ -293,11 +310,14 @@ class Engine(
 
     private fun handle(event: AcpEvent) {
         when (event) {
-            is AcpEvent.Update -> if (event.sessionId == session.sessionId) {
-                val changed = Updates.apply(event.update, transcript, wallClock)
-                if (changed != null) session = changed(session)
-                // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。
-                if (!session.replaying) throttle.poke()
+            is AcpEvent.Update -> {
+                (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
+                if (event.sessionId == session.sessionId) {
+                    val changed = Updates.apply(event.update, transcript, wallClock)
+                    if (changed != null) session = changed(session)
+                    // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。
+                    if (!session.replaying) throttle.poke()
+                }
             }
             is AcpEvent.PromptFinished -> if (event.sessionId == session.sessionId) {
                 val e = event.error
@@ -331,21 +351,6 @@ class Engine(
         afterTurn(outcome)
     }
 
-    /** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
-    internal suspend fun refreshTitle(c: AcpClient) {
-        try {
-            val list = c.listSessions()
-            _sessions.value = list.sessions
-            val title = list.sessions.firstOrNull { it.sessionId == session.sessionId }?.title
-            if (title != null && title != session.title) {
-                session = session.copy(title = title)
-                publish()
-            }
-        } catch (e: Exception) {
-            log("session/list failed: $e")
-        }
-    }
-
     private fun onDisconnected() {
         disconnected = true
         settings.disconnected()
@@ -369,11 +374,11 @@ class Engine(
         if (_core.value is CoreStatus.Exited || disconnected) _core.value = CoreStatus.Exited(code, tail)
     }
 
-    private fun publish() {
+    internal fun publish() {
         val items = transcript.snapshot()
         val prev = _open.value
         val tail = items.lastOrNull()
-        if (tail is ChatItem.Answer && tail.live && LiveTail.onlyTailChanged(prev, session, items)) {
+        if (tail != null && LiveTail.onlyTailChanged(prev, session, items)) {
             _live.value = tail
             return
         }
@@ -383,5 +388,8 @@ class Engine(
 
     companion object {
         const val THROTTLE_MS = 50L
+
+        /** 附件的文件读不了时，这一轮的出错分类（核心的分类是 `data.class`，这一个是应用自己的）。 */
+        const val ATTACHMENT_UNREADABLE = "attachment_unreadable"
     }
 }

@@ -29,21 +29,43 @@
     <application
         android:name=".LiteMiyuApp"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.NoActionBar">
-        <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。 -->
+        android:theme="@style/Theme.LiteMiyu">
+        <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。
+             configChanges 的 uiMode：系统、应用的明暗变了不重建页面，Compose 照新的配置重画（外观页上点「深色」时不闪）。 -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 别的应用分享来的字、图片、文件：放进输入框和附件区，不自动发（docs/02 第七节第 6 条）。 -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
         </activity>
+        <!-- 交文件给别的应用（「用别的应用打开」「分享」）、给相机一个写照片的地方：只给读写授权的那一次，不导出。
+             能给的目录见 res/xml/file_paths.xml。 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <!-- 一轮在跑时的前台服务：不常驻，所有会话都空闲了就停。应用不上 Google Play，类型用 specialUse，用途写在下面的属性里。 -->
         <service
             android:name=".platform.WorkService"

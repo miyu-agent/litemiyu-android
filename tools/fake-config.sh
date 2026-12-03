@@ -2,17 +2,21 @@
 # 给装在设备上的应用放一份只有假模型的供应商配置（tools/fake-model-scenes.py），并 adb reverse 假模型的端口。
 # 应用自己不写配置文件（界面只走 ACP）；配供应商的界面做好以前，开发、量测时用这个脚本从外面放。
 #
-# 用法：tools/fake-config.sh -s <序列号> [-p <端口>]
+# 用法：tools/fake-config.sh -s <序列号> [-p <端口>] [-l]
+#   -l 供应商、模型的名字照真的那么长（magpie、opencode-go/deepseek-v4.1-flash），截图看排版用。
 #   要求设备上装的是 debug 包（用 run-as 写应用的私有目录）。release 包要量时：先装 debug 包、跑这个脚本，再用同一把
 #   签名的 release 包 `adb install -r` 盖上去（数据留着）。
 #   假模型由调用的一方另起：python3 tools/fake-model-scenes.py <端口> <请求日志>
 set -eu
 SERIAL=""
 PORT=18951
+PROV=fake
+M1=m1
 while [ $# -gt 0 ]; do
     case $1 in
         -s) SERIAL=$2; shift 2 ;;
         -p) PORT=$2; shift 2 ;;
+        -l) PROV=magpie; M1=opencode-go/deepseek-v4.1-flash; shift ;;
         *) echo "fake-config.sh：不认识的参数 $1" >&2; exit 2 ;;
     esac
 done
@@ -27,21 +31,21 @@ a shell run-as "$PKG" sh -c "'cat > files/litemiyu/config/secrets.toml'" <<EOT
 fake-model = "placeholder-not-a-real-key"
 EOT
 a shell run-as "$PKG" sh -c "'cat > files/litemiyu/config/config.toml'" <<EOT
-[providers.fake]
+[providers.$PROV]
 driver = "openai-chat"
 base_url = "http://127.0.0.1:$PORT/v1"
 key = { secret = "fake-model" }
 
-[providers.fake.models."m1"]
+[providers.$PROV.models."$M1"]
 window = 128000
 reasoning = ["low", "high"]
 
-[providers.fake.models."m2"]
+[providers.$PROV.models."m2"]
 name = "模型二🙂"
 window = 1500
 
 [models]
-chat = "fake/m1"
+chat = "$PROV/$M1"
 
 [models.catalog]
 url = "http://127.0.0.1:9/api.json"

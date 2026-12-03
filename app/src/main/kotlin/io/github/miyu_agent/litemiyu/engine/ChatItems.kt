@@ -12,8 +12,23 @@ import io.github.miyu_agent.litemiyu.markdown.MdBlock
 sealed interface ChatItem {
     val key: String
 
-    /** 用户说的话。[images] 是带了几张图。 */
-    data class User(override val key: String, val text: String, val images: Int) : ChatItem
+    /**
+     * 用户说的话。[images] 是一共带了几张图；[pictures] 是在本机的文件（界面发的话；载入的历史里核心重放的、文件还在的），
+     * [inline] 是核心重放时带着数据的（应急模式贴的、没存成文件），[missing] 是文件已经不在了的张数；剩下的（旧的核心不重放图）
+     * 界面画「不保留」的占位。[files] 是带的文件。
+     */
+    data class User(
+        override val key: String,
+        val text: String,
+        val images: Int,
+        val pictures: List<String> = emptyList(),
+        val files: List<SentFile> = emptyList(),
+        val inline: List<ToolPicture> = emptyList(),
+        val missing: Int = 0,
+    ) : ChatItem {
+        /** 既没有文件、也没有数据、也不是「已经不在了」的张数（旧的核心只说带过几张）。 */
+        val unknown: Int get() = (images - pictures.size - inline.size - missing).coerceAtLeast(0)
+    }
 
     /** 回答里的一块 Markdown。[live] 为真表示它是正在增长的那一块。 */
     data class Answer(override val key: String, val block: MdBlock, val live: Boolean) : ChatItem
@@ -87,7 +102,14 @@ data class Step(
     val endedAt: Long?,
     /** 次要的信息取的那一格参数（照终端每个工具的 `subject`，[StepLines.argOf]）：查历史的 query、子代理的 description…… */
     val arg: String? = null,
+    /** 工具结果里的图片（ACP 的图片内容块）。核心 42127e6 不发（读图片只给路径），别的核心、以后的核心可能发。 */
+    val pictures: List<ToolPicture> = emptyList(),
 )
+
+/** 工具结果里的一张图：[data] 是 base64。 */
+data class ToolPicture(val data: String, val mimeType: String) {
+    override fun toString(): String = "ToolPicture($mimeType, base64 ${data.length} chars)"
+}
 
 enum class StepKind { THOUGHT, COMMAND, EDIT, READ, OTHER }
 

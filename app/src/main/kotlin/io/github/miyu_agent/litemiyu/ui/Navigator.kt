@@ -18,6 +18,9 @@ sealed interface Page {
     data class DefaultModel(val vision: Boolean) : Page
     data object General : Page
     data object Prompt : Page
+
+    /** 外观：配色来源、明暗。 */
+    data object Appearance : Page
     data object About : Page
     data object Licenses : Page
 
@@ -44,6 +47,9 @@ class Navigator {
 
     val page: Page get() = stack.last()
     val canPop: Boolean get() = stack.size > 1
+
+    /** 栈有几层（页面切换的过渡照它分前进、后退）。 */
+    val depth: Int get() = stack.size
 
     fun push(page: Page) {
         stack.add(page)

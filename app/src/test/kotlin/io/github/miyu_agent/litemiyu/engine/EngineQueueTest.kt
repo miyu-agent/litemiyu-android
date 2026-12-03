@@ -66,10 +66,10 @@ class EngineQueueTest {
             val peer = open()
             val first = runningWithQueue(peer, "撤回我", "留下")
             val id = engine.queue.value.items[0].id
-            assertEquals("撤回我", runBlocking { engine.withdraw(id) })
+            assertEquals("撤回我", runBlocking { engine.withdraw(id) }?.text)
             assertEquals(listOf("留下"), texts())
             // 撤回过的（或者已经发出去的）再撤一次：没有。
-            assertNull(runBlocking { engine.withdraw(id) })
+            assertNull(runBlocking { engine.withdraw(id) }?.text)
             peer.endTurn(first)
             assertEquals("留下", peer.expect("session/prompt").text())
             awaitQueue("empty") { it.isEmpty }

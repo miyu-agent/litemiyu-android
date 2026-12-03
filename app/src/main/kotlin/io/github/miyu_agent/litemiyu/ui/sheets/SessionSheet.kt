@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
@@ -44,7 +45,15 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionSheet(s: OpenSession, onJump: (key: String) -> Unit, onDismiss: () -> Unit) {
+fun SessionSheet(
+    s: OpenSession,
+    onJump: (key: String) -> Unit,
+    onDismiss: () -> Unit,
+    noFileAccess: Boolean = false,
+    canChangeDir: Boolean = false,
+    onPickDir: () -> Unit = {},
+    onGrantFiles: () -> Unit = {},
+) {
     val c = LocalLm.current
     val files = remember(s.items) { changedFiles(s.items) }
     val said = remember(s.items) { s.items.filterIsInstance<ChatItem.User>() }
@@ -59,6 +68,18 @@ fun SessionSheet(s: OpenSession, onJump: (key: String) -> Unit, onDismiss: () ->
 
             Section(stringResource(R.string.work_dir))
             Text(s.cwd, color = c.text, style = SmallStyle)
+            // 更换工作目录、授权文件访问（docs/02 第八节第 2 条：从空会话挪到这里）；和输入框「＋」菜单里的是同一套：
+            // 换目录是在新的目录里开一个新会话，只有空会话能换（说过话的灰着、写原因）
+            Row {
+                TextButton(onClick = onPickDir, enabled = canChangeDir, modifier = Modifier.testTag("change_work_dir")) {
+                    Text(stringResource(R.string.attach_change_dir))
+                }
+                if (noFileAccess) {
+                    TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) { Text(stringResource(R.string.files_grant_all)) }
+                }
+            }
+            if (!canChangeDir) Text(stringResource(R.string.attach_change_dir_locked), color = c.dim, style = SmallStyle)
+            if (noFileAccess) Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle)
 
             UsageSections(s)
 

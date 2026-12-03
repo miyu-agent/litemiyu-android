@@ -3,7 +3,7 @@ package io.github.miyu_agent.litemiyu.ui.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -106,7 +106,10 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
     }
 }
 
-/** 提示词的编辑框（「提示词」那一页和首次引导的「AI 提示词」一步共用）：多行，至少 8 行高，空着时写一句示例。 */
+/**
+ * 提示词的编辑框（「提示词」那一页和首次引导的「AI 提示词」一步共用）：固定高度，内容多了在框里面滚动，不把页面撑长（docs/02
+ * 第八节第 3 条）；框自己会把光标所在的那一行滚进看得见的地方。空着时写一句示例。
+ */
 @Composable
 fun PromptField(text: String, onChange: (String) -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
     OutlinedTextField(
@@ -114,12 +117,14 @@ fun PromptField(text: String, onChange: (String) -> Unit, enabled: Boolean, modi
         onChange,
         enabled = enabled,
         textStyle = BodyStyle,
-        minLines = 8,
         placeholder = { Text(stringResource(R.string.prompt_placeholder)) },
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 200.dp)
             .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(PROMPT_HEIGHT)
             .testTag("prompt_input"),
     )
 }
+
+/** 提示词的框多高：约 8 行。 */
+private val PROMPT_HEIGHT = 220.dp

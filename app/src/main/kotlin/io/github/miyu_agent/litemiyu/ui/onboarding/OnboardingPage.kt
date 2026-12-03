@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,11 +44,12 @@ import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
+import io.github.miyu_agent.litemiyu.ui.settings.LookControls
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 首次引导（docs/02 第七节第 5 条）：模型（接一家、选默认模型）→（配色方案，外观那一页做好以前不显示）→ AI 提示词 → 用户身份
+ * 首次引导（docs/02 第七节第 5 条）：模型（接一家、选默认模型）→ 配色方案（同设置 › 外观）→ AI 提示词 → 用户身份
  * → 选择预设 → 文件 → 完成。每一步都能跳过，跳过的以后在设置里能改。返回键回上一步，第一步时退出引导。
  *
  * 走过的步骤记在应用自己的记录里（[io.github.miyu_agent.litemiyu.platform.OnboardingProgress]）：中途退出再进来，从第一个没做过的
@@ -57,7 +59,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 @Composable
 fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
     val progress = platform.onboarding
-    val steps = remember { OnboardingPlan.steps() }
+    val steps = remember { OnboardingPlan.steps(theme = true) }
     val filesGranted by platform.files.granted.collectAsState()
     val modelReady = state.hasUsableModel && state.providers?.chat != null
     var at by rememberSaveable {
@@ -81,18 +83,29 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             at = OnboardingPlan.next(steps, at, OnboardingPlan.done(progress.seen, modelReady, filesGranted))
         }
     }
+    // 最前面一页「开始引导」（docs/02 第八节第 3 条）：一句说明、一个「开始」，不算在步数里；第一步按返回回到这一页
+    var intro by rememberSaveable { mutableStateOf(true) }
     val back: () -> Unit = {
         hub.cancel()
         hub.clearNote()
-        if (at > 0) at-- else nav.home()
+        if (intro) nav.home() else if (at > 0) at-- else intro = true
     }
     val names = steps.map { stepName(it) }
     SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false) {
+        if (intro) {
+            StepScaffold(StepButtons(onSkip = null, onNext = { intro = false }, nextLabel = R.string.onb_begin)) {
+                StepTitle(stringResource(R.string.onb_intro_title), stringResource(R.string.onb_intro_sub))
+            }
+            return@SettingsPage
+        }
         StepHeader(names, at)
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
-            // 外观那一页做好以前不在 steps 里（OnboardingPlan.steps），走不到这里。
-            OnbStep.THEME -> StepScaffold(StepButtons(onSkip = null, onNext = next)) {}
+            // 配色方案：和设置 › 外观同一套选项，选了当场生效（整个引导页跟着换色）；跳过就是用默认的（跟随壁纸、明暗跟随系统）。
+            OnbStep.THEME -> StepScaffold(StepButtons(onSkip = next, onNext = next)) {
+                StepTitle(stringResource(R.string.theme_step_title), stringResource(R.string.theme_step_sub))
+                LookControls(platform.appearance, previewFirst = false)
+            }
             OnbStep.PROMPT -> PromptStep(state, hub, onNext = next)
             OnbStep.PROFILE -> ProfileStep(state, hub, onNext = next)
             OnbStep.PRESET -> PresetStep(state, hub, onNext = next)

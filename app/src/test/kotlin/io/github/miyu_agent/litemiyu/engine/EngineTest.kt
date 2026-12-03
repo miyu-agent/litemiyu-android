@@ -139,6 +139,26 @@ class EngineTest {
     }
 
     @Test
+    fun availableCommandsAreKeptOnTheSessionEvenWhenTheyArriveBeforeTheAnswer() {
+        val peer = FakePeer()
+        peers.put(peer)
+        engine.start()
+        handshake(peer)
+        val new = peer.expect("session/new")
+        // 先到（会话编号还没交回来）：照样记下，拿到编号以后补上
+        peer.update("""{"sessionUpdate":"available_commands_update","availableCommands":[
+            {"name":"compact","description":"压缩上下文 🗜️","input":{"hint":"想留下的重点"}},
+            {"name":"clear","description":"清空上下文"}]}""")
+        peer.result(new.get("id"), JSONObject().put("sessionId", SID).put("configOptions", OPTIONS))
+        val s = await("commands") { it.status == SessionStatus.Open && it.commands.isNotEmpty() }
+        assertEquals(listOf("compact", "clear"), s.commands.map { it.name })
+        assertEquals("想留下的重点", s.commands[0].inputHint)
+        // 后来的一条换掉整份
+        peer.update("""{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"undo","description":"撤回上一轮"}]}""")
+        await("replaced") { it.commands.map { c -> c.name } == listOf("undo") }
+    }
+
+    @Test
     fun aFailedTurnCarriesTheCoreMessageAndClass() {
         val peer = open()
         engine.send("SCENE-429")

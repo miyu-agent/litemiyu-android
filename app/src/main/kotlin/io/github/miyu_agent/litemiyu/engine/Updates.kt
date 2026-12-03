@@ -10,12 +10,7 @@ internal object Updates {
         when (u) {
             is SessionUpdate.AgentMessageChunk -> (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text) }
             is SessionUpdate.AgentThoughtChunk -> (u.content as? ContentBlock.Text)?.let { t.thoughtChunk(it.text) }
-            is SessionUpdate.UserMessageChunk -> when (val c = u.content) {
-                is ContentBlock.Text -> t.userMessage(c.text)
-                is ContentBlock.Image -> t.userMessage("", images = 1)
-                is ContentBlock.ResourceLink -> t.userMessage(c.uri)
-                else -> Unit
-            }
+            is SessionUpdate.UserMessageChunk -> replayedUser(u.content, t)
             is SessionUpdate.ToolCall -> t.toolCall(Steps.fromCall(u, clock()))
             is SessionUpdate.ToolCallUpdate ->
                 t.toolUpdate(u.toolCallId, { Steps.apply(it, u, clock()) }, { Steps.fromUpdate(u, clock()) })
@@ -29,9 +24,33 @@ internal object Updates {
                 return { it.copy(compacting = u.status == CompactionStatus.IN_PROGRESS) }
             is SessionUpdate.ConfigOptionUpdate -> return { it.copy(options = u.configOptions) }
             is SessionUpdate.SessionInfoUpdate -> return { s -> u.title?.let { s.copy(title = it) } ?: s }
-            // 斜杠命令的列表、执行计划（核心不发）、认不得的：对话页用不上。
-            is SessionUpdate.AvailableCommandsUpdate, is SessionUpdate.Plan, is SessionUpdate.Unknown -> Unit
+            // 斜杠命令的列表：输入框打「/」时列出来（docs/02 第八节第 7 条）
+            is SessionUpdate.AvailableCommandsUpdate -> return { it.copy(commands = u.commands) }
+            // 执行计划（核心不发）、认不得的：对话页用不上。
+            is SessionUpdate.Plan, is SessionUpdate.Unknown -> Unit
         }
         return null
+    }
+
+    /**
+     * 载入旧会话时重放的用户的话（docs/01「载入旧会话时用户发过的图和文件」）：字；存成了文件的图是 `resource_link`（`mimeType`
+     * 是 `image/…`，没有 `size` 的是文件已经不在了）；别的 `mimeType` 的是文件；没有文件的图（应急模式贴的）是带数据的图片块。
+     * 同一句话分成几块来的，[Transcript.userMessage] 并成一个气泡。
+     */
+    private fun replayedUser(c: ContentBlock, t: Transcript) {
+        when (c) {
+            is ContentBlock.Text -> t.userMessage(c.text)
+            is ContentBlock.Image -> t.userMessage("", inline = listOf(ToolPicture(c.data, c.mimeType)))
+            is ContentBlock.ResourceLink -> {
+                val path = FileUris.path(c.uri)
+                when {
+                    c.mimeType?.startsWith("image/") != true ->
+                        t.userMessage("", files = listOf(SentFile(c.name, path ?: c.uri, c.size ?: -1)))
+                    path == null || c.size == null -> t.userMessage("", missing = 1)
+                    else -> t.userMessage("", pictures = listOf(path))
+                }
+            }
+            is ContentBlock.Resource, is ContentBlock.Unknown -> Unit
+        }
     }
 }

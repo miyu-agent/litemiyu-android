@@ -20,13 +20,55 @@
     <string name="step_send_message">Cross-session message</string>
     <string name="step_schedule">Schedule</string>
     <string name="step_not_run">Not run</string>
-    <string name="step_status_running">Running</string>
-    <string name="step_status_done">Done</string>
-    <string name="step_status_failed">Failed</string>
     <string name="step_show_detail">Show the details</string>
-    <string name="step_output">Output</string>
-    <plurals name="steps_done">
-        <item quantity="one">Completed %d step</item>
-        <item quantity="other">Completed %d steps</item>
+    <!-- 收起那一行（照终端 litemiyu2 resources/tui/text/en.json 的 summary） -->
+    <plurals name="tl_ran">
+        <item quantity="one">Ran %d command</item>
+        <item quantity="other">Ran %d commands</item>
     </plurals>
+    <plurals name="tl_used">
+        <item quantity="one">Used %d tool</item>
+        <item quantity="other">Used %d tools</item>
+    </plurals>
+    <plurals name="tl_made">
+        <item quantity="one">Made %d edit</item>
+        <item quantity="other">Made %d edits</item>
+    </plurals>
+    <plurals name="tl_edits">
+        <item quantity="one">%d edit</item>
+        <item quantity="other">%d edits</item>
+    </plurals>
+    <plurals name="tl_tools">
+        <item quantity="one">%d tool</item>
+        <item quantity="other">%d tools</item>
+    </plurals>
+    <plurals name="tl_thoughts">
+        <item quantity="one">%d thought</item>
+        <item quantity="other">%d thoughts</item>
+    </plurals>
+    <plurals name="tl_spawned">
+        <item quantity="one">Spawned %d agent</item>
+        <item quantity="other">Spawned %d agents</item>
+    </plurals>
+    <plurals name="tl_messaged">
+        <item quantity="one">Messaged %d agent</item>
+        <item quantity="other">Messaged %d agents</item>
+    </plurals>
+    <plurals name="tl_messaged_sessions">
+        <item quantity="one">Messaged %d session</item>
+        <item quantity="other">Messaged %d sessions</item>
+    </plurals>
+    <plurals name="tl_agents">
+        <item quantity="one">%d agent</item>
+        <item quantity="other">%d agents</item>
+    </plurals>
+    <plurals name="tl_messages">
+        <item quantity="one">%d message</item>
+        <item quantity="other">%d messages</item>
+    </plurals>
+    <!-- 点开一步的细节（照 miyu-web resources/text/en.json 的 timeline） -->
+    <string name="tl_args">Arguments</string>
+    <string name="tl_result">Result</string>
+    <string name="tl_changed">Changed</string>
+    <string name="tl_created">Created</string>
 </resources>

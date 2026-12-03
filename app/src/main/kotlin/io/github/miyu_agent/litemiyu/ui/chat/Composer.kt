@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -37,9 +39,10 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 输入区（docs/02 第七节第 1 条）：圆角的输入框，右边圆形的发送或停止键（停止发 session/cancel）。输入框左边留着「＋」（附件）
- * 的位置，附件做好以前不显示。发出去以后收起键盘，这一轮的输出整屏都看得见。
- * 在跑的时候输入框里有字，右边是发送（排进队里，第七节第 4 条）；没字是停止。
+ * 输入区（docs/02 第七节第 1 条）：圆角的输入框，左边「＋」（附件，[leading]），右边圆形的发送或停止键（停止发 session/cancel）。
+ * 点了发送以后收起键盘、输入框失去焦点，这一轮的输出整屏都看得见（docs/02 第八节第 2 条：项目主人试过不收以后改回收起）。
+ * 空着时框里写 [hint]（一条小提示，[io.github.miyu_agent.litemiyu.engine.Tips]）。[focus] 给外面在撤回、填命令时把焦点放回来。
+ * 在跑的时候输入框里有字（或者带着附件，[attached]），右边是发送（排进队里，第七节第 4 条）；都没有是停止。
  */
 @Composable
 fun Composer(
@@ -49,17 +52,22 @@ fun Composer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    attached: Boolean = false,
+    hint: String = "",
+    focus: FocusRequester? = null,
+    leading: @Composable () -> Unit = {},
 ) {
     val c = LocalLm.current
     val scheme = MaterialTheme.colorScheme
-    val focus = LocalFocusManager.current
+    val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     Row(
         verticalAlignment = Alignment.Bottom,
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 8.dp, top = 8.dp),
+            .padding(start = 4.dp, end = 8.dp, top = 8.dp),
     ) {
+        leading()
         Box(
             Modifier
                 .weight(1f)
@@ -75,14 +83,16 @@ fun Composer(
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                     .testTag("input"),
             )
             if (input.text.isEmpty()) {
-                Text(stringResource(R.string.input_hint), color = c.faint, style = BodyStyle)
+                Text(hint.ifEmpty { stringResource(R.string.input_hint) }, color = c.faint, style = BodyStyle, maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("input_hint"))
             }
         }
         Spacer(Modifier.width(4.dp))
-        val typed = input.text.isNotBlank()
+        val typed = input.text.isNotBlank() || attached
         if (running && !typed) {
             RoundButton(
                 onClick = onStop,
@@ -96,7 +106,7 @@ fun Composer(
             RoundButton(
                 onClick = {
                     onSend()
-                    focus.clearFocus()
+                    focusManager.clearFocus()
                     keyboard?.hide()
                 },
                 enabled = enabled,

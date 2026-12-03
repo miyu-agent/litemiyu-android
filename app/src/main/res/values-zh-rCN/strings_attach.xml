@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 附件和对话里的图片（docs/02 第七节第 6、7 条）。 -->
+<resources>
+    <string name="attach_add">添加附件</string>
+    <string name="attach_pictures">图片</string>
+    <string name="attach_camera">拍照</string>
+    <string name="attach_files">文件</string>
+    <string name="attach_change_dir">更换工作目录</string>
+    <string name="attach_change_dir_locked">开始对话以后不能更换。</string>
+    <string name="attach_picture">图片</string>
+    <string name="attach_remove">去掉这个附件</string>
+    <string name="attach_working">正在处理…</string>
+    <string name="attach_still_working">附件还在处理中，处理好以后再发送。</string>
+    <string name="attach_not_image">%1$s 不是可以发送的图片。</string>
+    <string name="attach_unreadable">无法读取 %1$s。</string>
+    <string name="attach_too_many">一条消息最多带 9 张图片和 9 个文件。</string>
+    <string name="attach_no_camera">这台设备上没有相机应用。</string>
+    <string name="attach_large_title">要复制这个大文件吗？</string>
+    <string name="attach_large_body">%1$s 有 %2$s，会复制到工作目录下的「附件」文件夹里。</string>
+    <string name="attach_large_copy">复制</string>
+    <string name="attach_vision_described">当前模型不支持图片输入，图片会由默认看图模型（%1$s）转述给它。</string>
+    <string name="attach_vision_names_only">当前模型不支持图片输入，也没有设置默认看图模型，模型只会收到图片的文件名和路径。</string>
+    <plurals name="attach_pictures_not_kept">
+        <item quantity="other">%d 张图片（历史记录里不保留）</item>
+    </plurals>
+    <plurals name="attach_pictures_gone">
+        <item quantity="other">%d 张图片已经不在了</item>
+    </plurals>
+    <plurals name="attach_count">
+        <item quantity="other">%d 个附件</item>
+    </plurals>
+    <string name="attach_close">关闭</string>
+    <string name="attach_file_actions">文件操作</string>
+    <string name="attach_open_with">用其他应用打开</string>
+    <string name="attach_share">分享</string>
+    <string name="attach_file_missing">这个文件已经不存在了。</string>
+    <string name="attach_cannot_share_here">这个位置的文件不能交给其他应用。</string>
+    <string name="attach_no_app">没有能打开这个文件的应用。</string>
+    <string name="attach_image_unreadable">图片无法显示：%1$s</string>
+    <string name="attach_web_tap">图片 · 点击加载</string>
+    <string name="attach_web_load">加载图片</string>
+    <string name="attach_web_loading">正在加载图片…</string>
+    <string name="attach_web_too_big">图片未加载：大于 10 MB</string>
+    <string name="attach_web_not_image">图片未加载：这个地址不是图片</string>
+    <string name="attach_web_refused">图片未加载：只加载 HTTPS 地址</string>
+    <string name="attach_web_failed">图片加载失败，点击重试</string>
+    <string name="attach_core_too_big">消息未发送：有一张图片大于 5 MB，或者某一边超过 8000 像素。</string>
+    <string name="attach_core_not_image">消息未发送：有一个附件不是支持的图片（PNG、JPEG、GIF、WebP）。</string>
+    <string name="attach_core_unreadable">消息未发送：有一个附件无法读取。</string>
+</resources>

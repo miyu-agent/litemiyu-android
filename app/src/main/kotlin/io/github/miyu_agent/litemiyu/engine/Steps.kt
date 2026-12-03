@@ -32,6 +32,7 @@ object Steps {
                 startedAt = now,
                 endedAt = if (status.ended()) now else null,
                 arg = argOf(c.name, input),
+                pictures = pictures(c.content),
             ),
         )
     }
@@ -53,6 +54,7 @@ object Steps {
             diffs = new.diffs.ifEmpty { old.diffs },
             endedAt = new.endedAt ?: old.endedAt,
             arg = new.arg ?: old.arg,
+            pictures = new.pictures.ifEmpty { old.pictures },
         ),
     )
 
@@ -75,6 +77,7 @@ object Steps {
                 diffs = if (diffs.isNullOrEmpty()) old.diffs else diffs,
                 endedAt = if (status.ended()) old.endedAt ?: now else null,
                 arg = argOf(u.name ?: old.tool, input) ?: old.arg,
+                pictures = u.content?.let(::pictures)?.takeIf { it.isNotEmpty() } ?: old.pictures,
             ),
         )
     }
@@ -123,6 +126,9 @@ object Steps {
         return if (parts.isEmpty()) null else parts.joinToString("") { it.text }
     }
 
+    private fun pictures(content: List<ToolCallContent>): List<ToolPicture> =
+        content.mapNotNull { ((it as? ToolCallContent.Content)?.content as? ContentBlock.Image)?.let { i -> ToolPicture(i.data, i.mimeType) } }
+
     private fun diffs(content: List<ToolCallContent>): List<FileDiff> =
         content.filterIsInstance<ToolCallContent.Diff>().map { LineDiff.of(it.path, it.oldText, it.newText) }
 
@@ -130,8 +136,8 @@ object Steps {
 }
 
 /**
- * 收起那一行要的数（照终端 lm2-ui `transcript/steps.rs` 的 Tally）：几条命令、几处编辑、几件别的工具、几段思考、几个出错，
- * 编辑加、删了几行，这一段从第一步开始到最后一步结束用了多久。
+ * 收起那一行要的数（照终端 lm2-ui `transcript/steps.rs` 的 Tally）：几条命令、几处编辑、几个子代理、几条留言、几件别的工具、几段思考、
+ * 几个出错，编辑加、删了几行，这一段从第一步开始到最后一步结束用了多久。
  */
 data class Tally(
     val commands: Int,
@@ -143,18 +149,27 @@ data class Tally(
     val removed: Int,
     val spanMs: Long,
     val thinkingMs: Long,
-    /** 做事的只有一件（命令、编辑、别的工具合起来；思考不算）。 */
+    /** 做事的只有一件（思考不算）。 */
     val lone: Boolean,
     /** 一段里只有一条命令、它有短标题时的短标题：收起那一行打头用它。 */
     val commandTitle: String?,
+    /** 派出去的子代理。 */
+    val agents: Int = 0,
+    /** 给子代理的留言。 */
+    val messages: Int = 0,
+    /** 给别的会话的留言。 */
+    val sessionMessages: Int = 0,
 ) {
-    val doers: Int get() = commands + edits + tools
+    val doers: Int get() = commands + edits + tools + agents + messages + sessionMessages
 
     companion object {
         fun of(steps: List<Step>, now: Long): Tally {
             var commands = 0
             var edits = 0
             var tools = 0
+            var agents = 0
+            var messages = 0
+            var sessionMessages = 0
             var thoughts = 0
             var errors = 0
             var added = 0
@@ -177,7 +192,13 @@ data class Tally(
                             removed += d.removed
                         }
                     }
-                    StepKind.READ, StepKind.OTHER -> tools++
+                    StepKind.READ -> tools++
+                    StepKind.OTHER -> when (s.tool) {
+                        "subagent", "agent" -> agents++
+                        "message_agent" -> messages++
+                        "send_message" -> sessionMessages++
+                        else -> tools++
+                    }
                 }
             }
             val first = steps.minOfOrNull { it.startedAt }
@@ -188,8 +209,9 @@ data class Tally(
             } else {
                 null
             }
+            val doers = commands + edits + tools + agents + messages + sessionMessages
             return Tally(commands, edits, tools, thoughts, errors, added, removed, span, thinking,
-                commands + edits + tools == 1, title)
+                doers == 1, title, agents, messages, sessionMessages)
         }
     }
 }

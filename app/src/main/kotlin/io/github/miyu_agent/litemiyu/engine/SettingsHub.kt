@@ -243,6 +243,50 @@ class SettingsHub(
         scope.launch { if (_state.value.busy?.op != Op.CATALOG) update { it.copy(catalog = CatalogLoad.Idle) } }
     }
 
+    /** 后台刷新模型资料的那一份（[refreshQuietly]）；同一时刻只跑一份。 */
+    private var refreshing: Job? = null
+
+    /**
+     * 在后台刷新模型的资料（docs/01「模型的资料从哪来」「`providers/refresh` 的补充」）：进「供应商和模型」页（[ids] 是 null：
+     * 列出来的每一家）、打开换模型的面板（当前会话用的那一家）时调。一家一家调 `_litemiyu/providers/refresh`，每家回来以后重读
+     * 列表；全都做完、至少一家成了以后调 [after]。核心自己限次数（模型列表一分钟最多拉一次，目录过期了才取），所以每次进来都调。
+     *
+     * 失败不提示（只记日志）；不占「忙」，页面不因为它转圈、不被它挡住；不算写过配置（模型列表和目录是核心的缓存，开着的会话
+     * 下一轮开始自己换上）。已经有一份在跑的，这次不接。
+     */
+    fun refreshQuietly(ids: List<String>? = null, after: suspend () -> Unit = {}) {
+        scope.launch {
+            if (_state.value.supported != true || refreshing?.isActive == true) return@launch
+            val api = client()?.settings ?: return@launch
+            refreshing = scope.launch {
+                val list = ids ?: quietly("providers/list") { api.providers() }?.also { l -> update { it.copy(providers = l) } }
+                    ?.providers?.map { it.id }.orEmpty()
+                var any = false
+                for (id in list) {
+                    if (quietly("providers/refresh") { api.refresh(id) } != null) {
+                        any = true
+                        reloadQuietly(api)
+                    }
+                }
+                if (any) after()
+            }
+        }
+    }
+
+    /** 跑一个后台的请求，出错只记日志、交回 null。 */
+    private suspend fun <T> quietly(what: String, call: suspend () -> T): T? = try {
+        call()
+    } catch (e: RpcException) {
+        log("$what failed quietly: ${e.code} ${(e as? SettingsException)?.reasonCode}")
+        null
+    } catch (e: java.io.IOException) {
+        log("$what failed quietly: ${e.javaClass.simpleName}")
+        null
+    } catch (e: UnexpectedResponseException) {
+        log("$what failed quietly: ${e.message}")
+        null
+    }
+
     /** 写过配置没有；问过就清掉。 */
     internal fun consumeChanged(): Boolean = changed.also { changed = false }
 

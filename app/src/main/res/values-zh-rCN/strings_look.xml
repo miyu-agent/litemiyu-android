@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="look_title">外观</string>
+    <string name="menu_look_note">配色方案、浅色和深色</string>
+    <string name="look_preview">预览</string>
+    <string name="look_source">配色来源</string>
+    <string name="look_wallpaper">跟随壁纸</string>
+    <string name="look_wallpaper_note">从壁纸的颜色生成配色</string>
+    <string name="look_wallpaper_unsupported">需要 Android 8.1 或以上的版本</string>
+    <string name="look_wallpaper_none_system">壁纸没有提供它的颜色，暂时使用系统的配色</string>
+    <string name="look_wallpaper_none_builtin">壁纸没有提供它的颜色，暂时使用内置配色</string>
+    <string name="look_system_colors">使用系统的动态配色</string>
+    <string name="look_system_colors_note">和手机上别的应用一样的配色。有的系统总是给固定的一套。</string>
+    <string name="look_builtin">LiteMiyu 内置配色</string>
+    <string name="look_builtin_note">LiteMiyu 终端界面的配色</string>
+    <string name="look_custom">自选强调色</string>
+    <string name="look_custom_note">从你选的颜色生成配色</string>
+    <string name="look_hue">色相</string>
+    <string name="look_mode">明暗</string>
+    <string name="look_mode_system">跟随系统</string>
+    <string name="look_mode_light">浅色</string>
+    <string name="look_mode_dark">深色</string>
+    <string name="look_preview_user">这个文件夹里有什么？</string>
+    <string name="look_preview_step">列出文件夹里的文件</string>
+    <string name="look_preview_answer">里面有三类文件：`notes.md`、照片和 **3** 个子文件夹。</string>
+    <string name="look_preview_run">执行命令</string>
+    <string name="look_preview_edit">编辑</string>
+    <string name="look_preview_button">允许本次</string>
+    <string name="theme_step_title">选择配色方案</string>
+    <string name="theme_step_sub">以后可以在「设置 › 外观」里改。</string>
+    <string-array name="accent_presets">
+        <item>淡紫</item>
+        <item>靛蓝</item>
+        <item>蓝</item>
+        <item>天蓝</item>
+        <item>青绿</item>
+        <item>绿</item>
+        <item>橄榄</item>
+        <item>琥珀</item>
+        <item>珊瑚</item>
+        <item>玫红</item>
+    </string-array>
+</resources>

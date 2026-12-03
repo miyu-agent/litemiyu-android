@@ -16,11 +16,17 @@
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
+    SCENE-IMAGES  复述这一句收到了什么：几张图（类型、字节数、宽高）、看不了图时核心换成的占位那一句、内嵌的文件和给的路径
+    SCENE-PICS    图片的一轮：命令在工作目录里生成一张 PNG 图表（绝对路径）、读工具读它（核心不发图，只给路径）、
+                  回答里引用这张本机的图（相对路径）、一张网上的 https 图、一张 http 图
     SCENE-REAL    照真模型的一轮（2026-12-03 真机上 deepseek 的样子）：先说一句，再连着读工作目录（绝对路径）、跑命令、
                   思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
+    SCENE-TL      时间线的大场面（一轮十几步）：很长的思考（带 Markdown）、读工作目录、有短标题和没有的命令、一条很长的
+                  多行命令、失败的命令、写入、编辑、生成一张图再读它、被核心拦下的危险命令、又一段思考，最后的回答带几种链接
+    SCENE-CMD1    只有一条命令（有短标题）的一轮
     别的          说一句话结束；起标题的请求回一个短标题
 
-GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
+GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
 在 m1、m2 后面再给这么多个名字像真供应商的模型（测模型列表的搜索）。
 
 每个请求的模型名和最后一条消息追加进日志（一行一个 JSON）。
@@ -38,12 +44,13 @@ EXTRA_MODELS = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 
 
 def model_ids():
-    """m1、m2，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
-    ids = ["m1", "m2"]
+    """m1、m2、opencode-go/deepseek-v4.1-flash，再加 EXTRA_MODELS 个名字像真供应商的（几个家族、几个尺寸、几个版本轮着组合）。"""
+    # 第三个是 fake-config.sh -l 配的长名字的模型：刷新模型列表（providers/refresh）以后它还在列表里，同真的供应商。
+    ids = ["m1", "m2", "opencode-go/deepseek-v4.1-flash"]
     families = ["deepseek", "qwen", "glm", "kimi", "llama", "mistral", "gemma", "gpt-oss", "minimax", "hunyuan"]
     sizes = ["mini", "flash", "pro", "max", "turbo"]
     k = 0
-    while len(ids) < 2 + EXTRA_MODELS:
+    while len(ids) < 3 + EXTRA_MODELS:
         fam = families[k % len(families)]
         size = sizes[(k // len(families)) % len(sizes)]
         ver = 1 + k // (len(families) * len(sizes))
@@ -245,6 +252,134 @@ def real_scene(msgs, step):
         "需要我按这个顺序帮你展开某一项的学习要点，或者把某项换成你更关心的方向吗？\n")
 
 
+def png(w=48, h=32):
+    """一张小的渐变图（纯 Python 写 PNG），读图片那一步用。"""
+    import base64, struct, zlib
+    rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in (255 - x * 2, 120 + y * 2, 90 + x)) for y in range(h))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    raw = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return base64.b64encode(raw).decode()
+
+
+LONG_THOUGHT = ("用户想整理一下工作目录里的笔记，并且生成一张预览图。我先想清楚顺序：\n\n"
+                "## 要做的\n\n1. 先 **读一遍工作目录**，看看已经有哪些文件；\n2. 用 `du`、`find` 看看大小和层级；\n"
+                "3. 写一个索引文件汇总，再改一处标题；\n4. 生成 `preview.png` 并读回来核对。\n\n"
+                "注意：不要动共享存储里别的应用的文件 🙂。如果命令失败了，先看退出码再决定要不要重试。"
+                "另外 deepseek 有时会把路径写成相对路径，这里一律写绝对路径，免得核心猜错工作目录。\n\n"
+                "Let me also double-check the long path handling: /storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/App.kt "
+                "should be shortened from the middle on a phone screen. 想到这里就差不多了，开始动手。")
+
+MULTI = "\n".join([
+    "set -e", "cd \"$PWD\"", "for f in *.md; do", "  echo \"== $f\"", "  head -n 3 \"$f\"", "done",
+    "find . -maxdepth 2 -type f | sort | head -n 40", "du -sh . 2>/dev/null", "echo 完成 ✅", "date +%F"])
+
+
+def timeline_scene(msgs, step):
+    """时间线的大场面：一轮里十几步，各种样子都有。"""
+    cwd = cwd_of(msgs)
+    # 重复演时文件已经在了（写入会被核心拒：没读过的已有文件），每一轮起一个新名字（照 scene_file 的做法）
+    index = "notes-index-" + scene_file(msgs).split("-")[-1].split(".")[0] + ".md"
+    think = lambda t, gap=0.06: stream_text(t, "reasoning_content", piece=8, gap=gap)
+    pause = [(delta({"role": "assistant", "content": ""}), 0.8)]
+    plan = [
+        lambda: think(LONG_THOUGHT, 0.05) + call(1, "read", {"file_path": cwd}),
+        lambda: pause + call(2, "shell", {"command": f"du -sh {cwd} && find {cwd} -maxdepth 1 | wc -l", "description": "看看工作目录有多大"}),
+        lambda: pause + call(3, "shell", {"command": "ls -la", "description": "列出文件"}),
+        lambda: think("文件不多。先跑一段长一点的脚本，把每个 Markdown 的开头列出来。") + call(4, "shell", {"command": MULTI, "description": "列出每份笔记的开头"}),
+        lambda: pause + call(5, "shell", {"command": "cat /storage/emulated/0/LiteMiyu/不存在的文件.md", "description": "读一份已经删掉的笔记"}),
+        lambda: think("那份笔记不在了，没关系。写一个汇总文件。") + call(6, "write", {"file_path": f"{cwd}/{index}", "content": "# 笔记索引 📚\n\n" + "".join(f"- 第 {i} 份笔记：说明 {i}\n" for i in range(1, 13))}),
+        lambda: pause + call(7, "edit", {"file_path": f"{cwd}/{index}", "edits": [{"old_string": "# 笔记索引 📚\n", "new_string": "# 笔记索引（2026-12-03 整理）📚\n\n> 自动生成，别手改。\n"}]}),
+        lambda: pause + call(8, "shell", {"command": f"echo {png()} | base64 -d > {cwd}/preview.png && ls -la {cwd}/preview.png", "description": "生成预览图"}),
+        lambda: pause + call(9, "read", {"file_path": f"{cwd}/preview.png"}),
+        lambda: think("图没问题。顺手清一下家目录的缓存——不对，这条太危险，核心会拦下的。") + call(10, "shell", {"command": "rm -rf ~", "description": "清理家目录"}),
+        lambda: think("被拦下了，这是对的。最后核对一遍索引文件。", 0.04) + call(11, "read", {"file_path": f"{cwd}/{index}"}),
+    ]
+    if step < len(plan):
+        return plan[step]()
+    return text("整理好了 ✅：\n\n- 索引在 `notes-index.md`，预览图是 `preview.png`。\n"
+                "- 参考：[LiteMiyu 的说明](https://github.com/miyu-agent/litemiyu)，或者直接看 https://example.com/docs/timeline?tab=1。\n"
+                "- 有问题发邮件到 mailto:someone@example.com，或者打 tel:+81-3-0000-0000。\n"
+                "- 中文标点后面的网址：见https://example.com/中文路径。别的协议不认：ftp://example.com/file。\n\n"
+                "```sh\n# 代码块里的不认：https://example.com/in-code\n```\n")
+
+
+CHART_PNG = "iVBORw0KGgoAAAANSUhEUgAAAeAAAAEsCAMAAAAsIJBoAAAADFBMVEX09vs7b9iIiIjt7/Rfr/BhAAACuUlEQVR42u3T0RFAMBRFwaD/npXgg5E4dhu45p0YAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACBku2P2x3NN4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSOEzhO4DiB4wSe6I3jCzyRwHECxwkcJ3CcwHECxwkcJ3CcwHECxwkcJ3CcwHECxwkcJ3CcwHECxwkcVwnsEcWPL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHjy9w/PgCx48vcPz4AsePL3D8+ALHj//JwJXDVDYEjm8IHN8QOL4hcHxD4PiGwPENgeMbAsc3BI5vCBzfEDi+IXB8Q+D4hsDxDYHjGwLHNwSObwgc3xA4viFwfEPg+IbA8Q2B4xsCxzcEjm8IHN8QOL4hcHxD4PiGwPENgeMbAsc3BI5vCBzfEDi+IXB8Q+D4hsDxDYHjGwLHNwSObwgc3xA4viFwfEPg+IbA8Q2B4xsCxzcEjm8IHN8QOL4hcHxD4PiGwPENgeMbAsc3BI5vCBzfEDi+IXB8Q+D4hsDxDYHjGwLHNwSObwgc3xA4viFwfEPg+IbA8Q2B4xsCxzcEjm8IHN8QOL4hcHxD4PiGwPENgeMbAsc3BI5vCBzfEDi+IXB8Q+D4hsDxDYHjGwLHNwSObzxkZ33HjcAH63v3nwcAAAAAAAAAAAAAAAB+4QQ0PZJxRuvm1QAAAABJRU5ErkJggg=="
+
+
+def picture_facts(data):
+    """一张图的类型和宽高（只认 PNG、JPEG 的头），认不出的宽高是 None。"""
+    import struct
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        w, h = struct.unpack(">II", data[16:24])
+        return "PNG", w, h
+    if data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            size = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if marker in (0xC0, 0xC1, 0xC2):
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return "JPEG", w, h
+            i += 2 + size
+        return "JPEG", None, None
+    return "?", None, None
+
+
+def images_scene(msgs):
+    """复述最后一句用户的话带了什么。"""
+    import base64
+    import re
+    at = max((i for i, m in enumerate(msgs) if m.get("role") == "user"), default=-1)
+    content = msgs[at].get("content") if at >= 0 else ""
+    parts = content if isinstance(content, list) else [{"type": "text", "text": content or ""}]
+    lines = []
+    for p in parts:
+        if p.get("type") == "image_url":
+            url = (p.get("image_url") or {}).get("url", "")
+            head, _, b64 = url.partition(",")
+            data = base64.b64decode(b64)
+            kind, w, h = picture_facts(data)
+            lines.append(f"- 图片：{head.removeprefix('data:').removesuffix(';base64')}，{len(data):,} 字节，{kind} {w}×{h}")
+    words = "\n".join(p.get("text", "") for p in parts if p.get("type") == "text")
+    for hit in re.findall(r"An image was attached here[^\n]*", words):
+        lines.append(f"- 核心换成的占位：{hit}")
+    for hit in re.findall(r"<image-description[^>]*>", words):
+        lines.append(f"- 看图模型的转述：{hit}")
+    for hit in re.findall(r"(/[^\n`]*/附件/[^\n`]*)", words):
+        lines.append(f"- 文件：`{hit.strip()}`")
+    fenced = len(re.findall(r"^```", words, re.M)) // 2
+    if fenced:
+        lines.append(f"- 内嵌的文件内容：{fenced} 段")
+    n = sum(1 for p in parts if p.get("type") == "image_url")
+    head = f"收到了 {n} 张图。" if n else "这一句里没有图片内容块。"
+    return text(head + "\n\n" + ("\n".join(lines) or "（别的什么都没有）") + "\n")
+
+
+def pics_scene(msgs, step):
+    """工具结果里的图（读工具读图）、回答里引用本机的图和网上的图。"""
+    cwd = cwd_of(msgs)
+    name = scene_file(msgs)
+    name = os.path.basename(name).removesuffix(".b64") if "/" in name else f"chart-{name.split('-')[-1].split('.')[0]}.png"
+    if step == 0:
+        return stream_text("我先在工作目录里生成一张图表，再读回来看看。\n", gap=0.03) + call(
+            1, "write", {"file_path": f"{cwd}/{name}.b64", "content": CHART_PNG + "\n"})
+    if step == 1:
+        return call(2, "shell", {"command": f"base64 -d {cwd}/{name}.b64 > {cwd}/{name} && rm {cwd}/{name}.b64 && ls -la {cwd}/{name}",
+                                 "description": "生成图表 PNG"})
+    if step == 2:
+        return call(3, "read", {"file_path": f"{cwd}/{name}"})
+    return text(
+        f"图表已经生成在 `{cwd}/{name}`，四根柱子从左到右是 1～4 月的数据：\n\n"
+        f"![2026 年 1～4 月的柱状图 📊]({name})\n\n"
+        "作为对照，这是网上的一张图（默认不加载）：\n\n"
+        "![Kotlin 的标志](https://raw.githubusercontent.com/github/explore/main/topics/kotlin/kotlin.png)\n\n"
+        "还有一张只有 http 地址的：![旧图](http://example.com/old.png)\n")
+
+
 def said(msg):
     content = msg.get("content")
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
@@ -263,8 +398,12 @@ def scene_and_step(msgs):
     lines = words.rstrip().splitlines() or [""]
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
+    # 带附件的话：核心把文件、图片的占位接在字的后面，记号不在最后一行，照整句认。
+    for key in ("SCENE-IMAGES", "SCENE-PICS"):
+        if key in words:
+            return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -283,6 +422,16 @@ def script(req):
         return text(long_markdown())
     if scene == "SCENE-REAL":
         return real_scene(msgs, step)
+    if scene == "SCENE-TL":
+        return timeline_scene(msgs, step)
+    if scene == "SCENE-CMD1":
+        if step == 0:
+            return call(1, "shell", {"command": "ls -la && du -sh .", "description": "看看工作目录有多大"})
+        return text("工作目录里只有几个小文件，一共不到 1 MB。")
+    if scene == "SCENE-IMAGES":
+        return images_scene(msgs)
+    if scene == "SCENE-PICS":
+        return pics_scene(msgs, step)
     if scene == "SCENE-THINK":
         # 思考出得慢一点（约 4 秒），界面上看得到「思考中」。
         return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。",

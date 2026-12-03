@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tip_queue">AI 回答时可以继续发消息，会自动排队</string>
+    <string name="tip_attach">点「＋」添加图片和文件</string>
+    <string name="tip_model">点下面的模型名可以换模型</string>
+    <string name="tip_timeline">点时间线可以展开每一步</string>
+    <string name="tip_copy">长按消息可以复制</string>
+    <string name="tip_drawer">向右滑打开会话列表</string>
+    <string name="tip_usage">点右下的圆环查看用量</string>
+    <string name="tip_commands">/ 打开命令列表</string>
+    <string name="tip_undo">/undo 撤回上一轮，/restore 恢复</string>
+    <string name="commands_header">命令 · %1$d 条</string>
+</resources>

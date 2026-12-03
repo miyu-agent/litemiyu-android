@@ -1,0 +1,96 @@
+package io.github.miyu_agent.litemiyu.media
+
+import android.content.ContentResolver
+import android.net.Uri
+import android.provider.OpenableColumns
+import io.github.miyu_agent.litemiyu.engine.Attachment
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+
+/**
+ * 附件落到哪：应用缓存下的 `attach/`（[root]）里，`pending/` 放编好的图（还没发、发出去以后还显示着的），`camera/` 放相机拍的原图
+ * （编好以后删掉），`web/` 放点了加载的网上的图；文件拷进会话工作目录下的 `附件/`。都在后台线程上调。
+ */
+class AttachStore(private val resolver: ContentResolver, val root: File) {
+    val pending = File(root, "pending")
+    val camera = File(root, "camera")
+    val web = File(root, "web")
+
+    /** 应用起来时：上次留下的图（没发的、发过的、相机的、网上的）都清掉。只删这几个目录里的文件，不删目录本身。 */
+    fun clearLeftovers() {
+        for (dir in listOf(pending, camera, web)) {
+            dir.mkdirs()
+            dir.listFiles()?.forEach { if (it.isFile) it.delete() }
+        }
+    }
+
+    /** 一张图编好放进 `pending/`。 */
+    fun picture(id: Long, uri: Uri): Attachment.Picture {
+        pending.mkdirs()
+        val p = ImageCodec.prepare(ImageCodec.opener(resolver, uri), File(pending, "pic-$id"), uri.toString())
+        return Attachment.Picture(id, p.file.path, p.mimeType, p.width, p.height, p.file.length())
+    }
+
+    /** 相机要一个文件来写：`camera/` 下面一个新的。 */
+    fun cameraFile(id: Long): File {
+        camera.mkdirs()
+        return File(camera, "photo-$id.jpg")
+    }
+
+    /** 名字、大小（大小取不到的是 -1）。 */
+    fun describe(uri: Uri): Pair<String, Long> {
+        var name: String? = null
+        var size = -1L
+        try {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val n = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    val s = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (n >= 0 && !c.isNull(n)) name = c.getString(n)
+                    if (s >= 0 && !c.isNull(s)) size = c.getLong(s)
+                }
+            }
+        } catch (_: RuntimeException) {
+            // 有的提供者不给查：名字用地址的最后一段。
+        }
+        return (name ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file") to size
+    }
+
+    /**
+     * 拷进 [cwd] 下的 `附件/`（没有就建），重名的加序号。文字类的小文件顺带留下内容（内嵌给核心）。拷到一半出错的删掉。
+     */
+    fun copyFile(id: Long, uri: Uri, displayName: String, cwd: String): Attachment.File {
+        val dir = File(cwd, AttachRules.FOLDER)
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create ${dir.path}")
+        val name = AttachRules.uniqueName(AttachRules.safeName(displayName)) { File(dir, it).exists() }
+        val target = File(dir, name)
+        val head = ByteArrayOutputStream()
+        var total = 0L
+        try {
+            (resolver.openInputStream(uri) ?: throw IOException("cannot open $uri")).use { input ->
+                FileOutputStream(target).use { out ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (total <= AttachRules.EMBED_MAX) head.write(buf, 0, minOf(n.toLong(), AttachRules.EMBED_MAX + 1 - total).toInt())
+                        total += n
+                        out.write(buf, 0, n)
+                    }
+                }
+            }
+        } catch (e: IOException) {
+            target.delete()
+            throw e
+        }
+        val text = if (total <= AttachRules.EMBED_MAX) AttachRules.textOrNull(head.toByteArray()) else null
+        return Attachment.File(id, target.path, name, total, text)
+    }
+
+    /** 去掉了的附件：图删掉编好的那份；文件删掉拷过去的那份（是这里拷的）。 */
+    fun discard(a: Attachment) {
+        File(a.path).delete()
+    }
+}

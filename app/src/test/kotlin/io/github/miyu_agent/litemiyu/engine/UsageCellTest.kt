@@ -13,9 +13,33 @@ import org.junit.Test
 
 /** 输入框下面那一格：圆环的颜色、放不下时先收哪一段；一轮的用量放进哪一行脚注。 */
 class UsageCellTest {
-    private fun session(used: Long, window: Long = 100_000, line: Int? = 85, state: ContextState? = null,
+    private fun session(used: Long, window: Long? = 100_000, line: Int? = 85, state: ContextState? = null,
                         parts: List<String> = listOf("Σ29.7k(C80%)", "$0.00212")) =
         OpenSession(sessionUsage = SessionUsage(parts, ContextUsage(used, window, line, state), null, null, null, null, null, null))
+
+    @Test
+    fun withoutAWindowTheRingIsNotDrawnButTheRestIs() {
+        val cell = UsageCell.of(session(10_000, window = null))
+        assertNull(cell.ring)
+        assertEquals(listOf("Σ29.7k(C80%)", "$0.00212"), cell.parts)
+        assertNull(UsageCell.of(session(10_000, window = 0)).ring)
+    }
+
+    /** 核心 7c76e0a 不知道窗口时真实发的样子（docs/01：`size` 给 0，`context.window`、`compactionLine` 给 null）。 */
+    @Test
+    fun theCoresUsageUpdateWithoutAWindowDrawsNoRing() {
+        val u = io.github.miyu_agent.litemiyu.acp.SessionUpdate.parse(
+            org.json.JSONObject(
+                """{"_meta":{"litemiyu":{"session":{"cacheRead":0,"cacheWrite":0,"context":{"compactionLine":null,"state":null,"used":3542,
+                "window":null},"input":2300,"output":230,"parts":["Σ2.5k(C0%)"],"total":2530}}},"sessionUpdate":"usage_update","size":0,"used":3542}""",
+            ),
+        ) as io.github.miyu_agent.litemiyu.acp.SessionUpdate.UsageUpdate
+        val s = OpenSession(usage = Usage(u.used, u.size, u.cost), sessionUsage = u.meta?.session)
+        val cell = UsageCell.of(s)
+        assertNull(cell.ring)
+        assertNull(cell.state)
+        assertEquals(listOf("Σ2.5k(C0%)"), cell.parts)
+    }
 
     @Test
     fun theRingFollowsTheContextAndTheCompactionLine() {

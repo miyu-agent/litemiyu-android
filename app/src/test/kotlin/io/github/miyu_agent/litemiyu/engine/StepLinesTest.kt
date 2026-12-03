@@ -35,22 +35,32 @@ class StepLinesTest {
     }
 
     @Test
-    fun commandsUseTheShortTitleAndShowTheCommand() {
+    fun commandsUseTheShortTitleAsTheNameAndListTheCommandBelow() {
         val titled = StepLines.of(step("shell", StepKind.COMMAND, command = "ls -la\npwd", description = "看看文件夹"), cwd)
         assertNull(titled.name)
         assertEquals("看看文件夹", titled.label)
-        assertEquals(text("ls -la …"), titled.subject)
+        assertTrue(titled.titled)
+        assertNull(titled.subject)
         assertEquals(StepIcon.COMMAND, titled.icon)
-        // 有短标题的分两行：说明一行、命令一行。
-        assertTrue(titled.stacked)
         val bare = StepLines.of(step("shell", StepKind.COMMAND, command = "date"), cwd)
         assertEquals(StepName.RUN, bare.name)
-        assertEquals(text("date"), bare.subject)
-        assertFalse(bare.stacked)
-        // 只有短标题、没有命令的（规范的对端没给 rawInput）只写说明，一行。
-        val noCommand = StepLines.of(step("shell", StepKind.COMMAND, description = "看看文件夹"), cwd)
-        assertNull(noCommand.subject)
-        assertFalse(noCommand.stacked)
+        assertFalse(bare.titled)
+        // 命令本身写在那一行下面：最多 8 行，多了让出第 8 行写「⋮」。
+        assertEquals(CommandLines(listOf("ls -la", "pwd"), false), StepLines.commandLines(step("shell", StepKind.COMMAND, command = "ls -la\npwd\n")))
+        val long = StepLines.commandLines(step("shell", StepKind.COMMAND, command = (1..12).joinToString("\n") { "echo 第$it 行 🙂" }))!!
+        assertEquals(7, long.lines.size)
+        assertTrue(long.more)
+        assertNull(StepLines.commandLines(step("read", StepKind.READ)))
+    }
+
+    @Test
+    fun failedAndRefusedStepsUseTheErrorIconAndSayNotRun() {
+        val failed = StepLines.of(step("shell", StepKind.COMMAND, StepStatus.FAILED, command = "false"), cwd)
+        assertTrue(failed.failed)
+        assertEquals(StepIcon.FAILED, failed.icon)
+        val refused = StepLines.of(step("shell", StepKind.COMMAND, StepStatus.REFUSED, command = "rm -rf ~"), cwd)
+        assertTrue(refused.failed)
+        assertEquals(Said.NotRun, refused.said)
     }
 
     @Test
@@ -61,7 +71,6 @@ class StepLinesTest {
         assertEquals(StepIcon.WRITE, write.icon)
         assertEquals(text("notes.md"), write.subject)
         assertEquals(7 to 0, write.added to write.removed)
-        assertFalse(write.stacked)
         // 没写成的不写加减。
         val failed = StepLines.of(step("edit", StepKind.EDIT, StepStatus.FAILED, path = "$cwd/notes.md", diffs = listOf(diff)), cwd)
         assertEquals(StepName.EDIT, failed.name)
@@ -69,17 +78,29 @@ class StepLinesTest {
         val read = StepLines.of(step("read", StepKind.READ, path = cwd), cwd)
         assertEquals(StepName.READ, read.name)
         assertEquals(Subject.WorkDir, read.subject)
+        assertNull(read.said)
+        // 读图片：核心把那一句当结果的字给，写在后面；读别的文件，结果是内容，不写。
+        val image = StepLines.of(step("read", StepKind.READ, path = "$cwd/图/猫🐱.PNG", text = "图片 1100×734"), cwd)
+        assertEquals(Said.Text("图片 1100×734"), image.said)
+        assertTrue(StepLines.isImage("/a/b.jpeg"))
+        assertFalse(StepLines.isImage("/a.png/b"))
+        assertNull(StepLines.of(step("read", StepKind.READ, path = "$cwd/a.txt", text = "一行"), cwd).said)
     }
 
     @Test
-    fun thoughtsShowTheLatestLineWhileRunningAndTheFirstWhenDone() {
-        val t = "先看看文件夹。\n\n再决定怎么写。\n"
-        val running = StepLines.of(step(null, StepKind.THOUGHT, StepStatus.RUNNING, text = t, endedAt = null), cwd)
+    fun thoughtsPeekAtTheEndWithoutMarkdown() {
+        val running = StepLines.of(step(null, StepKind.THOUGHT, StepStatus.RUNNING, text = "想", endedAt = null), cwd)
         assertEquals(StepName.THINKING, running.name)
-        assertEquals(text("再决定怎么写。", mono = false), running.subject)
-        val done = StepLines.of(step(null, StepKind.THOUGHT, text = t), cwd)
-        assertEquals(StepName.THOUGHT, done.name)
-        assertEquals(text("先看看文件夹。", mono = false), done.subject)
+        assertEquals(StepName.THOUGHT, StepLines.of(step(null, StepKind.THOUGHT, text = "想"), cwd).name)
+        assertEquals("先看看 文件夹。 再决定", StepLines.peek("## 先看看\n\n- **文件夹**。\n再决定"))
+        assertEquals("看 链接 和 code", StepLines.plainMarkdown("看 [链接](https://example.com) 和 `code`"))
+        // 长的只留末尾，打头「…」；截在英文词中间的那半个词不要。
+        val long = "a".repeat(10) + " " + "word ".repeat(40) + "结尾🙂"
+        val p = StepLines.peek(long)
+        assertTrue(p.startsWith("…"))
+        assertTrue(p.endsWith("结尾🙂"))
+        assertTrue(p.length <= StepLines.PEEK_CHARS + 1)
+        assertFalse(p.startsWith("…ord"))
     }
 
     @Test
@@ -87,7 +108,7 @@ class StepLinesTest {
         val history = StepLines.of(step("history", StepKind.OTHER, arg = "上次的 bug"), cwd)
         assertEquals(StepName.HISTORY, history.name)
         assertEquals(StepIcon.HISTORY, history.icon)
-        assertEquals(text("上次的 bug", mono = false), history.subject)
+        assertEquals(text("上次的 bug"), history.subject)
         assertEquals(StepName.ASK, StepLines.of(step("ask_user", StepKind.OTHER), cwd).name)
         val unknown = StepLines.of(step("web_fetch", StepKind.OTHER, title = "Fetch example.com"), cwd)
         assertNull(unknown.name)

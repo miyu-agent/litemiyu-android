@@ -11,9 +11,6 @@
     <string name="input_hint">给 LiteMiyu 发消息</string>
     <string name="send">发送</string>
     <string name="stop">停止</string>
-    <plurals name="queue_header">
-        <item quantity="other">排队中 %d 条 · 这一轮结束后依次发出</item>
-    </plurals>
     <string name="queue_held_failed">上一轮出错了，排着的消息没有发出去</string>
     <string name="queue_held_stopped">这一轮被停下了，排着的消息没有发出去</string>
     <string name="queue_held_exited">LiteMiyu 的核心退出了，排着的消息没有发出去</string>
@@ -26,7 +23,6 @@
 
     <string name="empty_hint">提一个问题，或者描述要做的事。</string>
     <string name="work_dir">工作目录</string>
-    <string name="change_work_dir">更改工作目录</string>
     <string name="ok">确定</string>
     <string name="cancel">取消</string>
     <string name="no_model">还没有可用的模型</string>
@@ -94,4 +90,9 @@
     <string name="no_model_why">LiteMiyu 要接上一家模型供应商才能回答。在设置里添加供应商、选好默认的对话模型就可以开始了。</string>
     <string name="details">详情</string>
     <string name="hide_details">收起详情</string>
+    <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
+    <string name="pulse_waiting">等待回答</string>
+    <!-- 长按链接的菜单 -->
+    <string name="copy_link">复制链接</string>
+    <string name="open_link">打开</string>
 </resources>

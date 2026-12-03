@@ -47,7 +47,7 @@
     <string name="default_vision_note">Looks at images when the chat model cannot.</string>
     <string name="default_unset">Not set</string>
     <string name="default_vision_unset">None</string>
-    <string name="default_dangling">This provider no longer exists. Choose the model again.</string>
+    <string name="default_dangling">This provider or model no longer exists. Choose the model again.</string>
     <string name="default_dangling_long">The current default %1$s points to a provider or model that no longer exists. Choose a model below.</string>
     <string name="no_models_to_pick">No model can be chosen yet. Add a provider first.</string>
     <string name="no_vision_models">None of the models can look at images.</string>
@@ -152,6 +152,8 @@
     <string name="license_core_note">THIRD-PARTY-LICENSES.txt from the core at commit %1$s</string>
     <string name="license_webpki">webpki-roots</string>
     <string name="license_webpki_note">Version %1$s, the Mozilla root certificates the core uses on Android. CDLA-Permissive-2.0</string>
+    <string name="license_lucide_note">Icons in the conversation timeline, the same set miyu-web uses. ISC</string>
+    <string name="license_lucide">Lucide</string>
     <string name="license_deps">Libraries used by the app</string>
     <string name="license_deps_note">Jetpack Compose, Kotlin coroutines, the Kotlin standard library and their dependencies</string>
     <string name="license_apache">Apache License 2.0</string>
@@ -172,7 +174,6 @@
         <item quantity="one">Connected to %2$s and found %1$d model</item>
         <item quantity="other">Connected to %2$s and found %1$d models</item>
     </plurals>
-    <string name="onb_tested_model">Used in the connection test</string>
     <string name="onb_pick_saved">Default chat model: %1$s</string>
     <string name="onb_prompt_title">AI prompt</string>
     <string name="onb_prompt_sub">The prompt is the text given to the AI at the start of every conversation, and the AI works by what it says. You can write the rules you want the AI to follow here, or skip this step.</string>
@@ -200,4 +201,8 @@
     <string name="done_sub_ready">You can change providers, models and other settings in Settings at any time.</string>
     <string name="done_sub_no_model">No model has been set up yet. You can add a provider in Settings at any time.</string>
     <string name="start_using">Start using LiteMiyu</string>
+    <!-- 首次引导最前面那一页（docs/02 第八节第 3 条） -->
+    <string name="onb_intro_title">Get started</string>
+    <string name="onb_intro_sub">Some quick setup is needed before you start using LiteMiyu.</string>
+    <string name="onb_begin">Start</string>
 </resources>

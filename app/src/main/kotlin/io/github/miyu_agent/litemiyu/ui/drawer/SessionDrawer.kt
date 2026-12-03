@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.drawer
 
+import io.github.miyu_agent.litemiyu.ui.Haptics
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.miyu_agent.litemiyu.ui.SearchField
 import io.github.miyu_agent.litemiyu.ui.NoMatch
@@ -64,6 +65,7 @@ fun SessionDrawer(
     onSettings: (() -> Unit)?,
 ) {
     val c = LocalLm.current
+    val haptics = Haptics.current()
     var armed by remember { mutableStateOf<String?>(null) }
     val search = rememberTextFieldState()
     val query = search.text.toString()
@@ -136,7 +138,10 @@ fun SessionDrawer(
                             else -> armed = null
                         }
                     },
-                    onLongClick = { armed = s.sessionId },
+                    onLongClick = {
+                        haptics.longPress()
+                        armed = s.sessionId
+                    },
                 )
             }
         }

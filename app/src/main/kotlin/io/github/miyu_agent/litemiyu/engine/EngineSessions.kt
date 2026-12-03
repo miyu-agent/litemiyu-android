@@ -167,3 +167,18 @@ internal suspend fun Engine.reattach(c: AcpClient, id: String): String? {
         e.message ?: e.javaClass.simpleName
     }
 }
+
+/** 核心不发会话信息的更新：一轮结束后照 session/list 取标题（第一轮以后核心自己起的）。 */
+internal suspend fun Engine.refreshTitle(c: AcpClient) {
+    try {
+        val list = c.listSessions()
+        _sessions.value = list.sessions
+        val title = list.sessions.firstOrNull { it.sessionId == session.sessionId }?.title
+        if (title != null && title != session.title) {
+            session = session.copy(title = title)
+            publish()
+        }
+    } catch (e: Exception) {
+        log("session/list failed: $e")
+    }
+}

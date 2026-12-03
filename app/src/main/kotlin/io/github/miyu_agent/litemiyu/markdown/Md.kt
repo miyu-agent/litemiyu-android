@@ -60,3 +60,36 @@ private fun StringBuilder.appendPlain(inlines: List<Inline>) {
         }
     }
 }
+
+/** 一段里的一块：一串行内的字，或者一张图（[ParagraphPiece.Image]，`![说明](地址)`）。 */
+sealed interface ParagraphPiece {
+    data class Inlines(val inlines: List<Inline>) : ParagraphPiece
+    data class Image(val url: String, val alt: String) : ParagraphPiece
+}
+
+/** 这一段里有没有单独的图（不在别的链接、粗体里面的）。 */
+fun List<Inline>.hasImage(): Boolean = any { it is Inline.Link && it.image }
+
+/**
+ * 一段拆成字和图（图单独占一块，界面上画在字的下面一行）。图前后的换行去掉；空的字不留。
+ */
+fun List<Inline>.splitImages(): List<ParagraphPiece> {
+    val out = ArrayList<ParagraphPiece>()
+    var run = ArrayList<Inline>()
+    fun flush() {
+        while (run.firstOrNull().let { it == Inline.Break || (it is Inline.Text && it.text.isBlank()) }) run.removeAt(0)
+        while (run.lastOrNull().let { it == Inline.Break || (it is Inline.Text && it.text.isBlank()) }) run.removeAt(run.size - 1)
+        if (run.isNotEmpty()) out += ParagraphPiece.Inlines(run)
+        run = ArrayList()
+    }
+    for (i in this) {
+        if (i is Inline.Link && i.image) {
+            flush()
+            out += ParagraphPiece.Image(i.url, i.children.plainText())
+        } else {
+            run += i
+        }
+    }
+    flush()
+    return out
+}

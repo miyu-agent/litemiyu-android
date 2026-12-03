@@ -22,7 +22,13 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @Composable
 fun ProvidersPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
-    LaunchedEffect(state.supported) { if (state.supported == true) hub.loadProviders() }
+    LaunchedEffect(state.supported) {
+        if (state.supported == true) {
+            hub.loadProviders()
+            // 在后台刷新每一家的模型资料（docs/01「模型的资料从哪来」）；回来以后列表跟着换，失败不提示。
+            hub.refreshQuietly()
+        }
+    }
     SettingsPage(stringResource(R.string.menu_providers), onBack = { nav.pop() }) {
         SettingsGate(state) { readOnly ->
             val list = state.providers

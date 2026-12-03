@@ -13,6 +13,7 @@ import io.github.miyu_agent.litemiyu.ui.about.LicenseTextPage
 import io.github.miyu_agent.litemiyu.ui.about.LicensesPage
 import io.github.miyu_agent.litemiyu.ui.onboarding.OnboardingPage
 import io.github.miyu_agent.litemiyu.ui.settings.AddProviderPage
+import io.github.miyu_agent.litemiyu.ui.settings.AppearancePage
 import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
 import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
@@ -34,6 +35,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         is Page.DefaultModel -> DefaultModelPage(page.vision, state, hub, nav)
         Page.General -> GeneralPage(state, hub, nav)
         Page.Prompt -> PromptPage(state, hub, nav)
+        Page.Appearance -> AppearancePage(platform, nav)
         Page.About -> {
             val core by engine.core.collectAsState()
             AboutPage(core, nav)

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 附件和对话里的图片（docs/02 第七节第 6、7 条）。 -->
+<resources>
+    <string name="attach_add">Add attachment</string>
+    <string name="attach_pictures">Photos</string>
+    <string name="attach_camera">Take photo</string>
+    <string name="attach_files">Files</string>
+    <string name="attach_change_dir">Change working directory</string>
+    <string name="attach_change_dir_locked">Not available after the conversation has started.</string>
+    <string name="attach_picture">Image</string>
+    <string name="attach_remove">Remove attachment</string>
+    <string name="attach_working">Processing…</string>
+    <string name="attach_still_working">Attachments are still being processed. Send again when they are ready.</string>
+    <string name="attach_not_image">%1$s is not an image that can be sent.</string>
+    <string name="attach_unreadable">%1$s could not be read.</string>
+    <string name="attach_too_many">A message can include at most 9 images and 9 files.</string>
+    <string name="attach_no_camera">No camera app is available on this device.</string>
+    <string name="attach_large_title">Copy a large file?</string>
+    <string name="attach_large_body">%1$s is %2$s. It will be copied into the Attachments folder of the working directory.</string>
+    <string name="attach_large_copy">Copy</string>
+    <string name="attach_vision_described">The current model does not support image input. The images will be described to it by the default vision model (%1$s).</string>
+    <string name="attach_vision_names_only">The current model does not support image input, and no default vision model is set. The model will only receive the file names and paths of the images.</string>
+    <plurals name="attach_pictures_not_kept">
+        <item quantity="one">%d image (not kept in history)</item>
+        <item quantity="other">%d images (not kept in history)</item>
+    </plurals>
+    <plurals name="attach_pictures_gone">
+        <item quantity="one">Image no longer available</item>
+        <item quantity="other">%d images no longer available</item>
+    </plurals>
+    <plurals name="attach_count">
+        <item quantity="one">%d attachment</item>
+        <item quantity="other">%d attachments</item>
+    </plurals>
+    <string name="attach_close">Close</string>
+    <string name="attach_file_actions">File actions</string>
+    <string name="attach_open_with">Open with another app</string>
+    <string name="attach_share">Share</string>
+    <string name="attach_file_missing">The file no longer exists.</string>
+    <string name="attach_cannot_share_here">Files in this location cannot be passed to other apps.</string>
+    <string name="attach_no_app">No app can open this file.</string>
+    <string name="attach_image_unreadable">Image unavailable: %1$s</string>
+    <string name="attach_web_tap">Image · Tap to load</string>
+    <string name="attach_web_load">Load image</string>
+    <string name="attach_web_loading">Loading image…</string>
+    <string name="attach_web_too_big">Image not loaded: larger than 10 MB</string>
+    <string name="attach_web_not_image">Image not loaded: the address is not an image</string>
+    <string name="attach_web_refused">Image not loaded: only HTTPS addresses are loaded</string>
+    <string name="attach_web_failed">Image could not be loaded. Tap to try again</string>
+    <string name="attach_core_too_big">The message was not sent: an image is larger than 5 MB or has a side longer than 8000 pixels.</string>
+    <string name="attach_core_not_image">The message was not sent: an attachment is not a supported image (PNG, JPEG, GIF, or WebP).</string>
+    <string name="attach_core_unreadable">The message was not sent: an attachment could not be read.</string>
+</resources>

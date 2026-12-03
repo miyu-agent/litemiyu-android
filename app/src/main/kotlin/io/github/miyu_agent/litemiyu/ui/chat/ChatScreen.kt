@@ -1,5 +1,10 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.Haptics
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -25,13 +30,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -41,16 +45,47 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import io.github.miyu_agent.litemiyu.engine.CommandMenu
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
+import io.github.miyu_agent.litemiyu.engine.TipFacts
+import io.github.miyu_agent.litemiyu.engine.Tips
+import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.miyu_agent.litemiyu.ui.media.FileActions
+import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
+import io.github.miyu_agent.litemiyu.engine.Attachment
+import io.github.miyu_agent.litemiyu.engine.VisionHint
+import io.github.miyu_agent.litemiyu.engine.send
+import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Pic
+import io.github.miyu_agent.litemiyu.ui.media.AttachNotices
+import io.github.miyu_agent.litemiyu.ui.media.AttachPlus
+import io.github.miyu_agent.litemiyu.ui.media.AttachTray
+import io.github.miyu_agent.litemiyu.ui.media.ImageViewer
+import io.github.miyu_agent.litemiyu.ui.media.LocalMdImages
+import io.github.miyu_agent.litemiyu.ui.media.LocalPictureViewer
+import io.github.miyu_agent.litemiyu.ui.media.MdImages
+import io.github.miyu_agent.litemiyu.ui.media.rememberAttachActions
 
 /**
  * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框、状态行；换模型和「这个会话」两个底部面板。
@@ -66,6 +101,8 @@ fun ChatScreen(
     onGrantFiles: () -> Unit,
     banner: @Composable () -> Unit = {},
     onBackgroundHelp: () -> Unit = {},
+    attacher: Attacher? = null,
+    sharedRoot: String? = null,
 ) {
     val s by engine.open.collectAsState()
     val queue by engine.queue.collectAsState()
@@ -77,95 +114,207 @@ fun ChatScreen(
     // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
+    val haptics = Haptics.current()
     val canSend = core is CoreStatus.Ready && s.status == SessionStatus.Open && !s.replaying
-
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            Modifier
-                .widthIn(max = 720.dp)
-                .fillMaxSize(),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
-                    Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
-                }
-                Text(
-                    s.title ?: stringResource(R.string.untitled),
-                    color = c.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(
-                    onClick = { sheet = SHEET_SESSION },
-                    enabled = s.sessionId != null,
-                    modifier = Modifier.testTag("more"),
-                ) {
-                    Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
-                }
-            }
-            CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
-            Box(Modifier.weight(1f)) {
-                val status = s.status
-                when {
-                    status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
-                    status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
-                    // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
-                    s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                    s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
-                    core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
-                    status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
-                    else -> EmptySession(s.cwd, noFileAccess, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
-                }
-            }
-            s.error?.let { err ->
-                Text(
-                    err,
-                    color = c.error,
-                    style = SmallStyle,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClickLabel = stringResource(R.string.dismiss)) { engine.dismissError() }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            banner()
-            QueueBar(
-                queue,
-                running = s.running,
-                onWithdraw = { q ->
-                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
-                    scope.launch {
-                        val text = engine.withdraw(q.id) ?: return@launch
-                        val now = input.text.toString()
-                        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
-                    }
-                },
-                onSendNow = engine::sendNow,
-            )
-            Composer(
-                input = input,
-                running = s.running,
-                canSend = canSend,
-                onSend = { if (engine.send(input.text.toString().trim())) input.clearText() },
-                onStop = engine::cancel,
-            )
-            // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
-            val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
-            StatusLine(facts, onModel = { sheet = SHEET_MODEL }, onUsage = { sheet = SHEET_SESSION })
-        }
+    // 键盘（docs/02 第八节第 2 条）：点发送、点「立即发送」以后收起；撤回、填命令以后放回输入框、弹出来接着打
+    val inputFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val typeAgain: () -> Unit = {
+        inputFocus.requestFocus()
+        keyboard?.show()
+    }
+    // 输入框空着时的小提示：只放这台手机上真有的功能（docs/02 第八节第 6 条）
+    val ring = remember(s.usage, s.sessionUsage, s.options) { UsageCell.of(s).ring != null }
+    val tips = remember(attacher != null, s.model != null, ring, s.commands) {
+        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, ring = ring, drawerSwipe = true, commands = s.commands.map { it.name }))
+    }
+    val hint = rememberTip(input, tips)
+    // 换工作目录是在新目录里开新会话：只有空会话能换（「＋」菜单和「这个会话」面板同一条规矩）
+    val canChangeDir = s.items.isEmpty() && !s.running && s.status == SessionStatus.Open
+    // 附件（docs/02 第七节第 6、7 条）：附件区、全屏看图、回答里的图要的几样。
+    val drafts by (attacher?.drafts ?: emptyDrafts).collectAsState()
+    var viewing by remember { mutableStateOf<Pic?>(null) }
+    // 提供给下面的值要是同一个实例：static 的 CompositionLocal 换了值，整个下面都要重组（流式时每 50 毫秒）。
+    val openViewer: (Pic) -> Unit = remember { { viewing = it } }
+    val settings by engine.settings.state.collectAsState()
+    val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
+    // 带着图时要知道当前的模型看不看得了图（providers/list 的 images、vision，核心给的）：还没取过就取一次。
+    LaunchedEffect(hasPictures) { if (hasPictures && settings.providers == null) engine.settings.loadProviders() }
+    val visionHint = if (hasPictures) VisionHint.of(s.model?.currentValue, settings.providers) else VisionHint.None
+    val mdImages = remember(s.cwd, sharedRoot, attacher) {
+        attacher?.let { a -> MdImages(s.cwd, listOfNotNull(s.cwd, sharedRoot), a.web, a::loadWeb) }
+    }
+    val context = LocalContext.current
+    // 别的应用分享来的字：接在输入框里已有的字后面（不发）。
+    // 分享来的时候会新起一个 Activity 盖在原来的上面：只有在前台的那一个拿走这段字（底下停着的那一个也还在组合）。
+    val sharedText by (attacher?.text ?: emptyText).collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lifeState by lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(sharedText, resumed) {
+        if (!resumed) return@LaunchedEffect
+        val t = attacher?.takeText() ?: return@LaunchedEffect
+        val now = input.text.toString()
+        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) t else "$now\n$t")
+    }
+    // 正文里点了本机的文件：出「用别的应用打开」「分享」；别的地址照旧交给系统。
+    var fileActions by remember { mutableStateOf<String?>(null) }
+    val platformUris = LocalUriHandler.current
+    val uris = remember(s.cwd, sharedRoot, platformUris) {
+        LocalFileUriHandler(s.cwd, listOfNotNull(s.cwd, sharedRoot), platformUris) { fileActions = it }
     }
 
+    CompositionLocalProvider(LocalPictureViewer provides openViewer, LocalMdImages provides mdImages, LocalUriHandler provides uris) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Column(
+                Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize(),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                    IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
+                        Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
+                    }
+                    Text(
+                        s.title ?: stringResource(R.string.untitled),
+                        color = c.text,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(
+                        onClick = { sheet = SHEET_SESSION },
+                        enabled = s.sessionId != null,
+                        modifier = Modifier.testTag("more"),
+                    ) {
+                        Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
+                    }
+                }
+                CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
+                // 对话、提示、运行状态行、附件区叠在一格里：命令列表浮在它们上面、贴着输入框，不推正文（docs/02 第八节第 7 条）
+                Box(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f)) {
+                            val status = s.status
+                            when {
+                                status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
+                                status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
+                                // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
+                                s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
+                                s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
+                                core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
+                                status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
+                                // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
+                                else -> Unit
+                            }
+                        }
+                        s.error?.let { err ->
+                            Text(
+                                err,
+                                color = c.error,
+                                style = SmallStyle,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(onClickLabel = stringResource(R.string.dismiss)) { engine.dismissError() }
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        // 提示条：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）；运行状态行和排着的话自己有长出、收回的过渡
+                        val motion = Motion.on()
+                        Column(if (motion) Modifier.animateContentSize(tween(Motion.SHORT)) else Modifier) { banner() }
+                        PulseDock(
+                            running = s.running,
+                            items = s.items,
+                            live = engine.live,
+                            asking = engine.pending,
+                            queue = queue,
+                            onWithdraw = { q ->
+                                haptics.press()
+                                // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
+                                scope.launch {
+                                    val back = engine.withdraw(q.id) ?: return@launch
+                                    val text = back.text
+                                    val now = input.text.toString()
+                                    if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                                    attacher?.restore(back.attachments)
+                                    typeAgain()
+                                }
+                            },
+                            onSendNow = {
+                                haptics.press()
+                                engine.sendNow()
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                            },
+                        )
+                        if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove)
+                    }
+                    CommandOverlay(
+                        input,
+                        s.commands,
+                        onPick = { cmd ->
+                            input.setTextAndPlaceCursorAtEnd(CommandMenu.fill(cmd))
+                            typeAgain()
+                        },
+                        // 和输入框一样宽：左边让开「＋」，右边让开发送键
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = if (attacher != null) 52.dp else 4.dp, end = 60.dp, bottom = 6.dp),
+                    )
+                }
+                Composer(
+                    input = input,
+                    running = s.running,
+                    canSend = canSend,
+                    attached = drafts.isNotEmpty(),
+                    hint = hint,
+                    focus = inputFocus,
+                    onSend = {
+                        haptics.press()
+                        val files = attacher?.take()
+                        if (files == null && attacher != null) {
+                            Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                        } else if (engine.send(input.text.toString().trim(), files.orEmpty())) {
+                            input.clearText()
+                        } else {
+                            attacher?.restore(files.orEmpty())
+                        }
+                    },
+                    onStop = {
+                        haptics.press()
+                        engine.cancel()
+                    },
+                    leading = {
+                        if (attacher != null) {
+                            AttachPlus(
+                                rememberAttachActions(attacher, s.cwd),
+                                canChangeDir = canChangeDir,
+                                onChangeDir = onPickDir,
+                                showGrant = noFileAccess,
+                                onGrant = onGrantFiles,
+                            )
+                        }
+                    },
+                )
+                // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
+                val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION })
+            }
+        }
+    }
+    viewing?.let { ImageViewer(it) { viewing = null } }
+    fileActions?.let { FileActions(it) { fileActions = null } }
+    if (attacher != null) AttachNotices(attacher)
+
     when (sheet) {
-        SHEET_MODEL -> ModelSheet(s, onPick = engine::setOption, onDismiss = { sheet = SHEET_NONE })
+        SHEET_MODEL -> ModelSheet(s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onDismiss = { sheet = SHEET_NONE })
         SHEET_SESSION -> SessionSheet(
             s,
             onJump = { key ->
@@ -174,6 +323,16 @@ fun ChatScreen(
                 if (at >= 0) scope.launch { jumpTo(listState, s.items.size - 1 - at) }
             },
             onDismiss = { sheet = SHEET_NONE },
+            noFileAccess = noFileAccess,
+            canChangeDir = canChangeDir,
+            onPickDir = {
+                sheet = SHEET_NONE
+                onPickDir()
+            },
+            onGrantFiles = {
+                sheet = SHEET_NONE
+                onGrantFiles()
+            },
         )
     }
 }
@@ -186,6 +345,10 @@ private suspend fun jumpTo(state: LazyListState, index: Int) {
     val room = info.viewportEndOffset - info.viewportStartOffset - item.size
     if (room > 0) state.scrollBy(-room.toFloat())
 }
+
+private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())
 
 private const val SHEET_NONE = 0
 private const val SHEET_MODEL = 1

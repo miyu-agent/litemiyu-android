@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -36,28 +37,48 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
+import io.github.miyu_agent.litemiyu.media.Pic
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
+import io.github.miyu_agent.litemiyu.ui.media.FileChip
+import io.github.miyu_agent.litemiyu.ui.media.PictureGrid
+import io.github.miyu_agent.litemiyu.ui.media.PicturePlaceholder
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/** 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。 */
+/**
+ * 用户的话：右对齐的圆角气泡，最宽占 85%（docs/02 第七节第 1 条）；长按可以选中复制。带的图在气泡上面（一张大一点、多张排成格子，
+ * 点了全屏看），带的文件是一个个小条（点了用别的应用打开、分享）。载入的历史里核心重放的图照文件画；文件已经不在了的画「图片已经不在了」
+ * 的占位；旧的核心不重放图的，画「N 张图片（历史记录里不保留）」。
+ */
 @Composable
 fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    SelectionContainer(
+    Column(
         modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
-            .bubbleWidth(0.85f),
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(
-            item.text + if (item.images > 0) "  🖼×${item.images}" else "",
-            color = scheme.onSecondaryContainer,
-            style = BodyStyle,
-            modifier = Modifier
-                .background(scheme.secondaryContainer, BubbleShape)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-        )
+        val pics = remember(item.pictures, item.inline) {
+            item.pictures.map { Pic.Path(it) } + item.inline.map { Pic.Inline(it.data, it.mimeType) }
+        }
+        if (pics.isNotEmpty()) PictureGrid(pics, Modifier.bubbleWidth(0.85f))
+        if (item.missing > 0) PicturePlaceholder(item.missing, Modifier.bubbleWidth(0.85f), gone = true)
+        if (item.unknown > 0) PicturePlaceholder(item.unknown, Modifier.bubbleWidth(0.85f))
+        for (f in item.files) FileChip(f.name, f.size, path = f.path, modifier = Modifier.bubbleWidth(0.85f), container = scheme.secondaryContainer)
+        if (item.text.isNotEmpty()) {
+            SelectionContainer(Modifier.bubbleWidth(0.85f)) {
+                Text(
+                    item.text,
+                    color = scheme.onSecondaryContainer,
+                    style = BodyStyle,
+                    modifier = Modifier
+                        .background(scheme.secondaryContainer, BubbleShape)
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                )
+            }
+        }
     }
 }
 
@@ -74,49 +95,6 @@ private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, b
 @Composable
 fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
     Text(item.text, color = LocalLm.current.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-}
-
-/**
- * 空会话：中间是名字和一句提示，下面是工作目录（点了去选文件夹）。[noFileAccess] 为真时（没有文件权限，只能在应用自己的
- * 文件夹里工作）下面再说明一句，给一个去授权的入口。
- */
-@Composable
-fun EmptySession(
-    cwd: String,
-    noFileAccess: Boolean,
-    onPickDir: () -> Unit,
-    onGrantFiles: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = LocalLm.current
-    Column(
-        modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("LiteMiyu", color = c.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.empty_hint), color = c.dim, style = BodyStyle, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
-        Text(stringResource(R.string.work_dir), color = c.faint, style = SmallStyle)
-        Text(
-            cwd,
-            color = c.dim,
-            style = SmallStyle,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clickable(onClickLabel = stringResource(R.string.change_work_dir), onClick = onPickDir)
-                .testTag("work_dir")
-                .padding(12.dp),
-        )
-        if (noFileAccess) {
-            Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp).testTag("private_only"))
-            TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) {
-                Text(stringResource(R.string.files_grant_all))
-            }
-        }
-    }
 }
 
 /** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */

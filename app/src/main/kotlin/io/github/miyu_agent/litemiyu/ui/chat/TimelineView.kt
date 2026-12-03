@@ -1,0 +1,171 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.engine.StepKind
+import io.github.miyu_agent.litemiyu.engine.SummaryLine
+import io.github.miyu_agent.litemiyu.engine.SummaryLine.Kind
+import io.github.miyu_agent.litemiyu.engine.activeStep
+import io.github.miyu_agent.litemiyu.ui.theme.LmColors
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+
+/**
+ * 时间线的一段（docs/02 第八节第 1 条，照 miyu-web `ui/timeline.js`、`styles/timeline.css`）：一轮里连着的思考和工具。
+ *
+ * - 没有底色、没有框：几行小一号、暗一点的字，左边一列小图标，一根细竖线穿过图标那一列。
+ * - 在进行时展开，没有收起那一行；AI 开口、或者这一轮结束（这一段 [ChatItem.Steps.live] 变成假），收成一行摘要（[SummaryLine]）。
+ * - 点摘要展开、收起：高度从 0 长出来、收回去，带透明度，0.38 秒。人点过的照人点的（记在 [open] 里，键是这一段的 key）。
+ * - 只有一步、人点开了这一段：思考不画那一行，直接铺开全文；工具照常画那一行、这一步默认开着。
+ *
+ * [fresh] 为真的是这次在跑的轮（新来的一步淡入一次）；载入的历史不淡入。
+ */
+@Composable
+fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, Boolean>, modifier: Modifier = Modifier) {
+    val finished = !item.live
+    val userOpen = open[item.key]
+    val expanded = userOpen ?: !finished
+    val fold = { open[item.key] = !expanded }
+    val still = reducedMotion()
+    val ms = if (still) 0 else Tl.FOLD_MS
+    // 进行中的一段第一次出现时就是展开的（不放展开的动画）；收着的、载入的历史第一次出现时就是收着的
+    val shown = remember(item.key) { MutableTransitionState(expanded) }
+    shown.targetState = expanded
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp).testTag("steps_${item.key}")) {
+        if (finished) Summary(item, expanded, fresh = item.turnRunning, onToggle = fold)
+        AnimatedVisibility(
+            shown,
+            enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Top) + fadeIn(tween(ms)),
+            exit = shrinkVertically(tween(ms, easing = Tl.Ease), shrinkTowards = Alignment.Top) + fadeOut(tween(ms)),
+        ) {
+            val steps = item.steps
+            val spinning = if (finished) -1 else activeStep(steps)
+            val bareAll = finished && steps.size == 1 && userOpen != null
+            val now = System.currentTimeMillis()
+            Column {
+                for ((k, step) in steps.withIndex()) {
+                    val place = StepPlace(
+                        first = k == 0,
+                        last = k == steps.size - 1,
+                        spinning = k == spinning,
+                        segmentLive = item.live,
+                        bare = bareAll && step.kind == StepKind.THOUGHT,
+                        lead = bareAll && step.kind != StepKind.THOUGHT,
+                        fresh = item.live && now - step.startedAt < 600,
+                    )
+                    androidx.compose.runtime.key(step.id) { StepView(item.key, step, cwd, place, open, fold) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 收起那一行（照终端 `summary.rs`）：「Ran 6 commands · 1 edit +273 −0 · 7 tools · 11 thoughts · 1 err · 7m 23s」；末尾一个很淡的
+ * 小箭头（手机没有悬停，一直露着），开着朝下。字变了淡入一次（[fresh]：这次在跑的轮）。短标题打头的放不下时只截短标题。
+ */
+@Composable
+private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, onToggle: () -> Unit) {
+    val tc = tlColors()
+    val c = LocalLm.current
+    val line = remember(item.steps) { SummaryLine.of(item.steps, System.currentTimeMillis()) }
+    val color = if (line.failed) c.error else tc.soft
+    val desc = stringResource(if (expanded) R.string.collapse_steps else R.string.expand_steps)
+    val words = summaryWords(line)
+    val title = line.cells.first().takeIf { it.kind == Kind.TITLE }?.text
+    val rest = remember(words, line, c, color, title) { restOf(words, line, c, title != null) }
+    val shown = remember(item.key) { MutableTransitionState(!fresh).apply { targetState = true } }
+    val ms = if (reducedMotion()) 0 else Tl.FADE_MS
+    val pin = rememberPinTarget()
+    AnimatedVisibility(shown, enter = fadeIn(tween(ms, easing = Tl.Ease)) + slideInVertically(tween(ms, easing = Tl.Ease)) { 12.coerceAtMost(it) }) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Tl.Row)
+                .then(pin.modifier)
+                .clickable {
+                    pin.pin()
+                    onToggle()
+                }
+                .semantics { contentDescription = desc }
+                .testTag("steps_head_${item.key}")
+                .padding(vertical = 2.dp),
+        ) {
+            if (title != null) {
+                Text(title, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            }
+            Text(rest, color = color, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            // 收着不画箭头（miyu-web 悬停才露，手机没有悬停）；展开以后朝下露着（`.tl-segment.is-open > .tl-summary > .tl-chevron`）
+            Chevron(expanded, tc.soft, Modifier.padding(start = 6.dp), shown = expanded)
+        }
+    }
+}
+
+/** 每一格的字（打头的短标题原样）。 */
+@Composable
+private fun summaryWords(line: SummaryLine): List<String> = line.cells.map { cell ->
+    val n = cell.count
+    when (cell.kind) {
+        Kind.THOUGHT_FOR -> stringResource(R.string.thought_for, Format.seconds(cell.ms))
+        Kind.TITLE -> cell.text
+        Kind.RAN -> pluralStringResource(R.plurals.tl_ran, n, n)
+        Kind.SPAWNED -> pluralStringResource(R.plurals.tl_spawned, n, n)
+        Kind.MESSAGED -> pluralStringResource(R.plurals.tl_messaged, n, n)
+        Kind.MESSAGED_SESSIONS -> pluralStringResource(R.plurals.tl_messaged_sessions, n, n)
+        Kind.USED -> pluralStringResource(R.plurals.tl_used, n, n)
+        Kind.MADE -> pluralStringResource(R.plurals.tl_made, n, n)
+        Kind.EDITS -> pluralStringResource(R.plurals.tl_edits, n, n)
+        Kind.AGENTS -> pluralStringResource(R.plurals.tl_agents, n, n)
+        Kind.MESSAGES -> pluralStringResource(R.plurals.tl_messages, n, n)
+        Kind.TOOLS -> pluralStringResource(R.plurals.tl_tools, n, n)
+        Kind.THOUGHTS -> pluralStringResource(R.plurals.tl_thoughts, n, n)
+        Kind.ERRORS -> pluralStringResource(R.plurals.summary_errors, n, n)
+        Kind.TOOK -> Format.seconds(cell.ms)
+    }
+}
+
+/** 一格一格用「 · 」接起来；编辑那一格后面接「 +3 -1」（加的绿、减的红），出错那一格用错误色。[skipFirst] 时第一格（短标题）另画。 */
+private fun restOf(words: List<String>, line: SummaryLine, c: LmColors, skipFirst: Boolean): AnnotatedString = buildAnnotatedString {
+    for ((k, cell) in line.cells.withIndex()) {
+        if (k == 0 && skipFirst) continue
+        if (k > 0) append(" · ")
+        if (cell.kind == Kind.ERRORS) withStyle(SpanStyle(color = c.error)) { append(words[k]) } else append(words[k])
+        if ((cell.kind == Kind.MADE || cell.kind == Kind.EDITS) && line.added + line.removed > 0) {
+            append(" ")
+            withStyle(SpanStyle(color = c.added)) { append("+${line.added}") }
+            append(" ")
+            withStyle(SpanStyle(color = c.removed)) { append("-${line.removed}") }
+        }
+    }
+}

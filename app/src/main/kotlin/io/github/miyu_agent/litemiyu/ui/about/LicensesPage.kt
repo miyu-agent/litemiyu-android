@@ -45,6 +45,7 @@ private val docs = listOf(
         { stringResource(R.string.license_webpki_note, stringResource(R.string.licenses_webpki_version)) },
         R.raw.license_cdla_permissive_2,
     ),
+    LicenseDoc(R.string.license_lucide, { stringResource(R.string.license_lucide_note) }, R.raw.license_lucide),
     LicenseDoc(R.string.license_deps, { stringResource(R.string.license_deps_note) }, R.raw.licenses_app_deps),
     LicenseDoc(R.string.license_apache, { stringResource(R.string.license_apache_note) }, R.raw.license_apache_2),
 )

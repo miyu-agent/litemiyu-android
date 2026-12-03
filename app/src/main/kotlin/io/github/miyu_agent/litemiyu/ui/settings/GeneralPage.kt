@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import io.github.miyu_agent.litemiyu.ui.Haptics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -94,12 +95,13 @@ private fun SettingRow(
             .testTag("setting_${item.key}")
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
+        val haptics = Haptics.current()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(item.label, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             if (bool) {
                 Switch(
                     checked = item.value == true,
-                    onCheckedChange = { onSet(it) },
+                    onCheckedChange = { haptics.toggle(it); onSet(it) },
                     enabled = enabled,
                     modifier = Modifier.testTag("switch_${item.key}"),
                 )

@@ -51,12 +51,31 @@ class Transcript(private val clock: () -> Long) {
 
     val isEmpty: Boolean get() = items.isEmpty()
 
-    /** 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。 */
-    fun userMessage(text: String, images: Int = 0, live: Boolean = false) {
+    /**
+     * 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。[pictures]、[files] 是界面发的这句话带的附件
+     * （图片在本机的文件、文件的小条）。载入时重放的图：[pictures] 是还在的文件，[inline] 是带数据的，[missing] 是文件已经不在了的张数。
+     */
+    fun userMessage(
+        text: String,
+        images: Int = 0,
+        live: Boolean = false,
+        pictures: List<String> = emptyList(),
+        files: List<SentFile> = emptyList(),
+        inline: List<ToolPicture> = emptyList(),
+        missing: Int = 0,
+    ) {
+        val count = maxOf(images, pictures.size + inline.size + missing)
         val last = items.lastOrNull()
         if (!live && last is ChatItem.User && answer == null && segment == null) {
-            // 重放时同一句话分成几段来的，并到一起。
-            items[items.size - 1] = last.copy(text = last.text + text, images = last.images + images)
+            // 重放时同一句话分成几段来的（字、一张一条的图），并到一起。
+            items[items.size - 1] = last.copy(
+                text = last.text + text,
+                images = last.images + count,
+                pictures = last.pictures + pictures,
+                files = last.files + files,
+                inline = last.inline + inline,
+                missing = last.missing + missing,
+            )
             return
         }
         closeLive()
@@ -66,7 +85,7 @@ class Transcript(private val clock: () -> Long) {
         turnStart = items.size
         turnAnswer.setLength(0)
         earlyUsage = null
-        items.add(ChatItem.User("u$turn", text, images))
+        items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing))
     }
 
     fun messageChunk(text: String) {
