@@ -124,7 +124,9 @@ internal fun QuestionDrawer(
             QuietButton(stringResource(R.string.ask_cancel), "ask_cancel", onCancel)
             val primary = stringResource(if (paged) R.string.ask_next else R.string.ask_submit)
             when {
-                review || q == null -> Unit
+                // 「确认」页的「提交」和别的页的按钮一样在右下角（miyu-web 放在正文里那几行下面；手机上别的页都在右下，2026-12-03 协调者定）
+                review -> PrimaryButton(stringResource(R.string.ask_submit), true, "ask_submit") { apply(AskFlow.submitReview(s)) }
+                q == null -> Unit
                 // 没有选项的题：框一直在，「提交」「下一题」等于保存
                 freeText -> PrimaryButton(primary, (drafts["o${s.tab}"] ?: s.custom[s.tab]).isNotBlank(), "ask_primary", actions.saveOther)
                 editing == Edit.OTHER -> PrimaryButton(stringResource(R.string.ask_save), true, "ask_save", actions.saveOther)
@@ -134,7 +136,7 @@ internal fun QuestionDrawer(
         },
     ) {
         if (review) {
-            ReviewPage(qs, s, sep) { apply(AskFlow.submitReview(s)) }
+            ReviewPage(qs, s, sep)
         } else if (q != null) {
             QuestionPage(q, s, drafts, editing, freeText, actions)
         }

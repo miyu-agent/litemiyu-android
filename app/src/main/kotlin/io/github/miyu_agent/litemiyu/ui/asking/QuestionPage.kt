@@ -158,9 +158,9 @@ private fun NotesRow(s: AskState, drafts: Map<String, String>, editing: Edit?, a
     }
 }
 
-/** 「确认」页（两道题及以上）：一道一行「短名：回答」，没答的红色「未回答」；下面「提交」（没答的那道交空的）。 */
+/** 「确认」页（两道题及以上）：一道一行「短名：回答」，没答的红色「未回答」；「提交」在右下角（没答的那道交空的）。 */
 @Composable
-internal fun ReviewPage(qs: List<AskQuestion>, s: AskState, sep: String, onSubmit: () -> Unit) {
+internal fun ReviewPage(qs: List<AskQuestion>, s: AskState, sep: String) {
     val c = LocalLm.current
     val colon = stringResource(R.string.ask_label_sep)
     val missing = stringResource(R.string.ask_unanswered)
@@ -179,8 +179,6 @@ internal fun ReviewPage(qs: List<AskQuestion>, s: AskState, sep: String, onSubmi
                 Text(stringResource(R.string.ask_notes_line, s.notes[i]), style = AskLook.Desc, color = c.dim, modifier = Modifier.padding(bottom = 2.dp))
             }
         }
-        Spacer(Modifier.size(8.dp))
-        PrimaryButton(stringResource(R.string.ask_submit), true, "ask_submit", onSubmit)
     }
 }
 
