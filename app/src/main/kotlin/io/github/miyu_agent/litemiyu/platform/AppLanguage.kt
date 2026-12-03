@@ -11,7 +11,8 @@ import java.util.Locale
 
 /**
  * 设置里的「界面语言」（核心的 `ui.language`：`auto` 跟随系统、`zh`、`en`）同时管应用自己的字（功能对照第 20 项：原来只改了核心说的话，
- * 应用的字跟着系统，半中半英）。来源只有一个：核心的这一项；应用照它定自己的语言。
+ * 应用的字跟着系统，半中半英）。人在设置里改：应用照核心的这一项换；人在系统设置里另选了应用语言：启动、回到前台时照应用的语言
+ * 写回核心（[LanguageSync]）。两边最后一样。
  *
  * Android 13 以上用系统的应用语言接口（`LocaleManager`，和系统设置里的「应用语言」是同一个东西，系统自己重建界面）；以下记在应用自己的
  * 偏好里，Activity 起来时照它换（[wrap]），改了以后重建 Activity。
@@ -41,6 +42,9 @@ object AppLanguage {
         prefs.edit().putString(KEY, tag).apply()
         context.activity()?.recreate()
     }
+
+    /** Android 12 及以下记下的语言标签（跟随系统是 null）。 */
+    fun savedTag(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)
 
     /** Android 12 及以下：Activity 的 attachBaseContext 里照记下的语言换（跟随系统的不换）。 */
     fun wrap(base: Context): Context {
