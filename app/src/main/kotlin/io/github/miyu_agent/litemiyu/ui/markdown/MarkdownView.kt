@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,20 +25,26 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 一块 Markdown。块是不可变的值：同一块再交进来（同一个实例）时 Compose 跳过它，不重排。
- * [muted] 为真（引用里）字用暗色。
+ * [muted] 为真（引用里）字用暗色。[onTextLayout]：段落、标题排好以后交出排版的结果（出字的淡入用，ui/chat/TextFade.kt）。
  */
 @Composable
-fun MarkdownBlock(block: MdBlock, modifier: Modifier = Modifier, muted: Boolean = false) {
+fun MarkdownBlock(
+    block: MdBlock,
+    modifier: Modifier = Modifier,
+    muted: Boolean = false,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
+) {
     val c = LocalLm.current
     val color = if (muted) c.dim else c.text
     when (block) {
-        is MdBlock.Paragraph -> Text(rememberInlines(block.inlines), modifier, color = color, style = BodyStyle)
+        is MdBlock.Paragraph -> Text(rememberInlines(block.inlines), modifier, color = color, style = BodyStyle, onTextLayout = onTextLayout ?: {})
         // 字号见 headingStyle（一律 sp）；颜色和正文一样，靠字号、粗细分层次。
         is MdBlock.Heading -> Text(
             rememberInlines(block.inlines),
             modifier,
             color = color,
             style = headingStyle(block.level),
+            onTextLayout = onTextLayout ?: {},
         )
         is MdBlock.Code -> CodeView(block, modifier)
         is MdBlock.ListBlock -> ListView(block, modifier, color, muted)

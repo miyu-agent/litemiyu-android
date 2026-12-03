@@ -2,6 +2,18 @@ package io.github.miyu_agent.litemiyu.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.DrawerValue
@@ -68,6 +80,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val freezeHintOff by platform.hints.freezeHintOff.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
+    val motion = Motion.on()
+    val depthBefore = remember { intArrayOf(nav.depth) }
 
     // 返回键：写在页面前面，页面自己的（设置页、面板）后注册、先拿到。
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
@@ -118,39 +132,71 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                 )
             },
         ) {
-            if (page == Page.Chat) {
-                saved.SaveableStateProvider("chat") {
-                    ChatScreen(
-                        engine,
-                        onOpenDrawer = { scope.launch { drawer.open() } },
-                        onOpenSettings = { nav.push(Page.Providers) },
-                        // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
-                        noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
-                        onPickDir = { nav.push(Page.Folders) },
-                        onGrantFiles = { nav.push(Page.FileAccess) },
-                        onBackgroundHelp = { nav.push(Page.Background) },
-                        banner = {
-                            // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
-                            val f = freeze
-                            if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
-                                FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
-                            }
-                            if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
-                                NotifyBanner(platform.notify)
-                            }
-                        },
-                    )
+            // 页面切换：往里走的新页从右边滑进来一点、淡入；退回来的旧页往右滑出、淡出（[Motion.SHORT] 毫秒）。
+            AnimatedContent(
+                targetState = page,
+                transitionSpec = { pageTransition(nav.depth > depthBefore[0], motion) },
+                label = "page",
+            ) { shown ->
+                if (shown == Page.Chat) {
+                    saved.SaveableStateProvider("chat") {
+                        ChatScreen(
+                            engine,
+                            onOpenDrawer = { scope.launch { drawer.open() } },
+                            onOpenSettings = { nav.push(Page.Providers) },
+                            // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
+                            noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
+                            onPickDir = { nav.push(Page.Folders) },
+                            onGrantFiles = { nav.push(Page.FileAccess) },
+                            onBackgroundHelp = { nav.push(Page.Background) },
+                            banner = {
+                                // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
+                                val f = freeze
+                                if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
+                                    FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
+                                }
+                                if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.running)) {
+                                    NotifyBanner(platform.notify)
+                                }
+                            },
+                        )
+                    }
+                } else {
+                    OtherPage(shown, engine, nav, platform)
                 }
-            } else {
-                OtherPage(page, engine, nav, platform)
+            }
+            SideEffect { depthBefore[0] = nav.depth }
+        }
+        // 确认、提问的面板：出现时从下面升上来、遮罩淡入，答完淡出（[Motion.SHORT] 毫秒）。
+        AnimatedContent(
+            targetState = pending.firstOrNull(),
+            contentKey = { it?.id },
+            transitionSpec = { panelTransition(motion) },
+            label = "panel",
+        ) { p ->
+            when (p) {
+                is Pending.Permission -> PermissionPanel(p) { engine.answerPermission(p.id, it) }
+                is Pending.Question -> QuestionPanel(p) { engine.answerQuestion(p.id, it) }
+                null -> Unit
             }
         }
-        when (val p = pending.firstOrNull()) {
-            is Pending.Permission -> PermissionPanel(p) { engine.answerPermission(p.id, it) }
-            is Pending.Question -> QuestionPanel(p) { engine.answerQuestion(p.id, it) }
-            null -> Unit
-        }
     }
+}
+
+private fun pageTransition(forward: Boolean, on: Boolean): ContentTransform {
+    if (!on) return EnterTransition.None togetherWith ExitTransition.None
+    val ms = Motion.SHORT
+    return if (forward) {
+        (slideInHorizontally(tween(ms)) { it / 6 } + fadeIn(tween(ms))) togetherWith fadeOut(tween(ms / 2))
+    } else {
+        fadeIn(tween(ms / 2)) togetherWith (slideOutHorizontally(tween(ms)) { it / 6 } + fadeOut(tween(ms)))
+    }.apply { targetContentZIndex = if (forward) 1f else 0f }
+}
+
+private fun panelTransition(on: Boolean): ContentTransform {
+    if (!on) return EnterTransition.None togetherWith ExitTransition.None
+    val ms = Motion.SHORT
+    return (fadeIn(tween(ms)) + slideInVertically(tween(ms)) { it / 8 }) togetherWith fadeOut(tween(ms * 2 / 3))
 }
 
 /** App 这一层要的会话状态。 */

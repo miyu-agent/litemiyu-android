@@ -1,5 +1,8 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import io.github.miyu_agent.litemiyu.ui.Haptics
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -47,6 +50,7 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -77,6 +81,7 @@ fun ChatScreen(
     // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
     val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
     val scope = rememberCoroutineScope()
+    val haptics = Haptics.current()
     val canSend = core is CoreStatus.Ready && s.status == SessionStatus.Open && !s.replaying
 
     Box(
@@ -137,26 +142,40 @@ fun ChatScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
-            banner()
-            QueueBar(
-                queue,
-                running = s.running,
-                onWithdraw = { q ->
-                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
-                    scope.launch {
-                        val text = engine.withdraw(q.id) ?: return@launch
-                        val now = input.text.toString()
-                        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
-                    }
-                },
-                onSendNow = engine::sendNow,
-            )
+            // 提示条、排队的消息：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）。
+            val motion = Motion.on()
+            Column(if (motion) Modifier.animateContentSize(tween(Motion.SHORT)) else Modifier) {
+                banner()
+                QueueBar(
+                    queue,
+                    running = s.running,
+                    onWithdraw = { q ->
+                        haptics.press()
+                        // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
+                        scope.launch {
+                            val text = engine.withdraw(q.id) ?: return@launch
+                            val now = input.text.toString()
+                            input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                        }
+                    },
+                    onSendNow = {
+                        haptics.press()
+                        engine.sendNow()
+                    },
+                )
+            }
             Composer(
                 input = input,
                 running = s.running,
                 canSend = canSend,
-                onSend = { if (engine.send(input.text.toString().trim())) input.clearText() },
-                onStop = engine::cancel,
+                onSend = {
+                    haptics.press()
+                    if (engine.send(input.text.toString().trim())) input.clearText()
+                },
+                onStop = {
+                    haptics.press()
+                    engine.cancel()
+                },
             )
             // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
             val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
@@ -165,7 +184,7 @@ fun ChatScreen(
     }
 
     when (sheet) {
-        SHEET_MODEL -> ModelSheet(s, onPick = engine::setOption, onDismiss = { sheet = SHEET_NONE })
+        SHEET_MODEL -> ModelSheet(s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onDismiss = { sheet = SHEET_NONE })
         SHEET_SESSION -> SessionSheet(
             s,
             onJump = { key ->
