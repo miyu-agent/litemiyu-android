@@ -5,10 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
@@ -30,9 +27,6 @@ import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
 import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.isActive
-import androidx.compose.runtime.withFrameNanos
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.min
@@ -41,33 +35,16 @@ import kotlin.math.min
  * 在想时那一行下面滚着显示的窗口（miyu-web `.tl-window` 和 `steps.js` 的 `roll`、`follow`）：最多 [Tl.THINK_ROWS] 行高，显示思考的
  * 末尾；来了新字，每一帧往底下追一截（指数逼近，时间常数 [Tl.ROLL_MS]），一阵阵来的字也是连着滑，不一下跳上去。
  *
- * 只画末尾那一截（够填满窗口、往上富余一倍）；位移在图层里做：追的那几帧只重画这一块，不重组、不重排别的。刚露出来时直接在底。
+ * 只画末尾那一截（够填满窗口、往上富余一倍）；位移在图层里做，拍子是共用的 [AnimClock]：追的那几拍只改这一块图层的位置，
+ * 不重组、不重排、不重画字。刚露出来时直接在底。
  * 系统移除了动画时直接到底。字去掉 Markdown 的记号照纯文字画（窗口里每 50 毫秒换一次字，照 Markdown 排太费）。
  */
 @Composable
 fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
     val tail = remember(text) { windowTail(text) }
     val maxPx = with(LocalDensity.current) { (Tl.Think.lineHeight * Tl.THINK_ROWS).toPx() }
-    val target = remember { mutableFloatStateOf(-1f) }
-    val pos = remember { mutableFloatStateOf(-1f) }
-    val still = reducedMotion()
-    LaunchedEffect(Unit) {
-        snapshotFlow { target.floatValue }.collectLatest { goal ->
-            if (goal < 0) return@collectLatest
-            if (pos.floatValue < 0 || still) {
-                pos.floatValue = goal
-                return@collectLatest
-            }
-            var last = withFrameNanos { it }
-            while (isActive && abs(pos.floatValue - goal) > 0.5f) {
-                val now = withFrameNanos { it }
-                val dt = (now - last) / 1_000_000f
-                last = now
-                pos.floatValue += (goal - pos.floatValue) * (1 - exp(-dt / Tl.ROLL_MS))
-            }
-            pos.floatValue = goal
-        }
-    }
+    val clock = if (reducedMotion()) null else animClock()
+    val roll = remember { Roll() }
     Text(
         tail,
         color = color,
@@ -78,12 +55,29 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
                 val p = m.measure(c.copy(maxHeight = Constraints.Infinity))
                 val h = min(p.height.toFloat(), maxPx).toInt()
                 val goal = (p.height - h).toFloat()
-                if (target.floatValue != goal) target.floatValue = goal
                 layout(p.width, h) {
-                    p.placeRelativeWithLayer(0, 0) { translationY = -(if (pos.floatValue < 0) goal else pos.floatValue) }
+                    p.placeRelativeWithLayer(0, 0) { translationY = -roll.at(goal, clock?.millis) }
                 }
             },
     )
+}
+
+/** 往底下追（指数逼近，时间常数 [Tl.ROLL_MS]）：每一拍在图层的 lambda 里算一次，不是状态，不引起重组。 */
+private class Roll {
+    private var pos = -1f
+    private var last = -1L
+
+    /** [now] 是这一拍的时间；为 null（移除了动画）或者刚露出来时直接到底。 */
+    fun at(goal: Float, now: Long?): Float {
+        if (now == null || pos < 0 || last < 0) {
+            pos = goal
+        } else {
+            pos += (goal - pos) * (1 - exp(-(now - last) / Tl.ROLL_MS))
+            if (abs(goal - pos) <= 0.5f) pos = goal
+        }
+        if (now != null) last = now
+        return pos
+    }
 }
 
 /** 窗口里画的那一截：末尾 2 倍行数的行、最多 1600 个字（一大段不换行的也不整段排），去掉 Markdown 的记号。 */

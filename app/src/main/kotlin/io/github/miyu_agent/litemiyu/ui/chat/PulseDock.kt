@@ -28,6 +28,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -157,7 +161,8 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
 }
 
 /**
- * 运行状态行那一行：自己每 [TICK_MS] 毫秒看一眼（点、用时、到点换词），字变了才重组这一行；流光在图层里扫。
+ * 运行状态行那一行：自己每 [TICK_MS] 毫秒看一眼（用时、到点换词），写出来的字变了才重组这一行（一秒一次上下）；流光和后面跟着流光轮的
+ * 点只在画的时候走（[ShimmerText]，共用的 [AnimClock]），不重组。页面不在前台时不看。
  * 这一轮开始的时刻记在第一次出现时（这一轮在跑就一直在）。
  */
 @Composable
@@ -172,6 +177,8 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val pulse = remember { Pulse(System.nanoTime()) }
     val liveState = live.collectAsState()
     val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
+    val beatNow by rememberUpdatedState(beat)
+    val wordsNow by rememberUpdatedState(words)
     val waiting = asking.collectAsState().value.isNotEmpty()
     // 等人的那几段不算用时：记下等了多久、从什么时候开始等
     var waited by remember { mutableLongStateOf(0L) }
@@ -185,11 +192,23 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
             waitingSince = null
         }
     }
-    var now by remember { mutableLongStateOf(start) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(TICK_MS)
-            now = System.currentTimeMillis()
+    // 写出来的词、用时、这个词什么时候换上的（流光照它从头扫）：只在变了时写，组合跟着字变，不跟着表走
+    var word by remember { mutableStateOf("") }
+    var clock by remember { mutableStateOf(TlTime.job(0)) }
+    var since by remember { mutableStateOf<Long?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val now = System.currentTimeMillis()
+                val ran = now - start - waited
+                val w = pulse.wordAfter(start, ran, beatNow, now, wordsNow)
+                if (w != word) word = w
+                if (pulse.shown != since) since = pulse.shown
+                val t = TlTime.job(ran)
+                if (t != clock) clock = t
+                delay(TICK_MS)
+            }
         }
     }
     val tc = tlColors()
@@ -197,23 +216,18 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.testTag("pulse_waiting"))
         return
     }
-    val ran = now - start - waited
-    val word = pulse.wordAfter(start, ran, beat, now, words)
     val spec = remember(c) { Shimmer.pulse(c.accent) }
-    // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没写满的格子占着地方（不画），扫的长度不跳
-    val n = (((now - (pulse.shown ?: now)) % spec.periodMs) * DOTS / spec.periodMs).toInt().coerceIn(0, DOTS - 1) + 1
     val widest = remember(words) { words.tiers.flatMap { it.second }.maxByOrNull { it.length }.orEmpty() + ".".repeat(DOTS) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 底下垫一个看不见的最宽的词加满的点：后面的用时不跟着换词左右跳
         Box {
             Text(widest, color = Color.Transparent, style = PulseStyle, maxLines = 1)
-            Row(Modifier.shimmer(true, spec, pulse.shown)) {
-                Text(word + ".".repeat(n), color = spec.base, style = PulseStyle, maxLines = 1)
-                Text(".".repeat(DOTS - n), color = Color.Transparent, style = PulseStyle, maxLines = 1)
-            }
+            // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没画的格子占着地方，扫的长度不跳
+            val length = word.length
+            ShimmerText(word + ".".repeat(DOTS), spec, PulseStyle, restartKey = since, cut = { phase -> length + (phase * DOTS).toInt().coerceIn(0, DOTS - 1) + 1 })
         }
         Spacer(Modifier.width(6.dp))
-        Text(TlTime.job(ran), color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
+        Text(clock, color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
     }
 }
 

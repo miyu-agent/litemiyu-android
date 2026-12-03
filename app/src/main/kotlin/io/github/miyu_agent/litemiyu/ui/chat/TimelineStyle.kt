@@ -1,26 +1,23 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.draw.drawWithContent
@@ -145,36 +142,95 @@ data class Shimmer(
 }
 
 /**
- * 照 [spec] 给这一块字加流光。动画值只在画的时候读（不重组、不重排）；[on] 为假或者系统移除了动画时照原样画字。
- * [restartKey] 变了流光从头扫（运行状态行换了词）。
+ * 带流光的一行字：字照常排一次，画的时候用一道横着移动的渐变当字的颜色（照 [spec]）。
+ *
+ * 省在哪里（h32 真机上量的）：原来是把字画进一块离屏的图层、再盖一层渐变（SrcIn），每一帧都要离屏合成一次；现在渐变就是画字用的
+ * 着色器，每一拍只挪着色器的位置、重画这一小块（自己一个图层），不离屏、不重组、不重排。拍子是共用的 [AnimClock]（每秒 [AnimClock.FPS] 拍）。
+ *
+ * [restartKey] 变了流光从头扫（运行状态行换了词）。[cut] 给了时，每一拍只画前 cut(这一趟走到哪) 个字（运行状态行后面跟着流光轮的点），
+ * 没画的那几个字照样占着地方。[on] 为假或者系统移除了动画时照原样画字（底色，[cut] 不生效、整句都画）。
  */
-fun Modifier.shimmer(on: Boolean, spec: Shimmer, restartKey: Any? = null): Modifier = if (!on) this else composed {
-    if (reducedMotion()) return@composed this
-    val phase = remember(restartKey) { Animatable(0f) }
-    LaunchedEffect(phase, spec.periodMs) {
-        phase.animateTo(1f, infiniteRepeatable(tween(spec.periodMs, easing = LinearEasing), RepeatMode.Restart))
+@Composable
+fun ShimmerText(
+    text: String,
+    spec: Shimmer,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    on: Boolean = true,
+    restartKey: Any? = null,
+    cut: ((Float) -> Int)? = null,
+) {
+    if (!on || reducedMotion()) {
+        BasicText(text, modifier, style.copy(color = spec.base), overflow = TextOverflow.Ellipsis, maxLines = 1)
+        return
     }
-    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-        drawContent()
-        val w = size.width
-        val g = w * spec.widthFactor
-        val left = w * (spec.from + (spec.to - spec.from) * phase.value)
+    val clock = animClock()
+    val t0 = remember(restartKey) { clock.peek() }
+    val brush = remember(spec) { MovingGradient(spec) }
+    val laid = remember { arrayOfNulls<TextLayoutResult>(1) }
+    BasicText(
+        text,
+        modifier
+            .graphicsLayer()
+            .drawWithContent {
+                val phase = ((clock.millis - t0).mod(spec.periodMs.toLong())) / spec.periodMs.toFloat()
+                brush.moveTo(phase)
+                val n = cut?.invoke(phase)
+                val r = laid[0]
+                if (n != null && r != null && n < r.layoutInput.text.length) {
+                    clipRect(right = r.getHorizontalPosition(n, usePrimaryDirection = true)) { this@drawWithContent.drawContent() }
+                } else {
+                    drawContent()
+                }
+            },
+        style.copy(brush = brush),
+        onTextLayout = { laid[0] = it },
+        overflow = TextOverflow.Ellipsis,
+        maxLines = 1,
+    )
+}
+
+/**
+ * 流光的渐变（CSS 的 `background-clip: text` 加移动的 `background-position`）：着色器只建一次（字的大小变了才重建），每一拍只改它的
+ * 平移（[moveTo]）。
+ */
+private class MovingGradient(private val spec: Shimmer) : ShaderBrush() {
+    private var shader: Shader? = null
+    private var width = 0f
+    private val matrix = android.graphics.Matrix()
+
+    override fun createShader(size: Size): Shader {
+        width = size.width
+        val g = width * spec.widthFactor
         val (a, b, c) = spec.stops
-        val brush = Brush.linearGradient(
-            0f to spec.base, a to spec.base, b to spec.peak, c to spec.base, 1f to spec.base,
-            start = Offset(left, 0f), end = Offset(left + g, 0f),
+        return LinearGradientShader(
+            from = Offset.Zero,
+            to = Offset(g, 0f),
+            colors = listOf(spec.base, spec.base, spec.peak, spec.base, spec.base),
+            colorStops = listOf(0f, a, b, c, 1f),
             tileMode = if (spec.repeat) TileMode.Repeated else TileMode.Clamp,
-        )
-        drawRect(brush, blendMode = BlendMode.SrcIn)
+        ).also { shader = it; moveTo(0f) }
+    }
+
+    /** 走到这一趟的 [phase]（0～1）：渐变的左边从 from 倍字宽走到 to 倍字宽。 */
+    fun moveTo(phase: Float) {
+        val s = shader ?: return
+        matrix.setTranslate(width * (spec.from + (spec.to - spec.from) * phase), 0f)
+        s.setLocalMatrix(matrix)
     }
 }
 
-/** 呼吸（miyu-web `tl-breathe`：1.6 秒一圈，中间透明度到 0.35）：只改图层的透明度。 */
+/** 呼吸（miyu-web `tl-breathe`：1.6 秒一圈，中间透明度到 0.35）：只改图层的透明度，拍子是共用的 [AnimClock]。 */
 fun Modifier.breathe(on: Boolean): Modifier = if (!on) this else composed {
     if (reducedMotion()) return@composed this
-    val t = rememberInfiniteTransition("breathe")
-    val a = t.animateFloat(1f, 0.35f, infiniteRepeatable(tween(Tl.SHIMMER_MS / 2, easing = LinearEasing), RepeatMode.Reverse), "alpha")
-    graphicsLayer { alpha = a.value }
+    val clock = animClock()
+    val t0 = remember { clock.peek() }
+    graphicsLayer {
+        // 0 → 1 → 0 的三角波，一圈 SHIMMER_MS
+        val x = ((clock.millis - t0).mod(Tl.SHIMMER_MS.toLong())) / Tl.SHIMMER_MS.toFloat()
+        val tri = if (x < 0.5f) x * 2 else 2 - x * 2
+        alpha = 1f - 0.65f * tri
+    }
 }
 
 /** 对话页上普通字体的小字（冻结提示、排队的那一行）。 */
