@@ -140,7 +140,7 @@ fun ChatScreen(
     }
     val hint = rememberTip(input, tips)
     // 换工作目录是在新目录里开新会话：只有空会话能换（「＋」菜单和「这个会话」面板同一条规矩）
-    val canChangeDir = s.items.isEmpty() && !s.running && s.status == SessionStatus.Open
+    val canChangeDir = s.untouched(s.items.isEmpty()) && !s.running && s.status == SessionStatus.Open
     // 附件（docs/02 第七节第 6、7 条）：附件区、全屏看图、回答里的图要的几样。
     val drafts by (attacher?.drafts ?: emptyDrafts).collectAsState()
     var viewing by remember { mutableStateOf<Pic?>(null) }

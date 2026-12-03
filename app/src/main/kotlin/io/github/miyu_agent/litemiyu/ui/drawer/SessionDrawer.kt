@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -169,15 +170,21 @@ fun SessionDrawer(
                             menuFor = s.sessionId
                         },
                     )
-                    // 长按的菜单（照 miyu-web 左栏会话的菜单）：「删除」照原来的样子让这一行变成「再点一次删除」
-                    SessionMenu(
-                        expanded = menuFor == s.sessionId,
-                        onDismiss = { menuFor = null },
-                        onCopyId = { onCopyId(s) },
-                        onRename = onRename?.let { { renaming = s } },
-                        onExport = onExport?.let { { it(s) } },
-                        onDelete = { armed = s.sessionId },
-                    )
+                    // 长按的菜单（照 miyu-web 左栏会话的菜单）：「删除」照原来的样子让这一行变成「再点一次删除」。放在这一行的右端、下面
+                    // （miyu-web `.session-menu`：`right: 4px; top: 100%`，下面放不下往上开），不盖住左边的标题：菜单靠着一根贴在右端、
+                    // 和这一行一样高的细条开，往右放不下就右对齐到它
+                    Box(Modifier.matchParentSize().padding(end = 16.dp), contentAlignment = Alignment.CenterEnd) {
+                        Box(Modifier.fillMaxHeight().width(1.dp)) {
+                            SessionMenu(
+                                expanded = menuFor == s.sessionId,
+                                onDismiss = { menuFor = null },
+                                onCopyId = { onCopyId(s) },
+                                onRename = onRename?.let { { renaming = s } },
+                                onExport = onExport?.let { { it(s) } },
+                                onDelete = { armed = s.sessionId },
+                            )
+                        }
+                    }
                 }
             }
         }

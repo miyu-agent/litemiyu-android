@@ -22,7 +22,7 @@ fun Engine.newSession(cwd: String? = null) {
         val c = client ?: return@launch
         val dir = cwd?.let(resolveDir) ?: workDir()
         val s = view.session
-        if (s.status == SessionStatus.Open && !s.running && view.transcript.isEmpty && !view.spoke && s.title == null && s.cwd == dir) return@launch
+        if (s.status == SessionStatus.Open && !s.running && s.untouched(view.transcript.isEmpty) && s.cwd == dir) return@launch
         leave(c, view)
         openNew(c, dir)
         trim()
@@ -37,7 +37,7 @@ fun Engine.defaultDirChanged(from: String) {
     scope.launch {
         val c = client ?: return@launch
         val s = view.session
-        if (s.running || s.replaying || !view.transcript.isEmpty || view.spoke || s.cwd != from) return@launch
+        if (s.running || s.replaying || !s.untouched(view.transcript.isEmpty) || s.cwd != from) return@launch
         val dir = workDir()
         if (dir == from) return@launch
         leave(c, view)
@@ -291,7 +291,7 @@ internal fun Engine.publishView() {
 private suspend fun Engine.leave(c: AcpClient, chat: Chat) {
     val id = chat.id ?: return
     val s = chat.session
-    if (chat.spoke || s.title != null || !chat.transcript.isEmpty || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
+    if (!s.untouched(chat.transcript.isEmpty) || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
     try {
         c.closeSession(id)
     } catch (e: Exception) {

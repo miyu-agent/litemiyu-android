@@ -62,6 +62,11 @@ data class OpenSession(
     val title: String? = null,
     val cwd: String = "",
     val items: List<ChatItem> = emptyList(),
+    /**
+     * 这个会话里开过一轮（说过话、核心自己开过一轮）：撤光了以后正文是空的，会话照终端留着（日志在、能恢复、标题照旧），离开时不当成空会话删掉，
+     * 也不能换工作目录（[untouched]）。
+     */
+    val spoke: Boolean = false,
     /** 有一轮在跑（发了话、核心还没回）。 */
     val running: Boolean = false,
     /** 这一轮开始的时刻（墙上时间，毫秒）：运行状态行的用时照它数，切走再切回来不从 0 数。 */
@@ -90,6 +95,12 @@ data class OpenSession(
     /** 刚撤回、还能恢复（终端 `/restore` 的条件，docs/01 第九节）：正文底下「已撤回 · 恢复」那一行；开了新的一轮就是 null。 */
     val restorable: Restorable? = null,
 ) {
+    /**
+     * 一句话都没说过的会话（[empty] 是消息列表空不空；没开过一轮、没有标题）：换工作目录（其实是在别的目录开一个新的）、离开时当空会话删掉、
+     * 默认目录变了换成新的，都只对它。一处判断，界面、Engine 都读这里（h48 记的：撤光以后界面照「列表空」又让换目录）。
+     */
+    fun untouched(empty: Boolean): Boolean = empty && !spoke && title == null
+
     val model: ConfigOption.Select?
         get() = options.firstOrNull { it.id == ConfigOption.MODEL } as? ConfigOption.Select
     val effort: ConfigOption.Select?

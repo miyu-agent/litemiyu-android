@@ -27,10 +27,12 @@ internal class Chat(wallClock: () -> Long) {
     /** 停下这一轮时它还没有任何输出、也没有排着的话：结束以后撤掉它、那句话放回输入框（[Engine.promptFinished]）。 */
     var takeBack = false
 
-    /**
-     * 这个会话里开过一轮（说过话、核心自己开过一轮）：撤光了以后正文是空的，会话照终端留着（日志在、能恢复、标题照旧），离开时不当成空会话删掉。
-     */
-    var spoke = false
+    /** 这个会话里开过一轮（[OpenSession.spoke]，记在会话本身上，界面也读得到）。 */
+    var spoke: Boolean
+        get() = session.spoke
+        set(v) {
+            if (session.spoke != v) session = session.copy(spoke = v)
+        }
 
     /** 正在跑的是核心自己开的一轮（[ChatItem.Woke] 打头）：它的轮号。 */
     var wokeTurn: Long? = null
