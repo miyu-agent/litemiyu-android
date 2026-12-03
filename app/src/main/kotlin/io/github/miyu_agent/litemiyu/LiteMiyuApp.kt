@@ -19,6 +19,7 @@ import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
 import io.github.miyu_agent.litemiyu.platform.HintPrefs
 import io.github.miyu_agent.litemiyu.platform.LanguageSync
+import io.github.miyu_agent.litemiyu.platform.LastSession
 import io.github.miyu_agent.litemiyu.platform.Visibility
 import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.platform.NotifyAccess
@@ -27,6 +28,8 @@ import io.github.miyu_agent.litemiyu.platform.WorkKeeper
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** 持有 [Engine]（进程里只有一个，不随页面重建）、[Platform]（文件权限、工作目录、通知）和一轮在跑时的 [WorkKeeper]。 */
@@ -91,7 +94,10 @@ class LiteMiyuApp : Application() {
             isForeground = { visibility.foreground.value },
             discard = attacher::discardFiles,
         )
-        engine.start()
+        // 回到上次正在看的会话；正在看的换了就记下来
+        val last = LastSession(this)
+        engine.start(last.read())
+        main.launch { engine.open.map { it.sessionId }.distinctUntilChanged().collect { id -> if (id != null) last.write(id) } }
         followFileAccess(files, workDirs)
         Notices.createChannels(this)
         keeper = WorkKeeper(this, engine, main) { Log.i(TAG, it) }

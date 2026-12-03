@@ -158,16 +158,25 @@ fun Engine.backToChat() {
 }
 
 /**
- * 启动以后第一次开会话：列表里有还没有标题的会话（一句话都没说过；上次应用被系统结束、没来得及删的空会话），并且工作目录
- * 一样，就接着用最近的那一个，否则开一个新的。不这样的话，应用每被系统结束一次，抽屉里就多一个空的「新会话」。
+ * 启动以后第一次开会话：回到上次正在看的那个会话 [last]（应用自己记着的编号；手机上进程在后台随时会被系统收掉，切回来应当还是刚才
+ * 的对话）。它已经不在了（列表里没有、核心说没有这个会话）才照下面的：列表里有还没有标题的会话（一句话都没说过；上次应用被系统结束、
+ * 没来得及删的空会话）并且工作目录一样，就接着用最近的那一个，否则开一个新的。上次看的就是一个空会话时载入的就是它，不另建。
+ * 一时读不了的照 [loadFailed] 留在它上面、写原因、自动再试（同切会话），不悄悄换成新会话。
  */
-internal suspend fun Engine.openFirst(c: AcpClient, cwd: String) {
-    val empty = try {
-        c.listSessions().sessions.also { _sessions.value = it }.firstOrNull { it.title == null && it.cwd == cwd }
+internal suspend fun Engine.openFirst(c: AcpClient, cwd: String, last: String? = null) {
+    val list = try {
+        c.listSessions().sessions.also { _sessions.value = it }
     } catch (e: Exception) {
         log("session/list failed: $e")
         null
     }
+    StartPick.back(list, last)?.let { back ->
+        load(c, chatFor(back.sessionId), back.sessionId, back.cwd.ifEmpty { cwd })
+        val failed = view.session.status as? SessionStatus.LoadFailed
+        if (failed == null || !failed.missing) return
+        // 核心说没有这个会话：照没记着的开
+    }
+    val empty = list?.let { StartPick.empty(it, cwd) }
     if (empty != null) load(c, chatFor(empty.sessionId), empty.sessionId, cwd)
     // 接着用的那个空会话载入不成：它是空的，不留在它上面，开一个新的
     if (empty == null || view.session.status is SessionStatus.LoadFailed) openNew(c, cwd)

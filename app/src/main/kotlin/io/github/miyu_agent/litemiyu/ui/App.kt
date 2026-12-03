@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.engine.Listed
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToChat
 import io.github.miyu_agent.litemiyu.engine.deleteSession
@@ -79,9 +80,9 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
     val openFlow = remember(engine) {
-        engine.open.map { AppFacts(it.sessionId, it.running, it.cwd, !it.running && it.items.lastOrNull() is ChatItem.Footer) }.distinctUntilChanged()
+        engine.open.map { AppFacts(it.sessionId, it.running, it.cwd, !it.running && it.items.lastOrNull() is ChatItem.Footer, it.spoke) }.distinctUntilChanged()
     }
-    val open by openFlow.collectAsState(AppFacts(null, false, "", false))
+    val open by openFlow.collectAsState(AppFacts(null, false, "", false, false))
     // 会话列表上的标记（在跑、在等你、做完了没看）；不在看的会话有事时的横幅
     val activity by engine.activity.collectAsState()
     val otherNote by engine.otherNote.collectAsState()
@@ -143,7 +144,10 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                 gesturesEnabled = drawer.isOpen || page == Page.Chat,
                 drawerContent = {
                     SessionDrawer(
-                        sessions = sessions,
+                        // 没说过话的会话不列、不算进会话数（[Listed]）
+                        sessions = remember(sessions, open.sessionId, open.spoke, activity) {
+                            Listed.visible(sessions, open.sessionId, open.spoke, activity.filterValues { it.running }.keys)
+                        },
                         current = open.sessionId,
                         activity = activity,
                         // 抽屉开着、或者正在拉开时转圈才走表
@@ -233,4 +237,4 @@ private fun pageTransition(forward: Boolean, on: Boolean): ContentTransform {
 }
 
 /** App 这一层要的会话状态。[turnEnded]：刚做完一轮（不在跑，最后一项是一轮下面那一行）。 */
-private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String, val turnEnded: Boolean)
+private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String, val turnEnded: Boolean, val spoke: Boolean)

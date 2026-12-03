@@ -83,6 +83,69 @@ class EngineSessionsTest {
     }
 
     @Test
+    fun startingAgainGoesBackToTheSessionLastLookedAt() = harness { h ->
+        run {
+            val peer = io.github.miyu_agent.litemiyu.acp.FakePeer()
+            queue(peer)
+            // 上次看的是说过话的「另一个会话🙂」（在别的目录）：回到它，不接着用空的、不另建
+            engine.start(other.sessionId)
+            peer.expect("initialize").let { init ->
+                peer.result(init.get("id"), json("""{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}"""))
+            }
+            val list = peer.expect("session/list")
+            peer.result(list.get("id"), JSONObject().put("sessions", JSONArray()
+                .put(JSONObject().put("sessionId", "empty-one").put("cwd", EngineHarness.WORK))
+                .put(info(other))))
+            val load = peer.expect("session/load")
+            assertEquals(other.sessionId, load.getJSONObject("params").getString("sessionId"))
+            assertEquals(other.cwd, load.getJSONObject("params").getString("cwd"))
+            // 载入完以前就是它在「正在载入」，不先出一个空的新会话
+            assertEquals(other.sessionId, engine.open.value.sessionId)
+            assertTrue(engine.open.value.replaying)
+            peer.result(load.get("id"), JSONObject().put("configOptions", EngineHarness.OPTIONS))
+            val s = awaitOpen("back") { it.sessionId == other.sessionId && it.status == SessionStatus.Open && !it.replaying }
+            assertEquals("另一个会话🙂", s.title)
+            peer.expect("session/list").let { peer.result(it.get("id"), JSONObject().put("sessions", JSONArray().put(info(other)))) }
+            peer.expectNothing(300)
+        }
+    }
+
+    @Test
+    fun startingAgainOpensANewOneWhenTheLastSessionIsGone() = harness { h ->
+        run {
+            val peer = io.github.miyu_agent.litemiyu.acp.FakePeer()
+            queue(peer)
+            engine.start("deleted-elsewhere")
+            peer.expect("initialize").let { init ->
+                peer.result(init.get("id"), json("""{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}"""))
+            }
+            // 列表里没有它了：照没记着的（这里没有空会话，开新的）
+            peer.expect("session/list").let { peer.result(it.get("id"), JSONObject().put("sessions", JSONArray().put(info(other)))) }
+            val created = peer.expect("session/new")
+            peer.result(created.get("id"), JSONObject().put("sessionId", "fresh").put("configOptions", EngineHarness.OPTIONS))
+            awaitOpen("fresh") { it.sessionId == "fresh" && it.status == SessionStatus.Open }
+        }
+    }
+
+    @Test
+    fun startingAgainOpensANewOneWhenTheCoreSaysTheLastSessionIsMissing() = harness { h ->
+        run {
+            val peer = io.github.miyu_agent.litemiyu.acp.FakePeer()
+            queue(peer)
+            engine.start(other.sessionId)
+            peer.expect("initialize").let { init ->
+                peer.result(init.get("id"), json("""{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}"""))
+            }
+            peer.expect("session/list").let { peer.result(it.get("id"), JSONObject().put("sessions", JSONArray().put(info(other)))) }
+            val load = peer.expect("session/load")
+            peer.error(load.get("id"), io.github.miyu_agent.litemiyu.acp.RpcException.NOT_FOUND, "没有这个会话")
+            val created = peer.expect("session/new")
+            peer.result(created.get("id"), JSONObject().put("sessionId", "fresh").put("configOptions", EngineHarness.OPTIONS))
+            awaitOpen("fresh") { it.sessionId == "fresh" && it.status == SessionStatus.Open }
+        }
+    }
+
+    @Test
     fun switchingWhileATurnIsRunningLeavesItRunning() = harness { h ->
         run {
             val peer = open()

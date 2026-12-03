@@ -163,9 +163,11 @@ class Engine(
     /** 最近一次核心报告的可用命令和是哪个会话的（[openNew] 拿到会话编号以前就到了的也不丢）。 */
     internal var commandsSeen: Pair<String, List<AvailableCommand>>? = null
 
-    /** 起核心、握手、开一个新会话。 */
-    fun start() {
-        scope.launch { connect(resume = null) }
+    /**
+     * 起核心、握手，回到上次正在看的会话 [last]（应用自己记着的编号；它已经不在了才开新的，[openFirst]）。
+     */
+    fun start(last: String? = null) {
+        scope.launch { connect(resume = null, last = last) }
     }
 
     /** 核心退出以后重新起：照正在看的会话的编号 session/load 接着用（历史由核心重放）；别的会话用到时再载入。 */
@@ -240,7 +242,7 @@ class Engine(
         scope.cancel()
     }
 
-    private suspend fun connect(resume: String?) {
+    private suspend fun connect(resume: String?, last: String? = null) {
         generation++
         val gen = generation
         client?.close()
@@ -269,7 +271,7 @@ class Engine(
         _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
-        if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd)
+        if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd, last)
     }
 
     private fun handle(event: AcpEvent) {
