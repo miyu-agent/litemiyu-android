@@ -123,7 +123,8 @@ fun ChatScreen(
                     s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
                     core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                     status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
-                    else -> EmptySession(s.cwd, noFileAccess, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
+                    // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
+                    else -> Unit
                 }
             }
             s.error?.let { err ->
@@ -138,9 +139,12 @@ fun ChatScreen(
                 )
             }
             banner()
-            QueueBar(
-                queue,
+            PulseDock(
                 running = s.running,
+                items = s.items,
+                live = engine.live,
+                asking = engine.pending,
+                queue = queue,
                 onWithdraw = { q ->
                     // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。
                     scope.launch {
@@ -174,6 +178,15 @@ fun ChatScreen(
                 if (at >= 0) scope.launch { jumpTo(listState, s.items.size - 1 - at) }
             },
             onDismiss = { sheet = SHEET_NONE },
+            noFileAccess = noFileAccess,
+            onPickDir = {
+                sheet = SHEET_NONE
+                onPickDir()
+            },
+            onGrantFiles = {
+                sheet = SHEET_NONE
+                onGrantFiles()
+            },
         )
     }
 }

@@ -1,0 +1,215 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.engine.Hold
+import io.github.miyu_agent.litemiyu.engine.MessageQueue
+import io.github.miyu_agent.litemiyu.engine.Pulse
+import io.github.miyu_agent.litemiyu.engine.PulseWords
+import io.github.miyu_agent.litemiyu.engine.Queued
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+
+/**
+ * 输入框上面的一叠（docs/02 第八节第 5 条，照 miyu-web `packages/pulse/`、`styles/dock.css`）：运行状态行，下面列着排着的话。
+ *
+ * - 一轮在跑时：一个带流光的词（照核心的词库和换词的规则，[Pulse]）加跟着流光轮的点 · 已经用了多久；在等人回答、确认时换成静止的
+ *   「等待回答」，等的那几段不算用时。
+ * - 排着的话一条一行「↳ 这句话」，点了撤回到输入框；有排着的话时右边「立即发送」（停着的时候「发送」，前面写为什么停着）。
+ * - 这一叠在流里、占着地方，正文往上让（对话列表贴着底部，跟着这一叠的高度一帧一帧让，不跳）；出来、收回去高度从 0 长出来、收回去。
+ * - 这一行每秒都在动：只有这一行自己重组、重画，不带着对话页。
+ *
+ * [items] 是对话（照它数「出过几件事」换词），[live] 是在进行的那一段（新来的一步也算一件事），[asking] 是在等人回答、确认。
+ */
+@Composable
+fun PulseDock(
+    running: Boolean,
+    items: List<ChatItem>,
+    live: StateFlow<ChatItem?>,
+    asking: StateFlow<List<*>>,
+    queue: MessageQueue,
+    onWithdraw: (Queued) -> Unit,
+    onSendNow: () -> Unit,
+) {
+    val held = queue.held
+    val shown = running || !queue.isEmpty
+    val still = reducedMotion()
+    val ms = if (still) 0 else 300
+    AnimatedVisibility(
+        shown,
+        enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Bottom) + fadeIn(tween(ms)),
+        exit = shrinkVertically(tween(ms, easing = Tl.Ease), shrinkTowards = Alignment.Bottom) + fadeOut(tween(ms)),
+        modifier = Modifier.testTag("pulse"),
+    ) {
+        // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
+        Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
+                Box(Modifier.weight(1f)) {
+                    when {
+                        running -> PulseLine(items, live, asking)
+                        held != null -> Text(
+                            stringResource(
+                                when (held) {
+                                    Hold.FAILED -> R.string.queue_held_failed
+                                    Hold.STOPPED -> R.string.queue_held_stopped
+                                    Hold.CORE_EXITED -> R.string.queue_held_exited
+                                },
+                            ),
+                            color = LocalLm.current.warn,
+                            style = QueueStyle,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (!queue.isEmpty && (running || held != null)) {
+                    Text(
+                        stringResource(if (running) R.string.send_now else R.string.send),
+                        color = LocalLm.current.accent,
+                        style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier
+                            .clickable(role = Role.Button, onClick = onSendNow)
+                            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                            .testTag("send_now"),
+                    )
+                }
+            }
+            queue.items.forEachIndexed { k, q -> QueuedRow(q, Modifier.testTag("queued_$k")) { onWithdraw(q) } }
+        }
+    }
+}
+
+/** 排着的一条：「↳ 这句话」，换行压成空格，放不下截掉；行末一个暗的「撤回」（手机没有悬停，一直露着）。 */
+@Composable
+private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
+    val c = LocalLm.current
+    val tc = tlColors()
+    val flat = remember(q.text) { q.text.replace(Regex("\\s+"), " ").trim() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 32.dp)
+            .clickable(onClickLabel = stringResource(R.string.withdraw), role = Role.Button, onClick = onWithdraw),
+    ) {
+        Text("↳ ", color = c.faint, style = QueueStyle)
+        Text(flat, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.withdraw_short), color = c.faint, style = QueueStyle.copy(fontSize = 12.sp), modifier = Modifier.padding(start = 10.dp))
+    }
+}
+
+/**
+ * 运行状态行那一行：自己每 [TICK_MS] 毫秒看一眼（点、用时、到点换词），字变了才重组这一行；流光在图层里扫。
+ * 这一轮开始的时刻记在第一次出现时（这一轮在跑就一直在）。
+ */
+@Composable
+private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>) {
+    val c = LocalLm.current
+    val context = LocalContext.current
+    val lang = LocalConfiguration.current.locales[0].language
+    val words = remember(lang) {
+        PulseWords.parse(context.resources.openRawResource(R.raw.pulse).bufferedReader().use { it.readText() }, if (lang == "zh") "zh" else "en")
+    }
+    val start = remember { System.currentTimeMillis() }
+    val pulse = remember { Pulse(System.nanoTime()) }
+    val liveState = live.collectAsState()
+    val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
+    val waiting = asking.collectAsState().value.isNotEmpty()
+    // 等人的那几段不算用时：记下等了多久、从什么时候开始等
+    var waited by remember { mutableLongStateOf(0L) }
+    var waitingSince by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(waiting) {
+        val now = System.currentTimeMillis()
+        if (waiting) {
+            waitingSince = now
+        } else {
+            waitingSince?.let { waited += now - it }
+            waitingSince = null
+        }
+    }
+    var now by remember { mutableLongStateOf(start) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TICK_MS)
+            now = System.currentTimeMillis()
+        }
+    }
+    val tc = tlColors()
+    if (waiting) {
+        Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.testTag("pulse_waiting"))
+        return
+    }
+    val ran = now - start - waited
+    val word = pulse.wordAfter(start, ran, beat, now, words)
+    val spec = remember(c) { Shimmer.pulse(c.accent) }
+    // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没写满的格子占着地方（不画），扫的长度不跳
+    val n = (((now - (pulse.shown ?: now)) % spec.periodMs) * DOTS / spec.periodMs).toInt().coerceIn(0, DOTS - 1) + 1
+    val widest = remember(words) { words.tiers.flatMap { it.second }.maxByOrNull { it.length }.orEmpty() + ".".repeat(DOTS) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // 底下垫一个看不见的最宽的词加满的点：后面的用时不跟着换词左右跳
+        Box {
+            Text(widest, color = Color.Transparent, style = PulseStyle, maxLines = 1)
+            Row(Modifier.shimmer(true, spec, pulse.shown)) {
+                Text(word + ".".repeat(n), color = spec.base, style = PulseStyle, maxLines = 1)
+                Text(".".repeat(DOTS - n), color = Color.Transparent, style = PulseStyle, maxLines = 1)
+            }
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(TlTime.job(ran), color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
+    }
+}
+
+/** 在进行的那一段里出过几件事（新来的一步、一步做完）。 */
+private fun liveBeat(live: State<ChatItem?>): Int {
+    val s = live.value as? ChatItem.Steps ?: return 0
+    return s.steps.size + s.steps.count { it.endedAt != null }
+}
+
+private const val TICK_MS = 250L
+private const val DOTS = 3
+
+/** 运行状态行：14sp、600 粗（miyu-web `.dock-pulse`）。 */
+private val PulseStyle = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+
+/** 排着的话：13sp。 */
+private val QueueStyle = TextStyle(fontSize = 13.sp, lineHeight = 20.sp)

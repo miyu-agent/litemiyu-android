@@ -82,13 +82,17 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     .clickable(enabled = item.usage != null, onClickLabel = details) { open = !open }
                     .testTag("footer_${item.key}"),
             ) {
-                // 图标和第一行的字居中对齐；折成几行时后面的行和第一行的字左对齐。
+                // 图标和第一行的字对齐在同一行的中线上；折成几行时图标对着第一行，后面的行和第一行的字左对齐。
+                // 图标和字先放进一行（不带最小高度），这一行再在点得到的 40dp 里居中：原来图标贴着 40dp 的顶、字在中间，
+                // 图标比字高出一截（第二版项目主人的截图）。
                 val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
-                Box(Modifier.align(Alignment.Top).height(lineHeight), contentAlignment = Alignment.Center) {
-                    Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(14.dp))
+                Row(Modifier.weight(1f)) {
+                    Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
+                        Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(14.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    FooterLines(parts, modelAt, Modifier.weight(1f))
                 }
-                Spacer(Modifier.width(6.dp))
-                FooterLines(parts, modelAt, Modifier.weight(1f))
             }
             if (item.answer.isNotEmpty()) {
                 val desc = stringResource(R.string.copy_answer)

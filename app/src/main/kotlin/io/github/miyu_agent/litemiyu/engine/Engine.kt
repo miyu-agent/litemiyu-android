@@ -54,17 +54,17 @@ class Engine(
     internal val replies = Replies(scope, log)
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
 
-    private val _live = MutableStateFlow<ChatItem.Answer?>(null)
+    private val _live = MutableStateFlow<ChatItem?>(null)
 
     val core: StateFlow<CoreStatus> = _core.asStateFlow()
     val open: StateFlow<OpenSession> = _open.asStateFlow()
 
     /**
-     * 正在长的那一块回答（流式时）。只有它变了的时候（会话别的都没变、列表里别的行都是同一个实例），Engine 不再交一份新的
+     * 正在长的那一块回答、或者在进行的那一段时间线（流式时）。只有它变了的时候（会话别的都没变、列表里别的行都是同一个实例），Engine 不再交一份新的
      * [open]，只换这里：页面上只有那一行读它、只有那一行重组重排，整个对话页和列表不跟着重组。[open] 里那一行的块可能是
      * 旧的，界面照 key 对上了就用这里的。
      */
-    val live: StateFlow<ChatItem.Answer?> = _live.asStateFlow()
+    val live: StateFlow<ChatItem?> = _live.asStateFlow()
     val pending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
 
@@ -373,7 +373,7 @@ class Engine(
         val items = transcript.snapshot()
         val prev = _open.value
         val tail = items.lastOrNull()
-        if (tail is ChatItem.Answer && tail.live && LiveTail.onlyTailChanged(prev, session, items)) {
+        if (tail != null && LiveTail.onlyTailChanged(prev, session, items)) {
             _live.value = tail
             return
         }

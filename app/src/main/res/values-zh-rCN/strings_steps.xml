@@ -20,12 +20,44 @@
     <string name="step_send_message">跨会话消息</string>
     <string name="step_schedule">定时触发</string>
     <string name="step_not_run">未执行</string>
-    <string name="step_status_running">进行中</string>
-    <string name="step_status_done">已完成</string>
-    <string name="step_status_failed">失败</string>
     <string name="step_show_detail">查看详情</string>
-    <string name="step_output">输出</string>
-    <plurals name="steps_done">
-        <item quantity="other">已完成 %d 个步骤</item>
+    <!-- 收起那一行（照终端 litemiyu2 resources/tui/text/zh.json 的 summary） -->
+    <plurals name="tl_ran">
+        <item quantity="other">执行了 %d 条命令</item>
     </plurals>
+    <plurals name="tl_used">
+        <item quantity="other">使用了 %d 个工具</item>
+    </plurals>
+    <plurals name="tl_made">
+        <item quantity="other">编辑了 %d 处</item>
+    </plurals>
+    <plurals name="tl_edits">
+        <item quantity="other">%d 处编辑</item>
+    </plurals>
+    <plurals name="tl_tools">
+        <item quantity="other">%d 个工具</item>
+    </plurals>
+    <plurals name="tl_thoughts">
+        <item quantity="other">%d 次思考</item>
+    </plurals>
+    <plurals name="tl_spawned">
+        <item quantity="other">派出 %d 个子代理</item>
+    </plurals>
+    <plurals name="tl_messaged">
+        <item quantity="other">给 %d 个子代理留言</item>
+    </plurals>
+    <plurals name="tl_messaged_sessions">
+        <item quantity="other">给 %d 个会话留言</item>
+    </plurals>
+    <plurals name="tl_agents">
+        <item quantity="other">%d 个子代理</item>
+    </plurals>
+    <plurals name="tl_messages">
+        <item quantity="other">%d 条留言</item>
+    </plurals>
+    <!-- 点开一步的细节（照 miyu-web resources/text/zh.json 的 timeline） -->
+    <string name="tl_args">参数</string>
+    <string name="tl_result">结果</string>
+    <string name="tl_changed">修改</string>
+    <string name="tl_created">新建</string>
 </resources>

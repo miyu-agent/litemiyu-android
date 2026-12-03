@@ -23,8 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,8 +50,6 @@ fun Composer(
 ) {
     val c = LocalLm.current
     val scheme = MaterialTheme.colorScheme
-    val focus = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
     Row(
         verticalAlignment = Alignment.Bottom,
         modifier = modifier
@@ -94,11 +90,8 @@ fun Composer(
         } else {
             val enabled = canSend && typed
             RoundButton(
-                onClick = {
-                    onSend()
-                    focus.clearFocus()
-                    keyboard?.hide()
-                },
+                // 发送以后键盘不收（docs/02 第八节第 2 条：第二版发送后收起键盘，项目主人认为是毛病）
+                onClick = onSend,
                 enabled = enabled,
                 container = if (enabled) c.accent else scheme.surfaceContainerHigh,
                 tag = "send",

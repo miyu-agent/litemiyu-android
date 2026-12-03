@@ -76,49 +76,6 @@ fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
     Text(item.text, color = LocalLm.current.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
 }
 
-/**
- * 空会话：中间是名字和一句提示，下面是工作目录（点了去选文件夹）。[noFileAccess] 为真时（没有文件权限，只能在应用自己的
- * 文件夹里工作）下面再说明一句，给一个去授权的入口。
- */
-@Composable
-fun EmptySession(
-    cwd: String,
-    noFileAccess: Boolean,
-    onPickDir: () -> Unit,
-    onGrantFiles: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = LocalLm.current
-    Column(
-        modifier.fillMaxSize().padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("LiteMiyu", color = c.accent, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.empty_hint), color = c.dim, style = BodyStyle, textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
-        Text(stringResource(R.string.work_dir), color = c.faint, style = SmallStyle)
-        Text(
-            cwd,
-            color = c.dim,
-            style = SmallStyle,
-            textAlign = TextAlign.Center,
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clickable(onClickLabel = stringResource(R.string.change_work_dir), onClick = onPickDir)
-                .testTag("work_dir")
-                .padding(12.dp),
-        )
-        if (noFileAccess) {
-            Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle, textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 4.dp).testTag("private_only"))
-            TextButton(onClick = onGrantFiles, modifier = Modifier.testTag("grant_files_entry")) {
-                Text(stringResource(R.string.files_grant_all))
-            }
-        }
-    }
-}
-
 /** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */
 @Composable
 fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {

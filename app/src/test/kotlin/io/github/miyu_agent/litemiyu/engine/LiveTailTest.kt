@@ -42,4 +42,20 @@ class LiveTailTest {
         t.finishTurn(TurnOutcome.Done, null)
         assertFalse("the turn ended", LiveTail.onlyTailChanged(before4, session, t.snapshot()))
     }
+
+    @Test
+    fun aGrowingThoughtOrANewStepInTheLiveSegmentOnlyChangesTheTail() {
+        t.userMessage("一", live = true)
+        t.thoughtChunk("先想一想🤔")
+        val before = published()
+        t.thoughtChunk("，再想一想")
+        val items = t.snapshot()
+        assertTrue("thinking", LiveTail.onlyTailChanged(before, session, items))
+        val before2 = session.copy(items = items)
+        t.toolCall(Step("1/a", StepKind.COMMAND, "shell", "Run ls", "ls", null, null, StepStatus.RUNNING, "", emptyList(), null, 0, null))
+        assertTrue("a new step in the same segment", LiveTail.onlyTailChanged(before2, session, t.snapshot()))
+        val before3 = published()
+        t.messageChunk("开口了")
+        assertFalse("the answer started", LiveTail.onlyTailChanged(before3, session, t.snapshot()))
+    }
 }

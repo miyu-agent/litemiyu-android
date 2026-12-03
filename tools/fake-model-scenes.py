@@ -18,6 +18,9 @@
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
     SCENE-REAL    照真模型的一轮（2026-12-03 真机上 deepseek 的样子）：先说一句，再连着读工作目录（绝对路径）、跑命令、
                   思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
+    SCENE-TL      时间线的大场面（一轮十几步）：很长的思考（带 Markdown）、读工作目录、有短标题和没有的命令、一条很长的
+                  多行命令、失败的命令、写入、编辑、生成一张图再读它、被核心拦下的危险命令、又一段思考，最后的回答带几种链接
+    SCENE-CMD1    只有一条命令（有短标题）的一轮
     别的          说一句话结束；起标题的请求回一个短标题
 
 GET <base_url>/models 回两个模型 m1、m2（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
@@ -245,6 +248,58 @@ def real_scene(msgs, step):
         "需要我按这个顺序帮你展开某一项的学习要点，或者把某项换成你更关心的方向吗？\n")
 
 
+def png(w=48, h=32):
+    """一张小的渐变图（纯 Python 写 PNG），读图片那一步用。"""
+    import base64, struct, zlib
+    rows = b"".join(b"\x00" + bytes(v for x in range(w) for v in (255 - x * 2, 120 + y * 2, 90 + x)) for y in range(h))
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    raw = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return base64.b64encode(raw).decode()
+
+
+LONG_THOUGHT = ("用户想整理一下工作目录里的笔记，并且生成一张预览图。我先想清楚顺序：\n\n"
+                "## 要做的\n\n1. 先 **读一遍工作目录**，看看已经有哪些文件；\n2. 用 `du`、`find` 看看大小和层级；\n"
+                "3. 写一个索引文件汇总，再改一处标题；\n4. 生成 `preview.png` 并读回来核对。\n\n"
+                "注意：不要动共享存储里别的应用的文件 🙂。如果命令失败了，先看退出码再决定要不要重试。"
+                "另外 deepseek 有时会把路径写成相对路径，这里一律写绝对路径，免得核心猜错工作目录。\n\n"
+                "Let me also double-check the long path handling: /storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/App.kt "
+                "should be shortened from the middle on a phone screen. 想到这里就差不多了，开始动手。")
+
+MULTI = "\n".join([
+    "set -e", "cd \"$PWD\"", "for f in *.md; do", "  echo \"== $f\"", "  head -n 3 \"$f\"", "done",
+    "find . -maxdepth 2 -type f | sort | head -n 40", "du -sh . 2>/dev/null", "echo 完成 ✅", "date +%F"])
+
+
+def timeline_scene(msgs, step):
+    """时间线的大场面：一轮里十几步，各种样子都有。"""
+    cwd = cwd_of(msgs)
+    # 重复演时文件已经在了（写入会被核心拒：没读过的已有文件），每一轮起一个新名字（照 scene_file 的做法）
+    index = "notes-index-" + scene_file(msgs).split("-")[-1].split(".")[0] + ".md"
+    think = lambda t, gap=0.06: stream_text(t, "reasoning_content", piece=8, gap=gap)
+    pause = [(delta({"role": "assistant", "content": ""}), 0.8)]
+    plan = [
+        lambda: think(LONG_THOUGHT, 0.05) + call(1, "read", {"file_path": cwd}),
+        lambda: pause + call(2, "shell", {"command": f"du -sh {cwd} && find {cwd} -maxdepth 1 | wc -l", "description": "看看工作目录有多大"}),
+        lambda: pause + call(3, "shell", {"command": "ls -la", "description": "列出文件"}),
+        lambda: think("文件不多。先跑一段长一点的脚本，把每个 Markdown 的开头列出来。") + call(4, "shell", {"command": MULTI, "description": "列出每份笔记的开头"}),
+        lambda: pause + call(5, "shell", {"command": "cat /storage/emulated/0/LiteMiyu/不存在的文件.md", "description": "读一份已经删掉的笔记"}),
+        lambda: think("那份笔记不在了，没关系。写一个汇总文件。") + call(6, "write", {"file_path": f"{cwd}/{index}", "content": "# 笔记索引 📚\n\n" + "".join(f"- 第 {i} 份笔记：说明 {i}\n" for i in range(1, 13))}),
+        lambda: pause + call(7, "edit", {"file_path": f"{cwd}/{index}", "edits": [{"old_string": "# 笔记索引 📚\n", "new_string": "# 笔记索引（2026-12-03 整理）📚\n\n> 自动生成，别手改。\n"}]}),
+        lambda: pause + call(8, "shell", {"command": f"echo {png()} | base64 -d > {cwd}/preview.png && ls -la {cwd}/preview.png", "description": "生成预览图"}),
+        lambda: pause + call(9, "read", {"file_path": f"{cwd}/preview.png"}),
+        lambda: think("图没问题。顺手清一下家目录的缓存——不对，这条太危险，核心会拦下的。") + call(10, "shell", {"command": "rm -rf ~", "description": "清理家目录"}),
+        lambda: think("被拦下了，这是对的。最后核对一遍索引文件。", 0.04) + call(11, "read", {"file_path": f"{cwd}/{index}"}),
+    ]
+    if step < len(plan):
+        return plan[step]()
+    return text("整理好了 ✅：\n\n- 索引在 `notes-index.md`，预览图是 `preview.png`。\n"
+                "- 参考：[LiteMiyu 的说明](https://github.com/miyu-agent/litemiyu)，或者直接看 https://example.com/docs/timeline?tab=1。\n"
+                "- 有问题发邮件到 mailto:someone@example.com，或者打 tel:+81-3-0000-0000。\n"
+                "- 中文标点后面的网址：见https://example.com/中文路径。别的协议不认：ftp://example.com/file。\n\n"
+                "```sh\n# 代码块里的不认：https://example.com/in-code\n```\n")
+
+
 def said(msg):
     content = msg.get("content")
     return json.dumps(content, ensure_ascii=False) if not isinstance(content, str) else content
@@ -264,7 +319,7 @@ def scene_and_step(msgs):
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-TL", "SCENE-CMD1", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -283,6 +338,12 @@ def script(req):
         return text(long_markdown())
     if scene == "SCENE-REAL":
         return real_scene(msgs, step)
+    if scene == "SCENE-TL":
+        return timeline_scene(msgs, step)
+    if scene == "SCENE-CMD1":
+        if step == 0:
+            return call(1, "shell", {"command": "ls -la && du -sh .", "description": "看看工作目录有多大"})
+        return text("工作目录里只有几个小文件，一共不到 1 MB。")
     if scene == "SCENE-THINK":
         # 思考出得慢一点（约 4 秒），界面上看得到「思考中」。
         return text("想好了：答案是 **42**。", "先想一想这个问题🤔。" * 8 + "\n第二段思考：比较几种做法，选最简单的那种。",
