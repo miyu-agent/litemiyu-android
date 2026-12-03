@@ -96,6 +96,8 @@ class Follower(val state: LazyListState) {
     private var kept: Float? = null
     private var dragFrom: Pair<Int, Int>? = null
     private var scale = 1f
+    private var dispatching = false
+    private var remeasured = false
 
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -132,6 +134,13 @@ class Follower(val state: LazyListState) {
         expectHidden = 0f
         expectShown = 0f
         bridge += hidden
+        if (dispatching) {
+            // 自己在滚（[frame] 里换成真的滚动）：整个列表一起挪了 movedTop，看着不动
+            remeasured = true
+            bridge += movedTop ?: 0f
+            write()
+            return
+        }
         if (movedTop == null || top == null || view <= 0) {
             // 第一次排、换了会话、一下翻过了一屏：直接到位
             bridge = 0f
@@ -163,7 +172,10 @@ class Follower(val state: LazyListState) {
         } else {
             // 钉着：看着的那几行不动（最底下看得见的那一行的上沿），键盘弹出、收起也一样
             val ext = (movedLow ?: movedTop) - hidden - seen - dv
-            if (abs(ext) >= 0.5f) hold(ext)
+            if (abs(ext) >= 0.5f) {
+                MotionTrace.frame("h low=${movedLow?.roundToInt()} top=${movedTop.roundToInt()} hidden=${hidden.roundToInt()} seen=${seen.roundToInt()} dv=$dv key=${lowRef?.first}")
+                hold(ext)
+            }
         }
         write()
         if (busy()) wake.trySend(Unit)
@@ -194,7 +206,9 @@ class Follower(val state: LazyListState) {
         val r = reply
         if (r != null && r.second && r.first !in pinned) {
             val start = items.firstOrNull { it.key == r.first }?.let { natural - (it.edge() - padLayout) }
-            val p = Anchor.pinAt(target, start, marginPx)
+            // 照「贴底时视口在哪」判断长没长过视口（不算垫着的空白）：一段收起留下的空白不让一段放得下的正文停住
+            // （h37 实测：放得下的回答停住以后，一轮结束底下留着一截空白、露着「回到底部」）
+            val p = Anchor.pinAt(natural - view, start, marginPx)
             if (p.pinned) {
                 target = p.top
                 pinNow = true
@@ -203,12 +217,11 @@ class Follower(val state: LazyListState) {
         // 最终的排版（底下垫 goal、离开底 away）把视口的上沿放在 target：贴底时上沿在 natural + goal - view，离开底 away 再浅 away
         var goal = (target + view - natural).roundToInt()
         var away = 0f
-        if (pinNow || goal < 0) {
-            // 停住的（视口比底浅）：不垫，差的换成真的滚动（离开底）
-            away = (natural - view - target).coerceAtLeast(0f)
+        if (goal < 0) {
+            // 视口比底浅（停住的正文）：不垫，差的换成真的滚动（离开底）
+            away = -goal.toFloat()
             goal = 0
         }
-        goal = goal.coerceAtLeast(0)
         // 现在的排版视口上沿在 layoutTop，看着的要在 floor（上面的内容不动）：差的这一帧补（bridge 等排版换过去以后归零），
         // target - floor 是要慢慢走的（往上退的一段在收起时不滑，随收起的每一帧走）
         val layoutTop = natural + pad - view
@@ -233,6 +246,7 @@ class Follower(val state: LazyListState) {
     private fun hold(ext: Float) {
         if (motion) bridge += ext
         scrollAsk += ext
+        MotionTrace.frame("H ext=${ext.roundToInt()} bridge=${bridge.roundToInt()} ask=${scrollAsk.roundToInt()}")
     }
 
     private fun write() {
@@ -409,13 +423,27 @@ class Follower(val state: LazyListState) {
         val dt = if (lastNanos < 0) 16f else (t - lastNanos) / 1_000_000f
         lastNanos = t
         MotionTrace.start("follower", "列表的位置")
+        // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
+        if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && abs(bridge) >= 0.5f && !state.isScrollInProgress) {
+            if (follow) {
+                glide += bridge
+                bridge = 0f
+            } else {
+                scrollAsk = bridge
+            }
+        }
         // 补位换成真的：滚动（钉着的、停住的）、空白变高变矮
         if (scrollAsk != 0f) {
             val want = scrollAsk
             scrollAsk = 0f
             // 倒着排：正的是让内容往下走（离开底）
+            // dispatchRawDelta 当场重排（forceRemeasure），对账在它里面就跑了：那一次挪的全算自己让它挪的（[dispatching]）
+            dispatching = true
+            remeasured = false
             val used = state.dispatchRawDelta(want)
-            expectHidden -= used
+            dispatching = false
+            if (!remeasured) expectHidden -= used
+            MotionTrace.frame("S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured")
             // 滚不动的那一截（到头了）：慢慢走过去
             val left = want - used
             if (abs(left) >= 0.5f && motion) {
