@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -126,6 +127,9 @@ fun AttachMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        // 不抢焦点（docs/02 第十一节第 6 条）：键盘开着时点「＋」键盘不收，输入框的焦点和打了的字都不动；本来没开的也不弹出来。
+        // 点别处照旧收起菜单（非焦点的弹窗收得到窗口外面的点击）；返回键由 [AttachPlus] 收。
+        properties = PopupProperties(focusable = false),
         shape = RoundedCornerShape(16.dp),
         // 菜单是另一个窗口：测试脚本照 resource-id 找里面的项，这里也要打开。
         modifier = Modifier.widthIn(min = 220.dp).semantics { testTagsAsResourceId = true }.testTag("attach_menu"),

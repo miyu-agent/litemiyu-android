@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -30,13 +28,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -118,12 +119,16 @@ fun ChatScreen(
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
     val input = rememberTextFieldState()
-    // 滚到哪儿：一个会话一份（切会话时不带着上一个会话的位置）
-    val listState = rememberSaveable(s.sessionId, saver = LazyListState.Saver) { LazyListState() }
+    // 每个会话各自的一份：列表滚到哪、跟随器的状态（跟着、钉着、停在长回答的第一行、垫着的空白）、展开了哪几段（[SessionViews]）。
+    // 列表的位置只有跟随器一个主人（docs/02 第十一节）
+    val views = remember { SessionViews() }
+    val view = remember(s.sessionId) { views.of(s.sessionId) }
+    val follower = view.follower
+    remember { MotionTrace.refresh() }
     // 输入框里没发的字、附件区：一个会话一份，切走时记在原来那个名下，切回来放回去（io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession）
     KeepDraftPerSession(s.sessionId, input, attacher, engine.drafts)
-    // 展开了哪几段、哪几步：键在会话里不重，换了会话就清掉。
-    val open = remember(s.sessionId) { mutableStateMapOf<String, Boolean>() }
+    // 展开了哪几段、哪几步：键在会话里不重，一个会话一份。
+    val open = view.open
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
     val canSend = core is CoreStatus.Ready && s.status == SessionStatus.Open && !s.replaying
@@ -182,12 +187,20 @@ fun ChatScreen(
 
     // 对话页上一直在动的小动画（运行状态行、时间线）共用一块表：屏幕上不管几处在动，每秒只多出这一块表的那几拍
     val animClock = LocalAnimClock.current ?: rememberAnimClock()
+    // 这个会话刚画出来的那一帧（切过来、载入、从别的页面回来）：等过渡停下才出来的提示直接出来（[AfterSettle]）
+    val justOpened = remember(s.sessionId) { mutableStateOf(true) }
+    LaunchedEffect(s.sessionId) {
+        withFrameNanos { }
+        justOpened.value = false
+    }
     CompositionLocalProvider(
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
         LocalUriHandler provides uris,
         LocalAnimClock provides animClock,
+        LocalIme provides rememberIme(),
         LocalAwaiting provides pending.isNotEmpty(),
+        LocalJustOpened provides justOpened,
     ) {
         Box(
             Modifier
@@ -235,7 +248,8 @@ fun ChatScreen(
                                 status is SessionStatus.LoadFailed -> LoadFailedNote(status, onRetry = engine::retryLoad)
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
-                                s.items.isNotEmpty() -> MessageList(s.items, engine.live, s.cwd, s.running, listState, open)
+                                // 换了会话整个列表重建（直接到位、没有进场的过渡），跟随器和列表的位置是那个会话自己的
+                                s.items.isNotEmpty() -> key(view) { MessageList(s.items, engine.live, s.cwd, s.running, follower, open) }
                                 core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                                 status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))
                                 // 空会话什么都不显示（docs/02 第八节第 2 条）；换工作目录、授权文件访问在「这个会话」的面板和输入框的「＋」里
@@ -254,34 +268,42 @@ fun ChatScreen(
                             )
                         }
                         // 提示条：出现、收起时高度顺着变，不跳（[Motion.SHORT] 毫秒）；运行状态行和排着的话自己有长出、收回的过渡
+                        // 高度照一段收起的时长和曲线（docs/02 第十一节第 2 条）；问通知的那一条等一轮结束的过渡都停了才出来（App）
+                        // 换了会话：提示条、运行状态行照那个会话现在的样子直接到位，不放出现、收起的过渡（docs/02 第十一节第 10 条）
                         val motion = Motion.on()
-                        Column(if (motion) Modifier.animateContentSize(tween(Motion.SHORT)) else Modifier) { banner() }
-                        PulseDock(
-                            running = s.running,
-                            items = s.items,
-                            live = engine.live,
-                            asking = engine.pending,
-                            queue = queue,
-                            onWithdraw = { q ->
-                                haptics.press()
-                                // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
-                                scope.launch {
-                                    val back = engine.withdraw(q.id) ?: return@launch
-                                    val text = back.text
-                                    val now = input.text.toString()
-                                    if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
-                                    attacher?.restore(back.attachments)
-                                    typeAgain()
-                                }
-                            },
-                            startedAt = s.turnStartedAt,
-                            onSendNow = {
-                                haptics.press()
-                                engine.sendNow()
-                                focusManager.clearFocus()
-                                keyboard?.hide()
-                            },
-                        )
+                        key(s.sessionId) {
+                            Column(
+                                Modifier
+                                    .then(if (motion) Modifier.animateContentSize(tween(Tl.FOLD_MS, easing = Tl.Ease)) else Modifier)
+                                    .then(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier),
+                            ) { banner() }
+                            PulseDock(
+                                running = s.running,
+                                items = s.items,
+                                live = engine.live,
+                                asking = engine.pending,
+                                queue = queue,
+                                onWithdraw = { q ->
+                                    haptics.press()
+                                    // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
+                                    scope.launch {
+                                        val back = engine.withdraw(q.id) ?: return@launch
+                                        val text = back.text
+                                        val now = input.text.toString()
+                                        if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
+                                        attacher?.restore(back.attachments)
+                                        typeAgain()
+                                    }
+                                },
+                                startedAt = s.turnStartedAt,
+                                onSendNow = {
+                                    haptics.press()
+                                    engine.sendNow()
+                                    focusManager.clearFocus()
+                                    keyboard?.hide()
+                                },
+                            )
+                        }
                         if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove)
                     }
                     CommandOverlay(
@@ -359,7 +381,8 @@ fun ChatScreen(
             onJump = { key ->
                 sheet = SHEET_NONE
                 val at = s.items.indexOfFirst { it.key == key }
-                if (at >= 0) scope.launch { jumpTo(listState, s.items.size - 1 - at) }
+                // 倒着排：第 0 行是垫空白的那一行，三个点那一行在的时候再多一行
+                if (at >= 0) scope.launch { follower.jump(s.items.size - at + (if (follower.state.layoutInfo.visibleItemsInfo.any { it.key == "waiting" }) 1 else 0)) }
             },
             onDismiss = { sheet = SHEET_NONE },
             noFileAccess = noFileAccess,
@@ -374,15 +397,6 @@ fun ChatScreen(
             },
         )
     }
-}
-
-/** 倒着排的列表里跳到第 [index] 行，让它停在看得见的区域的最上面。 */
-private suspend fun jumpTo(state: LazyListState, index: Int) {
-    state.scrollToItem(index)
-    val info = state.layoutInfo
-    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return
-    val room = info.viewportEndOffset - info.viewportStartOffset - item.size
-    if (room > 0) state.scrollBy(-room.toFloat())
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

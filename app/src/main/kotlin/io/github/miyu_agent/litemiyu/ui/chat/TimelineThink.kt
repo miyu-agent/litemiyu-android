@@ -16,6 +16,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.channels.Channel
+import androidx.compose.ui.MotionDurationScale
+import kotlin.coroutines.coroutineContext
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -28,26 +34,26 @@ import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
 import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
-import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.math.min
 
 /**
  * 在想时那一行下面滚着显示的窗口（miyu-web `.tl-window` 和 `steps.js` 的 `roll`、`trim`、`follow`）：最多 [Tl.THINK_ROWS] 行高，显示
- * 思考的末尾；来了新字，每一拍往底下追一截（指数逼近，时间常数 [Tl.ROLL_MS]），一阵阵来的字也是连着滑，不一下跳上去。
+ * 思考的末尾；来了新字，每一帧往底下追一截（临界阻尼的弹簧 [Spring]，时间常数 [Tl.ROLL_MS]，照 miyu-web），目标又变了从当前的
+ * 位置、速度接着追，一阵阵来的字连成一条滑动，不跳、不回弹。
  *
- * 只画末尾那一截（[windowStart]：开头隔一阵才往后挪一大截，不是每来一行就挪）；开头挪掉了多高，追的位置就补回多少（miyu-web
- * `trim`），窗口里的字不跳。原来每来一行就从开头去掉一行、位置不补，字一行一行地直接跳上去（项目主人说「一抖一抖的」）。
- * 位移在图层里做，拍子是共用的 [AnimClock]：追的那几拍只改这一块图层的位置，不重组、不重排、不重画字。刚露出来时直接在底。
- * 系统移除了动画时直接到底。字去掉 Markdown 的记号照纯文字画（窗口里每 50 毫秒换一次字，照 Markdown 排太费）。
+ * 只画末尾那一截（[windowStart]：开头隔一阵才往后挪一大截）；开头挪掉了多高，追的位置就补回多少（miyu-web `trim`），窗口里的字不跳。
+ * 滚动是一次性的过渡（docs/02 第十一节）：跟着屏幕的帧率走，追到了就停，一帧都不多画；不走循环动画共用的 20 拍的表。位移只在图层里
+ * 读（不重组、不重排、不重画字）。刚露出来时直接在底；系统移除了动画时直接到底；动画时长的系数照系统的设置。
+ * 字去掉 Markdown 的记号照纯文字画（窗口里每 50 毫秒换一次字，照 Markdown 排太费）。
  */
 @Composable
 fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
     val window = remember { Window() }
     val tail = remember(text) { window.take(text.trim()) }
     val maxPx = with(LocalDensity.current) { (Tl.Think.lineHeight * Tl.THINK_ROWS).toPx() }
-    val clock = if (reducedMotion()) null else animClock()
+    val motion = !reducedMotion()
     val roll = remember { Roll() }
+    LaunchedEffect(roll, motion) { roll.run(motion) }
     val measurer = rememberTextMeasurer()
     Text(
         tail,
@@ -63,9 +69,9 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
                     if (gone.isNotEmpty()) roll.shift(measurer.measure(gone, Tl.Think, constraints = Constraints(maxWidth = if (c.hasBoundedWidth) c.maxWidth else p.width)).size.height.toFloat())
                 }
                 val h = min(p.height.toFloat(), maxPx).toInt()
-                val goal = (p.height - h).toFloat()
+                roll.aim((p.height - h).toFloat(), motion)
                 layout(p.width, h) {
-                    p.placeRelativeWithLayer(0, 0) { translationY = -roll.at(goal, clock?.millis) }
+                    p.placeRelativeWithLayer(0, 0) { translationY = -roll.pos.floatValue }
                 }
             },
     )
@@ -90,26 +96,47 @@ private class Window {
     }
 }
 
-/** 往底下追（指数逼近，时间常数 [Tl.ROLL_MS]）：每一拍在图层的 lambda 里算一次，不是状态，不引起重组。 */
+/** 往底下追（[Spring]）：位置是图层读的状态；排版时定目标，没追到就叫醒 [run] 每一帧走一截，追到了睡着。 */
 private class Roll {
-    private var pos = -1f
-    private var last = -1L
+    val pos = mutableFloatStateOf(-1f)
+    private var vel = 0f
+    private var goal = 0f
+    private val wake = Channel<Unit>(Channel.CONFLATED)
 
     /** 开头挪掉了 [dy] 高：看着的那几行在新的排版里往上挪了这么多，位置跟着挪，看着不动。 */
     fun shift(dy: Float) {
-        if (pos >= 0) pos = maxOf(0f, pos - dy)
+        if (pos.floatValue >= 0) pos.floatValue = maxOf(0f, pos.floatValue - dy)
     }
 
-    /** [now] 是这一拍的时间；为 null（移除了动画）或者刚露出来时直接到底。 */
-    fun at(goal: Float, now: Long?): Float {
-        if (now == null || pos < 0 || last < 0) {
-            pos = goal
-        } else {
-            pos += (goal - pos) * (1 - exp(-(now - last) / Tl.ROLL_MS))
-            if (abs(goal - pos) <= 0.5f) pos = goal
+    /** 排版时：目标是 [to]（字的末尾贴着窗口的下沿）。刚露出来、移除了动画时直接到。 */
+    fun aim(to: Float, motion: Boolean) {
+        goal = to
+        if (pos.floatValue < 0 || !motion) {
+            pos.floatValue = to
+            vel = 0f
+        } else if (pos.floatValue != to) {
+            wake.trySend(Unit)
         }
-        if (now != null) last = now
-        return pos
+    }
+
+    suspend fun run(motion: Boolean) {
+        if (!motion) return
+        while (true) {
+            wake.receive()
+            var last = -1L
+            MotionTrace.start("think-roll", "在想的窗口里字的位置")
+            while (pos.floatValue != goal) {
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                withFrameNanos { t ->
+                    val dt = if (last < 0) 16f else (t - last) / 1_000_000f
+                    last = t
+                    val at = Spring.step(pos.floatValue, vel, goal, dt, if (scale <= 0f) 0f else Tl.ROLL_MS * scale)
+                    vel = at.vel
+                    pos.floatValue = at.pos
+                }
+            }
+            MotionTrace.stop("think-roll")
+        }
     }
 }
 

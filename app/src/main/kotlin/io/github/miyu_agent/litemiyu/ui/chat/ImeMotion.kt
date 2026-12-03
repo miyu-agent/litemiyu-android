@@ -1,0 +1,116 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+/**
+ * 键盘的动画（系统的 `WindowInsetsAnimation`，Compose 的 [WindowInsets.ime] 每一帧跟着它变）：现在离要去的地方还差多少。
+ * 键盘在动时，同一刻发生的别的高度变化跟着键盘的进度走（[Follower] 还没滑完的、[Unfold] 运行状态行长出来），和键盘同时开始、
+ * 同时停，几样加在一起的移动是同一条曲线，不先往下再往上（docs/02 第十一节第 1 条：键盘的高度变化是跟随器的目标的一部分）。
+ * 读的时候不登记，不引起重组。
+ */
+@Stable
+class Ime(private val now: WindowInsets, private val target: WindowInsets, private val density: Density) {
+    /** 键盘还要走多少像素；不在动是 0。 */
+    fun left(): Int = Snapshot.withoutReadObservation { abs(target.getBottom(density) - now.getBottom(density)) }
+
+    /** 同 [left]，但登记读：在排版里读，键盘一动这一块就跟着重排（同一帧）。 */
+    fun leftNow(): Int = abs(target.getBottom(density) - now.getBottom(density))
+
+    /** 键盘现在露着多高。 */
+    fun shown(): Int = Snapshot.withoutReadObservation { now.getBottom(density) }
+}
+
+val LocalIme = staticCompositionLocalOf<Ime?> { null }
+
+/** [Unfold] 跟着键盘走的这一段：从 [from] 到 [to]，键盘开始时还要走 [left0] 像素。 */
+private class KeyboardFollow(val from: Float, val to: Float, val left0: Int)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun rememberIme(): Ime {
+    val now = WindowInsets.ime
+    val target = WindowInsets.imeAnimationTarget
+    val d = LocalDensity.current
+    return remember(now, target, d) { Ime(now, target, d) }
+}
+
+/**
+ * 在流里占着地方的一块出来、收回去（miyu-web `unfold`：高度从 0 长出来、收回 0，里面贴着下沿、淡入淡出）：
+ * 平常照一段收起的时长和曲线（[Tl.FOLD_MS]、[Tl.Ease]，docs/02 第十一节第 2 条），收到一半又要出来的从当时的高度接着走；
+ * 出来的那一刻键盘在动（发送时键盘在收），高度跟着键盘的进度走，和键盘同时停。系统「移除动画」时直接到位。
+ * 高度只在排版里读，透明度只在图层里读，不重组。收着的时候不画 [content]。
+ */
+@Composable
+fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val frac = remember { Animatable(if (visible) 1f else 0f) }
+    val keyboard = remember { mutableStateOf<KeyboardFollow?>(null) }
+    val ime = LocalIme.current
+    val still = reducedMotion()
+    LaunchedEffect(visible, still) {
+        val to = if (visible) 1f else 0f
+        if (still) {
+            frac.snapTo(to)
+            return@LaunchedEffect
+        }
+        // 已经在那儿了（第一次画、换了会话）：不走一段原地不动的动画（白白出 380 毫秒的帧）
+        if (frac.value == to && !frac.isRunning) return@LaunchedEffect
+        MotionTrace.start(name, "$name 的高度")
+        try {
+            var left0 = ime?.left() ?: 0
+            // 键盘露着（刚点了发送）：等它开始动（最多 10 帧）
+            if (left0 == 0 && ime != null && ime.shown() > 0) {
+                for (i in 0 until 10) {
+                    withFrameNanos { }
+                    left0 = ime.left()
+                    if (left0 > 0) break
+                }
+            }
+            if (ime != null && left0 > 0) {
+                // 跟着键盘：高度在排版那一步照键盘现在的位置算（[keyboard]），和键盘是同一帧的数；键盘停了定在终点
+                keyboard.value = KeyboardFollow(frac.value, to, left0)
+                while (ime.left() > 0) withFrameNanos { }
+                keyboard.value = null
+                frac.snapTo(to)
+            } else {
+                frac.animateTo(to, tween(Tl.FOLD_MS, easing = Tl.Ease))
+            }
+        } finally {
+            MotionTrace.stop(name)
+        }
+    }
+    val drawn by remember { derivedStateOf { frac.value > 0f } }
+    if (!drawn && !visible) return
+    Box(
+        modifier
+            .clipToBounds()
+            .layout { m, c ->
+                val p = m.measure(c)
+                val f = keyboard.value?.let { k -> k.from + (k.to - k.from) * (1f - (ime?.leftNow() ?: 0).toFloat() / k.left0).coerceIn(0f, 1f) } ?: frac.value
+                val h = (p.height * f).roundToInt()
+                layout(p.width, h) { p.placeWithLayer(0, h - p.height) { alpha = f } }
+            },
+    ) { content() }
+}

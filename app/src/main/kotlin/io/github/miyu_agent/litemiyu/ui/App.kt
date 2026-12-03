@@ -41,6 +41,7 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
+import io.github.miyu_agent.litemiyu.ui.chat.AfterSettle
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.drawer.OtherBanner
@@ -170,7 +171,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                             FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
                                         }
                                         if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
-                                            NotifyBanner(platform.notify)
+                                            // 等一轮结束的过渡都停了再出来（docs/02 第十一节第 6 条）
+                                            AfterSettle { NotifyBanner(platform.notify) }
                                         }
                                     },
                                 )

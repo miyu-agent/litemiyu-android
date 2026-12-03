@@ -41,15 +41,15 @@
     </plurals>
     <string name="default_models_header">默认模型</string>
     <string name="default_chat">默认对话模型</string>
-    <string name="default_vision">默认看图模型</string>
+    <string name="default_vision">默认多模态模型</string>
     <string name="default_chat_note">会话没有选择模型时使用。</string>
-    <string name="default_vision_note">对话模型不能看图时，由这个模型看图。</string>
+    <string name="default_vision_note">对话模型不支持多模态时提供多模态能力。</string>
     <string name="default_unset">未设置</string>
     <string name="default_vision_unset">不设置</string>
     <string name="default_dangling">这家供应商或者这个模型已经不存在，请重新选择模型。</string>
     <string name="default_dangling_long">现在的默认模型 %1$s 指向的供应商或模型已经不存在，请在下面重新选择。</string>
     <string name="no_models_to_pick">还没有可以选择的模型，请先添加供应商。</string>
-    <string name="no_vision_models">没有能看图的模型。</string>
+    <string name="no_vision_models">没有多模态模型。</string>
 
     <!-- 添加供应商 -->
     <string name="catalog_loading">正在获取供应商目录…</string>
@@ -102,7 +102,7 @@
     <string name="test_connection">测试连接</string>
     <string name="refresh_models">刷新模型</string>
     <string name="no_models_yet">还没有获取模型列表，请测试连接或者刷新模型。</string>
-    <string name="tag_images">看图</string>
+    <string name="tag_images">多模态</string>
     <string name="tag_custom">自定义</string>
     <string name="tag_not_selectable">不能选择</string>
     <string name="models_fetched_at">模型列表获取于 %1$s</string>

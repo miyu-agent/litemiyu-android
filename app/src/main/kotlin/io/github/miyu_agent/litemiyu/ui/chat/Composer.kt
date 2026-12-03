@@ -105,9 +105,11 @@ fun Composer(
             val enabled = canSend && typed
             RoundButton(
                 onClick = {
-                    onSend()
+                    // 先收键盘、放掉焦点，再发（发的时候清空输入框）：反过来的话清空让输入法重新接上输入框，键盘收到一半又弹出来再收
+                    // （h37 在模拟器上量到：收 → 300 毫秒后又弹出 → 再收）
                     focusManager.clearFocus()
                     keyboard?.hide()
+                    onSend()
                 },
                 enabled = enabled,
                 container = if (enabled) c.accent else scheme.surfaceContainerHigh,

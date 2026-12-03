@@ -132,7 +132,7 @@ class RealCoreMultiTest {
             println("[3] prompt C after it should have rested: ${again.getOrNull() ?: again.exceptionOrNull()}; C updates=$cAfter; stderr tail=${core.stderr.takeLast(5)}")
             assertEquals(StopReason.END_TURN, again.getOrNull())
 
-            for (s in listOf(sidA, sidB, sidC) + more) runCatching { c.deleteSession(s) }
+            for (s in listOf(sidA, sidB, sidC) + more) runCatching { c.deleteSession(s) }.exceptionOrNull()?.let { println("cleanup $s: $it") }
             println("client log: ${core.logs}")
             pump.interrupt()
         }
