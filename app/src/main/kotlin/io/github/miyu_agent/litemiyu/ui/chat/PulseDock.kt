@@ -217,16 +217,14 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         return
     }
     val spec = remember(c) { Shimmer.pulse(c.accent) }
-    val widest = remember(words) { words.tiers.flatMap { it.second }.maxByOrNull { it.length }.orEmpty() + ".".repeat(DOTS) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        // 底下垫一个看不见的最宽的词加满的点：后面的用时不跟着换词左右跳
-        Box {
-            Text(widest, color = Color.Transparent, style = PulseStyle, maxLines = 1)
-            // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没画的格子占着地方，扫的长度不跳
-            val length = word.length
-            ShimmerText(word + ".".repeat(DOTS), spec, PulseStyle, restartKey = since, cut = { phase -> length + (phase * DOTS).toInt().coerceIn(0, DOTS - 1) + 1 })
-        }
-        Spacer(Modifier.width(6.dp))
+        // 用时紧跟在这个词和三格点后面（终端 `ui/status.rs`：「用时空一格紧跟着，换了长短不一的词跟着走」；原来照 miyu-web 垫着
+        // 最宽的词，短词后面空一大截，2026-12-01 项目主人在终端上否了「一直留着最大字符串的宽度」）。
+        // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没画的格子占着地方：点轮换时用时不左右跳
+        val length = word.length
+        ShimmerText(word + ".".repeat(DOTS), spec, PulseStyle, restartKey = since, cut = { phase -> length + (phase * DOTS).toInt().coerceIn(0, DOTS - 1) + 1 })
+        // 间距照 miyu-web `.pulse-clock` 的 0.4em（13sp 的字约 5dp）
+        Spacer(Modifier.width(5.dp))
         Text(clock, color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
     }
 }
