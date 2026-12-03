@@ -58,7 +58,8 @@ fun AddModelPage(providerId: String, state: SettingsState, hub: SettingsHub, nav
             val failed = (note as? Note.Failed)?.takeIf { it.op == Op.MODEL && it.target == target && !it.cancelled }
             fun errorOf(field: String) = failed?.takeIf { it.field == field }?.message
             val enabled = !readOnly && state.busy == null
-            if (p.reported) Hint(stringResource(R.string.model_hidden_ahead), color = LocalLm.current.warn)
+            // 旧的核心（模型这一层是 1）上报出过列表的那一家手动加的看不见：先说一句；2 起加了就能选，不说
+            if (state.customHidden && p.reported) Hint(stringResource(R.string.model_hidden_ahead), color = LocalLm.current.warn)
 
             Field(model, { model = it }, R.string.field_model, "model_name", enabled, hint = stringResource(R.string.hint_model))
             errorOf("model")?.let { Outcome(it, ok = false) }

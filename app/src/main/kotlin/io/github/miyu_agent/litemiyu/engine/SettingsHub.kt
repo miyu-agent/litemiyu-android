@@ -58,7 +58,7 @@ class SettingsHub(
     internal fun connected(version: Int?, models: Int? = null) {
         job?.cancel()
         job = null
-        update { SettingsState(supported = version != null && version >= 1, models = models != null && models >= 1) }
+        update { SettingsState(supported = version != null && version >= 1, modelsVersion = models?.takeIf { it >= 1 }) }
         if (version != null && version >= 1) loadProviders()
     }
 

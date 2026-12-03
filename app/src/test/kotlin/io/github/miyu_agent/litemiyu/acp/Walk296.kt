@@ -28,3 +28,22 @@ object Walk296 {
     /** 抄录里核心收到的参数。 */
     fun params(r: JSONObject): JSONObject = r.getJSONObject("request").optJSONObject("params") ?: JSONObject()
 }
+
+/** 帮手四十四对着真核心 16b6a07 存下的收发（test/resources/acp/custom-counts-walk-16b6a07.jsonl）：手动加的模型、用量里的次数。 */
+object Walk16 {
+    private val records: Map<String, JSONObject> by lazy {
+        val text = checkNotNull(Walk16::class.java.getResourceAsStream("/acp/custom-counts-walk-16b6a07.jsonl")) { "missing walk" }
+            .bufferedReader(Charsets.UTF_8).readText()
+        val out = LinkedHashMap<String, JSONObject>()
+        for (line in text.lines()) {
+            if (line.isBlank() || line.startsWith("#")) continue
+            val o = JSONObject(line)
+            out.putIfAbsent(o.getString("walk") + ":" + o.getString("tag"), o)
+        }
+        out
+    }
+
+    fun custom(tag: String): JSONObject = checkNotNull(records["custom16b6a07:$tag"]) { "no record $tag" }
+
+    fun counts(tag: String): JSONObject = checkNotNull(records["counts16b6a07:$tag"]) { "no record $tag" }
+}

@@ -33,4 +33,5 @@
     <string name="model_hidden_ahead">This provider reports its own model list. A model you add here is written to the configuration, but the current core lists only the reported models, so it will not appear below or in the model picker.</string>
     <string name="model_added_hidden">Saved. This provider reports its own model list, so the model you added does not appear in the list or the model picker for now.</string>
     <string name="model_not_offered">Not in the model picker: this provider reports its own model list, and the current core offers only the reported models.</string>
+    <string name="model_not_reported">Not in this provider\'s reported model list: either added by hand, or no longer offered by the provider.</string>
 </resources>

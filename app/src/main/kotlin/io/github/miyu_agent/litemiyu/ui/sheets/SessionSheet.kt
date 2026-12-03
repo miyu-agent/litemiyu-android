@@ -196,6 +196,9 @@ private fun UsageSections(s: OpenSession) {
             null
         },
         ext.cost?.let { stringResource(R.string.spent, it) },
+        // 压缩、缓存断裂几次（照终端 /status 的「压缩」「缓存断裂 N 次」）
+        ext.compactions?.let { stringResource(R.string.usage_compactions, it) },
+        ext.cacheBreaks?.let { stringResource(R.string.usage_breaks, it) },
     ).ifEmpty { ext.parts }
     for (l in lines) Text(l, color = c.text, style = SmallStyle, modifier = Modifier.padding(vertical = 1.dp))
 }

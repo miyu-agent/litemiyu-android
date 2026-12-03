@@ -96,7 +96,7 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
                 else -> Unit
             }
 
-            Models(p, state.models, offered, enabled = idle, onOpen = { nav.push(Page.Model(p.id, it)) }, onAdd = { nav.push(Page.AddModel(p.id)) })
+            Models(p, state.models, offered, state.customHidden, enabled = idle, onOpen = { nav.push(Page.Model(p.id, it)) }, onAdd = { nav.push(Page.AddModel(p.id)) })
 
             SectionLabel(stringResource(R.string.remove_header))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -199,7 +199,7 @@ private fun UpdateOutcome(p: Provider, state: SettingsState) {
  * 进它的资料页（[onOpen]），下面有「添加模型」（[onAdd]）；手动加的模型模型选择里没有时（[notOffered]）那一行下面写明一句。
  */
 @Composable
-private fun Models(p: Provider, editable: Boolean, offered: List<String>?, enabled: Boolean, onOpen: (String) -> Unit, onAdd: () -> Unit) {
+private fun Models(p: Provider, editable: Boolean, offered: List<String>?, customHidden: Boolean, enabled: Boolean, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val c = LocalLm.current
     SectionLabel(pluralText(R.plurals.model_count, p.models.size))
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
@@ -226,7 +226,7 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, enabl
                 if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = c.dim, style = SmallStyle, modifier = Modifier.padding(start = 8.dp))
                 if (open) Chevron()
             }
-            if (notOffered(p, m, offered)) Text(stringResource(R.string.model_not_offered), color = c.warn, style = SmallStyle)
+            if (notOffered(p, m, offered, customHidden)) Text(stringResource(R.string.model_not_offered), color = c.warn, style = SmallStyle)
         }
     }
     if (editable) {

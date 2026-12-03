@@ -65,7 +65,9 @@ fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: Se
             val base = ModelChange(p.id, m.id)
 
             Hint(stringResource(R.string.model_provider) + "  " + p.name, color = LocalLm.current.text)
-            if (notOffered(p, m, offered)) Hint(stringResource(R.string.model_not_offered), color = LocalLm.current.warn)
+            if (notOffered(p, m, offered, state.customHidden)) Hint(stringResource(R.string.model_not_offered), color = LocalLm.current.warn)
+            // 2 起：配置里分不出「手动加的」和「改过资料、后来被供应商下架了的」，两种都标手动添加、能删（docs/01 第六节）。照实说一句
+            if (!state.customHidden && m.custom && p.reported) Hint(stringResource(R.string.model_not_reported))
 
             SectionLabel(stringResource(R.string.field_inputs))
             val inputs = facts.inputs
@@ -133,9 +135,12 @@ fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: Se
 /** 这几格的错写在格子下面，别的写在页面最下面。 */
 private val FIELDS = setOf("inputs", "window", "maxOutput", "effort", "temperature")
 
-/** 手动加的模型、这一家报出过自己的列表、正在看的会话的模型选项里没有它（docs/01「手动加的模型什么时候看得见」）。 */
-fun notOffered(p: Provider, m: ProviderModel, offered: List<String>?): Boolean =
-    m.custom && p.reported && offered != null && "${p.id}/${m.id}" !in offered
+/**
+ * 旧的核心（模型这一层是 1，[customHidden]）上：手动加的模型、这一家报出过自己的列表、正在看的会话的模型选项里没有它（docs/01
+ * 「手动加的模型什么时候看得见」）。2 起手动加的和报上来的一起列、能选，不写这一句。
+ */
+fun notOffered(p: Provider, m: ProviderModel, offered: List<String>?, customHidden: Boolean): Boolean =
+    customHidden && m.custom && p.reported && offered != null && "${p.id}/${m.id}" !in offered
 
 /** 默认的对话模型、多模态模型里哪几个指着它（删之前说一句，同终端 `confirm[2]`）。 */
 @Composable

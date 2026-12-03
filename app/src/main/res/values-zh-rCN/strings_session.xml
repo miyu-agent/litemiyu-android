@@ -36,5 +36,7 @@
     <string name="status_window">窗口 %1$s</string>
     <string name="status_effort">思考 %1$s</string>
     <string name="status_copy">复制</string>
+    <string name="usage_compactions">压缩 %1$d 次</string>
+    <string name="usage_breaks">缓存断裂 %1$d 次</string>
     <string name="file_diff_title">文件修改</string>
 </resources>

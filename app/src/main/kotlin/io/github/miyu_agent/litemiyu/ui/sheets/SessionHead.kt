@@ -53,7 +53,7 @@ fun SessionHeadActions(s: OpenSession, onDismiss: () -> Unit) {
         if (m != null) {
             val window = s.sessionUsage?.context?.window ?: s.usage?.size?.takeIf { it > 0 }
             // 思考程度照会话的配置项；是默认那一档（值是空的）的不写（终端 /status 也只在设了时写「思考 …」）
-            val effort = s.effort?.takeIf { it.currentValue.isNotEmpty() }?.let { e -> e.options.firstOrNull { it.value == e.currentValue }?.name ?: e.currentValue }
+            val effort = s.effort?.takeIf { it.currentValue.isNotEmpty() && it.currentValue != io.github.miyu_agent.litemiyu.acp.ConfigOption.EFFORT_DEFAULT }?.let { e -> e.options.firstOrNull { it.value == e.currentValue }?.name ?: e.currentValue }
             val parts = listOfNotNull(
                 m.name,
                 m.description?.takeIf { it.isNotBlank() },

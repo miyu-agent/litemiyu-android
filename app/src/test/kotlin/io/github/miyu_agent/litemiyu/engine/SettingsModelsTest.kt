@@ -102,4 +102,19 @@ class SettingsModelsTest {
             assertTrue(engine.open.value.items.isNotEmpty())
         }
     }
+
+    @Test
+    fun onModelsTwoNothingIsHiddenAndTheOldNoteIsOff() = harness { h ->
+        extraCaps = mapOf("models" to 2)
+        run {
+            val peer = open(io.github.miyu_agent.litemiyu.acp.Walk16.custom("providers-list").getJSONObject("result"))
+            val s0 = awaitSettings("caps") { it.modelsVersion == 2 }
+            assertFalse(s0.customHidden)
+            h.engine.settings.addModel(ModelChange("fakevendor", "组织/我的模型🚀"))
+            peer.answer(peer.expect("_litemiyu/models/add"), io.github.miyu_agent.litemiyu.acp.Walk16.custom("models-add"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), io.github.miyu_agent.litemiyu.acp.Walk16.custom("providers-list"))
+            val n = awaitSettings("saved") { it.note is Note.ModelSaved && it.busy == null }.note as Note.ModelSaved
+            assertTrue(n.visible)
+        }
+    }
 }

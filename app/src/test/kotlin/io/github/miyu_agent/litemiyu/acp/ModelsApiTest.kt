@@ -118,4 +118,28 @@ class ModelsApiTest {
         assertEquals(1, caps.modelsVersion)
         assertEquals(1, caps.renameVersion)
     }
+
+    @Test
+    fun onModelsTwoAnAddedModelIsListedFirstAndSelectable() = acpTest {
+        val caps = AgentCapabilities.parse(Walk16.custom("initialize").getJSONObject("result").getJSONObject("agentCapabilities"))
+        assertEquals(2, caps.modelsVersion)
+        val got = async { api.addModel(ModelChange("fakevendor", "组织/我的模型🚀")) }
+        replay("_litemiyu/models/add", Walk16.custom("models-add"))
+        val p = got.await()
+        assertTrue(p.reported)
+        val first = p.models.first()
+        assertEquals("组织/我的模型🚀", first.id)
+        assertTrue(first.custom)
+        assertTrue(first.selectable)
+    }
+
+    @Test
+    fun sessionUsageCarriesCompactionsAndCacheBreaks() {
+        val compact = Walk16.counts("compact")
+        val metas = compact.getJSONArray("notifications").objects()
+            .mapNotNull { it.optJSONObject("params")?.optJSONObject("update")?.optJSONObject("_meta")?.optJSONObject("litemiyu")?.optJSONObject("session") }
+        val last = SessionUsage.parse(metas.last())!!
+        assertEquals(1L, last.compactions)
+        assertEquals(0L, last.cacheBreaks)
+    }
 }

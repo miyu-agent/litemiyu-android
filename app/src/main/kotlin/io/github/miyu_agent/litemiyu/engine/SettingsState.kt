@@ -14,8 +14,11 @@ import io.github.miyu_agent.litemiyu.acp.SettingItem
 data class SettingsState(
     /** 核心带不带设置扩展（握手时的 `_meta.litemiyu.settings`）；null 是核心还没握手。 */
     val supported: Boolean? = null,
-    /** 核心带模型这一层（握手时的 `_meta.litemiyu.models`）：能手动加模型、改模型的资料、删手动加的。 */
-    val models: Boolean = false,
+    /**
+     * 核心的模型这一层的版本（握手时的 `_meta.litemiyu.models`，不带的是 null）：1 起能手动加模型、改模型的资料、删手动加的；
+     * 2 起手动加的模型和报上来的一起列、能选（docs/01 第六节），1 的时候报出过列表的那一家手动加的看不见。
+     */
+    val modelsVersion: Int? = null,
     /** 已有的供应商和默认模型（`providers/list`）；没取过是 null。 */
     val providers: ProviderList? = null,
     val catalog: CatalogLoad = CatalogLoad.Idle,
@@ -33,6 +36,12 @@ data class SettingsState(
     /** 跑完了几个操作（不算只读的）：页面记下点按钮时的数，变大了就是这一次的操作跑完了（成没成看 [note]、[rejected]）。 */
     val opsDone: Int = 0,
 ) {
+    /** 核心带模型这一层。 */
+    val models: Boolean get() = (modelsVersion ?: 0) >= 1
+
+    /** 旧的模型这一层（1）：报出过列表的那一家，手动加的模型不列、选不到。 */
+    val customHidden: Boolean get() = modelsVersion == 1
+
     /** 配置文件读不懂的原因（这时设置页只能看）。 */
     val broken: String? get() = providers?.broken ?: itemsBroken
 

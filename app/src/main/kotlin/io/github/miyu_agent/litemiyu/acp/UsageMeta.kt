@@ -59,6 +59,10 @@ data class SessionUsage(
     val cacheRead: Long?,
     val cacheWrite: Long?,
     val cost: String?,
+    /** 这个会话压缩了几次（清空也算，同终端）；核心 16b6a07 起有，旧的核心是 null。 */
+    val compactions: Long? = null,
+    /** 意外断了几次缓存（这一次开着时看着发出去的请求，载入以后从 0 数起）；核心 16b6a07 起有。 */
+    val cacheBreaks: Long? = null,
 ) {
     companion object {
         fun parse(o: JSONObject): SessionUsage? {
@@ -72,6 +76,8 @@ data class SessionUsage(
                 cacheRead = o.long("cacheRead"),
                 cacheWrite = o.long("cacheWrite"),
                 cost = o.str("cost"),
+                compactions = o.long("compactions"),
+                cacheBreaks = o.long("cacheBreaks"),
             )
         }
     }

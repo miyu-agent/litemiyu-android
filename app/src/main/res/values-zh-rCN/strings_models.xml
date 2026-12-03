@@ -33,4 +33,5 @@
     <string name="model_hidden_ahead">这一家报出了自己的模型列表。在这里添加的模型会写进配置，但现在的核心只列报上来的模型，所以它不会出现在下面的列表和模型选择里。</string>
     <string name="model_added_hidden">已保存。这一家报出了自己的模型列表，所以添加的模型暂时不会出现在列表和模型选择里。</string>
     <string name="model_not_offered">模型选择里没有它：这一家报出了自己的模型列表，现在的核心只提供报上来的模型。</string>
+    <string name="model_not_reported">这一家报上来的模型列表里没有它：是手动添加的，或者供应商已经不提供了。</string>
 </resources>
