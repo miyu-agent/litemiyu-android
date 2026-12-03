@@ -97,7 +97,9 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                 val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
                 Row(Modifier.weight(1f)) {
                     Box(Modifier.height(lineHeight), contentAlignment = Alignment.Center) {
-                        Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(14.dp))
+                        // ▣ 跟着字一起缩放：12sp 的字配 13dp（框约占一个字高的七成），字体放大时一起变大
+                        val icon = with(LocalDensity.current) { (FooterStyle.fontSize * (13f / 12f)).toDp() }
+                        Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                     }
                     Spacer(Modifier.width(6.dp))
                     FooterLines(parts, modelAt, Modifier.weight(1f))

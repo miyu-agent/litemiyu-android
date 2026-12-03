@@ -37,11 +37,18 @@ object StepIcons {
         close()
     }
 
-    /** 一轮结束的记号（终端的「⊡」）。 */
-    val TurnEnd = icon("turn_end") {
-        roundRect(4f, 4f, 20f, 20f, 3.5f)
-        moveTo(12f, 12f); lineTo(12.01f, 12f)
-    }
+    /**
+     * 一轮结束的记号：终端的 `▣`（U+25A3，方框里一个实心的小方块；`layout.json` 的 `done_icon`，2026-11-20 项目主人定）。
+     * 外面一圈线框，里面一块实心的小方块，比例照这个字形（小方块约占框的四成多）。
+     */
+    val TurnEnd = ImageVector.Builder("turn_end", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineJoin = StrokeJoin.Round) {
+            roundRect(4f, 4f, 20f, 20f, 1.5f)
+        }
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(8.6f, 8.6f); lineTo(15.4f, 8.6f); lineTo(15.4f, 15.4f); lineTo(8.6f, 15.4f); close()
+        }
+    }.build()
 
     /** 复制。 */
     val Copy = icon("copy") {

@@ -82,6 +82,7 @@ fun rememberAttachActions(attacher: Attacher, cwd: String): AttachActions {
 
 /**
  * 输入框左边的「＋」：点了出菜单（[AttachMenu]：图片、拍照、文件、更换工作目录、允许访问所有文件）。触摸目标 48dp。
+ * 它是次要的入口（docs/02 第八节第 8 条）：图标 20dp、细线、暗一档的字色、没有底，比右边的发送键明显小、明显轻。
  * [canChangeDir]：只有空会话能换工作目录。[showGrant]：没有文件权限时菜单里多一项去授权。
  */
 @Composable
@@ -103,7 +104,7 @@ fun AttachPlus(
                 .clickable(role = Role.Button) { open = true }
                 .semantics { contentDescription = description }
                 .testTag("attach"),
-        ) { Icon(LmIcons.Plus, null, tint = LocalLm.current.dim, modifier = Modifier.size(24.dp)) }
+        ) { Icon(LmIcons.PlusThin, null, tint = LocalLm.current.dim, modifier = Modifier.size(20.dp)) }
         AttachMenu(
             open,
             onDismiss = { open = false },

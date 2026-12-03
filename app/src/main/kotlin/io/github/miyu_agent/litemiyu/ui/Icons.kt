@@ -62,6 +62,14 @@ object LmIcons {
         moveTo(5f, 12f); lineTo(19f, 12f)
     }
 
+    /** 输入框左边那个次要的「＋」：线细一点（1.5，20dp 时约 1.25dp），比发送键明显轻。 */
+    val PlusThin = ImageVector.Builder("plus_thin", 24.dp, 24.dp, 24f, 24f).apply {
+        path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.5f, strokeLineCap = StrokeCap.Round) {
+            moveTo(12f, 5f); lineTo(12f, 19f)
+            moveTo(5f, 12f); lineTo(19f, 12f)
+        }
+    }.build()
+
     val Check = icon("check") {
         moveTo(5f, 12.5f); lineTo(10f, 17.5f); lineTo(19f, 7f)
     }
