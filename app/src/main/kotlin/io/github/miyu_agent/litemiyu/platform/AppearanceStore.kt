@@ -38,6 +38,12 @@ class AppearanceStore(private val context: Context) {
     private val _look = MutableStateFlow(load())
     val look: StateFlow<Look> = _look.asStateFlow()
 
+    init {
+        // 系统记着的应用明暗（setApplicationNightMode）和偏好对一次：偏好被清掉过（清数据以外的路子）时两边会不一样，
+        // 「跟随系统」却一直是深色。一样的时候系统什么都不做。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(_look.value.mode)
+    }
+
     /** 这台手机读不读得到壁纸的颜色（Android 8.1 起）。 */
     val wallpaperSupported: Boolean get() = Build.VERSION.SDK_INT >= Look.WALLPAPER_MIN_SDK
 

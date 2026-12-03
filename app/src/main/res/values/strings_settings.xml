@@ -125,7 +125,7 @@
     <!-- 提示词 -->
     <string name="prompt_description">Text given to the model at the start of every session. Changes apply to new sessions.</string>
     <string name="prompt_builtin">The prompt has not been changed: the built-in prompt is in use.</string>
-    <string name="prompt_builtin_empty">The built-in prompt is in use, and it adds nothing. There is no extra prompt now.</string>
+    <string name="prompt_builtin_empty">The prompt has not been changed. The built-in one is empty (it adds nothing).</string>
     <string name="prompt_placeholder">Rules you want the AI to follow</string>
     <string name="reset_builtin">Restore built-in</string>
     <string name="prompt_saved">The prompt has been saved. New sessions will use it.</string>

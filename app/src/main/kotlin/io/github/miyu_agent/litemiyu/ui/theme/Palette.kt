@@ -132,7 +132,8 @@ object Simple {
         return Roles(
             primary = a, onPrimary = b.onAccent, primaryContainer = soft, onPrimaryContainer = b.text,
             inversePrimary = accent.color(!dark),
-            secondary = b.dim, onSecondary = b.bg, secondaryContainer = b.line, onSecondaryContainer = b.text,
+            // 选中的小按钮（输入类型、思考程度的默认样子）用淡的强调底，同 miyu-web 的 --accent-soft
+            secondary = b.dim, onSecondary = b.bg, secondaryContainer = soft, onSecondaryContainer = b.text,
             tertiary = a, onTertiary = b.onAccent, tertiaryContainer = soft, onTertiaryContainer = b.text,
             error = b.sem.error, onError = b.onAccent,
             errorContainer = mix(b.sem.error, b.bg, if (dark) 0.18 else 0.12), onErrorContainer = b.text,
