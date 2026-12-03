@@ -181,6 +181,7 @@ fun ChatScreen(
         LocalMdImages provides mdImages,
         LocalUriHandler provides uris,
         LocalAnimClock provides animClock,
+        LocalAwaiting provides pending.isNotEmpty(),
     ) {
         Box(
             Modifier

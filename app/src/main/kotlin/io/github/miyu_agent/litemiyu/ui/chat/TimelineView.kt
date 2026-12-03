@@ -69,7 +69,10 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
             exit = shrinkVertically(tween(ms, easing = Tl.Ease), shrinkTowards = Alignment.Top) + fadeOut(tween(ms)),
         ) {
             val steps = item.steps
-            val spinning = if (finished) -1 else activeStep(steps)
+            // 等人回答、确认时停在那一步：不转圈（等多久转多久没有意义），共用的表也就停了
+            val awaiting = LocalAwaiting.current
+            val active = if (finished) -1 else activeStep(steps)
+            val spinning = if (awaiting) -1 else active
             val bareAll = finished && steps.size == 1 && userOpen != null
             val now = System.currentTimeMillis()
             Column {
@@ -82,6 +85,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
                         bare = bareAll && step.kind == StepKind.THOUGHT,
                         lead = bareAll && step.kind != StepKind.THOUGHT,
                         fresh = item.live && now - step.startedAt < 600,
+                        held = awaiting && k == active,
                     )
                     androidx.compose.runtime.key(step.id) { StepView(item.key, step, cwd, place, open, fold) }
                 }

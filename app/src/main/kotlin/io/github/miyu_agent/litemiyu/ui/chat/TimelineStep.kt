@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -52,8 +53,23 @@ import io.github.miyu_agent.litemiyu.engine.StepStatus
 import io.github.miyu_agent.litemiyu.engine.Subject
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/** 一步在一段里的位置、这一段的样子：画竖线、转不转圈、铺不铺开要它。 */
-class StepPlace(val first: Boolean, val last: Boolean, val spinning: Boolean, val segmentLive: Boolean, val bare: Boolean, val lead: Boolean, val fresh: Boolean)
+/**
+ * 一步在一段里的位置、这一段的样子：画竖线、转不转圈、铺不铺开要它。[held]：这一轮停在这一步等人回答、确认（抽屉开着），
+ * 这一步不转圈、什么都不写（运行状态行这时是静止的「等待回答」）。
+ */
+class StepPlace(
+    val first: Boolean,
+    val last: Boolean,
+    val spinning: Boolean,
+    val segmentLive: Boolean,
+    val bare: Boolean,
+    val lead: Boolean,
+    val fresh: Boolean,
+    val held: Boolean = false,
+)
+
+/** 这一轮在等人回答、确认（抽屉开着）：时间线里没有在转的东西（对话页提供）。 */
+val LocalAwaiting = compositionLocalOf { false }
 
 /**
  * 时间线的一步（miyu-web `ui/steps.js`）：一行 `图标 名字 · 用时 · 对象 · 结果那一句 · +加 −减`，下面接命令本身几行、在想时的窗口、
@@ -221,7 +237,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
-        Status(step, place.spinning, soft)
+        if (!place.held) Status(step, place.spinning, soft)
     }
 }
 
@@ -243,7 +259,7 @@ private fun StepTime(step: Step, color: Color) {
     }
 }
 
-/** 在跑的转一个圈（同一时刻只转一处）；排着的一个暗的「·」；做完的什么都不写。 */
+/** 在跑的转一个圈（同一时刻只转一处）；排着的一个暗的「·」；做完的、停着等人的（[StepPlace.held]）什么都不写。 */
 @Composable
 private fun Status(step: Step, spinning: Boolean, color: Color) {
     if (step.kind == StepKind.THOUGHT) return
