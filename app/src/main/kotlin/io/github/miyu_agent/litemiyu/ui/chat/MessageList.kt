@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.ui.asking.AskRecordView
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.LocalStreaming
 import io.github.miyu_agent.litemiyu.ui.Motion
@@ -196,5 +197,6 @@ private fun ItemView(
         is ChatItem.Steps -> if (item.live) LiveSteps(item, live, cwd, open) else StepsView(item, cwd, open)
         is ChatItem.Footer -> TurnFooter(item)
         is ChatItem.Notice -> NoticeView(item)
+        is ChatItem.Asked -> AskRecordView(item)
     }
 }

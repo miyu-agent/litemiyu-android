@@ -7,28 +7,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.acp.FormField
+import io.github.miyu_agent.litemiyu.engine.AskQuestions
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.engine.noteFreeze
 import io.github.miyu_agent.litemiyu.platform.Vendor
-import io.github.miyu_agent.litemiyu.ui.sheets.PermissionPanel
-import io.github.miyu_agent.litemiyu.ui.sheets.QuestionPanel
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
-import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 只在 debug 包里的入口：照核心真实会发的形状摆一个确认面板（`--es panel permission`）或者提问面板（`question`），
- * 点了的结果写在下面。核心只在对方 agent 要确认时才发 session/request_permission，假模型触发不了，所以界面在这里看。
+ * 只在 debug 包里的入口：照核心真实会发的形状在对话页的输入区摆一个确认的抽屉（`--es panel permission`）或者提问的抽屉（`question`），
+ * 摆好就关掉自己、回到对话页；答了、点了只收起，不发给核心。核心只在对方 agent 要确认时才发 session/request_permission，
+ * 假模型触发不了，所以确认在这里看（倒计时照真核心给的 permission.confirm.timeout 走）。
  * `usage`、`usage_sheet`：照约定「用量明细」的例子摆一轮下面那一行、输入框下面那一行的几种样子和「这个会话」面板
  * （现在装着的核心还不带这个扩展，见 [DebugUsage]）。
  * `vendor`（`--es vendor VIVO|HONOR|HUAWEI|XIAOMI|OPPO|OTHER|real`）：把这台手机临时当成某个品牌，截帮助页「保持后台运行」的各家样子。
@@ -52,25 +47,25 @@ class DebugPanelsActivity : ComponentActivity() {
                 finish()
                 return
             }
+            "permission", "question" -> {
+                val engine = app.engine
+                val p = if (panel == "question") QUESTION else PERMISSION.copy(arrivedAt = System.currentTimeMillis())
+                engine.scope.launch { engine.replies.show(p) }
+                finish()
+                return
+            }
         }
         enableEdgeToEdge()
         setContent {
             LiteMiyuTheme {
-                var answer by remember { mutableStateOf<String?>(null) }
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(MaterialTheme.colorScheme.background)
                         .semantics { testTagsAsResourceId = true },
                 ) {
-                    Text("answer: ${answer ?: "—"}", color = LocalLm.current.dim, modifier = Modifier.padding(32.dp))
                     if (panel.startsWith("usage")) {
                         DebugUsage(sheet = panel == "usage_sheet")
-                    } else if (answer == null) {
-                        when (panel) {
-                            "question" -> QuestionPanel(QUESTION) { answer = it.toString() }
-                            else -> PermissionPanel(PERMISSION) { answer = it ?: "back = reject" }
-                        }
                     }
                 }
             }
@@ -79,22 +74,27 @@ class DebugPanelsActivity : ComponentActivity() {
 
     private companion object {
         val PERMISSION = Pending.Permission(
-            id = 1,
-            title = "强制推送",
-            command = "git push --force origin main",
-            hazard = "高危命令：会覆盖远端的提交",
+            id = "debug-permission",
+            title = "强制推送当前分支到远端，覆盖远端 main 上别人的提交",
+            command = "git push --force origin main && git log --oneline -n 20 --graph --decorate --all -- /storage/emulated/0/LiteMiyu/projects/很长的路径/src/main/kotlin/Example.kt",
+            hazard = "agent",
             options = listOf(
                 Pending.Choice("allow_once", "允许本次", allow = true),
                 Pending.Choice("reject", "不允许", allow = false),
             ),
         )
         val QUESTION = Pending.Question(
-            id = 2,
+            id = "debug-question",
             message = "Please answer the following questions",
-            questions = listOf(
-                Pending.Ask("q1", "颜色", "选哪个颜色？🎨", listOf("红（推荐）", "绿", "蓝"), false, "q1_other"),
-                Pending.Ask("q2", "功能", "要哪些功能？", listOf("日志", "通知", "导出"), true, "q2_other"),
-                Pending.Ask("q3", "名字", "给这个项目起个名字", emptyList(), false, null),
+            questions = AskQuestions.fromForm(
+                listOf(
+                    FormField("q1", "string", "颜色", "选哪个颜色？🎨", listOf("红 (Recommended)", "绿", "蓝"), JSONObject()),
+                    FormField("q1_other", "string", "颜色 (your own answer)", "选哪个颜色？🎨", null, JSONObject()),
+                    FormField("q2", "array", "功能", "要哪些功能？", listOf("日志", "通知", "导出"), JSONObject()),
+                    FormField("q2_other", "string", "功能 (your own answer)", "要哪些功能？", null, JSONObject()),
+                    FormField("q3", "string", "名字", "给这个项目起个名字", null, JSONObject()),
+                ),
+                null,
             ),
         )
     }

@@ -67,11 +67,6 @@
 
     <string name="models">模型</string>
     <string name="effort">思考程度</string>
-
-    <string name="question_title">问题</string>
-    <string name="own_answer">自己写</string>
-    <string name="choose_any">可以选多个</string>
-    <string name="submit">提交</string>
     <string name="skip">跳过</string>
 
     <!-- 会话抽屉 -->

@@ -34,6 +34,16 @@ class Transcript(private val clock: () -> Long) {
     /** 前面几段里的工具调用：编号 → 那一段的 key（工具的结果可能晚到）。 */
     private val stepHome = HashMap<String, String>()
 
+    /** 已经留了记录的提问（ask_user 那一步的编号）。 */
+    private val asked = HashSet<String>()
+
+    /** 人取消了的提问（核心把它交成「每道都没答」，记录照「取消了」写）。 */
+    private val cancelledAsks = HashSet<String>()
+
+    fun askCancelled(id: String) {
+        cancelledAsks += id
+    }
+
     /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
     private var turnStartedAt: Long? = null
 
@@ -133,6 +143,29 @@ class Transcript(private val clock: () -> Long) {
     /** 一个工具调用变了。找不到的（重放时发起的那一条缺了）当成一个新的工具调用。 */
     fun toolUpdate(id: String, change: (Step) -> Step, orNew: () -> Step) {
         if (!update(id, change)) toolCall(orNew())
+        recordAsk(id)
+    }
+
+    /** 编号是 [id] 的那一步（在进行的那一段、前面几段里找）；抽屉照 ask_user 那一步的参数补选项的说明。 */
+    fun step(id: String): Step? {
+        segment?.firstOrNull { it.id == id }?.let { return it }
+        val home = stepHome[id] ?: return null
+        return (items.lastOrNull { it.key == home } as? ChatItem.Steps)?.steps?.firstOrNull { it.id == id }
+    }
+
+    /**
+     * ask_user 那一步做完了（答了、取消了）：时间线那一段在这里断开，后面放一条记录（miyu-web 的「了结以后留下的」夹在这一轮里，
+     * 不跟着那一段收起）；之后的步子另起一段。载入旧会话时核心重放的 tool_call、tool_call_update 走同一条路。
+     */
+    private fun recordAsk(id: String) {
+        val seg = segment ?: return
+        val s = seg.firstOrNull { it.id == id } ?: return
+        if (id in asked) return
+        val record = AskRecords.of(s)?.let { if (id in cancelledAsks) AskRecord.Cancelled else it } ?: return
+        asked += id
+        val key = "$segmentKey.ask"
+        closeSegment()
+        items.add(ChatItem.Asked(key, record))
     }
 
     private fun update(id: String, change: (Step) -> Step): Boolean {
@@ -226,6 +259,8 @@ class Transcript(private val clock: () -> Long) {
         segment = null
         thought = null
         stepHome.clear()
+        asked.clear()
+        cancelledAsks.clear()
         turn = 0
         piece = 0
         turnStartedAt = null

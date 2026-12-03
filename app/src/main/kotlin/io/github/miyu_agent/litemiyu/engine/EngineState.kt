@@ -3,7 +3,6 @@ package io.github.miyu_agent.litemiyu.engine
 import io.github.miyu_agent.litemiyu.acp.AvailableCommand
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
 import io.github.miyu_agent.litemiyu.acp.Cost
-import io.github.miyu_agent.litemiyu.acp.FormField
 import io.github.miyu_agent.litemiyu.acp.SelectOption
 import io.github.miyu_agent.litemiyu.acp.SessionUsage
 
@@ -73,8 +72,9 @@ sealed interface Pending {
     val id: Any
 
     /**
-     * 一步操作要人确认。[title] 是这一步要做什么，[command] 是完整的命令（有的话），[hazard] 是核心说的危险在哪，
-     * [options] 是核心给的选项（文字用核心给的）。
+     * 一步操作要人确认。[title] 是这一步要做什么，[command] 是完整的命令（有的话），[hazard] 是核心给的危险的种类（核心现在只写
+     * `agent`，是代码、不给人看），[options] 是核心给的选项（文字用核心给的）。[arrivedAt] 是请求到的时刻（墙上时间，毫秒）：
+     * ACP 的请求里没有期限，抽屉照它加配置的 `permission.confirm.timeout` 算倒计时。
      */
     data class Permission(
         override val id: Any,
@@ -82,42 +82,16 @@ sealed interface Pending {
         val command: String?,
         val hazard: String?,
         val options: List<Choice>,
+        val arrivedAt: Long = 0L,
     ) : Pending
 
-    /** 模型问人：[message] 是说明，[questions] 是题。 */
-    data class Question(override val id: Any, val message: String, val questions: List<Ask>) : Pending
+    /** 模型问人：[message] 是说明，[questions] 是题，[toolCallId] 是 ask_user 那一步的编号。 */
+    data class Question(
+        override val id: Any,
+        val message: String,
+        val questions: List<AskQuestion>,
+        val toolCallId: String? = null,
+    ) : Pending
 
     data class Choice(val id: String, val name: String, val allow: Boolean)
-
-    /**
-     * 一道题。[field] 是表单的格子名（qN），[other] 是「自己写」那一格的名字（有选项的题才有），[choices] 是选项
-     * （没有的是只能自己写的题），[multiple] 为真是多选。
-     */
-    data class Ask(
-        val field: String,
-        val title: String,
-        val question: String,
-        val choices: List<String>,
-        val multiple: Boolean,
-        val other: String?,
-    ) {
-        companion object {
-            /** 核心的表单（qN、qN_other）拼回一道一道的题。 */
-            fun fromForm(fields: List<FormField>): List<Ask> {
-                val names = fields.map { it.name }.toSet()
-                return fields.filter { !it.name.endsWith("_other") || (it.name.removeSuffix("_other") !in names) }
-                    .map { f ->
-                        val other = "${f.name}_other".takeIf { it in names }
-                        Ask(
-                            field = f.name,
-                            title = f.title.orEmpty(),
-                            question = f.description ?: f.title.orEmpty(),
-                            choices = f.choices.orEmpty(),
-                            multiple = f.type == "array",
-                            other = other,
-                        )
-                    }
-            }
-        }
-    }
 }

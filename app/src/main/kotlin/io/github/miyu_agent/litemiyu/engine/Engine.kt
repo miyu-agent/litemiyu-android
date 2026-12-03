@@ -56,7 +56,7 @@ class Engine(
 
     internal val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
     internal val _open = MutableStateFlow(OpenSession())
-    internal val replies = Replies(scope, log)
+    internal val replies = Replies(scope, log, asked = { id -> transcript.step(id)?.asked }, cancelledAsk = { transcript.askCancelled(it) })
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
 
     private val _live = MutableStateFlow<ChatItem?>(null)

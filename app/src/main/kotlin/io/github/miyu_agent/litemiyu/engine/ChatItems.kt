@@ -60,6 +60,9 @@ sealed interface ChatItem {
 
     /** 核心发来的提示（没接上的 MCP 服务之类），不是会话历史。 */
     data class Notice(override val key: String, val text: String) : ChatItem
+
+    /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
+    data class Asked(override val key: String, val record: AskRecord) : ChatItem
 }
 
 /** 一轮是怎么结束的。 */
@@ -104,6 +107,8 @@ data class Step(
     val arg: String? = null,
     /** 工具结果里的图片（ACP 的图片内容块）。核心 42127e6 不发（读图片只给路径），别的核心、以后的核心可能发。 */
     val pictures: List<ToolPicture> = emptyList(),
+    /** ask_user 问的题（那一步的参数）：抽屉补选项的说明、答完以后的记录照它（[AskRecords]）。别的工具是 null。 */
+    val asked: List<AskedQuestion>? = null,
 )
 
 /** 工具结果里的一张图：[data] 是 base64。 */
