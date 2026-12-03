@@ -53,22 +53,23 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val cells = rightCells(cell, s.replaying, c)
+    val dot = rememberDotStyle(FooterStyle)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
         val room = constraints.maxWidth
         val model = option?.name.orEmpty()
         val provider = option?.description
         val effort = s.effort?.takeIf { it != "default" }
         // 左边、右边各自的内边距（各 12dp 两侧）和圆环占的宽度不在字里，量的时候加上；两段之间的空当就是这两份内边距。
-        val laid = remember(model, provider, effort, cells, room, measurer, c) {
+        val laid = remember(model, provider, effort, cells, room, measurer, c, dot) {
             val pad = with(density) { 24.dp.roundToPx() }
             val ring = with(density) { 14.dp.roundToPx() }
             val ringGap = with(density) { 6.dp.roundToPx() }
             fun width(t: AnnotatedString) = measurer.measure(t, FooterStyle, maxLines = 1, softWrap = false).size.width
-            fun left(form: ModelForm) = modelText(form.name(model), provider?.takeIf { form.provider }, effort, c)
+            fun left(form: ModelForm) = modelText(form.name(model), provider?.takeIf { form.provider }, effort, c, dot)
             val fit = statusFit(cells.map { it.keep }, room, 0, { pad + width(left(it)) }) { kept ->
                 val shown = cells.filterIndexed { i, _ -> kept[i] }
                 if (shown.isEmpty()) return@statusFit 0
-                val text = joinCells(shown)
+                val text = joinCells(shown, dot)
                 val hasRing = shown.any { it.ring }
                 pad + (if (hasRing) ring else 0) + (if (hasRing && text.isNotEmpty()) ringGap else 0) + (if (text.isEmpty()) 0 else width(text))
             }
@@ -108,7 +109,7 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
                 ) {
                     val ring = cell.ring
                     if (ring != null && shown.any { it.ring }) UsageRing(ring, Modifier.size(14.dp))
-                    val text = joinCells(shown)
+                    val text = joinCells(shown, dot)
                     if (text.isNotEmpty()) {
                         if (ring != null && shown.any { it.ring }) Spacer(Modifier.width(6.dp))
                         Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
@@ -119,23 +120,23 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
     }
 }
 
-/** 左边的字：模型编号（正文色、中等粗细），后面暗一点跟着「· 供应商 · 思考程度」。量字宽和显示用同一份。 */
-private fun modelText(name: String, provider: String?, effort: String?, c: LmColors): AnnotatedString = buildAnnotatedString {
+/** 左边的字：模型编号（正文色、中等粗细），后面暗一点跟着「· 供应商 · 思考程度」（「·」照 [dot] 收窄）。量字宽和显示用同一份。 */
+private fun modelText(name: String, provider: String?, effort: String?, c: LmColors, dot: SpanStyle?): AnnotatedString = buildAnnotatedString {
     withStyle(SpanStyle(color = c.text, fontWeight = FontWeight.Medium)) { append(name) }
     val extra = listOfNotNull(provider, effort)
-    if (extra.isNotEmpty()) withStyle(SpanStyle(color = c.dim)) { append(SEP + extra.joinToString(SEP)) }
+    if (extra.isNotEmpty()) withStyle(SpanStyle(color = c.dim)) { appendDotted(SEP + extra.joinToString(SEP), dot) }
 }
 
 /** 右边的一格：圆环（[ring]，没有字）或者一段字；[keep] 是放不下时谁先丢（[Keep]）。 */
 @Immutable
 private data class RightCell(val keep: Int, val text: AnnotatedString, val ring: Boolean = false)
 
-/** 留下的几格里的字照先后用「 · 」连起来（圆环不在字里）。 */
-private fun joinCells(cells: List<RightCell>): AnnotatedString = buildAnnotatedString {
+/** 留下的几格里的字照先后用「 · 」连起来（圆环不在字里；「·」照 [dot] 收窄）。 */
+private fun joinCells(cells: List<RightCell>, dot: SpanStyle?): AnnotatedString = buildAnnotatedString {
     var first = true
     for (x in cells) {
         if (x.ring) continue
-        if (!first) append(SEP)
+        if (!first) appendDotted(SEP, dot)
         append(x.text)
         first = false
     }

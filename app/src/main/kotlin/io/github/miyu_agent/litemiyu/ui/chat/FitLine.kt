@@ -11,32 +11,8 @@ internal const val ELLIPSIS = "…"
 /** 两段之间的分隔。 */
 internal const val SEP = " · "
 
-/** 一轮下面那一行折下来的那一行打头的字（终端 `done_row.rs`）。 */
+/** 一轮下面那一行折下来的那一行打头的字（终端 `done_row.rs`；怎么排在 [footerRows]）。 */
 internal const val WRAP_LEAD = "· "
-
-/**
- * 一轮下面那一行怎么排（终端 `done_row.rs` 的 `pieces`）：不省略、不缩写任何一段，一段一段往这一行上放，放不下的那一段折到
- * 下一行、以「· 」打头；只有一段（连打头的「· 」）比一整行还宽时才从末尾截掉加 `…`。交回每一行的字。
- */
-internal fun doneLines(parts: List<String>, room: Int, measure: (String) -> Int): List<String> {
-    val out = mutableListOf<String>()
-    var line = ""
-    for ((k, cell) in parts.withIndex()) {
-        if (k > 0 && line.isNotEmpty() && measure(line + SEP + cell) > room) {
-            out += line
-            line = ""
-        }
-        val lead = when {
-            k == 0 -> ""
-            line.isEmpty() -> WRAP_LEAD
-            else -> SEP
-        }
-        val piece = lead + cell
-        line = if (line.isEmpty() && measure(piece) > room) clipEnd(piece, room, measure) else line + piece
-    }
-    if (parts.isNotEmpty()) out += line
-    return out
-}
 
 /** 放不下 [room] 时从末尾截掉、加 `…`（截在码点上，中文、表情不会被劈开）；连 `…` 都放不下时只交回 `…`。 */
 internal fun clipEnd(text: String, room: Int, measure: (String) -> Int): String {
