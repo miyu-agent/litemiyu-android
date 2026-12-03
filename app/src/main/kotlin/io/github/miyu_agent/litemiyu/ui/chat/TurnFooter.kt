@@ -3,10 +3,12 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,18 +19,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,7 +47,7 @@ import java.util.Date
 
 /**
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
- * 普通字体、小一号、暗色、只占一行，放不下时模型从中间省略；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。
+ * 普通字体、小一号、暗色；放不下时照 [footerLines] 先缩短模型名、再折成两行，模型名不会被挤没；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。
  * 点这一行展开这一轮的明细；右边「复制」这一轮的回答。没有正常结束的，上面另写一行原因。
  */
 @Composable
@@ -77,17 +82,13 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     .clickable(enabled = item.usage != null, onClickLabel = details) { open = !open }
                     .testTag("footer_${item.key}"),
             ) {
-                Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(6.dp))
-                val before = parts.take(modelAt.coerceAtLeast(0))
-                val after = if (modelAt >= 0) parts.drop(modelAt + 1) else parts
-                if (modelAt < 0) {
-                    FooterText(parts.joinToString(SEP), Modifier.weight(1f, fill = false))
-                } else {
-                    if (before.isNotEmpty()) FooterText(before.joinToString(SEP) + SEP)
-                    FooterText(parts[modelAt], Modifier.weight(1f, fill = false), middle = true)
-                    if (after.isNotEmpty()) FooterText(SEP + after.joinToString(SEP))
+                // 图标和第一行的字居中对齐；折成几行时后面的行和第一行的字左对齐。
+                val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
+                Box(Modifier.align(Alignment.Top).height(lineHeight), contentAlignment = Alignment.Center) {
+                    Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(14.dp))
                 }
+                Spacer(Modifier.width(6.dp))
+                FooterLines(parts, modelAt, Modifier.weight(1f))
             }
             if (item.answer.isNotEmpty()) {
                 val desc = stringResource(R.string.copy_answer)
@@ -129,17 +130,28 @@ private fun TurnDetails(u: TurnUsage) {
     }
 }
 
+/** 照可用的宽度排（[footerLines]）：一行放不下时模型先缩短，再折行，最后才省略，哪一段都不会被挤没。 */
 @Composable
-private fun FooterText(text: String, modifier: Modifier = Modifier, middle: Boolean = false) {
-    Text(
-        text,
-        color = LocalLm.current.faint,
-        style = FooterStyle,
-        maxLines = 1,
-        softWrap = false,
-        overflow = if (middle) TextOverflow.MiddleEllipsis else TextOverflow.Clip,
-        modifier = modifier,
-    )
+private fun FooterLines(parts: List<String>, modelAt: Int, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val lines = remember(parts, modelAt, room, measurer) {
+            footerLines(parts, modelAt, room) { measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width }
+        }
+        Column {
+            for (l in lines) {
+                Text(
+                    l,
+                    color = LocalLm.current.faint,
+                    style = FooterStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -157,8 +169,6 @@ internal fun modelIndex(parts: List<String>, model: String?): Int {
     }
     return parts.indexOfFirst { '/' in it }
 }
-
-private const val SEP = " · "
 
 /** 这一行的字：普通字体，比正文小一号以上。 */
 val FooterStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)

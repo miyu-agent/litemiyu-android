@@ -41,6 +41,15 @@ class UsageCellTest {
     }
 
     @Test
+    fun withoutTheCostSegmentNothingIsLeftToDangle() {
+        // 核心在花费是 0 时不给那一段（或者给空的）：每一种都只有累计这一段，界面拼的时候不会多出一个分隔点。
+        for (parts in listOf(listOf("Σ126.2k(C88%)"), listOf("Σ126.2k(C88%)", ""), listOf("Σ126.2k(C88%)", "  "))) {
+            val fits = UsageCell.of(session(10_000, parts = parts)).fits()
+            assertEquals(listOf(listOf("Σ126.2k(C88%)"), listOf("Σ126.2k")), fits)
+        }
+    }
+
+    @Test
     fun anOldCoreShowsWhatUsageUpdateHas() {
         val old = OpenSession(usage = Usage(64_000, 128_000, Cost(0.01, "USD")))
         val cell = UsageCell.of(old)
