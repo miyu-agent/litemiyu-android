@@ -267,7 +267,7 @@ fun ChatScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                        ChatDock(engine, s, queue, input, attacher, editor, banner, typeAgain, onSendNow = {
+                        ChatDock(engine, s, queue, input, attacher, editor, banner, typeAgain, onBackgroundHelp, onSendNow = {
                             focusManager.clearFocus()
                             keyboard?.hide()
                         })

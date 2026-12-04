@@ -47,6 +47,7 @@ fun ChatDock(
     editor: Editor,
     banner: @Composable () -> Unit,
     typeAgain: () -> Unit,
+    onBackgroundHelp: () -> Unit,
     onSendNow: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -59,7 +60,13 @@ fun ChatDock(
     var loopOpen by remember(s.sessionId) { mutableStateOf(false) }
     val loop = s.loop
     if (loopOpen && loop != null && s.agent == null) {
-        LoopSheet(loop, s.running, onStop = { haptics.press(); loopOpen = false; s.sessionId?.let { engine.stopLoop(it) } }, onDismiss = { loopOpen = false })
+        LoopSheet(
+            loop,
+            s.running,
+            onStop = { haptics.press(); loopOpen = false; s.sessionId?.let { engine.stopLoop(it) } },
+            onHelp = { loopOpen = false; onBackgroundHelp() },
+            onDismiss = { loopOpen = false },
+        )
     }
     // 循环没了（停了、AI 不再定下一次、核心退出）：详情跟着收
     LaunchedEffect(loop == null) { if (loop == null) loopOpen = false }

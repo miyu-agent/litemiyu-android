@@ -155,10 +155,13 @@ fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
 private fun TimerLine(line: String, full: String, k: Int) {
     val c = LocalLm.current
     var open by rememberSaveable(full) { mutableStateOf(false) }
+    // 一行放得下、全文和这一行一样的（短的原话）点了没有变化：不给点
+    var cut by remember(line) { mutableStateOf(false) }
     val label = stringResource(if (open) R.string.woke_collapse else R.string.woke_expand)
+    val canOpen = open || cut || full != line
     Row(
         verticalAlignment = Alignment.Top,
-        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = label) { open = !open }.testTag("woke_timer_$k"),
+        modifier = Modifier.fillMaxWidth().then(if (canOpen) Modifier.clickable(onClickLabel = label) { open = !open } else Modifier).testTag("woke_timer_$k"),
     ) {
         val lineDp = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
         Box(Modifier.width(18.dp).height(lineDp), contentAlignment = Alignment.Center) {
@@ -171,6 +174,7 @@ private fun TimerLine(line: String, full: String, k: Int) {
             style = SmallStyle,
             maxLines = if (open) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (!open && it.hasVisualOverflow != cut) cut = it.hasVisualOverflow },
             modifier = Modifier.weight(1f, fill = false),
         )
     }

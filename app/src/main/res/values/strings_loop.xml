@@ -25,6 +25,7 @@
     <string name="loop_stop">Stop loop</string>
     <string name="once_stop">Cancel scheduled run</string>
     <string name="loop_stop_after_turn">Stops when this turn ends</string>
+    <string name="loop_background">The loop runs while LiteMiyu keeps running in the background (the “LiteMiyu loop is on” notification shows it). While the phone sleeps, runs come late; times missed meanwhile run once when it wakes. If the system closes LiteMiyu, the loop stops and you need to send /loop again.</string>
     <string name="woke_expand">Show full text</string>
     <string name="woke_collapse">Collapse</string>
     <string name="mark_loop">Loop on</string>

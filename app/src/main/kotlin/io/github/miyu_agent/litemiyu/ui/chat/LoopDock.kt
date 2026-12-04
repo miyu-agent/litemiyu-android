@@ -104,7 +104,7 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, onDismiss: () -> Unit) {
+internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val tc = tlColors()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -133,6 +133,15 @@ internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, on
             LoopRow(stringResource(R.string.loop_when), paceText(loop))
             LoopRow(stringResource(R.string.loop_next), nextText(loop, now), Modifier.testTag("loop_next"))
             if (loop.count > 0) LoopRow(stringResource(R.string.loop_count), pluralStringResource(R.plurals.loop_times, loop.count, loop.count))
+            // 手机睡着、系统清掉应用时会怎样（照实说：核心的定时器不算睡眠的时间，错过的点醒来只补一次；应用被清掉循环就停了），
+            // 「怎么设置」去「保持后台运行」那一页（同被系统暂停的提示）
+            Text(stringResource(R.string.loop_background), color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 8.dp).testTag("loop_background"))
+            Text(
+                stringResource(R.string.freeze_help),
+                color = c.accent,
+                style = SmallStyle,
+                modifier = Modifier.clickable(role = Role.Button, onClick = onHelp).padding(vertical = 8.dp).testTag("loop_help"),
+            )
             Box(
                 Modifier
                     .fillMaxWidth()
