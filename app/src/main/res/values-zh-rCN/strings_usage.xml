@@ -5,10 +5,8 @@
     <string name="usage_over">上下文超出窗口</string>
     <string name="usage_hit">缓存命中</string>
     <string name="usage_cost">花费</string>
-    <string name="usage_total">共 %1$s token</string>
     <string name="usage_split">输入 %1$s · 输出 %2$s</string>
     <string name="usage_cache">缓存读取 %1$s · 缓存写入 %2$s</string>
-    <string name="usage_line">到 %1$s%% 自动压缩</string>
     <string name="usage_speed">%1$s tok/s</string>
     <string name="usage_compaction">压缩</string>
     <string name="turn_details">查看这一轮的明细</string>

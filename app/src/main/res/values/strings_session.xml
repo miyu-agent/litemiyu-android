@@ -31,12 +31,6 @@
     <string name="export_you">You</string>
     <string name="export_reply">Reply</string>
 
-    <string name="status_id">Session ID</string>
-    <string name="status_model">Model</string>
-    <string name="status_window">window %1$s</string>
-    <string name="status_effort">effort %1$s</string>
     <string name="status_copy">Copy</string>
-    <string name="usage_compactions">compacted %1$d times</string>
-    <string name="usage_breaks">cache broke %1$d times</string>
     <string name="file_diff_title">Changed files</string>
 </resources>

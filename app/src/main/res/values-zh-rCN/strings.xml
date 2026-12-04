@@ -4,7 +4,6 @@
     <string name="app_name">LiteMiyu</string>
 
     <string name="open_drawer">打开会话列表</string>
-    <string name="this_session">这个会话</string>
     <string name="new_session">新会话</string>
     <string name="untitled">未命名会话</string>
 
@@ -56,10 +55,8 @@
     <string name="core_exited_turn">核心在这一轮回答结束前退出了</string>
 
     <string name="context">上下文</string>
-    <string name="context_value">%1$s / %2$s（%3$s%%）</string>
     <string name="usage">用量</string>
     <string name="spent">花费 %1$s</string>
-    <string name="usage_unreported">核心还没有报告</string>
     <string name="changed_files">文件修改</string>
     <string name="no_changed_files">这个会话还没有修改过文件</string>
     <string name="jump_to">跳转消息</string>

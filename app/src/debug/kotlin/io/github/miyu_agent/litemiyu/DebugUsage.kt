@@ -25,13 +25,15 @@ import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.chat.StatusFacts
 import io.github.miyu_agent.litemiyu.ui.chat.StatusLine
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooter
-import io.github.miyu_agent.litemiyu.ui.sheets.SessionSheet
+import io.github.miyu_agent.litemiyu.ui.side.SideActions
+import io.github.miyu_agent.litemiyu.ui.side.SideContent
+import io.github.miyu_agent.litemiyu.ui.side.SideFacts
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import org.json.JSONObject
 
 /**
  * 用量明细的几种样子（只在 debug 包里）：数据照 docs/01「用量明细」的例子造。核心带上这个扩展以前，带扩展的那条路在这里看。
- * [sheet] 为真时摆「这个会话」面板。
+ * [sheet] 为真时摆右侧边栏里的几段（[SideContent]，不带开合）。
  */
 @Composable
 fun DebugUsage(sheet: Boolean) {
@@ -49,7 +51,11 @@ fun DebugUsage(sheet: Boolean) {
             29_700, 27_100, 1_500, 21_700, 0, "$0.00212"),
     )
     if (sheet) {
-        SessionSheet(ext(51_000), onDismiss = {})
+        val none: (String) -> Unit = {}
+        val on = SideActions({}, null, none, none, {}, {}, none, none, {})
+        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+            SideContent(SideFacts.of(ext(51_000)), emptyList(), emptyMap(), false, null, null, 0, false, false, on)
+        }
         return
     }
     val turn = TurnUsage(listOf("19:46", "deepseek/deepseek-v4.1-flash", "16.9s", "13.9k(C68%)", "101 tok/s"),

@@ -29,15 +29,6 @@ object LmIcons {
         moveTo(4f, 17f); lineTo(20f, 17f)
     }
 
-    val More = icon("more", fill = true) {
-        for (x in listOf(5f, 12f, 19f)) {
-            moveTo(x + 1.6f, 12f)
-            arcToRelative(1.6f, 1.6f, 0f, true, true, -3.2f, 0f)
-            arcToRelative(1.6f, 1.6f, 0f, true, true, 3.2f, 0f)
-            close()
-        }
-    }
-
     val Send = icon("send") {
         moveTo(12f, 19f); lineTo(12f, 5f)
         moveTo(6f, 11f); lineTo(12f, 5f); lineTo(18f, 11f)

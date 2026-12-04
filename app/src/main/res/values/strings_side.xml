@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 右侧边栏（docs/02 第十八节）：段落的小标题和每一行的写法照终端的侧边栏（lm2 resources/tui/text/en.json 的 side.*、
+     sessions.side_recent、presets.side、files.more）；打开、收起照 miyu-web 的 side_close。 -->
+<resources>
+    <string name="side_open">Open side panel</string>
+    <string name="side_close">Close side panel</string>
+    <string name="side_id">#%1$s</string>
+    <string name="side_preset">Preset %1$s</string>
+    <string name="side_cwd">Workspace</string>
+    <string name="side_context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="side_compactions">Compactions: %1$d</string>
+    <string name="side_total">%1$s tokens in total</string>
+    <string name="side_split">In %1$s · Out %2$s</string>
+    <string name="side_hit">Cache hits %1$s%%</string>
+    <string name="side_breaks">Cache breaks: %1$d</string>
+    <string name="side_recent">Recent sessions</string>
+    <string name="side_more">%1$d more</string>
+    <string name="side_more_said">%1$d earlier</string>
+</resources>

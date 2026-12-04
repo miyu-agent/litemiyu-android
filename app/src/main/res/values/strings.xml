@@ -5,7 +5,6 @@
 
     <!-- 顶栏和抽屉 -->
     <string name="open_drawer">Open the session list</string>
-    <string name="this_session">This session</string>
     <string name="new_session">New session</string>
     <string name="untitled">Untitled session</string>
 
@@ -64,10 +63,8 @@
 
     <!-- 「这个会话」 -->
     <string name="context">Context</string>
-    <string name="context_value">%1$s / %2$s (%3$s%%)</string>
     <string name="usage">Usage</string>
     <string name="spent">Spent %1$s</string>
-    <string name="usage_unreported">Not reported by the core yet</string>
     <string name="changed_files">Changed files</string>
     <string name="no_changed_files">No files changed in this session yet</string>
     <string name="jump_to">Jump to</string>
