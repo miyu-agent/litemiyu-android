@@ -9,9 +9,9 @@ import java.util.Locale
 /**
  * 在设备上起核心：`liblitemiyu.so acp`，标准输出由 ACP 客户端自己拉（[CoreProcess] 的拉取模式）。标准错误记最后
  * [TAIL_LINES] 行，核心退出时交给 Engine 显示。环境变量在 [CorePaths.environment] 上加 `LITEMIYU_OS` 和核心认语言用的
- * `LANG`（[CoreLocale]，照起核心那一刻应用的语言）。
+ * `LANG`（[CoreLocale]，照起核心那一刻应用的语言）。[beforeLaunch] 在建好目录以后、起核心以前调（装随应用带来的技能）。
  */
-class AndroidCore(private val paths: CorePaths) : CoreLauncher {
+class AndroidCore(private val paths: CorePaths, private val beforeLaunch: () -> Unit = {}) : CoreLauncher {
     override fun launch(onExit: (code: Int, stderrTail: List<String>) -> Unit): LineTransport {
         val tail = ArrayDeque<String>()
         val listener = object : CoreProcess.Listener {
@@ -27,6 +27,7 @@ class AndroidCore(private val paths: CorePaths) : CoreLauncher {
             }
         }
         paths.prepare()
+        beforeLaunch()
         val env = paths.environment() + ("LITEMIYU_OS" to "Android " + Build.VERSION.RELEASE) +
             CoreLocale.environment(Locale.getDefault())
         return CoreProcess.start(

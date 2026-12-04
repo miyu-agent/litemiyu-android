@@ -1,0 +1,7 @@
+# PRoot 和它静态链进去的 talloc：取哪一份源码（tools/build-proot.sh 读这个文件）。
+# 换版本时三样一起改：提交号、talloc 的版本和校验值；改完重编、在模拟器上重测（docs/03-Linux环境.md）。
+PROOT_REPO=https://github.com/termux/proot.git
+PROOT_COMMIT=c0b2d098469a64a88c0a7e240b1a1dc252988cdb
+TALLOC_VERSION=2.4.4
+TALLOC_URL=https://www.samba.org/ftp/talloc/talloc-2.4.4.tar.gz
+TALLOC_SHA256=55e47994018c13743485544e7206780ffbb3c8495e704a99636503e6e77abf59

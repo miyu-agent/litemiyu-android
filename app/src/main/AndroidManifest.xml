@@ -3,6 +3,8 @@
 
     <!-- 原生的套接字没有它连不了网；核心要联网访问模型供应商。 -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Linux 环境：写根文件系统的 /etc/resolv.conf 时读系统用的 DNS 服务器（ConnectivityManager.getLinkProperties）。普通权限，不弹框。 -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- 文件访问：核心的命令和文件工具要读写共享存储（新会话默认在共享存储的 LiteMiyu 文件夹里工作）。
          Android 11 起是「所有文件访问权限」，在系统的授权页上打开；Android 7～10 是两项运行时权限，只声明到 API 29。

@@ -29,6 +29,7 @@
     SCENE-TL      时间线的大场面（一轮十几步）：很长的思考（带 Markdown）、读工作目录、有短标题和没有的命令、一条很长的
                   多行命令、失败的命令、写入、编辑、生成一张图再读它、被核心拦下的危险命令、又一段思考，最后的回答带几种链接
     SCENE-CMD1    只有一条命令（有短标题）的一轮
+    SCENE-WEB     用自带的技能 web：从系统提示里技能的列表找到 web 的 SKILL.md、读它、跑一次 web.sh search，最后复述输出的头一行
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
@@ -60,6 +61,7 @@ GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash�
 import http.server
 import os
 import json
+import re
 import sys
 import time
 
@@ -570,6 +572,23 @@ def prep_scene(msgs, step):
     return out
 
 
+def web_scene(msgs, step):
+    """自带的技能 web：技能的路径只从核心列出来的那一行取（新会话在系统提示里；会话中途装上的，核心在那一轮的话前面另交一份
+    <skills-changed> 列表），读 SKILL.md，再跑 web.sh。"""
+    listed = " ".join(said(m) for m in msgs if m.get("role") in ("system", "user"))
+    found = re.search(r"- web: [^\n]*?\((/[^()]*/web/SKILL\.md)\)", listed)
+    if not found:
+        return text("核心没有列出技能 web❌")
+    skill = found.group(1)
+    if step == 0:
+        return call(1, "read", {"file_path": skill})
+    if step == 1:
+        folder = skill[: -len("/SKILL.md")]
+        return call(2, "shell", {"command": f'sh {folder}/web.sh search "LiteMiyu Android 联网 🌐" 3', "description": "搜一下"})
+    out = said(msgs[-1]).strip().splitlines()
+    return text("web.sh 的输出第一行是：「" + (out[0] if out else "（没有输出）") + "」")
+
+
 def scene_and_step(msgs):
     """这一轮的记号和已经调过几次工具。用户那句话是最后一条 role=user 的消息；它后面每条带 tool_calls 的 assistant 算一步。"""
     at = None
@@ -588,7 +607,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -668,6 +687,8 @@ def script(req):
         out = stream_text("看过了，工作目录里有几个小文件📁") + [(delta({}, "stop"), 0)]
         u = dict(usage(), prompt_tokens_details={"cached_tokens": 5120}, prompt_cache_hit_tokens=5120)
         return out + [({"choices": [], "usage": u}, 0)]
+    if scene == "SCENE-WEB":
+        return web_scene(msgs, step)
     if scene == "SCENE-CMD1":
         if step == 0:
             return call(1, "shell", {"command": "ls -la && du -sh .", "description": "看看工作目录有多大"})

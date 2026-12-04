@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "about": [
+    "Linux 环境可以装的发行版，由 linux/DistroTable.kt 读；代码里不写死任何一家。照这里的先后列给用户。",
+    "id：编号，也是根文件系统的目录名（小写字母、数字、单个 -）。name、summary：给用户看的名字和一句说明，en、zh 各一份。",
+    "recommended：是不是推荐的。packageManager：apk、apt、pacman、dnf。version：发行版的版本。",
+    "mirror：镜像的基础地址（https，用户能换）；abis 里每个 ABI 的 path 接在它后面，sha256、size 是这个包的 SHA-256 和字节数。",
+    "path、sha256、size 有一个是 null 的 ABI 算还没填好，装的时候报还没有。format：压缩格式，现在只支持 tar.gz。",
+    "unpackedBytes：解开以后大约多少字节（检查空间、定解包的上限用）。",
+    "files：装好以后写进根文件系统的文件（path 相对根目录，mode 是八进制的权限位）；/etc/resolv.conf、/etc/hosts 由安装器写，不用列在这里。",
+    "env：在 PRoot 里另加的环境变量。prootArgs：这一家另加的 PRoot 参数。"
+  ],
+  "distros": [
+    {
+      "id": "ubuntu",
+      "name": {
+        "en": "Ubuntu",
+        "zh": "Ubuntu"
+      },
+      "summary": {
+        "en": "The most common Linux; most guides and prebuilt Linux programs work as they are. About 35 MB to download; about 450 MB with Python and git.",
+        "zh": "最常见的 Linux，网上的教程和现成的 Linux 程序大多直接能用。下载约 35 MB，装好 Python 和 git 约 450 MB。"
+      },
+      "recommended": true,
+      "packageManager": "apt",
+      "version": "26.04.1",
+      "mirror": "https://cdimage.ubuntu.com/ubuntu-base/releases",
+      "format": "tar.gz",
+      "unpackedBytes": 91000000,
+      "abis": {
+        "arm64-v8a": {
+          "path": "/26.04.1/release/ubuntu-base-26.04.1-base-arm64.tar.gz",
+          "sha256": "5a1906794ced63a71a8119c3f211ef5f0bbe0a243001b4bbd41fdf80c5b219fd",
+          "size": 35092106
+        },
+        "armeabi-v7a": {
+          "path": null,
+          "sha256": null,
+          "size": null
+        },
+        "x86_64": {
+          "path": "/26.04.1/release/ubuntu-base-26.04.1-base-amd64.tar.gz",
+          "sha256": "a496a960472ce474a59590b8987d3a1135d3cbef1991f3b1abe8cacfea8bf85a",
+          "size": 34931253
+        }
+      },
+      "files": [
+        {
+          "path": "etc/apt/apt.conf.d/99litemiyu",
+          "mode": "644",
+          "text": "// LiteMiyu: keep the package index small on a phone.\nDir::Cache::pkgcache \"\";\nDir::Cache::srcpkgcache \"\";\nAcquire::GzipIndexes \"true\";\nAcquire::Languages \"none\";\n"
+        },
+        {
+          "path": "etc/npmrc",
+          "mode": "644",
+          "text": "# LiteMiyu: npm 9 from the distribution crashes on install scripts under PRoot unless they run in the foreground.\nforeground-scripts=true\n"
+        }
+      ],
+      "env": {},
+      "prootArgs": []
+    },
+    {
+      "id": "alpine",
+      "name": {
+        "en": "Alpine Linux",
+        "zh": "Alpine Linux"
+      },
+      "summary": {
+        "en": "Very small and quick: about 4 MB to download, about 95 MB with Python and git. Some prebuilt programs made for other Linux systems do not run on it.",
+        "zh": "很小、装得快：下载约 4 MB，装好 Python 和 git 约 95 MB。有些为别的 Linux 编的现成程序在它上面跑不了。"
+      },
+      "recommended": false,
+      "packageManager": "apk",
+      "version": "3.25.0",
+      "mirror": "https://dl-cdn.alpinelinux.org/alpine",
+      "format": "tar.gz",
+      "unpackedBytes": 11000000,
+      "abis": {
+        "arm64-v8a": {
+          "path": "/v3.25/releases/aarch64/alpine-minirootfs-3.25.0-aarch64.tar.gz",
+          "sha256": "d5b86450b26f7c28fd3a9384615e5b7054d1fb16addcabd8444478598dfb7672",
+          "size": 4043683
+        },
+        "armeabi-v7a": {
+          "path": "/v3.25/releases/armv7/alpine-minirootfs-3.25.0-armv7.tar.gz",
+          "sha256": "0bfc1d72e51e9549422457c6af82d9372bf9eb843da3750a81b74af71b05cc8f",
+          "size": 3195619
+        },
+        "x86_64": {
+          "path": "/v3.25/releases/x86_64/alpine-minirootfs-3.25.0-x86_64.tar.gz",
+          "sha256": "2ca566adec81d9e0002c2a50366c3a139236bfc9b5763165fd02809613bab568",
+          "size": 3715252
+        }
+      },
+      "files": [],
+      "env": {},
+      "prootArgs": []
+    }
+  ]
+}
