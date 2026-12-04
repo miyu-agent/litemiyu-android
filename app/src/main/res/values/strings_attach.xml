@@ -47,7 +47,8 @@
     <string name="attach_web_not_image">Image not loaded: the address is not an image</string>
     <string name="attach_web_refused">Image not loaded: only HTTPS addresses are loaded</string>
     <string name="attach_web_failed">Image could not be loaded. Tap to try again</string>
-    <string name="attach_core_too_big">The message was not sent: an image is larger than 5 MB or has a side longer than 8000 pixels.</string>
+    <string name="attach_core_too_big">The message was not sent: an image is too large (a PNG or JPEG over 40 MB, a GIF or WebP over 5 MB) or has a side longer than 8000 pixels.</string>
+    <string name="attach_core_unshrinkable">The message was not sent: an image has a side over 2000 pixels and can\'t be scaled down. Scale it down to 2000 pixels per side or less first.</string>
     <string name="attach_core_not_image">The message was not sent: an attachment is not a supported image (PNG, JPEG, GIF, or WebP).</string>
     <string name="attach_core_unreadable">The message was not sent: an attachment could not be read.</string>
 </resources>

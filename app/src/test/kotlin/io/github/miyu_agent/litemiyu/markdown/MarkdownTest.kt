@@ -118,6 +118,9 @@ class MarkdownTest {
         assertEquals(listOf(t("*转义*")), inl("\\*转义\\*"))
         assertEquals(listOf(Inline.Code("a `b` c")), inl("`` a `b` c ``"))
         assertEquals(listOf(Inline.Bold(listOf(t("中文🙂表情😀")))), inl("**中文🙂表情😀**"))
+        // 主线 MD-2（CommonMark CJK-friendly）：中文紧挨全角标点的加粗照样画（docs/01 末尾「变基以后的变化」第 8 条）
+        assertEquals(listOf(Inline.Bold(listOf(t("遥测（telemetry）"))), t("是指📡")), inl("**遥测（telemetry）**是指📡"))
+        assertEquals(listOf(t("见"), Inline.Bold(listOf(t("「设置」"))), t("。")), inl("见**「设置」**。"))
     }
 
     @Test

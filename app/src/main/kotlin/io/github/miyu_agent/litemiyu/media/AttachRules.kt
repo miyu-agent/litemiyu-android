@@ -7,11 +7,33 @@ import java.util.Locale
 
 /** 附件的几条规矩（不碰 Android，单元测试直接测）。 */
 object AttachRules {
-    /** 发出去的图片长边不超过这么多像素。 */
-    const val MAX_SIDE = 2048
+    /**
+     * 应用自己缩的图（GIF、WebP、HEIC 这些，和超过核心上限的 PNG、JPEG）长边缩到这么多像素以内：同核心自己缩到的（litemiyu2
+     * `picture::SEND_SIDE`，IM-1），核心收到以后不再缩第二遍。
+     */
+    const val MAX_SIDE = 2000
 
-    /** 核心收图的上限（litemiyu2 `picture::MAX_BYTES`）：重新编码以后还大于它的再压。 */
-    const val CORE_MAX_BYTES = 5L * 1024 * 1024
+    /** 核心收 PNG、JPEG 原图的上限（litemiyu2 `picture::MAX_INPUT_BYTES`）。 */
+    const val CORE_INPUT_BYTES = 40L * 1024 * 1024
+
+    /**
+     * 原样交的 PNG、JPEG 最大多少字节：同核心不缩、原样存的那条线（litemiyu2 `picture::MAX_BYTES`）。不放宽到核心的 [CORE_INPUT_BYTES]：
+     * 图是整张编成 base64 放进一行 JSON 交给核心的，36 MB 的 PNG 在 192 MB 的堆上编 base64 时内存不够、应用崩了（帮手七十三在模拟器上
+     * 实测）。超过它的应用自己缩到 [MAX_SIDE]，核心收到时已经不超过，不再缩第二遍；不超过它、边长超过 2000 的由核心缩。结果都只缩一遍。
+     */
+    const val PASS_BYTES = 5L * 1024 * 1024
+
+    /** 核心收图每一边的上限（litemiyu2 `picture::MAX_SIDE`），超过的核心不收（`attachment_too_big`）。 */
+    const val CORE_MAX_SIDE = 8000
+
+    /**
+     * 这张图原样交给核心（只去掉照片里的说明，[ImageMeta]），还是应用自己解码、缩小、重新编码：PNG、JPEG 不超过 [PASS_BYTES] 的
+     * 原样交（核心 IM-1 起自己缩到 2000 像素以内），别的格式、更大的应用自己缩（不让人碰到核心拦下）。[bytes] 不知道的是 0（写完再看）。
+     */
+    fun passThrough(mime: String?, bytes: Long, width: Int, height: Int): Boolean =
+        mime in PASS_TYPES && bytes in 0..PASS_BYTES && width in 1..CORE_MAX_SIDE && height in 1..CORE_MAX_SIDE
+
+    private val PASS_TYPES = setOf("image/jpeg", "image/png")
 
     /** 编码以后超过这个数就降质量、再缩（给核心的上限留余量）。 */
     const val TARGET_BYTES = 4L * 1024 * 1024

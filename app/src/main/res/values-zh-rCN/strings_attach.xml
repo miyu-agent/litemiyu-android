@@ -44,7 +44,8 @@
     <string name="attach_web_not_image">图片未加载：这个地址不是图片</string>
     <string name="attach_web_refused">图片未加载：只加载 HTTPS 地址</string>
     <string name="attach_web_failed">图片加载失败，点击重试</string>
-    <string name="attach_core_too_big">消息未发送：有一张图片大于 5 MB，或者某一边超过 8000 像素。</string>
+    <string name="attach_core_too_big">消息未发送：有一张图片太大（PNG、JPEG 超过 40 MB，GIF、WebP 超过 5 MB），或者某一边超过 8000 像素。</string>
+    <string name="attach_core_unshrinkable">消息未发送：有一张图片某一边超过 2000 像素，且无法缩小。请先缩小到每边 2000 像素以内。</string>
     <string name="attach_core_not_image">消息未发送：有一个附件不是支持的图片（PNG、JPEG、GIF、WebP）。</string>
     <string name="attach_core_unreadable">消息未发送：有一个附件无法读取。</string>
 </resources>

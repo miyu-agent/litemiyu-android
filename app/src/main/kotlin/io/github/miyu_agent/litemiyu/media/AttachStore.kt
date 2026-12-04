@@ -29,7 +29,9 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
     /** 一张图编好放进 `pending/`。 */
     fun picture(id: Long, uri: Uri): Attachment.Picture {
         pending.mkdirs()
-        val p = ImageCodec.prepare(ImageCodec.opener(resolver, uri), File(pending, "pic-$id"), uri.toString())
+        // 大小只用来先认出超过核心上限的（不用读两遍）；查不到的写完再看
+        val size = if (uri.scheme == "file") uri.path?.let { File(it).length() } ?: -1L else describe(uri).second
+        val p = ImageCodec.prepare(ImageCodec.opener(resolver, uri), File(pending, "pic-$id"), uri.toString(), size)
         return Attachment.Picture(id, p.file.path, p.mimeType, p.width, p.height, p.file.length())
     }
 

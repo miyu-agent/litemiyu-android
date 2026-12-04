@@ -89,6 +89,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
             is TurnOutcome.Failed -> {
                 val why = when (AttachProblem.of(o.message, o.errorClass)) {
                     AttachProblem.TOO_BIG -> stringResource(R.string.attach_core_too_big)
+                    AttachProblem.UNSHRINKABLE -> stringResource(R.string.attach_core_unshrinkable)
                     AttachProblem.NOT_IMAGE -> stringResource(R.string.attach_core_not_image)
                     AttachProblem.UNREADABLE -> stringResource(R.string.attach_core_unreadable)
                     null -> stringResource(R.string.failed, o.message)

@@ -7,6 +7,9 @@ package io.github.miyu_agent.litemiyu.engine
  */
 enum class AttachProblem(val code: String) {
     TOO_BIG("attachment_too_big"),
+
+    /** GIF、WebP 一边超过 2000 像素、核心缩不了（核心 IM-1 起；应用自己发的这两种先缩好了，旧会话里存着的重发时才会碰到）。 */
+    UNSHRINKABLE("attachment_unshrinkable"),
     NOT_IMAGE("attachment_not_image"),
     UNREADABLE("attachment_unreadable");
 

@@ -10,6 +10,7 @@ class AttachProblemTest {
     fun coreReasonCodesAreRecognised() {
         assertEquals(AttachProblem.TOO_BIG, AttachProblem.of("消息未发送：attachment_too_big", null))
         assertEquals(AttachProblem.NOT_IMAGE, AttachProblem.of("not sent: attachment_not_image", null))
+        assertEquals(AttachProblem.UNSHRINKABLE, AttachProblem.of("消息未发送：attachment_unshrinkable", null))
         assertEquals(AttachProblem.UNREADABLE, AttachProblem.of("消息未发送：attachment_unreadable\n", null))
         assertEquals(AttachProblem.UNREADABLE, AttachProblem.of("/x/附件/图.jpg (No such file)", Engine.ATTACHMENT_UNREADABLE))
     }

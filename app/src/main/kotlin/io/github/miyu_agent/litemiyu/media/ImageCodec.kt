@@ -13,8 +13,10 @@ import java.io.InputStream
 
 /**
  * 图片的解码、编码，自己做（不加图片加载库，docs/02 第七节第 7 条）。都在后台线程上调。
- * - [prepare]：要发出去的图：降采样解码、照 EXIF 转正、长边缩到 [AttachRules.MAX_SIDE] 以内，重新编码（JPEG；带透明的 PNG 还是 PNG），
- *   控制在 [AttachRules.TARGET_BYTES] 以内。重新编码顺带去掉了照片里的 EXIF（拍摄地点之类不交给模型）。
+ * - [prepare]：要发出去的图。PNG、JPEG 不超过核心原样存的大小的（[AttachRules.passThrough]）原样交，只去掉照片里的说明
+ *   （[ImageMeta]，拍摄地点之类不交给模型），由核心缩到 2000 像素以内（IM-1），不自己缩两遍；别的（GIF、WebP、HEIC、超过上限的）
+ *   降采样解码、照 EXIF 转正、长边缩到 [AttachRules.MAX_SIDE] 以内，重新编码（JPEG；带透明的还是 PNG），控制在
+ *   [AttachRules.TARGET_BYTES] 以内。
  * - [decode]：显示用：按显示的大小降采样，照 EXIF 转正。
  */
 object ImageCodec {
@@ -25,11 +27,14 @@ object ImageCodec {
     class NotImage(what: String) : IOException("not an image: $what")
 
     /** 把 [open] 打开的图编好写进 [out]（扩展名由这里定：out 加 .jpg 或 .png）。 */
-    fun prepare(open: () -> InputStream, out: File, what: String): Prepared {
+    fun prepare(open: () -> InputStream, out: File, what: String, bytes: Long = -1): Prepared {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw NotImage(what)
         val orientation = orientation(open)
+        if (AttachRules.passThrough(bounds.outMimeType, bytes.coerceAtLeast(0), bounds.outWidth, bounds.outHeight)) {
+            passThrough(open, out, bounds, orientation)?.let { return it }
+        }
         var side = AttachRules.MAX_SIDE
         var bitmap = decodeOriented(open, bounds.outWidth, bounds.outHeight, side, orientation) ?: throw NotImage(what)
         val png = bounds.outMimeType in ALPHA_TYPES && bitmap.hasAlpha() && hasTransparency(bitmap)
@@ -52,6 +57,31 @@ object ImageCodec {
         val result = Prepared(file, if (png) "image/png" else "image/jpeg", bitmap.width, bitmap.height)
         bitmap.recycle()
         return result
+    }
+
+    /**
+     * 原样交的一张：去掉说明写进 `out.jpg`、`out.png`。写出来超过 [AttachRules.PASS_BYTES]（大小没查到、实际比报的大）、或者读不懂的，删掉交回 null，
+     * 照重新编码的路子走。宽高照转正以后的。
+     */
+    private fun passThrough(open: () -> InputStream, out: File, bounds: BitmapFactory.Options, orientation: Int): Prepared? {
+        val png = bounds.outMimeType == "image/png"
+        val file = File(out.path + if (png) ".png" else ".jpg")
+        try {
+            open().use { input ->
+                FileOutputStream(file).use { o -> if (png) ImageMeta.stripPng(input, o) else ImageMeta.stripJpeg(input, o, orientation) }
+            }
+        } catch (_: IOException) {
+            file.delete()
+            return null
+        }
+        if (file.length() > AttachRules.PASS_BYTES) {
+            file.delete()
+            return null
+        }
+        val swap = !png && ImageMeta.swapsSides(orientation)
+        val w = if (swap) bounds.outHeight else bounds.outWidth
+        val h = if (swap) bounds.outWidth else bounds.outHeight
+        return Prepared(file, bounds.outMimeType, w, h)
     }
 
     /** 显示用：长边解到不小于 [side]（2 的幂的降采样，不再精确缩放），照 EXIF 转正。解不开的交回 null。 */
