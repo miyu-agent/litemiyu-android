@@ -88,8 +88,10 @@ class SideTest {
 
     @Test
     fun pathsBreakAfterSlashesAndSplitIntoDirAndName() {
-        assertEquals("/​storage/​项目🙂/​a.kt", SideLists.breakable("/storage/项目🙂/a.kt"))
-        assertEquals("/​w/", SideLists.breakable("/w/"))
+        assertEquals("/\u200Bs\u2060t/\u200B项\u2060目\u2060🙂/\u200Ba\u2060.\u2060k\u2060t", SideLists.breakable("/st/项目🙂/a.kt"))
+        assertEquals("/\u200Bw/", SideLists.breakable("/w/"))
+        // 表情、带变体的字不拆开
+        assertEquals("a\u2060👍🏽", SideLists.breakable("a👍🏽"))
         assertEquals("src/ui/" to "侧边栏.kt", SideLists.split("src/ui/侧边栏.kt"))
         assertEquals("" to "a.kt", SideLists.split("a.kt"))
     }

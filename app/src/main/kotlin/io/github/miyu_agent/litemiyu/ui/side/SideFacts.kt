@@ -138,8 +138,27 @@ object SideLists {
     fun <T> head(list: List<T>, all: Boolean): Pair<List<T>, Int> =
         if (all || list.size <= ROWS) list to 0 else list.take(ROWS) to list.size - ROWS
 
-    /** 路径照斜杠折行（终端 `wrap_path`）：每个 `/` 后面加一个零宽空格，放不下时断在斜杠后面。 */
-    fun breakable(path: String): String = path.replace("/", "/​").removeSuffix("​")
+    /**
+     * 路径照斜杠折行（终端 `wrap_path`）：每个 `/` 后面加一个零宽空格（能断），一级目录里的字和字之间加连字符（U+2060，不断；
+     * 不然汉字之间、`_` 前后也会断）。一级目录本身一行放不下的，排版照样按字折。
+     */
+    fun breakable(path: String): String {
+        val out = StringBuilder(path.length * 2)
+        val it = java.text.BreakIterator.getCharacterInstance()
+        it.setText(path)
+        var start = it.first()
+        var end = it.next()
+        var prev: String? = null
+        while (end != java.text.BreakIterator.DONE) {
+            val g = path.substring(start, end)
+            if (prev != null) out.append(if (prev == "/") "\u200B" else if (g == "/") "" else "\u2060")
+            out.append(g)
+            prev = g
+            start = end
+            end = it.next()
+        }
+        return out.toString()
+    }
 
     /** 拆成目录（带结尾的 `/`，没有的是空的）和文件名（终端 `files.rs` 的 `split`）。 */
     fun split(path: String): Pair<String, String> {
