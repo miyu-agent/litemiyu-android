@@ -199,4 +199,8 @@
     <string name="onb_intro_title">开始引导</string>
     <string name="onb_intro_sub">在开始使用之前需要进行一些简单的配置。</string>
     <string name="onb_begin">开始</string>
+    <!-- 应用这头认出来的失败（h68）：不给人看英文的异常名 -->
+    <string name="settings_core_gone">LiteMiyu 的核心退出了，这一步没有做完。回到对话页重新启动核心以后再试。</string>
+    <string name="settings_bad_reply">LiteMiyu 的核心给的回答这一版的应用读不懂。再试一次；一直这样的话请更新应用。</string>
+    <string name="test_cancelled">已停下。可以再提交一次。</string>
 </resources>

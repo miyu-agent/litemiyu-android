@@ -1,10 +1,12 @@
 package io.github.miyu_agent.litemiyu.ui.onboarding
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
@@ -33,6 +35,8 @@ import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.settings.BusyButton
+import io.github.miyu_agent.litemiyu.ui.settings.CancelButton
+import io.github.miyu_agent.litemiyu.ui.settings.Hint
 import io.github.miyu_agent.litemiyu.ui.settings.KeyField
 import io.github.miyu_agent.litemiyu.ui.settings.ModelChoiceList
 import io.github.miyu_agent.litemiyu.ui.settings.NewChoice
@@ -92,12 +96,13 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                 Text(stringResource(R.string.choose_another))
             }
         }
-        else -> StepScaffold(StepButtons(onSkip = onNext), scroll = false) {
+        // 取目录没成、测试没通过时「跳过」和「重试」并排写在那一块里，页底不再重复一个「跳过」
+        else -> StepScaffold(StepButtons(onSkip = if (failed != null || state.catalog is CatalogLoad.Failed && choice == null) null else onNext), scroll = false) {
             Column(Modifier.fillMaxSize()) {
                 SettingsGate(state) { readOnly ->
                     val c = choice
                     when {
-                        failed != null -> Retry(failed!!, state, hub, onOther = toOther)
+                        failed != null -> Retry(failed!!, state, hub, onOther = toOther, onSkip = onNext)
                         c == null -> ProviderPicker(
                             state,
                             configured = state.providers?.providers.orEmpty().mapNotNull { it.catalog }.toSet(),
@@ -107,6 +112,7 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                                 choice = it
                             },
                             modifier = Modifier.fillMaxSize(),
+                            onSkip = onNext,
                             header = { item { StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub)) } },
                         )
                         else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -120,8 +126,11 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                                     another = false
                                     hub.add(it, connect = true)
                                 },
+                                onCancel = { hub.cancel() },
                             )
                             if (state.busy?.op == Op.TEST) Working(stringResource(R.string.testing))
+                            // 测试被人停下了：说一句，表照旧能再交
+                            if ((note as? Note.Failed)?.cancelled == true) Hint(stringResource(R.string.test_cancelled))
                             TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp)) {
                                 Text(stringResource(R.string.choose_another))
                             }
@@ -194,18 +203,24 @@ private fun ColumnScope.PickModel(
 
 /** 测试没通过：核心的话；换一个密钥（不填就用原来的）再试；或者换一家。 */
 @Composable
-private fun Retry(note: Note.Tested, state: SettingsState, hub: SettingsHub, onOther: () -> Unit) {
+private fun Retry(note: Note.Tested, state: SettingsState, hub: SettingsHub, onOther: () -> Unit, onSkip: () -> Unit) {
     val key = rememberKeyState()
     val busy = state.busy
     Column(Modifier.verticalScroll(rememberScrollState())) {
         StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_retry_sub))
         if (busy == null) Outcome(note.result.detail, ok = false) else Working(stringResource(R.string.testing))
         KeyField(key, enabled = busy == null, saved = true)
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        // 「重试」「跳过」并排；在连的时候「跳过」换成「取消」（停下这一次，留在这一步）
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BusyButton(stringResource(R.string.retry), busy = busy != null, enabled = true, tag = "retry_connect") {
                 val secret = key.secretOrNull()
                 key.clearText()
                 hub.connect(note.id, secret)
+            }
+            if (busy != null) {
+                CancelButton { hub.cancel() }
+            } else {
+                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp).testTag("retry_skip")) { Text(stringResource(R.string.skip)) }
             }
         }
         TextButton(onClick = onOther, enabled = busy == null, modifier = Modifier.padding(horizontal = 8.dp).testTag("choose_another")) {

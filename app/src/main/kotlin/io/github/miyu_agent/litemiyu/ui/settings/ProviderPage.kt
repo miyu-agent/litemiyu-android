@@ -88,6 +88,8 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
                 BusyButton(stringResource(R.string.refresh_models), busy = busy?.op == Op.REFRESH, enabled = idle, tag = "refresh") {
                     hub.refreshModels(p.id)
                 }
+                // 在连的时候能停下，不用等核心的超时
+                if ((busy?.op == Op.TEST || busy?.op == Op.REFRESH) && busy.target == p.id) CancelButton { hub.cancel() }
             }
             when (val n = state.note) {
                 is Note.Tested -> if (n.id == p.id) Outcome(n.result.detail, ok = n.result.ok)

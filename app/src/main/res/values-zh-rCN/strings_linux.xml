@@ -34,11 +34,11 @@
     <string name="linux_done">%1$s 已装好。</string>
     <string name="linux_done_tools">%1$s 已装好，Python 和 git 也装好了。</string>
     <string name="linux_tools_done">%1$s 里的 Python 和 git 装好了。</string>
-    <string name="linux_fail_network">没装成：连不上下载地址。检查网络以后重试，已下载的部分会接着下。</string>
+    <string name="linux_fail_network">没装成：连不上下载地址。检查网络以后重试。</string>
     <string name="linux_fail_checksum">没装成：下载的文件和校验值对不上，已经删掉。重试会从头下载。</string>
     <string name="linux_fail_no_space">没装成：空间不够。清理一些文件以后重试。</string>
     <string name="linux_fail_unpack">没装成：解包出错。重试会重新解包。</string>
-    <string name="linux_fail_cancelled">已取消。已下载的部分留着，继续安装时接着下。</string>
+    <string name="linux_fail_cancelled">已取消。</string>
     <string name="linux_fail_unavailable">没装成：这个发行版没有适合这台手机的版本。</string>
     <string name="linux_fail_format">没装成：这一版的 LiteMiyu 解不开这个发行版的包。</string>
     <string name="linux_tools_fail_network">%1$s 已装好，但是 Python 和 git 没装上：连不上软件源。检查网络以后重试。</string>
@@ -87,4 +87,14 @@
     <string name="license_gpl3_note">PRoot 和 talloc 合在一起的程序使用的许可证的原文</string>
     <string name="license_distros_note">Linux 发行版（Ubuntu、Debian、Alpine）不随应用分发：你选了以后从各自的官方地址下载，里面的软件包各有各的许可证。</string>
     <string name="linux_tools_missing">Python 和 git 没装上</string>
+    <!-- 失败、卡住时的说明和按钮（h68）：「跳过」「重试」并排；下了多少留着 -->
+    <string name="linux_stage_cancelled">已取消</string>
+    <string name="linux_choose_other">换一个发行版</string>
+    <string name="linux_kept">已下载的 %1$s / %2$s 留着，下次接着下。</string>
+    <string name="linux_skip_note">跳过以后，可以在「设置 › Linux 环境」里再装。</string>
+    <string name="linux_skip_note_tools">跳过以后，可以在「设置 › Linux 环境」里再装 Python 和 git。</string>
+    <string name="linux_stalled_download">超过 %1$d 秒没有收到新的数据：网络很慢，或者下载地址没有响应。重试会重新连接，已下载的部分接着下。</string>
+    <string name="linux_stalled_tools">超过 %1$d 秒没有新的进度：网络很慢，或者软件源没有响应。重试会重新运行包管理器。</string>
+    <string name="linux_show_details">显示详细信息</string>
+    <string name="linux_hide_details">收起详细信息</string>
 </resources>

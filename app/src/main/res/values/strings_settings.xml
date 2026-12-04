@@ -203,4 +203,8 @@
     <string name="onb_intro_title">Get started</string>
     <string name="onb_intro_sub">Some quick setup is needed before you start using LiteMiyu.</string>
     <string name="onb_begin">Start</string>
+    <!-- 应用这头认出来的失败（h68）：不给人看英文的异常名 -->
+    <string name="settings_core_gone">LiteMiyu\'s core exited, so this did not finish. Restart it on the chat page, then try again.</string>
+    <string name="settings_bad_reply">LiteMiyu\'s core gave an answer this version of the app does not understand. Try again; if it keeps happening, update the app.</string>
+    <string name="test_cancelled">Stopped. You can submit again.</string>
 </resources>

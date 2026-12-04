@@ -34,11 +34,11 @@
     <string name="linux_done">%1$s is installed.</string>
     <string name="linux_done_tools">%1$s is installed, with Python and git.</string>
     <string name="linux_tools_done">Python and git are installed in %1$s.</string>
-    <string name="linux_fail_network">Not installed: the download address could not be reached. Check the network and retry; what was downloaded is kept.</string>
+    <string name="linux_fail_network">Not installed: the download address could not be reached. Check the network and retry.</string>
     <string name="linux_fail_checksum">Not installed: the downloaded file did not match its checksum and was deleted. Retrying downloads it from the start.</string>
     <string name="linux_fail_no_space">Not installed: there is not enough space. Free up some space and retry.</string>
     <string name="linux_fail_unpack">Not installed: unpacking failed. Retrying unpacks it again.</string>
-    <string name="linux_fail_cancelled">Cancelled. What was downloaded is kept; continuing picks up from there.</string>
+    <string name="linux_fail_cancelled">Cancelled.</string>
     <string name="linux_fail_unavailable">Not installed: this distribution has no build for this phone.</string>
     <string name="linux_fail_format">Not installed: this version of LiteMiyu cannot unpack this distribution\'s archive.</string>
     <string name="linux_tools_fail_network">%1$s is installed, but Python and git are not: the package servers could not be reached. Check the network and retry.</string>
@@ -87,4 +87,14 @@
     <string name="license_gpl3_note">The license of the combined PRoot and talloc program</string>
     <string name="license_distros_note">Linux distributions (Ubuntu, Debian, Alpine) are not shipped with the app: they are downloaded from their official addresses when you choose one, and their packages have their own licenses.</string>
     <string name="linux_tools_missing">Python and git not installed</string>
+    <!-- 失败、卡住时的说明和按钮（h68）：「跳过」「重试」并排；下了多少留着 -->
+    <string name="linux_stage_cancelled">Cancelled</string>
+    <string name="linux_choose_other">Choose another</string>
+    <string name="linux_kept">%1$s of %2$s downloaded is kept; the next attempt continues from there.</string>
+    <string name="linux_skip_note">If you skip, you can install it later in Settings › Linux environment.</string>
+    <string name="linux_skip_note_tools">If you skip, you can install Python and git later in Settings › Linux environment.</string>
+    <string name="linux_stalled_download">No new data for over %1$d seconds: the network is slow, or the download address is not responding. Retry reconnects and continues from what was downloaded.</string>
+    <string name="linux_stalled_tools">No progress for over %1$d seconds: the network is slow, or the package servers are not responding. Retry runs the package manager again.</string>
+    <string name="linux_show_details">Show details</string>
+    <string name="linux_hide_details">Hide details</string>
 </resources>

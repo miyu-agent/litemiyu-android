@@ -46,6 +46,7 @@ fun ProviderForm(
     submitLabel: String,
     error: String?,
     onSubmit: (NewProvider) -> Unit,
+    onCancel: () -> Unit = {},
 ) {
     val key = rememberKeyState()
     Column(Modifier.fillMaxWidth()) {
@@ -55,11 +56,11 @@ fun ProviderForm(
                 Hint(stringResource(R.string.key_sub, choice.vendor.name))
                 KeyField(key, enabled = enabled && !busy, saved = false)
                 FormError(error)
-                Submit(submitLabel, busy, enabled) {
+                Submit(submitLabel, busy, enabled, onCancel) {
                     onSubmit(NewProvider.FromCatalog(choice.vendor.id, key.secretOrNull()))
                 }
             }
-            NewChoice.Custom -> CustomFields(key, busy, enabled, submitLabel, error, onSubmit)
+            NewChoice.Custom -> CustomFields(key, busy, enabled, submitLabel, error, onSubmit, onCancel)
         }
     }
 }
@@ -73,6 +74,7 @@ private fun CustomFields(
     submitLabel: String,
     error: String?,
     onSubmit: (NewProvider) -> Unit,
+    onCancel: () -> Unit,
 ) {
     var url by rememberSaveable { mutableStateOf("") }
     var driver by rememberSaveable { mutableStateOf(Drivers.first().first) }
@@ -98,7 +100,7 @@ private fun CustomFields(
     Field(name, { name = it }, R.string.field_name, "custom_name", can, hint = stringResource(R.string.field_name_hint))
     Field(id, { id = it }, R.string.field_id, "custom_id", can, hint = stringResource(R.string.field_id_hint), mono = true)
     FormError(error)
-    Submit(submitLabel, busy, enabled) {
+    Submit(submitLabel, busy, enabled, onCancel) {
         onSubmit(
             NewProvider.Custom(
                 baseUrl = url.trim(),
@@ -142,8 +144,10 @@ private fun FormError(error: String?) {
 }
 
 @Composable
-private fun Submit(label: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+private fun Submit(label: String, busy: Boolean, enabled: Boolean, onCancel: () -> Unit, onClick: () -> Unit) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BusyButton(label, busy = busy, enabled = enabled, tag = "submit", onClick = onClick)
+        // 在连的时候能停下（核心的超时以前不用干等）；写进去了的不撤回
+        if (busy) CancelButton(onCancel)
     }
 }

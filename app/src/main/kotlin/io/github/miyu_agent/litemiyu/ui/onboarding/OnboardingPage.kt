@@ -161,6 +161,8 @@ data class StepButtons(
 fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val body = Modifier.weight(1f).fillMaxWidth()
     Column(if (scroll) body.verticalScroll(rememberScrollState()) else body, content = content)
+    // 两个按钮都没有的（这一步的按钮在内容里，例如 Linux 环境没装成的卡片上的「跳过」「重试」）：不画空着的一排
+    if (buttons.onSkip == null && buttons.onNext == null) return
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         verticalAlignment = Alignment.CenterVertically,

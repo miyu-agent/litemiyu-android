@@ -45,6 +45,8 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             kept = it.provider
             ask = state.providers?.chat == null
         }
+        // 「模型列表没取到」点了重试：换成重取以后的样子
+        (state.note as? Note.Refreshed)?.let { r -> if (r.provider.id == kept?.id) kept = r.provider }
     }
     LaunchedEffect(state.supported) {
         if (state.supported == true) {
@@ -80,6 +82,9 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                         added,
                         onOpen = { nav.replace(Page.Provider(added.id)) },
                         onDone = { nav.pop() },
+                        retrying = busy?.op == Op.REFRESH,
+                        failed = (state.note as? Note.Failed)?.takeIf { it.op == Op.REFRESH && it.target == added.id && !it.cancelled }?.message,
+                        onRetry = { hub.refreshModels(added.id) },
                     )
                     // 还没有默认的对话模型：问一句要不要把这一家的哪个模型设成默认（列表照重读以后的）。
                     val now = state.providers?.providers?.firstOrNull { it.id == added.id } ?: added
@@ -104,6 +109,7 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                     submitLabel = stringResource(R.string.add),
                     error = (state.note as? Note.Failed)?.takeIf { it.op == Op.ADD && !it.cancelled }?.message,
                     onSubmit = { hub.add(it) },
+                    onCancel = { hub.cancel() },
                 )
             }
         }
@@ -112,12 +118,23 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
 
 /** 加上了：名字、几个模型；模型列表没取到（`modelsError`）时说明「加上了，但是模型列表没取到」和原因。 */
 @Composable
-fun AddedResult(p: Provider, onOpen: () -> Unit, onDone: () -> Unit) {
+fun AddedResult(
+    p: Provider,
+    onOpen: () -> Unit,
+    onDone: () -> Unit,
+    retrying: Boolean = false,
+    failed: String? = null,
+    onRetry: () -> Unit = {},
+) {
     SectionLabel(p.name)
     Outcome(stringResource(R.string.added_ok, p.name), ok = true)
-    val err = p.modelsError
+    val err = failed ?: p.modelsError
     if (err != null) {
         Outcome(stringResource(R.string.added_models_error, err), ok = false)
+        // 模型列表没取到：在这里重取（原来只有「打开供应商」「完成」）
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            BusyButton(stringResource(R.string.retry), busy = retrying, enabled = true, tag = "models_retry", onClick = onRetry)
+        }
     } else {
         Hint(pluralText(R.plurals.models_fetched, p.models.count { it.selectable }))
     }
