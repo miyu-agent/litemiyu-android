@@ -234,7 +234,8 @@ fun InstallCard(hub: LinuxHub, task: LinuxTask, onRetry: (() -> Unit)?, onDismis
                 modifier = Modifier.testTag(if (ok) "install_ok" else "install_failed"),
             )
             val fail = task.failure
-            val detail = if (fail != null && fail.tools != ToolsFailure.CANCELLED) fail.detail.takeIf { it.isNotBlank() } else null
+            // 细节（英文的原话、包管理器的最后几行）只在原因说不清的两种给：解包出错、包管理器报错；没网、取消、空间不够上面那句已经说全了
+            val detail = fail?.takeIf { it.install == FailureKind.UNPACK || it.tools == ToolsFailure.FAILED }?.detail?.takeIf { it.isNotBlank() }
             if (detail != null) {
                 Text(detail, color = c.dim, style = MonoStyle, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }

@@ -64,7 +64,7 @@
     <string name="linux_delete_download_text">再装时要从头下载。</string>
     <string name="linux_busy_title">%1$s 里有命令在运行</string>
     <string name="linux_busy_text">删除会连同在运行的命令一起删掉，先停下它们：</string>
-    <string name="linux_busy_after">停下以后，发出这些命令的一方（AI 或者正在进行的安装）会看到命令被结束。</string>
+    <string name="linux_busy_after">停下以后，发出这些命令的一方（例如 AI）会看到命令被结束。</string>
     <string name="linux_busy_stop">停止这些命令</string>
     <string name="linux_busy_installing">正在给它装软件：先取消安装再删除。</string>
     <string name="linux_run_title">在 Linux 环境里运行命令</string>

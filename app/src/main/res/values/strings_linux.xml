@@ -64,7 +64,7 @@
     <string name="linux_delete_download_text">Installing it again downloads it from the start.</string>
     <string name="linux_busy_title">Commands are running in %1$s</string>
     <string name="linux_busy_text">Removing it would remove the running commands with it. Stop them first:</string>
-    <string name="linux_busy_after">Whoever started them (the AI, or an installation in progress) sees that they were ended.</string>
+    <string name="linux_busy_after">Whoever started them, such as the AI, sees that they were ended.</string>
     <string name="linux_busy_stop">Stop these commands</string>
     <string name="linux_busy_installing">Software is being installed in it: cancel that first, then remove it.</string>
     <string name="linux_run_title">Run commands in the Linux environment</string>
