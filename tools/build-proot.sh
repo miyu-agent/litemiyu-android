@@ -168,6 +168,13 @@ EOF
         echo "  libproot.so $(stat -c %s "$out/$abi/libproot.so") 字节，libproot-loader.so $(stat -c %s "$out/$abi/libproot-loader.so") 字节"
     done
 
+    # 许可证原文：PRoot 的 COPYING（GPL-2.0-or-later）、talloc 的 LICENSE（LGPL-3.0-or-later），和取源码的地方，供「开源许可」页。
+    mkdir -p "$out/licenses"
+    cp "$proot/COPYING" "$out/licenses/proot-COPYING.txt"
+    tar -xzf "$talloc_tgz" -O "talloc-$TALLOC_VERSION/LICENSE" > "$out/licenses/talloc-LICENSE.txt"
+    printf 'PRoot %s\n  source: %s\n  commit: %s\ntalloc %s (statically linked into PRoot)\n  source: %s\n  sha256: %s\nBuilt with tools/build-proot.sh of LiteMiyu for Android.\n' \
+        "${PROOT_COMMIT:0:8}" "$PROOT_REPO" "$PROOT_COMMIT" "$TALLOC_VERSION" "$TALLOC_URL" "$TALLOC_SHA256" > "$out/licenses/SOURCE.txt"
+
     rm -f "$out/READY"
     local d mismatch=""
     for d in "$out"/*/; do

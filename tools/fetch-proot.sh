@@ -48,3 +48,14 @@ for abi in $ABIS; do
     fi
 done
 [ "$copied" -gt 0 ] || { echo "一个都没有拷到（PROOT_OUT=$PROOT_OUT）" >&2; exit 1; }
+
+# 许可证原文进 res/raw（进仓库，「开源许可」页显示）：PRoot 是 GPL-2.0-or-later，talloc 是 LGPL-3.0-or-later，
+# LGPL-3.0 是在 GPL-3.0 上加的许可，所以 GPL-3.0 的原文也带上（从 SPDX 的许可证文本取：GPL3_TEXT 指定，默认系统的那一份）。
+RAW=$ROOT/app/src/main/res/raw
+GPL3_TEXT=${GPL3_TEXT:-/usr/share/licenses/spdx/GPL-3.0-only.txt}
+[ -f "$GPL3_TEXT" ] || { echo "找不到 GPL-3.0 的原文 $GPL3_TEXT（设 GPL3_TEXT）" >&2; exit 1; }
+cp "$PROOT_OUT/licenses/proot-COPYING.txt" "$RAW/license_proot.txt"
+cp "$PROOT_OUT/licenses/talloc-LICENSE.txt" "$RAW/license_talloc.txt"
+cp "$GPL3_TEXT" "$RAW/license_gpl_3.txt"
+cp "$PROOT_OUT/licenses/SOURCE.txt" "$RAW/licenses_proot_source.txt"
+echo "许可证原文已拷进 $RAW"

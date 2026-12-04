@@ -1,0 +1,7 @@
+PRoot c0b2d098
+  source: https://github.com/termux/proot.git
+  commit: c0b2d098469a64a88c0a7e240b1a1dc252988cdb
+talloc 2.4.4 (statically linked into PRoot)
+  source: https://www.samba.org/ftp/talloc/talloc-2.4.4.tar.gz
+  sha256: 55e47994018c13743485544e7206780ffbb3c8495e704a99636503e6e77abf59
+Built with tools/build-proot.sh of LiteMiyu for Android.
