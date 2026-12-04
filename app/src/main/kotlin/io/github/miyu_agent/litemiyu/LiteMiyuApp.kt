@@ -14,6 +14,7 @@ import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.AppearanceStore
+import io.github.miyu_agent.litemiyu.platform.AssetSkills
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -85,7 +86,7 @@ class LiteMiyuApp : Application() {
         platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance)
         appearance.start(main)
         engine = Engine(
-            launcher = AndroidCore(paths),
+            launcher = AndroidCore(paths, AssetSkills(assets, paths.litemiyuHome, paths.files)::installOnce),
             workDir = { workDirs.defaultDir().path },
             resolveDir = workDirs::resolve,
             clientInfo = Implementation("litemiyu-android", "LiteMiyu", BuildConfig.VERSION_NAME),
