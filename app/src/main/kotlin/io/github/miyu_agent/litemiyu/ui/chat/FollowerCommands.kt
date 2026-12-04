@@ -54,7 +54,7 @@ fun Follower.keep(key: Any) {
     if (kept == null) return
     follow = true
     pinKey = null
-    MotionTrace.frame("K keep key=$key top=${kept?.roundToInt()}")
+    MotionTrace.frame { "K keep key=$key top=${kept?.roundToInt()}" }
 }
 
 /** 重做、编辑没发成。 */
@@ -79,6 +79,20 @@ fun Follower.pinFor(ms: Long) {
     vel = 0f
     write()
     wake.trySend(Unit)
+}
+
+/**
+ * 最新的那一行的下沿在视口下沿以下多远（像素，不算底下垫的空白；miyu-web `chat.js` 的 `distanceToBottom`）。「回到底部」照它
+ * 露不露（[MessageList]）。倒着排：offset 是从下沿量到这一行的下沿。最底下几行不在视口里时，照看得见的几行的平均高估它们。
+ */
+fun Follower.distanceToBottom(): Int {
+    val info = state.layoutInfo
+    val all = info.visibleItemsInfo
+    // 垫空白的那一行看得见：内容都在视口下沿以上
+    if (all.isEmpty() || all.any { it.key == Follower.PAD_KEY }) return 0
+    val low = all.minBy { it.index }
+    val below = (info.viewportStartOffset - low.offset).coerceAtLeast(0)
+    return below + (low.index - 1).coerceAtLeast(0) * (all.sumOf { it.size } / all.size)
 }
 
 /** 「回到底部」。 */

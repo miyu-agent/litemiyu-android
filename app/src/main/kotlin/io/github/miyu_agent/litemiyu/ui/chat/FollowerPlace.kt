@@ -71,9 +71,9 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
         follow = false
         pinKey = r.first
         pinned += r.first
-        MotionTrace.frame("P pin reply=${r.first} away=${away.roundToInt()}")
+        MotionTrace.frame { "P pin reply=${r.first} away=${away.roundToInt()}" }
     }
-    MotionTrace.frame("D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()} fold=$folding")
+    MotionTrace.frame { "D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()} fold=$folding" }
 }
 
 /**
@@ -121,7 +121,7 @@ internal fun Follower.land(items: List<LazyListItemInfo>, view: Int) {
     val grow = if (d > 0) d else max(d, -padGoal.toFloat())
     padGoal += grow.roundToInt()
     bridge -= grow
-    MotionTrace.frame("K land key=$key top=${top.roundToInt()} want=${want.roundToInt()} grow=${grow.roundToInt()}")
+    MotionTrace.frame { "K land key=$key top=${top.roundToInt()} want=${want.roundToInt()} grow=${grow.roundToInt()}" }
 }
 
 /**
@@ -140,7 +140,7 @@ internal fun Follower.foldTarget(floor: Float, keep: Float, view: Int, ext: Floa
     // 不越过 base（清空的那一行、不满一屏时最老的那一行顶在最上面）：上面的不往下走
     val target = max(base, min(keep, floor - step))
     f.done += floor - target
-    MotionTrace.frame("FOLD move=${f.move.roundToInt()} done=${f.done.roundToInt()}")
+    MotionTrace.frame { "FOLD move=${f.move.roundToInt()} done=${f.done.roundToInt()}" }
     return target
 }
 

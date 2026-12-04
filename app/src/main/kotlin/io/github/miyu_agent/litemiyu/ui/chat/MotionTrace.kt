@@ -44,8 +44,13 @@ object MotionTrace {
     /** 这一帧在走的过渡：「名字[属性]」用逗号接起来。 */
     fun active(): String = synchronized(running) { running.entries.joinToString(",") { "${it.key}[${it.value}]" } }
 
-    fun frame(line: String) {
-        if (on) Log.d(TAG, line)
+    /** 一行日志：字只在开着时才拼（关着时一帧都不白分配，release 包里也是这些调用）。 */
+    inline fun frame(line: () -> String) {
+        if (on) log(line())
+    }
+
+    fun log(line: String) {
+        Log.d(TAG, line)
     }
 }
 
