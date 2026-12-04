@@ -51,6 +51,10 @@ class EngineHarness(
     @Volatile
     var extraCaps: Map<String, Int> = emptyMap()
 
+    /** session/new 的回答另带的 `_meta`（例如预设，docs/01 第十四节），在 [open] 以前设。 */
+    @Volatile
+    var newSessionMeta: JSONObject? = null
+
     /** 会话列表（核心回 session/list 时用）。 */
     @Volatile
     var sessionList: JSONArray = JSONArray()
@@ -138,7 +142,9 @@ class EngineHarness(
                 }
                 "session/new" -> {
                     assertEquals(WORK, m.getJSONObject("params").getString("cwd"))
-                    peer.result(m.get("id"), JSONObject().put("sessionId", SID).put("configOptions", OPTIONS))
+                    val r = JSONObject().put("sessionId", SID).put("configOptions", OPTIONS)
+                    newSessionMeta?.let { r.put("_meta", it) }
+                    peer.result(m.get("id"), r)
                     opened = true
                 }
                 else -> throw AssertionError("unexpected $m")

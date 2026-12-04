@@ -34,7 +34,7 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 「这个会话」（顶栏 ⋯、状态行的用量那一格打开）：关于这个会话的信息——工作目录、上下文、用量（终端界面右边那一栏）。
+ * 「这个会话」（顶栏 ⋯、状态行的用量那一格打开）：关于这个会话的信息——工作目录、预设、上下文、用量（终端界面右边那一栏、`/status`）。
  * 跳转消息、文件修改在输入框「＋」的菜单里（docs/02 第十四节第 5 条）。
  * 用量：核心带用量明细时照它写上下文、token 的明细、花费；旧的核心只有上下文的 token 数和窗口、花费。
  */
@@ -74,6 +74,12 @@ fun SessionSheet(
             }
             // 说过话以后按钮灰着就够了，不另写一句「开始对话以后不能更换」（功能对照 3.4 第 4 条）
             if (noFileAccess) Text(stringResource(R.string.private_only), color = c.warn, style = SmallStyle)
+
+            // 预设（终端 /status 第一段「当前工作目录」下面那一项，名字照核心给的：改了、删了的已经带上说明）
+            s.preset?.let { p ->
+                Section(stringResource(R.string.preset))
+                Text(p.name, color = c.text, style = SmallStyle, modifier = Modifier.testTag("session_preset"))
+            }
 
             UsageSections(s)
 

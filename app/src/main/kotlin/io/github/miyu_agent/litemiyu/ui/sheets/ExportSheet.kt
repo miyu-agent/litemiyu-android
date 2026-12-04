@@ -69,6 +69,7 @@ fun ExportSheet(engine: Engine, sessionId: String, onDismiss: () -> Unit) {
         thought = stringResource(R.string.thought),
         failed = stringResource(R.string.export_failed_step),
         refused = stringResource(R.string.not_run, ""),
+        report = stringResource(R.string.woke_report),
     )
     fun run(which: String, then: suspend (name: String, text: String) -> Unit) {
         if (working != null) return

@@ -43,6 +43,7 @@
     SCENE-OVER    说一句，报的用量是 15 万 token 的输入（超过 128k 的窗口），看「上下文超出窗口」和「压缩」
     SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
     SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
+    SCENE-TOOLONG 同一句话头一次请求回 HTTP 400「上下文太长」（context_length_exceeded），核心自动压缩、再发，第二次照常答
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
     别的          说一句话结束；起标题的请求回一个短标题；压缩上下文要的摘要慢慢回（约 6 秒，看「正在压缩」那一行）
 
@@ -560,7 +561,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -607,6 +608,13 @@ def script(req):
             if n <= 2:
                 return "SCENE-429"
         return text("限流过去了，这次答上了🎉")
+    if scene == "SCENE-TOOLONG":
+        if step == 0:
+            n = ATTEMPTS.get(words, 0) + 1
+            ATTEMPTS[words] = n
+            if n == 1:
+                return "SCENE-TOOLONG"
+        return text("压缩以后答上了📏")
     if scene == "SCENE-PREP":
         return prep_scene(msgs, step)
     if scene == "SCENE-WAIT":
@@ -724,6 +732,15 @@ class H(http.server.BaseHTTPRequestHandler):
             out.write(json.dumps({"t": time.time(), "model": req.get("model"), "cwd": cwd_of(msgs), "last": msgs[-1]},
                                  ensure_ascii=False) + "\n")
         events = script(req)
+        if events == "SCENE-TOOLONG":
+            body = json.dumps({"error": {"message": "This model's maximum context length is 128000 tokens. However, your messages "
+                               "resulted in 130000 tokens.", "type": "invalid_request_error", "code": "context_length_exceeded"}}).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if events in ("SCENE-500", "SCENE-429"):
             code = 500 if events == "SCENE-500" else 429
             body = json.dumps({"error": {"message": f"fake provider error {code}", "type": "server_error"}}).encode()

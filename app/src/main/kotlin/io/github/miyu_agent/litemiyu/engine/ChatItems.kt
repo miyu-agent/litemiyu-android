@@ -78,6 +78,7 @@ sealed interface ChatItem {
     /**
      * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），
      * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。[jobs] 是每一行说的是哪个任务（核心给的编号；点了打开后台面板、定位到它），没有的是 null。
+     * 载入旧会话时重放的回报画成同一个样子（docs/01 第十二节）；旧的核心重放的只有原文，[lines] 是空的，界面写「后台任务的回报」。
      */
     data class Woke(override val key: String, val lines: List<String>, val jobs: List<String?> = emptyList()) : ChatItem
 

@@ -48,7 +48,7 @@ private suspend fun Engine.loadBehind(id: String): Boolean {
     chats[id] = chat
     return try {
         val s = c.loadSession(id, cwd)
-        chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, replaying = false)
+        chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset, replaying = false)
         markChanged()
         true
     } catch (e: Exception) {

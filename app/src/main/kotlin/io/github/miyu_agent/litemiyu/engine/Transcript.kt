@@ -106,9 +106,12 @@ class Transcript(private val clock: () -> Long) {
         items.add(ChatItem.User("u$turn", text, count, pictures, files, inline, missing, coreTurn))
     }
 
-    /** 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。 */
-    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList()) {
-        newTurn(clock())
+    /**
+     * 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。现场（[live]）和载入旧会话时的重放（核心另带
+     * `_meta.litemiyu.woke`，[Updates]）走这一处，画成同一个样子；重放的没有用时（同重放的你说的话）。
+     */
+    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList(), live: Boolean = true) {
+        newTurn(if (live) clock() else null)
         items.add(ChatItem.Woke("w$turn", lines, jobs))
     }
 

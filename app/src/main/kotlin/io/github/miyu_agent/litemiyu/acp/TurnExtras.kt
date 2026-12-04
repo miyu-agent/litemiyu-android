@@ -53,15 +53,29 @@ data class WokeNote(
             return WokeNote(
                 started = state == "started",
                 turn = p.long("turn"),
-                causes = p.arr("causes")?.objects().orEmpty().map {
-                    WokeCause(it.str("kind").orEmpty(), it.str("job"), it.str("title").orEmpty(), it.str("line").orEmpty())
-                },
+                causes = causesOf(p),
                 stopReason = p.str("stopReason")?.let(::StopReason),
                 errorMessage = err?.str("message"),
                 errorClass = err?.obj("data")?.str("class"),
             )
         }
     }
+}
+
+/** `causes` 那一格（现场 `_litemiyu/session/woke` 的 started、重放的 `_meta.litemiyu.woke` 是同一个形状）。 */
+private fun causesOf(o: JSONObject): List<WokeCause> = o.arr("causes")?.objects().orEmpty().map {
+    WokeCause(it.str("kind").orEmpty(), it.str("job"), it.str("title").orEmpty(), it.str("line").orEmpty())
+}
+
+/**
+ * 载入旧会话时重放的回报（`user_message_chunk` 另带的 `_meta.litemiyu.woke`，docs/01 第十二节，核心 AD-48 起，能力号 `replayMarks`）：
+ * [causes] 同现场 started 的；[inTurn] 是这几条落在一轮进行中（现场没有叫醒的一轮，重放时也不另开）。不带标记的（你说的话）是 null。
+ */
+data class ReplayedWoke(val causes: List<WokeCause>, val inTurn: Boolean)
+
+fun replayedWokeOf(update: JSONObject?): ReplayedWoke? {
+    val w = update?.obj("_meta")?.obj("litemiyu")?.obj("woke") ?: return null
+    return ReplayedWoke(causesOf(w), w.bool("inTurn") == true)
 }
 
 /**

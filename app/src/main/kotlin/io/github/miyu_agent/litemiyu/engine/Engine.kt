@@ -115,6 +115,9 @@ class Engine(
     val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow()
     internal var jobsOn = false
 
+    /** 核心重放时给回报打标记（`_meta.litemiyu.replayMarks`）；旧的核心没有，回报的原文另认（[Updates.apply]）。 */
+    private var replayMarks = false
+
     // 撤回（EngineUndo.kt）：放回输入框的话、要说一句的（撤不成、重新生成时图没带上）。
     internal val _takenBack = MutableSharedFlow<TakenBack>(extraBufferCapacity = 8)
     val takenBack: SharedFlow<TakenBack> = _takenBack.asSharedFlow()
@@ -276,6 +279,7 @@ class Engine(
         val settingsVersion = init.agentCapabilities.settingsVersion
         val caps = init.agentCapabilities
         jobsOn = caps.jobsVersion != null
+        replayMarks = caps.replayMarksVersion != null
         _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
@@ -288,7 +292,7 @@ class Engine(
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
                 val chat = chatOf(event.sessionId) ?: adopt(event.sessionId)
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
-                val changed = Updates.apply(event.update, chat.transcript, wallClock)
+                val changed = Updates.apply(event.update, chat.transcript, replayMarks, wallClock)
                 if (changed != null) {
                     val before = chat.session.title
                     chat.session = changed(chat.session)

@@ -73,6 +73,8 @@ data class AgentCapabilities(
     val restoreVersion: Int? = null,
     /** `_meta.litemiyu.jobs`：后台命令和子代理的列表、通知、输出、停一个、全部停下（docs/01 第十一节）。 */
     val jobsVersion: Int? = null,
+    /** `_meta.litemiyu.replayMarks`：载入旧会话时重放的回报带标记、补压缩和清空的那几行（docs/01 第十二、十三节）。 */
+    val replayMarksVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -102,6 +104,7 @@ data class AgentCapabilities(
                 renameVersion = lm?.int("rename"),
                 restoreVersion = lm?.int("restore"),
                 jobsVersion = lm?.int("jobs"),
+                replayMarksVersion = lm?.int("replayMarks"),
             )
         }
     }
@@ -139,5 +142,24 @@ data class SessionInfo(val sessionId: String, val cwd: String, val title: String
 /** session/list 的回答。核心一页交完，[nextCursor] 总是 null。 */
 data class SessionList(val sessions: List<SessionInfo>, val nextCursor: String?)
 
-/** session/new、load、resume 的回答：会话编号（新建的由核心起，载入、接上的就是请求里的那个）和整份配置项。 */
-data class OpenedSession(val sessionId: String, val configOptions: List<ConfigOption>, val raw: JSONObject)
+/**
+ * session/new、load、resume 的回答：会话编号（新建的由核心起，载入、接上的就是请求里的那个）和整份配置项。[preset] 是开会话、载入会话的
+ * 回答带的这个会话用的预设（`_meta.litemiyu.preset`，docs/01 第十四节）；接上（resume）的、旧的核心、应急模式没有。
+ */
+data class OpenedSession(val sessionId: String, val configOptions: List<ConfigOption>, val raw: JSONObject) {
+    val preset: SessionPreset? get() = SessionPreset.of(raw)
+}
+
+/**
+ * 会话用的预设：[id] 是编号（自带的 `full`、`bare`，自己定义的是配置里的名字）；[name] 是终端 `/status` 写的那个名字（核心照它的语言写好，
+ * 配置里改了、删了的已经带上「（已修改）」「（已删除）」）；[state] 是 `same`、`changed`、`gone`。
+ */
+data class SessionPreset(val id: String, val name: String, val state: String) {
+    companion object {
+        fun of(result: JSONObject?): SessionPreset? {
+            val p = result?.obj("_meta")?.obj("litemiyu")?.obj("preset") ?: return null
+            val id = p.str("id") ?: return null
+            return SessionPreset(id, p.str("name")?.takeIf { it.isNotBlank() } ?: id, p.str("state") ?: "same")
+        }
+    }
+}

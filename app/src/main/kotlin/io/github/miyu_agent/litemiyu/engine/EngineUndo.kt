@@ -153,7 +153,7 @@ private suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String): 
         load(c, chat, id, cwd)
         return chat
     }
-    fresh.session = fresh.session.copy(status = SessionStatus.Open, options = s.configOptions, replaying = false)
+    fresh.session = fresh.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset ?: fresh.session.preset, replaying = false)
     chats[id] = fresh
     if (view === chat) {
         view = fresh

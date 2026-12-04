@@ -13,7 +13,7 @@ object Export {
     data class Options(val thinking: Boolean = true, val fullTools: Boolean = false)
 
     /** 写进文件的几个词（照界面语言）：「你」「回答」（终端 `session.you`、`session.reply`），一步失败、没执行时接的字。 */
-    data class Words(val you: String, val reply: String, val thought: String, val failed: String, val refused: String)
+    data class Words(val you: String, val reply: String, val thought: String, val failed: String, val refused: String, val report: String = "")
 
     /** 一段输出、一处改动最多写几行（太长的截掉、写明还有几行），免得一条三百行的命令把文件撑满。 */
     const val MAX_LINES = 200
@@ -49,7 +49,7 @@ object Export {
                 is ChatItem.Woke -> {
                     endSteps()
                     reply()
-                    for (l in item.lines) out.append("● ").append(oneLine(l)).append('\n')
+                    for (l in item.lines.ifEmpty { listOf(words.report) }) out.append("● ").append(oneLine(l)).append('\n')
                     out.append('\n')
                 }
                 is ChatItem.Steps -> {

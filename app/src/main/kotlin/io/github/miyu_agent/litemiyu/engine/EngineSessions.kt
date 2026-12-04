@@ -196,7 +196,7 @@ internal suspend fun Engine.openNew(c: AcpClient, cwd: String) {
         val early = chats[s.sessionId]
         val commands = early?.session?.commands?.takeIf { it.isNotEmpty() }
             ?: commandsSeen?.takeIf { it.first == s.sessionId }?.second.orEmpty()
-        val next = chat.session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions, commands = commands)
+        val next = chat.session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions, preset = s.preset, commands = commands)
         if (early != null) {
             early.reload = false
             opened = early
@@ -233,7 +233,7 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     publishView()
     try {
         val s = c.loadSession(id, cwd)
-        chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions)
+        chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset)
         chat.loadTries = 0
     } catch (e: Exception) {
         log("load $id failed: $e")

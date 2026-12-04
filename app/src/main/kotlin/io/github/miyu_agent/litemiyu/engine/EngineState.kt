@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+import io.github.miyu_agent.litemiyu.acp.SessionPreset
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
 import io.github.miyu_agent.litemiyu.acp.Cost
 import io.github.miyu_agent.litemiyu.acp.SelectOption
@@ -78,6 +79,8 @@ data class OpenSession(
     /** 在压缩上下文（`compaction_update` 的 `in_progress` 到结束；`/compact` 的到结果那一段到了为止）。 */
     val compacting: Compacting? = null,
     val options: List<ConfigOption> = emptyList(),
+    /** 这个会话用的预设（开会话、载入会话的回答带的，docs/01 第十四节）：「这个会话」面板写；核心没给的是 null，不写这一项。 */
+    val preset: SessionPreset? = null,
     val usage: Usage? = null,
     /** 核心的会话累计（用量明细扩展；旧的核心没有，界面照 [usage] 显示能拿到的数）。 */
     val sessionUsage: SessionUsage? = null,

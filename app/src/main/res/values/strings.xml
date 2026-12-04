@@ -121,4 +121,6 @@
     <!-- 长按链接的菜单 -->
     <string name="copy_link">Copy link</string>
     <string name="open_link">Open</string>
+    <!-- 「这个会话」面板：会话用的预设（终端 /status 的「Preset」） -->
+    <string name="preset">Preset</string>
 </resources>

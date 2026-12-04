@@ -46,7 +46,7 @@ class RecordedScenesTest {
                 line.startsWith("< ") -> {
                     val m = JSONObject(line.substring(2))
                     if (m.optString("method") == "session/update") {
-                        Updates.apply(SessionUpdate.parse(m.getJSONObject("params").getJSONObject("update")), t, clock)
+                        Updates.apply(SessionUpdate.parse(m.getJSONObject("params").getJSONObject("update")), t, clock = clock)
                         // 流式中途也取快照（照 Engine 的节流），核对增量的结果和最后一样。
                         if (now % 30 == 0L) t.snapshot()
                     } else if (m.has("id") && m.optLong("id") == promptId) {

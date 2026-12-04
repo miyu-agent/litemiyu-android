@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -107,13 +109,18 @@ fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
     val jobs = LocalJobs.current
     val label = stringResource(R.string.jobs_open)
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("woke_${item.key}")) {
-        for ((k, line) in item.lines.withIndex()) {
+        // 旧的核心重放的回报没有字（[ChatItem.Woke.lines] 是空的）：写一句「后台任务的回报」，不能点
+        val lines = item.lines.ifEmpty { listOf(stringResource(R.string.woke_report)) }
+        for ((k, line) in lines.withIndex()) {
             val job = item.jobs.getOrNull(k)
+            // 长的一行（「后台命令已停止 · 名字 · 上次退出时已停止」、英文、大字体）折成两行时，圆点对着第一行（终端的记号在第一行）
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
+                // 一行字高：Compose 自己把能点的范围补到 48dp（最小触摸目标；实测中心上下 72 像素都点得中，帮手五十五 h55/logs/tp-before.out）
                 modifier = if (jobs != null && job != null) Modifier.clickable(onClickLabel = label) { jobs.open(job, null) } else Modifier,
             ) {
-                Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) {
+                val lineDp = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
+                Box(Modifier.width(18.dp).height(lineDp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(6.dp).background(c.dim, CircleShape))
                 }
                 Spacer(Modifier.width(8.dp))

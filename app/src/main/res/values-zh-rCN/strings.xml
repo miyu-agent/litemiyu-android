@@ -109,4 +109,5 @@
     <!-- 长按链接的菜单 -->
     <string name="copy_link">复制链接</string>
     <string name="open_link">打开</string>
+    <string name="preset">预设</string>
 </resources>

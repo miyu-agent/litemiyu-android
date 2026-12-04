@@ -6,6 +6,7 @@ import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 import io.github.miyu_agent.litemiyu.acp.ReplayTimes
 import io.github.miyu_agent.litemiyu.acp.compactionMetaOf
 import io.github.miyu_agent.litemiyu.acp.replayTimesOf
+import io.github.miyu_agent.litemiyu.acp.replayedWokeOf
 import io.github.miyu_agent.litemiyu.acp.slashResultOf
 import io.github.miyu_agent.litemiyu.acp.turnOf
 
@@ -15,7 +16,10 @@ internal object Updates {
     fun isOutput(u: SessionUpdate): Boolean = u is SessionUpdate.AgentMessageChunk || u is SessionUpdate.AgentThoughtChunk ||
         u is SessionUpdate.ToolCall || u is SessionUpdate.ToolCallUpdate
 
-    fun apply(u: SessionUpdate, t: Transcript, clock: () -> Long): ((OpenSession) -> OpenSession)? {
+    /**
+     * [marks] 是核心重放时给回报打标记（握手的 `replayMarks`，docs/01 第十二节）；旧的核心没有，回报的原文照 [WokeLines.isRawReport] 认。
+     */
+    fun apply(u: SessionUpdate, t: Transcript, marks: Boolean = true, clock: () -> Long): ((OpenSession) -> OpenSession)? {
         when (u) {
             is SessionUpdate.AgentMessageChunk -> {
                 val notice = slashResultOf(u.raw)
@@ -25,7 +29,16 @@ internal object Updates {
             }
             // 载入的历史带着时刻的（docs/01 第七节）：步骤照样写用时（终端重开会话一样）
             is SessionUpdate.AgentThoughtChunk -> (u.content as? ContentBlock.Text)?.let { t.thoughtChunk(it.text, replayTimesOf(u.raw)) }
-            is SessionUpdate.UserMessageChunk -> replayedUser(u.content, t, turnOf(u.raw))
+            // 重放的回报（后台命令做完、子代理交回报告、上次退出时已停止……）：照现场叫醒的一轮画，不画成你的话
+            is SessionUpdate.UserMessageChunk -> {
+                val woke = replayedWokeOf(u.raw)
+                val text = (u.content as? ContentBlock.Text)?.text
+                when {
+                    woke != null -> t.replayedWoke(woke)
+                    !marks && text != null && WokeLines.isRawReport(text) -> t.replayedRawReport()
+                    else -> replayedUser(u.content, t, turnOf(u.raw))
+                }
+            }
             is SessionUpdate.ToolCall -> {
                 val at = replayTimesOf(u.raw)?.startedAt
                 t.toolCall(Steps.fromCall(u, at ?: clock()), timed = at != null)
