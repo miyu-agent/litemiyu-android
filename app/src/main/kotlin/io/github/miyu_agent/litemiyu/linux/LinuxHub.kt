@@ -157,7 +157,12 @@ class LinuxHub(context: Context, private val scope: CoroutineScope) {
     /** 这个发行版的包管理器这一版会不会装 Python 和 git（[ToolsScript.script]）。 */
     fun toolsSupported(id: String): Boolean = linux.table[id]?.let { ToolsScript.script(it.packageManager) != null } == true
 
-    private fun hasTools(id: String): Boolean = ToolsScript.PROGRAMS.all { File(linux.layout.root(id), it).exists() }
+    private fun hasTools(id: String): Boolean {
+        val root = linux.layout.root(id)
+        if (!ToolsScript.PROGRAMS.all { File(root, it).exists() }) return false
+        val status = File(root, ToolsScript.DPKG_STATUS)
+        return !status.isFile || !ToolsScript.dpkgUnfinished(status.readText(Charsets.UTF_8))
+    }
 
     /** 重写给核心的规格和 run.sh（后台线程）。 */
     private fun writeSpec() {

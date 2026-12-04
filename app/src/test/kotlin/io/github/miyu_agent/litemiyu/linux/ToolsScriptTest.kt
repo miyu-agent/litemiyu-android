@@ -16,6 +16,7 @@ class ToolsScriptTest {
         assertTrue(apt.contains("APT::Status-Fd=1"))
         assertTrue(apt.contains("--no-install-recommends python3 python3-pip python3-venv git curl ca-certificates"))
         assertTrue(apt.endsWith("&& apt-get clean"))
+        assertTrue(apt.contains("ca-certificates || dpkg --configure -a) && "))
         assertTrue(ToolsScript.script("apk")!!.contains("apk add --no-progress python3 py3-pip git curl ca-certificates"))
         assertNull(ToolsScript.script("pacman"))
         assertNull(ToolsScript.script("dnf"))
@@ -66,5 +67,14 @@ class ToolsScriptTest {
         assertEquals(ToolsFailure.NETWORK, ToolsScript.classify(listOf("WARNING: fetching https://dl-cdn.alpinelinux.org/alpine/v3.25/main: DNS lookup error")))
         assertEquals(ToolsFailure.NO_SPACE, ToolsScript.classify(listOf("dpkg: error processing archive: No space left on device")))
         assertEquals(ToolsFailure.FAILED, ToolsScript.classify(listOf("E: Sub-process /usr/bin/dpkg returned an error code (1)")))
+    }
+
+    @Test
+    fun aHalfConfiguredPackageMeansNotDone() {
+        val ok = "Package: git\nStatus: install ok installed\n\nPackage: python3\nStatus: install ok installed\n"
+        val half = "Package: ca-certificates\nStatus: install ok half-configured\nDescription: 根证书 🔐\n"
+        assertTrue(!ToolsScript.dpkgUnfinished(ok))
+        assertTrue(ToolsScript.dpkgUnfinished(ok + "\n" + half))
+        assertTrue(ToolsScript.dpkgUnfinished("Status: install ok unpacked"))
     }
 }

@@ -22,7 +22,10 @@ object ToolsScript {
             "echo '$MARK_INDEX'",
             "apt-get -o APT::Status-Fd=1 update",
             "echo '$MARK_INSTALL'",
-            "apt-get -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0 install -y --no-install-recommends " + APT_PACKAGES.joinToString(" "),
+            // 装到配置那一步出错时再让 dpkg 配一遍：模拟器上应用在后台时 Debian 的 ca-certificates 配置脚本写标准输出得到 EIO
+            // （原因没查清，h64 笔记），回到前台用 dpkg --configure -a 能配好
+            "(apt-get -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0 install -y --no-install-recommends " + APT_PACKAGES.joinToString(" ") +
+                " || dpkg --configure -a)",
             // 下好的 .deb 装完就没用了（Ubuntu 的根文件系统不像 Debian 的镜像那样自己删）
             "apt-get clean",
         ).joinToString(" && ")
@@ -35,8 +38,15 @@ object ToolsScript {
         else -> null
     }
 
-    /** 装好了没有：根文件系统里这几个程序都在（相对根目录的路径；可能是符号链接）。 */
+    /** 装好了没有：根文件系统里这几个程序都在（相对根目录的路径；可能是符号链接），并且 dpkg 没有停在半截（[dpkgUnfinished]）。 */
     val PROGRAMS = listOf("usr/bin/python3", "usr/bin/git")
+
+    /** dpkg 的状态文件里有没配好的包（解开了没配、配到一半）：程序在，但装没完成，「装 Python 和 git」还要给。 */
+    fun dpkgUnfinished(status: String): Boolean =
+        status.lineSequence().any { it.startsWith("Status: ") && (it.endsWith(" half-configured") || it.endsWith(" unpacked") || it.endsWith(" half-installed")) }
+
+    /** dpkg 状态文件在根文件系统里的位置。 */
+    const val DPKG_STATUS = "var/lib/dpkg/status"
 
     const val MARK_INDEX = "@@litemiyu:index"
     const val MARK_INSTALL = "@@litemiyu:install"

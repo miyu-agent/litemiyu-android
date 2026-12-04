@@ -91,12 +91,16 @@ Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，�
 - **装的过程**：`LinuxJobs`，一次做一件、后来的排着（同一个再点不另起）；进度最多每 250 毫秒交一次、换了一段马上交。进度条只在数变了时重画，
   没有一直在走的动画；不知道百分比的一段（更新软件列表）只写「已用 12s」，每秒换一次字。
   Python 和 git：apt 是 `dpkg --configure -a`（上次被打断时先收拾）、`apt-get update`、`apt-get install --no-install-recommends python3
-  python3-pip python3-venv git curl ca-certificates`、`apt-get clean`，进度读 `APT::Status-Fd` 的百分比；apk 是 `apk update`、`apk add
+  python3-pip python3-venv git curl ca-certificates`（失败时再 `dpkg --configure -a`）、`apt-get clean`，进度读 `APT::Status-Fd` 的百分比；apk 是 `apk update`、`apk add
   python3 py3-pip git curl ca-certificates`，进度数「(3/25) Installing」。加 curl 和根证书：git、pip 走 https 要根证书，随应用带的 web
   技能在系统没有 curl 时进环境里用 curl。
 - **失败和取消**（结果卡片写原因，能重试）：没网（下了的接着下）、校验不对（已删，重试从头下）、空间不够、解包出错、取消（下了的留着，
   「继续安装」接着下；解到一半的 `.staging` 马上删）；Python、git 没装上时发行版照样算装好，写原因（连不上软件源、空间不够、包管理器报错、取消了），
   「装 Python 和 git」重试。应用被结束（强行停止、被系统杀）：下次起来时删掉解到一半的 `.staging`，清单里写「上次没装完：已下载 X / Y」。
+- **没解决的（实测，模拟器 API 37）**：应用在后台（有前台服务、没被冻住）时，Debian 的 `apt-get install` 配 ca-certificates 那一步
+  失败：配置脚本 `update-ca-certificates` 第 138 行 `echo` 写标准输出得到 `I/O error`，两次都这样；回到前台用 `dpkg --configure -a` 配好了。
+  同样在后台，Ubuntu 的 apt、Alpine 的 apk 都没出这个错。原因没查清；apt 那一段失败时再跑一次 `dpkg --configure -a`，装没完成
+  （dpkg 的状态文件里有 half-configured、unpacked 的包）时设置里照旧给「装 Python 和 git」。
 - **在后台**：并进一轮在跑时的那个前台服务（`WorkService`、`TurnGuard`）：在装的算「在忙」，和会话一样拿唤醒锁、起服务，装完、全闲了才停；
   核心不在也留着。通知：只在装时标题「正在安装 Linux 环境」（只装 Python、git 时「正在装 Python 和 git」）、正文「Ubuntu · 正在下载 35%」、
   进度条（不知道百分比的不画）、「取消安装」；会话也在跑时标题照旧，装的那一行写在通知头的小字里。百分比取整，通知最多换一百次。
