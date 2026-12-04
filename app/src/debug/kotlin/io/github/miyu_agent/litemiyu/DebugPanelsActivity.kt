@@ -11,9 +11,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import io.github.miyu_agent.litemiyu.acp.AcpEvent
+import io.github.miyu_agent.litemiyu.acp.CoreNotice
 import io.github.miyu_agent.litemiyu.acp.FormField
 import io.github.miyu_agent.litemiyu.engine.AskQuestions
 import io.github.miyu_agent.litemiyu.engine.Pending
+import io.github.miyu_agent.litemiyu.engine.coreNotice
 import io.github.miyu_agent.litemiyu.engine.noteFreeze
 import io.github.miyu_agent.litemiyu.platform.Vendor
 import kotlinx.coroutines.launch
@@ -28,7 +31,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
  * （现在装着的核心还不带这个扩展，见 [DebugUsage]）。
  * `vendor`（`--es vendor VIVO|HONOR|HUAWEI|XIAOMI|OPPO|OTHER|real`）：把这台手机临时当成某个品牌，截帮助页「保持后台运行」的各家样子。
  * `freeze`（`--el ms <毫秒>`）：当前会话记一次「在后台被系统暂停过」（模拟器不会冻结应用），看对话页上的提示。
- * 这两个做完就关掉自己，回到原来的页面。
+ * `notice`（`--es text …`）：正在看的会话记一条核心的提示（`_litemiyu/session/notice`），量横幅出现、点掉时正文跳不跳。
+ * 这几个做完就关掉自己，回到原来的页面。
  */
 class DebugPanelsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +48,16 @@ class DebugPanelsActivity : ComponentActivity() {
             }
             "freeze" -> {
                 app.engine.noteFreeze(intent.getLongExtra("ms", 7 * 60_000L))
+                finish()
+                return
+            }
+            "notice" -> {
+                // 核心的提示（`_litemiyu/session/notice`）照核心的形状记在正在看的会话上：量横幅出现时正文跳不跳（真核心只在一轮开始时发，
+                // 和你说的那一句、运行状态行同时到，分不开）。`--es text …` 给字，不给照 MCP 超上限那一句
+                val engine = app.engine
+                val sid = intent.getStringExtra("session") ?: engine.open.value.sessionId
+                val text = intent.getStringExtra("text") ?: "MCP 服务 big-tools 的工具超过上限，超出的部分没有提供给 AI（每个服务最多 1000 个工具、单个工具 64 KiB、全部 4 MiB）"
+                if (sid != null) engine.scope.launch { engine.coreNotice(AcpEvent.Notice(sid, CoreNotice("core/mcp/tools-cut", text))) }
                 finish()
                 return
             }

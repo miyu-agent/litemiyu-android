@@ -170,7 +170,7 @@ class LoopTest {
         assertEquals(1796403660600, a.loopNext)
         // 开着循环不算「在忙」（不拿唤醒锁），但前台服务留着、通知上写着
         assertFalse(a.busy)
-        assertEquals(WorkNote(0, null, sid, turn = false, loops = 1), WorkNote.of(engine.activity.value))
+        assertEquals(WorkNote(0, null, sid, turn = false, loops = 1, looping = true), WorkNote.of(engine.activity.value))
         peer.notification("_litemiyu/session/loop", json(loopNote("null")))
         awaitOpen("gone") { it.loop == null }
         await("quiet", read = { engine.activity.value[sid] }) { it == null }
@@ -193,5 +193,46 @@ class LoopTest {
         peer.result(p.get("id"), json("""{"stopReason":"end_turn"}"""))
         val s = awaitOpen("stopped") { it.loop == null && !it.running }
         assertTrue(s.items.isEmpty())
+    }
+
+    @Test
+    fun aCoreThatStopsAtOnceIsAskedDirectlyWhileATurnRuns() = harness { _ ->
+        // 核心能力号 2：「停止循环」走 _litemiyu/session/loop/stop，当场办，在跑的这一轮不停、不排一句 /loop off（帮手七十六，约定草稿）
+        extraCaps = mapOf("loop" to 2)
+        val peer = open()
+        peer.notification("_litemiyu/session/loop", json(loopNote(fixed)))
+        awaitOpen("loop") { it.loop != null }
+        assertTrue(engine.loopStopsNow)
+        val notes = Recorder(engine._jobNotes)
+        assertTrue(engine.send("看看 /storage/emulated/0/LiteMiyu/projects/demo 的部署🚀"))
+        val p = peer.expect("session/prompt")
+        awaitOpen("running") { it.running }
+        engine.stopLoop(sid)
+        val stop = peer.expect("_litemiyu/session/loop/stop")
+        assertEquals(sid, stop.getJSONObject("params").getString("sessionId"))
+        peer.notification("_litemiyu/session/loop", json(loopNote("null")))
+        peer.result(stop.get("id"), json("""{"stopped":true,"said":"已停止此会话的循环和定时触发。"}"""))
+        assertEquals(JobNote.Said("已停止此会话的循环和定时触发。"), notes.next())
+        val s = awaitOpen("stopped") { it.loop == null }
+        // 这一轮照常在跑，没有排着的 /loop off
+        assertTrue(s.running)
+        assertTrue(engine.queue.value.items.isEmpty())
+        peer.update("""{"content":{"text":"看过了，部署正常✅","type":"text"},"sessionUpdate":"agent_message_chunk"}""")
+        peer.result(p.get("id"), json("""{"stopReason":"end_turn"}"""))
+        awaitOpen("done") { !it.running }
+        // 本来没有的：核心回 stopped=false 和它的话，照样弹
+        peer.notification("_litemiyu/session/loop", json(loopNote(fixed)))
+        awaitOpen("again") { it.loop != null }
+        engine.stopLoop(sid)
+        val none = peer.expect("_litemiyu/session/loop/stop")
+        peer.result(none.get("id"), json("""{"stopped":false,"said":"此会话没有循环。"}"""))
+        assertEquals(JobNote.Said("此会话没有循环。"), notes.next())
+    }
+
+    @Test
+    fun anOldCoreStillGetsLoopOffAndTheAfterTurnLine() = harness { _ ->
+        extraCaps = mapOf("loop" to 1)
+        open()
+        assertFalse(engine.loopStopsNow)
     }
 }

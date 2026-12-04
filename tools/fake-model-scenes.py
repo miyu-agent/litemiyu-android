@@ -51,6 +51,7 @@
     SCENE-SEND-<会话编号的开头>  给那个会话发一句话（send_message；对方闲着的会自己开一轮），发完说一句
     SCENE-WATCH-<会话编号的开头> 订「对方空了告诉我」（send_message 的 notify_when_idle）
     SCENE-JOBCHATTY  起一条不停出输出的后台命令（每 0.5 秒一行、约 60 秒，每行带很长的路径）
+    SCENE-STOPALL 一轮里先派一个子代理（约 150 秒）、再起一条 180 秒的后台命令，然后慢慢出字约 120 秒（帮手七十六，量「全部停止」）
     SCENE-JOBLONG 起一条很长的多行后台命令（第一行就很长，约 40 秒），看面板、状态行放不下时怎么办
     SCENE-CTX     一条命令再回答，两次请求报的输入 token 不一样（3000、5200，第二次缓存命中 5120、用量单独一条）：看「上下文」取的是哪一次
     SCENE-OVER    说一句，报的用量是 15 万 token 的输入（超过 128k 的窗口），看「上下文超出窗口」和「压缩」
@@ -227,6 +228,17 @@ def peer_scene(words, step):
     if m.group(1) == "SEND":
         return stream_text("我给那个会话发一句。\n", gap=0.03) + call(1, "send_message", {"to": to, "message": "接口改好了🔧 新的字段名是 user_name，请照这个改前端。"})
     return stream_text("对方空了我再接着做。\n", gap=0.03) + call(1, "send_message", {"to": to, "notify_when_idle": True})
+
+
+def stopall_scene(step):
+    """帮手七十六：「全部停止」要四样同时在：这一轮里先派一个子代理（慢慢说约 150 秒）、再起一条 180 秒的后台命令，然后这一轮自己
+    慢慢出字约 120 秒（一轮在跑）；循环另用 /loop 开。都撑得过点开后台面板、点「全部停止」的时间。"""
+    if step == 0:
+        return stream_text("我派一个子代理去查，再放一条命令到后台。\n", gap=0.03) + call(
+            1, "subagent", {"description": "慢慢查整个工程🐢 /storage/emulated/0/LiteMiyu/projects/demo", "prompt": "慢慢查。\nSCENE-SUBT-150"})
+    if step == 1:
+        return call(2, "shell", {"command": "echo 开始🚀; sleep 180; echo 完成🎉", "run_in_background": True, "description": "睡三分钟😴"})
+    return stream_text("子代理和后台命令都在跑，我一边等一边慢慢核对每一个模块📝……" * 8, piece=2, gap=0.5) + [(delta({}, "stop", True), 0)]
 
 
 def wake_scene(scene, step):
@@ -699,6 +711,12 @@ def scene_and_step(msgs):
     words = said(msgs[at])
     # 循环、定时触发到点交进来的那句：核心用标签包着（帮手七十四），去掉标签再认记号，原来的场面在循环里照样演
     words = re.sub(r"</?(scheduled-task|loop-wakeup)[^>]*>", "", words)
+    # AI 自己定节奏的循环，核心在交的那句后面加一行「Call schedule_wakeup to continue the loop.」（帮手七十六）：去掉，记号还在最后一行
+    pacing = "schedule_wakeup to continue the loop." in words
+    words = re.sub(r"\n[^\n]*schedule_wakeup to continue the loop\.[^\n]*", "", words)
+    # AI 自己定节奏的循环到点交进来的是 AI 上一次定的那句（不带记号）：照 SCENE-PACE 演（接着定下一次），循环一直开着
+    if pacing and "SCENE-" not in words.rstrip().splitlines()[-1]:
+        words = words.rstrip() + "\nSCENE-PACE"
     lines = words.rstrip().splitlines() or [""]
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
@@ -715,6 +733,8 @@ def scene_and_step(msgs):
             return key, steps, words
     if re.search(r"SCENE-SUBT-\d+", last_line):
         return "SCENE-SUBT", steps, words
+    if "SCENE-STOPALL" in last_line:
+        return "SCENE-STOPALL", steps, words
     for key in ("SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
@@ -749,6 +769,8 @@ def script(req):
         return text("好的，收到了🙂")
     if scene in ("SCENE-WAKE", "SCENE-PACE"):
         return wake_scene(scene, step)
+    if scene == "SCENE-STOPALL":
+        return stopall_scene(step)
     if scene == "SCENE-JOBSUB":
         return jobsub_scene(step)
     if scene in ("SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):

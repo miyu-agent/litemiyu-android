@@ -1,6 +1,8 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
+import io.github.miyu_agent.litemiyu.acp.LoopApi
+import io.github.miyu_agent.litemiyu.acp.stopLoop
 import kotlinx.coroutines.launch
 
 // Engine 里的循环、定时触发（docs/01 第二十节）和核心给人看的提示（第二十三节）。和 Engine.kt 是一个东西，只是分开放；线程的规矩同 Engine。
@@ -20,15 +22,16 @@ internal fun Engine.loopChanged(event: AcpEvent.Loop) {
 
 /**
  * 核心给人看的一句提示（`_litemiyu/session/notice`）：记在那个会话上，正在看它时输入框上面出一条（[OpenSession.notices]）；同一句
- * （同 key 同字）只留一条，点掉了的这次运行里不再出（同终端的提示框：弹一次）。
+ * （同 key 同字）只留一条，不同的几句各一条，点掉了的这次运行里不再出（同终端的提示框：弹一次）。
  */
 internal fun Engine.coreNotice(event: AcpEvent.Notice) {
     val chat = chatOf(event.sessionId) ?: return
     val n = event.notice
     if (chat.dismissedNotices.contains(n.key to n.text)) return
     if (chat.session.notices.any { it.key == n.key && it.text == n.text }) return
-    // 同一个 key 的新话换掉旧的（MCP 服务又超了一次，字里的数变了）
-    chat.session = chat.session.copy(notices = chat.session.notices.filterNot { it.key == n.key && n.key.isNotEmpty() } + n)
+    // key 是这一句的模板（核心 `mcp/limits.rs` 的 said）：两个 MCP 服务都超了是同一个 key、不同的两句（服务名不同），各留一张
+    // （终端各弹一个提示框）；只认 key 换掉旧的会把前一个服务的那句丢掉
+    chat.session = chat.session.copy(notices = chat.session.notices + n)
     if (chat === shown()) throttle.poke()
 }
 
@@ -45,14 +48,26 @@ fun Engine.dismissNotice(sessionId: String, key: String, text: String) {
 }
 
 /**
- * 停掉会话 [sessionId] 的循环、定时触发（输入框上面那一格点开的「停止循环」）：发 `/loop off`，同你在输入框里打（终端 `/loop off`
- * 不问）。一轮在跑时照排着的话排着（核心的会话线程这时在跑这一轮，`/loop off` 也要等它结束才办；排在应用这头还能撤回）。
+ * 停掉会话 [sessionId] 的循环、定时触发（输入框上面那一格点开的、通知上的「停止循环」；终端 `/loop off` 不问）。
+ * 核心有 `_litemiyu/session/loop/stop`（能力号 ≥ 2）的当场停，在跑的这一轮照常跑完（同终端：`/loop off` 当场办），核心的回执照
+ * `/loop` 的回执弹一下；状态通知（`loop: null`）照旧来，输入框上面那一格、抽屉、通知跟着没了。
+ * 旧的核心（能力号 1）发 `/loop off`：一轮在跑时照排着的话排着（核心的会话线程这时在跑这一轮，要等它结束才办；排在应用这头还能撤回）。
  */
 fun Engine.stopLoop(sessionId: String) {
     scope.launch {
         val chat = chatOf(sessionId) ?: return@launch
         val id = chat.id ?: return@launch
         if (chat.session.loop == null) return@launch
+        val c = client ?: return@launch
+        if (loopVersion >= LoopApi.STOP_VERSION) {
+            try {
+                val got = c.stopLoop(id)
+                if (got.said.isNotEmpty()) _jobNotes.tryEmit(JobNote.Said(got.said))
+            } catch (e: Exception) {
+                _jobNotes.tryEmit(JobNote.Failed(e.message ?: e.javaClass.simpleName))
+            }
+            return@launch
+        }
         if (chat.session.running || chat.session.reverting || !queues.of(id).isEmpty) {
             queues.add(id, LoopWords.OFF_LINE, emptyList())
             showQueue()
@@ -61,3 +76,6 @@ fun Engine.stopLoop(sessionId: String) {
         }
     }
 }
+
+/** 核心能当场停循环（[stopLoop] 不等这一轮结束）：详情里「这一轮结束以后停止」那一句只在不能时写。 */
+val Engine.loopStopsNow: Boolean get() = loopVersion >= LoopApi.STOP_VERSION

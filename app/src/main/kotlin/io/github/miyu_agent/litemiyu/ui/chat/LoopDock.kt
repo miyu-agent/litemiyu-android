@@ -99,12 +99,12 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
 
 /**
  * 点那一格开的详情（miyu-web `detail.js`：那句话、什么时候、下次，底下的操作；没有暂停，终端只有停）：底部面板，和后台面板一家。
- * 下次那一项每秒走一次（面板开着时才走）。「停止循环」不问（同终端 `/loop off`）；一轮在跑时照排着的话等这一轮结束再办（核心的会话
- * 线程这时在跑这一轮），按钮下面写一句。[background] 是应用在后台时会怎样的那一句（docs/02 第二十三节，照模拟器上实测的写）。
+ * 下次那一项每秒走一次（面板开着时才走）。「停止循环」不问（同终端 `/loop off`），核心能当场停的当场停；旧的核心一轮在跑时照排着的话
+ * 等这一轮结束再办（核心的会话线程这时在跑这一轮），按钮下面写一句（[afterTurn]）。[background] 是应用在后台时会怎样的那一句（docs/02 第二十三节，照模拟器上实测的写）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
+internal fun LoopSheet(loop: LoopState, afterTurn: Boolean, onStop: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val tc = tlColors()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -135,7 +135,7 @@ internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, on
             if (loop.count > 0) LoopRow(stringResource(R.string.loop_count), pluralStringResource(R.plurals.loop_times, loop.count, loop.count))
             // 手机睡着、系统清掉应用时会怎样（照实说：核心的定时器不算睡眠的时间，错过的点醒来只补一次；应用被清掉循环就停了），
             // 「怎么设置」去「保持后台运行」那一页（同被系统暂停的提示）
-            Text(stringResource(R.string.loop_background), color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 8.dp).testTag("loop_background"))
+            Text(stringResource(if (loop.once) R.string.once_background else R.string.loop_background), color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 8.dp).testTag("loop_background"))
             Text(
                 stringResource(R.string.freeze_help),
                 color = c.accent,
@@ -153,7 +153,7 @@ internal fun LoopSheet(loop: LoopState, running: Boolean, onStop: () -> Unit, on
             ) {
                 Text(stringResource(if (loop.once) R.string.once_stop else R.string.loop_stop), color = c.error, style = BodyStyle, fontWeight = FontWeight.Medium)
             }
-            if (running) {
+            if (afterTurn) {
                 Text(
                     stringResource(R.string.loop_stop_after_turn),
                     color = c.faint,

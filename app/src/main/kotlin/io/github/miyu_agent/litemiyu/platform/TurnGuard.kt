@@ -60,12 +60,14 @@ class TurnGuard(
         turn: Boolean = true,
         install: InstallNote? = null,
         loops: Int = 0,
+        looping: Boolean = false,
+        loopOnce: Boolean = false,
     ) {
         val sessions = (running || loops > 0) && coreAlive
         // 只开着循环、没有在跑的：服务留着，唤醒锁不拿（到点开一轮时才拿；屏幕灭了手机睡着，循环照不算睡眠的钟晚到，docs/01 第二十节第三小节）
         val wantLock = running && count > 0 || install != null
         // 装 Linux 环境不靠核心：核心不在也要留着服务和锁
-        val now = WorkNote(if (sessions) count else 0, sessionTitle.takeIf { sessions }, sessionId.takeIf { sessions }, turn, install, if (sessions) loops else 0)
+        val now = WorkNote(if (sessions) count else 0, sessionTitle.takeIf { sessions }, sessionId.takeIf { sessions }, turn, install, if (sessions) loops else 0, sessions && looping, sessions && looping && loopOnce)
         val t = now()
         if (!sessions && install == null) {
             if (active) stopAll()
@@ -151,7 +153,14 @@ data class WorkNote(
     val install: InstallNote? = null,
     /** 只开着循环、挂着定时触发（没在跑）的会话有几个（docs/02 第二十三节）：前台服务留着、通知上写着，不拿唤醒锁。 */
     val loops: Int = 0,
+    /** 通知上写着的那一个会话（[sessionId]）开着循环、挂着定时触发：通知上带「停止循环」（通知是在应用外面唯一看得到循环的地方）。 */
+    val looping: Boolean = false,
+    /** 挂着的是 AI 定的一次定时触发：动作写「取消定时触发」。 */
+    val loopOnce: Boolean = false,
 ) {
+    /** 通知上带不带「停止循环」：写着的就是那一个会话（一个在跑，或者没在跑的只有一个开着循环），它开着循环。 */
+    val canStopLoop: Boolean get() = looping && sessionId != null && (count == 1 || count == 0 && loops == 1)
+
     companion object {
         /**
          * 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在忙的（一轮在跑，或者后台还有在跑的）有几个、只有一个时
@@ -163,7 +172,7 @@ data class WorkNote(
             val loops = activity.filterValues { !it.busy && it.looping }
             if (busy.isEmpty() && loops.isEmpty()) return null
             val one = busy.entries.singleOrNull() ?: loops.entries.singleOrNull()?.takeIf { busy.isEmpty() }
-            return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true, loops = loops.size)
+            return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true, loops = loops.size, looping = one?.value?.looping == true, loopOnce = one?.value?.loopOnce == true)
         }
     }
 }

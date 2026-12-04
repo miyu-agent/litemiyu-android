@@ -3,7 +3,11 @@ package io.github.miyu_agent.litemiyu.ui.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
@@ -34,7 +38,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 「技能」（docs/02 第二十四节）：照终端设置的技能页（`settings/extras.rs`，文字 `resources/tui/settings` 的 `extras`）：一个技能一行，
  * 名字、开关，下面一行说明，自带的（程序自带、随应用带的）前面写「自带 · 」；读不成的一行一句（核心给的字）；空的写「还没有技能」。
  * 上面一句说什么时候生效、和预设的关系（终端文档「开关」），下面一句说自己的技能怎么来（手机上没有编辑器：让 AI 写，终端文档
- * 「让 AI 自己写技能」）。进页时取一次，开关一个发一次。
+ * 「让 AI 自己写技能」）。进页时取一次，取不成的有「重试」；开关一个发一次。
  */
 @Composable
 fun SkillsPage(engine: Engine, nav: Navigator) {
@@ -42,23 +46,44 @@ fun SkillsPage(engine: Engine, nav: Navigator) {
     val state by hub.state.collectAsState()
     LaunchedEffect(hub) { hub.load() }
     val c = LocalLm.current
-    SettingsPage(stringResource(R.string.skills_title), onBack = { nav.pop() }) {
-        Hint(stringResource(R.string.skills_effect))
+    // 一个技能一行，人放的可以有上百个：只排看得见的那几行（LazyColumn），进页、滑动都不随个数变慢
+    SettingsPage(stringResource(R.string.skills_title), onBack = { nav.pop() }, scroll = false) {
         val failure = when (state.failure) {
             LocalFailure.CORE_GONE -> stringResource(R.string.settings_core_gone)
             LocalFailure.BAD_REPLY -> stringResource(R.string.settings_bad_reply)
             null -> null
         }
-        (state.error ?: failure)?.let { Banner(it, warn = true, modifier = Modifier.testTag("skills_error")) }
+        val problem = state.error ?: failure
         val list = state.list
-        if (list == null) {
-            if (state.error == null && failure == null) Working(stringResource(R.string.loading))
-            return@SettingsPage
+        LazyColumn(Modifier.fillMaxSize().testTag("skills_list")) {
+            item(key = "effect") { Hint(stringResource(R.string.skills_effect)) }
+            if (problem != null) item(key = "error") { Banner(problem, warn = true, modifier = Modifier.testTag("skills_error")) }
+            if (list == null) {
+                item(key = "state") {
+                    if (problem == null || state.loading) {
+                        Working(stringResource(R.string.loading))
+                    } else {
+                        // 取不成（配置读不懂、和核心之间断了）：同供应商目录取不成时的「重试」
+                        BusyButton(
+                            stringResource(R.string.retry),
+                            busy = false,
+                            enabled = true,
+                            tag = "skills_retry",
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        ) { hub.load() }
+                    }
+                }
+                return@LazyColumn
+            }
+            if (list.skills.isEmpty()) item(key = "empty") { Hint(stringResource(R.string.skills_empty), modifier = Modifier.testTag("skills_empty")) }
+            items(list.skills, key = { "s_" + it.name }) { s ->
+                SkillRow(s, busy = state.busy == s.name, enabled = state.busy == null) { on -> hub.set(s.name, on) }
+            }
+            itemsIndexed(list.broken, key = { i, _ -> "b_$i" }) { _, b ->
+                Text(b, color = c.warn, style = SmallStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("skill_broken"))
+            }
+            item(key = "own") { Hint(stringResource(R.string.skills_own), modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)) }
         }
-        if (list.skills.isEmpty()) Hint(stringResource(R.string.skills_empty), modifier = Modifier.testTag("skills_empty"))
-        for (s in list.skills) SkillRow(s, busy = state.busy == s.name, enabled = state.busy == null) { on -> hub.set(s.name, on) }
-        for (b in list.broken) Text(b, color = c.warn, style = SmallStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("skill_broken"))
-        Hint(stringResource(R.string.skills_own), modifier = Modifier.padding(top = 8.dp))
     }
 }
 

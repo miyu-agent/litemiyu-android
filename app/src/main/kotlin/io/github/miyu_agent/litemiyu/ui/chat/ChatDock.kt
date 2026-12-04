@@ -25,6 +25,7 @@ import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.loopStopsNow
 import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.media.Attacher
@@ -62,7 +63,8 @@ fun ChatDock(
     if (loopOpen && loop != null && s.agent == null) {
         LoopSheet(
             loop,
-            s.running,
+            // 「这一轮结束以后停止」：只有旧的核心（停循环要等这一轮结束）才写
+            s.running && !engine.loopStopsNow,
             onStop = { haptics.press(); loopOpen = false; s.sessionId?.let { engine.stopLoop(it) } },
             onHelp = { loopOpen = false; onBackgroundHelp() },
             onDismiss = { loopOpen = false },

@@ -53,4 +53,18 @@ object LoopApi {
 
     /** 核心给人看的提示。 */
     const val NOTICE = "_litemiyu/session/notice"
+
+    /** 当场停掉一个会话的循环、定时触发（能力号 `loop` ≥ 2 的核心才有；不停在跑的这一轮）。 */
+    const val STOP = "_litemiyu/session/loop/stop"
+
+    /** 有 [STOP] 的能力号。 */
+    const val STOP_VERSION = 2
+}
+
+/** `_litemiyu/session/loop/stop` 的回答：停掉了没有（本来没有的是 false），和核心的回执（照核心的语言，同 `/loop off` 的那一句）。 */
+data class LoopStopResult(val stopped: Boolean, val said: String)
+
+suspend fun AcpClient.stopLoop(sessionId: String): LoopStopResult {
+    val o = decode(LoopApi.STOP) { resultObject(LoopApi.STOP, call(LoopApi.STOP, JSONObject().put("sessionId", sessionId))) }
+    return LoopStopResult(o.bool("stopped") == true, o.str("said").orEmpty())
 }

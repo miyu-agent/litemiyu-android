@@ -59,7 +59,7 @@ object Notices {
             // 只开着循环、挂着定时触发（docs/02 第二十三节）：写明开着循环、哪个会话，点了进那个会话（停在输入框上面那一格）
             val text = if (note.loops == 1) note.title ?: context.getString(R.string.untitled)
             else context.resources.getQuantityString(R.plurals.notif_looping_many, note.loops, note.loops)
-            b.setContentTitle(context.getString(R.string.notif_looping))
+            b.setContentTitle(context.getString(if (note.loops == 1 && note.loopOnce) R.string.notif_once else R.string.notif_looping))
                 .setContentText(text)
                 .setContentIntent(openApp(context, if (note.loops == 1) note.sessionId else null))
             if (install != null) b.setSubText(LinuxNotice.line(context, install))
@@ -92,6 +92,17 @@ object Notices {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             b.addAction(0, context.getString(R.string.stop), stop)
+        }
+        // 那一个会话开着循环（只开着循环的那条，和到点那一轮在跑时「正在工作」那条）：「停止循环」，同「停止」的做法（docs/02 第二十三节）。
+        // 几个会话开着循环时不带（同「停止」：不一下全停，点了进应用）
+        if (note.canStopLoop) {
+            val stopLoop = PendingIntent.getService(
+                context,
+                REQ_STOP_LOOP,
+                Intent(context, WorkService::class.java).setAction(WorkService.ACTION_STOP_LOOP).putExtra(EXTRA_SESSION, note.sessionId),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, context.getString(if (note.loopOnce) R.string.once_stop else R.string.loop_stop), stopLoop)
         }
         return b
             .setOngoing(true)
@@ -145,4 +156,5 @@ object Notices {
     private const val REQ_STOP = 1
     private const val REQ_OPEN = 2
     private const val REQ_CANCEL_INSTALL = 3
+    private const val REQ_STOP_LOOP = 4
 }

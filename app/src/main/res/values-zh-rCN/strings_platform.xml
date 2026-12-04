@@ -35,6 +35,7 @@
     <string name="channel_working">正在工作</string>
     <string name="channel_attention">需要你回应、任务完成</string>
     <string name="notif_looping">LiteMiyu 的循环开着</string>
+    <string name="notif_once">LiteMiyu 的定时触发开着</string>
     <plurals name="notif_looping_many">
         <item quantity="other">%d 个会话开着循环</item>
     </plurals>

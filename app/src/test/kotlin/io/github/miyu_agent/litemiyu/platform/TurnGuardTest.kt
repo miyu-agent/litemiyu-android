@@ -11,6 +11,7 @@ class TurnGuardTest {
     private val events = mutableListOf<String>()
     private var held = false
     private var shown = false
+    private var lastNote: WorkNote? = null
 
     private fun guard() = TurnGuard(
         lock = object : TurnGuard.Lock {
@@ -28,6 +29,7 @@ class TurnGuardTest {
             override fun show(note: WorkNote) {
                 events += "show ${note.title}"
                 shown = true
+                lastNote = note
             }
 
             override fun stop() {
@@ -183,5 +185,30 @@ class TurnGuardTest {
         // 装完了：都放掉
         g.onState(running = false, coreAlive = true, sessionTitle = null, count = 0, install = null)
         assertFalse(shown || held)
+    }
+
+    @Test
+    fun theNotificationOffersStopLoopForTheOneLoopingSession() {
+        fun act(vararg a: Pair<String, io.github.miyu_agent.litemiyu.engine.SessionActivity>) = WorkNote.of(mapOf(*a))!!
+        val loop = io.github.miyu_agent.litemiyu.engine.SessionActivity(title = "盯着 CI🚀", looping = true, loopNext = 1L)
+        // 只开着循环的一个会话：带「停止循环」，写的是循环
+        val idle = act("s1" to loop)
+        assertTrue(idle.canStopLoop)
+        assertFalse(idle.loopOnce)
+        assertEquals("s1", idle.sessionId)
+        // 到点那一轮在跑：「正在工作」那条，「停止」之外也带「停止循环」
+        val ticking = act("s1" to loop.copy(running = true))
+        assertTrue(ticking.canStopLoop)
+        assertEquals(1, ticking.count)
+        // AI 定的一次：写「取消定时触发」
+        assertTrue(act("s1" to loop.copy(loopOnce = true)).loopOnce)
+        // 两个会话开着循环、或者在跑的那个没开循环：不带（同「停止」：不一下全停，点了进应用）
+        assertFalse(act("s1" to loop, "s2" to loop.copy(title = "看日志📜")).canStopLoop)
+        assertFalse(act("s1" to loop, "s2" to io.github.miyu_agent.litemiyu.engine.SessionActivity(running = true, title = "别的")).canStopLoop)
+        // 经 TurnGuard 交给通知的也带着
+        val g = guard()
+        g.onState(running = false, coreAlive = true, sessionTitle = "盯着 CI🚀", count = 0, sessionId = "s1", loops = 1, looping = true)
+        assertTrue(shown)
+        assertTrue(lastNote!!.canStopLoop)
     }
 }

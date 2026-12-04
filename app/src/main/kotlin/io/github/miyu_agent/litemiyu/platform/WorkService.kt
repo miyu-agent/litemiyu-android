@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import io.github.miyu_agent.litemiyu.LiteMiyuApp
+import io.github.miyu_agent.litemiyu.engine.stopLoop
 
 /**
  * 一轮在跑时的前台服务：只是让系统知道这个进程在做用户看得见的事，[io.github.miyu_agent.litemiyu.engine.Engine]
@@ -39,6 +40,11 @@ class WorkService : Service() {
             intent.getStringExtra(Notices.EXTRA_SESSION)?.let { (application as LiteMiyuApp).engine.cancel(it) }
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_STOP_LOOP) {
+            // 通知上的「停止循环」：同输入框上面那一格点开的「停止循环」（核心能当场停的当场停）
+            intent.getStringExtra(Notices.EXTRA_SESSION)?.let { (application as LiteMiyuApp).engine.stopLoop(it) }
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_CANCEL_INSTALL) {
             (application as LiteMiyuApp).platform.linux.cancelCurrent()
             return START_NOT_STICKY
@@ -66,6 +72,7 @@ class WorkService : Service() {
     companion object {
         const val ACTION_STOP_TURN = "io.github.miyu_agent.litemiyu.STOP_TURN"
         const val ACTION_CANCEL_INSTALL = "io.github.miyu_agent.litemiyu.CANCEL_INSTALL"
+        const val ACTION_STOP_LOOP = "io.github.miyu_agent.litemiyu.STOP_LOOP"
         private const val TAG = "LiteMiyu"
 
         // 只在主线程上读写（服务的回调、TurnGuard 都在主线程）。

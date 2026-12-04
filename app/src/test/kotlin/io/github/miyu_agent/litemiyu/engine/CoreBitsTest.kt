@@ -47,6 +47,11 @@ class CoreBitsTest {
         peer.notification("_litemiyu/session/notice", json("""{"sessionId":"$sid","key":"core/mcp/tools-cut","text":"$text 2"}"""))
         val again = awaitOpen("changed") { it.notices.isNotEmpty() }
         assertEquals(listOf("$text 2"), again.notices.map { it.text })
+        // 两个服务都超了：同一个 key、两句，各留一张（帮手七十六：原来认 key 换掉，前一个服务的那句丢了）
+        val other = "MCP 服务 文件📁 的工具超过上限，超出的部分没有提供给 AI"
+        peer.notification("_litemiyu/session/notice", json("""{"sessionId":"$sid","key":"core/mcp/tools-cut","text":"$other"}"""))
+        val two = awaitOpen("two") { it.notices.size == 2 }
+        assertEquals(listOf("$text 2", other), two.notices.map { it.text })
     }
 
     @Test
@@ -70,12 +75,36 @@ class CoreBitsTest {
         peer.result(set.get("id"), json("""{"skill":{"name":"web","on":false,"shown":"web","source":"bundled","summary":"Browse the web."}}"""))
         val after = await("set", read = { hub.state.value }) { it.busy == null && it.list?.skills?.first { s -> s.name == "web" }?.on == false }
         assertNull(after.error)
-        // 核心回错（没有这个技能）：写核心的原话，列表不变
-        hub.set("没有的🙈", true)
+        // 核心回错（没有这个技能：人在外面把它删了）：写核心的原话，列表照核心再取一次（帮手七十六在模拟器上看到删掉的那一行还留着）
+        hub.set("commit-message", true)
         val bad = peer.expect("_litemiyu/skills/set")
         peer.error(bad.get("id"), -32602, "没有这个技能", json("""{"field":"name","reason":"unknown_skill"}"""))
+        peer.result(peer.expect("_litemiyu/skills/list").get("id"), json("""{"broken":[],"skills":[
+            {"name":"skill-creator","on":true,"shown":"写技能","source":"builtin","summary":"在技能文件夹里写一个技能"},
+            {"name":"web","on":false,"shown":"web","source":"bundled","summary":"Browse the web."}]}"""))
         val err = await("error", read = { hub.state.value }) { it.error != null && it.busy == null }
         assertEquals("没有这个技能", err.error)
-        assertTrue(err.list!!.skills.size == 3)
+        assertEquals(listOf("skill-creator", "web"), err.list!!.skills.map { it.name })
+        assertTrue(err.list.broken.isEmpty())
+    }
+
+    @Test
+    fun skillsThatCannotBeReadCanBeRetried() = harness { _ ->
+        extraCaps = mapOf("skills" to 1)
+        val peer = open()
+        val hub = SkillsHub(engine.scope) { engine.client }
+        hub.load()
+        peer.error(peer.expect("_litemiyu/skills/list").get("id"), -32602, "配置文件读不懂：第 3 行😵", json("""{"reason":"config_broken"}"""))
+        val failed = await("failed", read = { hub.state.value }) { it.error != null && !it.loading }
+        assertNull(failed.list)
+        assertEquals("配置文件读不懂：第 3 行😵", failed.error)
+        // 重试：上一次的话收掉，取到了照画
+        hub.load()
+        val again = peer.expect("_litemiyu/skills/list")
+        assertNull(await("retrying", read = { hub.state.value }) { it.loading }.error)
+        peer.result(again.get("id"), json("""{"broken":[],"skills":[{"name":"web","on":true,"shown":"网页🌐","source":"bundled","summary":"搜索网页、读网页"}]}"""))
+        val ok = await("loaded", read = { hub.state.value }) { it.list != null && !it.loading }
+        assertNull(ok.error)
+        assertEquals(listOf("网页🌐"), ok.list!!.skills.map { it.shown })
     }
 }

@@ -116,7 +116,7 @@ class Engine(
     val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow(); internal var jobsOn = false
     // 切进去看的子代理（EngineAgents.kt）：在看的那一个、到后台时在看的（回前台再看）；核心带不带 agents、peers 两样
     internal var peek: Peek? = null; internal var pausedPeek: Pair<String, String>? = null
-    internal var agentsOn = false; internal var peersOn = false
+    internal var agentsOn = false; internal var peersOn = false; internal var loopVersion = 0
 
     /** 核心重放时给回报打标记（`_meta.litemiyu.replayMarks`）；旧的核心没有，回报的原文另认（[Updates.apply]）。 */
     private var replayMarks = false
@@ -284,6 +284,7 @@ class Engine(
         jobsOn = caps.jobsVersion != null
         agentsOn = caps.agentsVersion != null
         peersOn = caps.peersVersion != null
+        loopVersion = caps.loopVersion ?: 0
         replayMarks = caps.replayMarksVersion != null
         _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null, caps.skillsVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
