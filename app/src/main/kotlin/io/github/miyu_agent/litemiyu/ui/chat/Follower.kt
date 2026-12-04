@@ -55,7 +55,6 @@ class Follower(val state: LazyListState) {
     /** 跟着最新的。 */
     var follow = true
         internal set
-
     /** 看着的位置比排版低多少（像素，正的是往下）：画的那一步读。 */
     internal val shown = mutableFloatStateOf(0f)
 
@@ -333,8 +332,9 @@ class Follower(val state: LazyListState) {
             // 只在没在跑、不是刚发出去、一轮不是刚结束时这样落，别的照旧全垫（h62 第一次不分，短内容一轮结束时最老的那一行先往下 6～22 像素再回去）
             val idle = !running && !settling && System.nanoTime() >= sentUntil
             val all = if (basePad > 0 && dv > 0) dv - g.roundToInt() - back else 0
-            val grow = if (idle) min(all, basePad - pad).coerceAtLeast(0) else all
-            if (basePad > 0 && g > 0f) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base" }
+            // 在跑、刚结束时被顶上去的最老的那一行也只垫到顶上、多的落回（h74：原来全垫，停在上面 5～26 像素 1.5 秒）；照 padGoal 算（同一帧收尾行长高吃掉的不算两次）
+            val grow = if (idle) min(all, basePad - pad).coerceAtLeast(0) else min(all, (basePad - padGoal).coerceAtLeast(0))
+            if (basePad > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad p=$pad pg=$padGoal all=$all grow=$grow" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
             if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)
