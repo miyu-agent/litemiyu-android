@@ -126,18 +126,17 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, gro
     // 这一行自己不滑
     val grows = remember(item.key) { grow }
     val still = reducedMotion()
-    val ms = if (still) 0 else Tl.FADE_MS
-    val enter = fadeIn(tween(ms, easing = Tl.Ease)).let {
-        if (grows) it + expandVertically(tween(if (still) 0 else Tl.FOLD_MS, easing = Tl.Ease), expandFrom = Alignment.Top) else it
-    }
+    val ms = if (still) 0 else Tl.FOLD_MS
     val pin = rememberPinTarget()
     // 这一段只有放到后台的那一步（命令、子代理）：点收起那一行直接打开后台面板、定位到它派出的任务（同点那一步，docs/02 第十六节）
     val jobs = LocalJobs.current
     val toJob = item.steps.singleOrNull()?.takeIf { jobs != null && it.background && it.status == StepStatus.DONE }
-    AnimatedVisibility(shown, enter = enter) {
+    // 只淡入的（这一轮里新收起的、字变了的）只动图层的透明度（[fadeOnce]），不放进 AnimatedVisibility：它在进场时会用弹簧跟里面的大小变化
+    // （帮手五十六）。和收起同时长出来的（[grows]）高度照收起的时长和曲线长，是收起那个过渡的一半
+    val row: @Composable (Modifier) -> Unit = { m ->
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
+            modifier = m
                 .fillMaxWidth()
                 .heightIn(min = Tl.Row)
                 .clickable {
@@ -157,6 +156,11 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, gro
             // 收着不画箭头（miyu-web 悬停才露，手机没有悬停）；展开以后朝下露着（`.tl-segment.is-open > .tl-summary > .tl-chevron`）
             Chevron(expanded, tc.soft, Modifier.padding(start = 6.dp), shown = expanded)
         }
+    }
+    if (grows) {
+        AnimatedVisibility(shown, enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Top) + fadeIn(tween(if (still) 0 else Tl.FADE_MS, easing = Tl.Ease))) { row(Modifier) }
+    } else {
+        row(Modifier.fadeOnce(!shown.currentState))
     }
 }
 

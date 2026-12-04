@@ -60,6 +60,7 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
         color = color,
         style = Tl.Think,
         modifier = modifier
+            .traceThink(ThinkTrace.window)
             .clipToBounds()
             .layout { m, c ->
                 val p = m.measure(c.copy(maxHeight = Constraints.Infinity))
@@ -70,8 +71,15 @@ fun ThinkWindow(text: String, color: Color, modifier: Modifier = Modifier) {
                 }
                 val h = min(p.height.toFloat(), maxPx).toInt()
                 roll.aim((p.height - h).toFloat(), motion)
+                if (MotionTrace.on) ThinkTrace.winH = h
                 layout(p.width, h) {
-                    p.placeRelativeWithLayer(0, 0) { translationY = -roll.pos.floatValue }
+                    p.placeRelativeWithLayer(0, 0) {
+                        translationY = -roll.pos.floatValue
+                        if (MotionTrace.on) {
+                            ThinkTrace.winPos = roll.pos.floatValue
+                            ThinkTrace.winGoal = (p.height - h).toFloat()
+                        }
+                    }
                 }
             },
     )
