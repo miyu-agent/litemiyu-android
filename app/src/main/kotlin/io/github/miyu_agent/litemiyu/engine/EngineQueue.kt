@@ -124,7 +124,8 @@ internal suspend fun Engine.startTurn(
     if (chat === view) throttle.flushNow()
     markChanged()
     startHeartbeat()
-    if (chat.stale) {
+    // 后台还有在跑的不重接：session/close 会停下它们（核心那头关会话时停下这个会话的任务）。会话照旧过期，后台都停了以后的下一句再重接。
+    if (chat.stale && chat.jobs.running == 0) {
         val why = reattach(c, chat)
         if (why != null) {
             // 重接不成（例如核心没有能用的模型了）：这一轮写出核心的话；会话还算过期，改好设置以后下一句再试。

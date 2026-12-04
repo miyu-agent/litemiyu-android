@@ -146,7 +146,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                     SessionDrawer(
                         // 没说过话的会话不列、不算进会话数（[Listed]）
                         sessions = remember(sessions, open.sessionId, open.spoke, activity) {
-                            Listed.visible(sessions, open.sessionId, open.spoke, activity.filterValues { it.running }.keys)
+                            Listed.visible(sessions, open.sessionId, open.spoke, activity.filterValues { it.busy }.keys)
                         },
                         current = open.sessionId,
                         activity = activity,

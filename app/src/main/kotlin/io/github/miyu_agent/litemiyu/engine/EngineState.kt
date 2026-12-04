@@ -23,6 +23,8 @@ sealed interface CoreStatus {
         val rename: Boolean = false,
         /** 核心能恢复撤回（`_meta.litemiyu.restore`，docs/01 第九节）：撤回以后那一行「恢复」看它。 */
         val restore: Boolean = false,
+        /** 核心报后台命令和子代理（`_meta.litemiyu.jobs`，docs/01 第十一节）：状态行的入口、面板、「全部停止」看它。 */
+        val jobs: Boolean = false,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */

@@ -77,9 +77,9 @@ sealed interface ChatItem {
 
     /**
      * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），
-     * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。
+     * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。[jobs] 是每一行说的是哪个任务（核心给的编号；点了打开后台面板、定位到它），没有的是 null。
      */
-    data class Woke(override val key: String, val lines: List<String>) : ChatItem
+    data class Woke(override val key: String, val lines: List<String>, val jobs: List<String?> = emptyList()) : ChatItem
 
     /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
     data class Asked(override val key: String, val record: AskRecord) : ChatItem
@@ -139,6 +139,8 @@ data class Step(
      * 和等确认的 `pending` 不是一回事（那个不带这个记号）。
      */
     val preparing: Boolean = false,
+    /** 放到后台的命令（`run_in_background`）、派子代理：点了打开后台面板、定位到它派出的那个任务（docs/02 第十六节）。 */
+    val background: Boolean = false,
 )
 
 /** 工具结果里的一张图：[data] 是 base64。 */

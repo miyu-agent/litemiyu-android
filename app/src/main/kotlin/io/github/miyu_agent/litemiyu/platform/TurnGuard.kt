@@ -45,8 +45,8 @@ class TurnGuard(
      * Engine 交出了新的状态（每次都算有新内容）。[running]：有一轮在跑（任何一个会话）；[coreAlive]：核心握过手、还在；
      * [sessionTitle]：通知上显示的会话标题（一个会话在跑时）；[count]：几个会话在跑；[sessionId]：只有一个在跑时是它。
      */
-    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?, count: Int = 1, sessionId: String? = null) {
-        val now = WorkNote(count, sessionTitle, sessionId)
+    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?, count: Int = 1, sessionId: String? = null, turn: Boolean = true) {
+        val now = WorkNote(count, sessionTitle, sessionId, turn)
         val t = now()
         if (!(running && coreAlive)) {
             if (active) stopAll()
@@ -114,14 +114,17 @@ class TurnGuard(
 }
 
 /** 「正在工作」的通知上写什么：[count] 个会话在跑；只有一个时是它的标题 [title] 和编号 [sessionId]（「停止」停它）。 */
-data class WorkNote(val count: Int, val title: String?, val sessionId: String?) {
+data class WorkNote(val count: Int, val title: String?, val sessionId: String?, val turn: Boolean = true) {
     companion object {
-        /** 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在跑的有几个、只有一个时是哪个。没有在跑的交回 null。 */
+        /**
+         * 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在忙的（一轮在跑，或者后台还有在跑的）有几个、只有一个时
+         * 是哪个、它有没有一轮在跑（[turn]：通知上的「停止」只停这一轮，只有后台任务在跑的不带它）。没有在忙的交回 null。
+         */
         fun of(activity: Map<String, io.github.miyu_agent.litemiyu.engine.SessionActivity>): WorkNote? {
-            val running = activity.filterValues { it.running }
-            if (running.isEmpty()) return null
-            val one = running.entries.singleOrNull()
-            return WorkNote(running.size, one?.value?.title, one?.key)
+            val busy = activity.filterValues { it.busy }
+            if (busy.isEmpty()) return null
+            val one = busy.entries.singleOrNull()
+            return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true)
         }
     }
 }

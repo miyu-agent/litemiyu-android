@@ -30,7 +30,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.Mono
 
 /**
  * 会话列表上标题前面那一格的记号（照 miyu-web `src/ui/sidebar.js` 的 `lead()`、`styles/sidebar.css` 的 `.session-lead`）：
- * 在等你回答、确认的是警告色的问号（先于别的）；在跑的是金色的点阵转圈（⠋⠙⠹…，每 [SPIN_MS] 毫秒一帧，照墙上的钟算、同一屏的
+ * 在等你回答、确认的是警告色的问号（先于别的）；在跑的是金色的点阵转圈（只有后台命令、子代理在跑的同一个转圈画成暗色）（⠋⠙⠹…，每 [SPIN_MS] 毫秒一帧，照墙上的钟算、同一屏的
  * 转圈都是同一帧）；做完了还没看的是强调色的小圆点；出错了还没看的同一个圆点画成错误色（miyu-web 没有这一样，应用自己加的）。
  * 别的空着。
  *
@@ -48,6 +48,8 @@ fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modif
                 Icon(TlIcons.Help, label, tint = c.warn, modifier = Modifier.size(15.dp))
             }
             a.running -> Spinner(c.warn, moving && !reducedMotion())
+            // 只有后台命令、子代理在跑：同一个转圈画成暗色（miyu-web 子代理在跑时父会话的转圈 `.is-kids`，text-soft）
+            a.jobs > 0 -> Spinner(c.dim, moving && !reducedMotion(), R.string.mark_jobs)
             a.unseen != null -> {
                 val label = stringResource(if (a.unseen == Unseen.FAILED) R.string.mark_unseen_failed else R.string.mark_unseen)
                 val color = if (a.unseen == Unseen.FAILED) c.error else c.accent
@@ -61,8 +63,8 @@ fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modif
 
 /** 点阵转圈（miyu-web `resources/layout.json` 的 `session_spinner`）：十帧先排好版，走表时只换画哪一帧。 */
 @Composable
-private fun Spinner(color: Color, moving: Boolean) {
-    val label = stringResource(R.string.mark_running)
+private fun Spinner(color: Color, moving: Boolean, labelRes: Int = R.string.mark_running) {
+    val label = stringResource(labelRes)
     val measurer = rememberTextMeasurer()
     val frames = remember(measurer, color) {
         FRAMES.map { measurer.measure(it, TextStyle(fontFamily = Mono, fontSize = 20.sp, lineHeight = 20.sp, color = color)) }

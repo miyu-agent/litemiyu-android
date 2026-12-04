@@ -17,7 +17,7 @@ internal fun Engine.woke(event: AcpEvent.Woke) {
     if (note.started) {
         // 你说的那一句已经发出去、核心排着它（一次只排一句）时，叫醒的一轮的内容接在那一句后面画；不另开一轮
         if (chat.session.running) return
-        chat.transcript.wokeTurn(note.causes.map { it.line.ifEmpty { it.title } })
+        chat.transcript.wokeTurn(note.causes.map { it.line.ifEmpty { it.title } }, note.causes.map { it.job })
         chat.wokeTurn = note.turn
         chat.spoke = true
         chat.turnOutput = false

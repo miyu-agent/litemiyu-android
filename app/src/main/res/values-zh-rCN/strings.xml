@@ -85,6 +85,7 @@
     <string name="delete_confirm">再点一次删除</string>
     <string name="delete_running_confirm">再点一次停止并删除</string>
     <string name="mark_running">运行中</string>
+    <string name="mark_jobs">后台任务运行中</string>
     <string name="mark_waiting">等你回应</string>
     <string name="mark_unseen">做完了，还没看</string>
     <string name="mark_unseen_failed">出错了，还没看</string>

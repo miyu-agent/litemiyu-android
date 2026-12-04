@@ -1,0 +1,174 @@
+package io.github.miyu_agent.litemiyu.acp
+
+import org.json.JSONObject
+
+// 后台命令和子代理（docs/01 第十一节，核心 AD-46、AD-47 起，能力号 `_meta.litemiyu.jobs`）：列表、变化的通知、输出、停一个、全部停下。
+// 会话要先开在这条连接上（session/new、load、resume 过）。任务编号（`j1`、`j2`……）由核心起，当成不透明的字。
+
+/** 后台命令还是子代理。 */
+enum class JobKind { COMMAND, AGENT }
+
+/** 列表里一项的状态（`state`）。认不得的当 [STOPPED]（结束了、不是出错）。 */
+enum class JobState {
+    RUNNING, DONE, FAILED, STOPPED;
+
+    companion object {
+        fun of(wire: String?): JobState = when (wire) {
+            "running" -> RUNNING
+            "done" -> DONE
+            "failed" -> FAILED
+            else -> STOPPED
+        }
+    }
+}
+
+/**
+ * 列表里的一项。[label] 是终端面板这一行后面写的状态（「（运行中 2s）」「（失败 · 退出码 1）」……，核心照界面语言写好）；在跑的那一句
+ * 里的用时是取列表那一刻的，界面要走表照 [startedAt] 自己算。子代理另有 [session]、[fork]，在跑的有 [working]、[tools]。
+ */
+data class Job(
+    val job: String,
+    val kind: JobKind,
+    val title: String,
+    val command: String?,
+    val state: JobState,
+    val reason: String?,
+    val exitCode: Int?,
+    val signal: Int?,
+    val startedAt: Long?,
+    val endedAt: Long?,
+    val tookMs: Long?,
+    val label: String,
+    val session: String? = null,
+    val fork: Boolean = false,
+    val working: Boolean = false,
+    val tools: List<String> = emptyList(),
+) {
+    val running: Boolean get() = state == JobState.RUNNING
+
+    /** 停下的原因是不是终端面板画黄色的那几种（超时、输出太大、太频繁）。 */
+    val warned: Boolean get() = state == JobState.STOPPED && reason in WARNED
+
+    companion object {
+        private val WARNED = setOf("timed_out", "too_large", "too_chatty")
+
+        fun parse(o: JSONObject): Job? {
+            val id = o.str("job") ?: return null
+            val activity = o.obj("activity")
+            return Job(
+                job = id,
+                kind = if (o.str("kind") == "agent") JobKind.AGENT else JobKind.COMMAND,
+                title = o.str("title").orEmpty(),
+                command = o.str("command"),
+                state = JobState.of(o.str("state")),
+                reason = o.str("reason"),
+                exitCode = o.int("exitCode"),
+                signal = o.int("signal"),
+                startedAt = o.long("startedAt"),
+                endedAt = o.long("endedAt"),
+                tookMs = o.long("tookMs"),
+                label = o.str("label").orEmpty(),
+                session = o.str("session"),
+                fork = o.bool("fork") == true,
+                working = activity?.bool("working") == true,
+                tools = activity?.arr("tools")?.strings().orEmpty(),
+            )
+        }
+    }
+}
+
+/**
+ * 一个会话的整份列表（列表方法的回答、通知里的都是这个样子）。[commands]、[agents] 是在跑的后台命令、子代理各几个；[jobs] 照编号的先后，
+ * 在跑的全部列，结束的最多列最近 50 个，再早的个数是 [omitted]。
+ */
+data class JobList(val commands: Int, val agents: Int, val jobs: List<Job>, val omitted: Int) {
+    /** 在跑的一共几个（会话列表上的标记、「在不在忙」看它）。 */
+    val running: Int get() = commands + agents
+
+    companion object {
+        val EMPTY = JobList(0, 0, emptyList(), 0)
+
+        fun parse(o: JSONObject): JobList {
+            val r = o.obj("running")
+            return JobList(
+                commands = r?.int("commands") ?: 0,
+                agents = r?.int("agents") ?: 0,
+                jobs = o.arr("jobs")?.objects().orEmpty().mapNotNull(Job::parse),
+                omitted = o.int("omitted") ?: 0,
+            )
+        }
+    }
+}
+
+/**
+ * `_litemiyu/session/jobs/output` 的回答。后台命令：[text] 是输出的最后一截，[size] 是一共写了多少字节，[truncated] 是前面还有没给的，
+ * [cleared] 是输出被清理了，[note] 是终端这种时候写的那一句（「没有输出」「输出已清理：……」）。子代理：[text] 是它最近说的一段话，
+ * [thisTurn] 是不是这一轮说的，[tools] 是它这一步正在调的工具。
+ */
+data class JobOutput(
+    val job: String,
+    val kind: JobKind,
+    val running: Boolean,
+    val text: String,
+    val size: Long?,
+    val truncated: Boolean,
+    val cleared: Boolean,
+    val note: String?,
+    val thisTurn: Boolean,
+    val tools: List<String>,
+) {
+    companion object {
+        fun parse(o: JSONObject): JobOutput = JobOutput(
+            job = o.str("job").orEmpty(),
+            kind = if (o.str("kind") == "agent") JobKind.AGENT else JobKind.COMMAND,
+            running = o.bool("running") == true,
+            text = o.str("text").orEmpty(),
+            size = o.long("size"),
+            truncated = o.bool("truncated") == true,
+            cleared = o.bool("cleared") == true,
+            note = o.str("note"),
+            thisTurn = o.bool("thisTurn") == true,
+            tools = o.arr("tools")?.strings().orEmpty(),
+        )
+    }
+}
+
+/** `_litemiyu/session/stop_all` 的回答：停了一轮没有、停了几条后台命令、几个子代理。 */
+data class StopAllResult(val turn: Boolean, val commands: Int, val agents: Int)
+
+/** 列表变了的通知（`_litemiyu/session/jobs`）：整份列表，[changed] 是这一次变的那一项。 */
+data class JobsNote(val changed: String?, val list: JobList)
+
+object JobsApi {
+    const val NOTE = "_litemiyu/session/jobs"
+    const val LIST = "_litemiyu/session/jobs/list"
+    const val OUTPUT = "_litemiyu/session/jobs/output"
+    const val STOP = "_litemiyu/session/jobs/stop"
+    const val STOP_ALL = "_litemiyu/session/stop_all"
+
+    /** 输出一次取多少字节（核心默认 16384，最大 65536）。终端面板读的是末尾 64 KiB；手机上一屏放不下那么多，取默认的。 */
+    const val OUTPUT_BYTES = 16384
+}
+
+suspend fun AcpClient.listJobs(sessionId: String): JobList =
+    decode(JobsApi.LIST) { JobList.parse(resultObject(JobsApi.LIST, call(JobsApi.LIST, JSONObject().put("sessionId", sessionId)))) }
+
+suspend fun AcpClient.jobOutput(sessionId: String, job: String, maxBytes: Int = JobsApi.OUTPUT_BYTES): JobOutput {
+    val params = JSONObject().put("sessionId", sessionId).put("job", job).put("maxBytes", maxBytes)
+    return decode(JobsApi.OUTPUT) { JobOutput.parse(resultObject(JobsApi.OUTPUT, call(JobsApi.OUTPUT, params))) }
+}
+
+/** 停一个（核心停完、回报写进会话才回，最多等 10 秒）。已经结束了的抛 [RpcException]（[jobEnded]）。 */
+suspend fun AcpClient.stopJob(sessionId: String, job: String) {
+    call(JobsApi.STOP, JSONObject().put("sessionId", sessionId).put("job", job))
+}
+
+/** 全部停下：这一轮、后台命令、子代理（都停完了才回）。 */
+suspend fun AcpClient.stopAll(sessionId: String): StopAllResult {
+    val o = decode(JobsApi.STOP_ALL) { resultObject(JobsApi.STOP_ALL, call(JobsApi.STOP_ALL, JSONObject().put("sessionId", sessionId))) }
+    return StopAllResult(o.bool("turn") == true, o.int("commands") ?: 0, o.int("agents") ?: 0)
+}
+
+/** 停一个时它已经结束了（`-32600`，`data.reason` 是 `job_ended`），或者没有这个编号（`unknown_job`）。 */
+val RpcException.jobEnded: Boolean
+    get() = dataString("reason") == "job_ended" || dataString("reason") == "unknown_job"

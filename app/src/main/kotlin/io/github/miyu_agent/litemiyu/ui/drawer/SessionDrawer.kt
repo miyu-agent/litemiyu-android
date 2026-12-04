@@ -235,7 +235,7 @@ private fun SessionRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             if (armed) {
-                val ask = if (activity?.running == true) R.string.delete_running_confirm else R.string.delete_confirm
+                val ask = if (activity?.busy == true) R.string.delete_running_confirm else R.string.delete_confirm
                 Text(stringResource(ask), color = c.error, style = BodyStyle, fontWeight = FontWeight.Medium)
                 Text(s.title ?: untitled, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {

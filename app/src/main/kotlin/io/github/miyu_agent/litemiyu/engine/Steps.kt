@@ -38,8 +38,16 @@ object Steps {
                 pictures = pictures(c.content),
                 asked = askedOf(c.name, input),
                 preparing = preparingOf(c.raw) == true,
+                background = backgroundOf(c.name, input),
             ),
         )
+    }
+
+    /** 放到后台的命令（`shell` 带 `run_in_background`）、派子代理（`subagent`）。 */
+    private fun backgroundOf(tool: String?, input: JSONObject?): Boolean = when (tool) {
+        "subagent", "agent" -> true
+        "shell" -> input?.optBoolean("run_in_background") == true
+        else -> false
     }
 
     /** `_meta.litemiyu.preparing`（docs/01「核心经 ACP 补报的几样」第一节）；没带的是 null。 */
@@ -73,6 +81,7 @@ object Steps {
             pictures = new.pictures.ifEmpty { old.pictures },
             asked = new.asked ?: old.asked,
             preparing = new.preparing,
+            background = new.background || old.background,
         ),
     )
 
@@ -102,6 +111,7 @@ object Steps {
                 asked = askedOf(u.name ?: old.tool, input) ?: old.asked,
                 preparing = preparing,
                 startedAt = started,
+                background = old.background || backgroundOf(u.name ?: old.tool, input),
             ),
         )
     }

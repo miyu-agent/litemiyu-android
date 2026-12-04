@@ -31,6 +31,9 @@ sealed interface AcpEvent {
     /** 重试的进度（`_litemiyu/session/retry`）。 */
     data class Retry(val sessionId: String, val note: RetryNote) : AcpEvent
 
+    /** 一个会话的后台命令、子代理的列表变了（`_litemiyu/session/jobs`，docs/01 第十一节）：整份列表。 */
+    data class Jobs(val sessionId: String, val note: JobsNote) : AcpEvent
+
     /** session/load 的回答到了：重放的历史都在它前面。 */
     data class ReplayFinished(val sessionId: String) : AcpEvent
 

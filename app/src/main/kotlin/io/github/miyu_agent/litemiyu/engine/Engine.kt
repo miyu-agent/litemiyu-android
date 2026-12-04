@@ -108,6 +108,13 @@ class Engine(
     val ended: SharedFlow<TurnEnd> = _ended.asSharedFlow()
     internal val _beat = MutableStateFlow(0L)
 
+    // 后台命令和子代理（EngineJobs.kt）：正在看的会话的列表；停一个、全部停下的结果。核心带这一样（`_meta.litemiyu.jobs`）时才取。
+    internal val _jobs = MutableStateFlow(io.github.miyu_agent.litemiyu.acp.JobList.EMPTY)
+    val jobs: StateFlow<io.github.miyu_agent.litemiyu.acp.JobList> = _jobs.asStateFlow()
+    internal val _jobNotes = MutableSharedFlow<JobNote>(extraBufferCapacity = 8)
+    val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow()
+    internal var jobsOn = false
+
     // 撤回（EngineUndo.kt）：放回输入框的话、要说一句的（撤不成、重新生成时图没带上）。
     internal val _takenBack = MutableSharedFlow<TakenBack>(extraBufferCapacity = 8)
     val takenBack: SharedFlow<TakenBack> = _takenBack.asSharedFlow()
@@ -268,7 +275,8 @@ class Engine(
         }
         val settingsVersion = init.agentCapabilities.settingsVersion
         val caps = init.agentCapabilities
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null)
+        jobsOn = caps.jobsVersion != null
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd, last)
@@ -293,6 +301,7 @@ class Engine(
             is AcpEvent.PromptFinished -> chatOf(event.sessionId)?.let { promptFinished(it, event) }
             is AcpEvent.Woke -> woke(event)
             is AcpEvent.Retry -> chatOf(event.sessionId)?.let { retried(it, event.note) }
+            is AcpEvent.Jobs -> jobsArrived(event)
             is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
@@ -328,6 +337,7 @@ class Engine(
             }
             chat.session = chat.session.copy(running = false, replaying = false, compacting = null, retry = null, reverting = false)
             chat.wokeTurn = null
+            jobsGone(chat)
             chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }
             // 新起的核心里这些会话都还没打开：用到时照编号载入。
             chat.reload = true

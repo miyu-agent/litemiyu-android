@@ -55,7 +55,8 @@ object Notices {
             .setContentTitle(context.getString(R.string.notif_working))
             .setContentText(text)
             .setContentIntent(openApp(context, if (one) note.sessionId else null))
-        if (one && note.sessionId != null) {
+        // 只有后台任务在跑的（这一轮已经结束）不带「停止」：它只停这一轮；停后台任务要在应用里先问一句（docs/02 第十六节）
+        if (one && note.sessionId != null && note.turn) {
             val stop = PendingIntent.getService(
                 context,
                 REQ_STOP,

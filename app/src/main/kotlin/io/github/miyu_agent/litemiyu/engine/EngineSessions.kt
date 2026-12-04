@@ -149,7 +149,7 @@ fun Engine.backToChat() {
         if (chat.transcript.isEmpty || s.status !is SessionStatus.Open) {
             leave(c, chat)
             openNew(c, s.cwd.ifEmpty { workDir() })
-        } else if (facts && chat.stale) {
+        } else if (facts && chat.stale && chat.jobs.running == 0) {
             val problem = reattach(c, chat)
             if (problem != null) log("reattach on return failed: $problem")
             if (chat === view) publish()
@@ -242,6 +242,8 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     }
     if (chat === view) publish()
     markChanged()
+    // 后台命令和子代理：载入、接上会话时核心不发通知，自己取一次（docs/01 第十一节）
+    fetchJobs(chat)
     refreshTitle(c)
 }
 

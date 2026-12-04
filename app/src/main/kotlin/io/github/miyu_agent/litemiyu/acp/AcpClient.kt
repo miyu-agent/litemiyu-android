@@ -196,6 +196,11 @@ class AcpClient(
                         AcpEvent.UnknownNotification(method, params)
                     }
                 }
+                JobsApi.NOTE -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    if (sid != null) AcpEvent.Jobs(sid, JobsNote(p.str("changed"), JobList.parse(p))) else AcpEvent.UnknownNotification(method, params)
+                }
                 JsonRpc.CANCEL_REQUEST -> AcpEvent.RequestWithdrawn((params as? JSONObject)?.raw("requestId"))
                 WOKE, RETRY -> {
                     val p = params as? JSONObject

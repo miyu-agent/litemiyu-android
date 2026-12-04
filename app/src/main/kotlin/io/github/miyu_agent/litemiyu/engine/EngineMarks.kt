@@ -70,7 +70,7 @@ internal fun Engine.markChanged() {
     val out = LinkedHashMap<String, SessionActivity>()
     for (chat in all()) {
         val id = chat.id ?: continue
-        val a = SessionActivity(chat.session.running, replies.waiting(id), unseen[id], chat.session.title)
+        val a = SessionActivity(chat.session.running, replies.waiting(id), unseen[id], chat.session.title, chat.jobs.running)
         if (!a.quiet) out[id] = a
     }
     for ((id, u) in unseen) if (id !in out) out[id] = SessionActivity(unseen = u)
@@ -96,7 +96,8 @@ fun Engine.dismissOtherNote() {
 internal suspend fun Engine.trim() {
     while (chats.size > Engine.KEEP) {
         val victim = chats.values
-            .filter { it !== view && !it.session.running && !it.session.replaying && !replies.waiting(it.id) }
+            // 有后台任务在跑的也不收：session/close 会停下它们（核心那头同样不让这种会话歇下）
+            .filter { it !== view && !it.session.running && it.jobs.running == 0 && !it.session.replaying && !replies.waiting(it.id) }
             .minByOrNull { it.used } ?: return
         val id = victim.id ?: return
         chats.remove(id)

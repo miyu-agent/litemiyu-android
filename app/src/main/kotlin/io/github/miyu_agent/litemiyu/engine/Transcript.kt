@@ -107,9 +107,9 @@ class Transcript(private val clock: () -> Long) {
     }
 
     /** 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。 */
-    fun wokeTurn(lines: List<String>) {
+    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList()) {
         newTurn(clock())
-        items.add(ChatItem.Woke("w$turn", lines))
+        items.add(ChatItem.Woke("w$turn", lines, jobs))
     }
 
     /** 开新的一轮（[started] 是界面看着开始的时刻，载入的历史是 null）。 */

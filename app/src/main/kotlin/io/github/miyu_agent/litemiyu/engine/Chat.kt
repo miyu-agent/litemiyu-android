@@ -46,6 +46,9 @@ internal class Chat(wallClock: () -> Long) {
     /** 一轮在跑时人要改的名：这一轮完了、接着发排着的话以前改（终端「等到空当再改」，[Engine.afterTurn]）。 */
     var pendingRename: Retitle? = null
 
+    /** 这个会话的后台命令和子代理（核心的整份列表，[Engine.jobsArrived]）。 */
+    var jobs: io.github.miyu_agent.litemiyu.acp.JobList = io.github.miyu_agent.litemiyu.acp.JobList.EMPTY
+
     /** 载入不成以后自动再试了几次（[Engine.retryLoad]）。 */
     var loadTries = 0
 
@@ -65,8 +68,13 @@ data class SessionActivity(
     val unseen: Unseen? = null,
     /** 标题（「正在工作」的通知上写）。 */
     val title: String? = null,
+    /** 在跑的后台命令、子代理一共几个（核心的列表，docs/01 第十一节）。 */
+    val jobs: Int = 0,
 ) {
-    val quiet: Boolean get() = !running && !waiting && unseen == null
+    /** 在忙：一轮在跑，或者后台还有在跑的（前台服务、唤醒锁、删会话前的确认看它）。 */
+    val busy: Boolean get() = running || jobs > 0
+
+    val quiet: Boolean get() = !busy && !waiting && unseen == null
 }
 
 /** 做完了还没看的那一轮是怎么结束的。 */

@@ -51,7 +51,7 @@ class WorkKeeper(context: Context, engine: Engine, private val scope: CoroutineS
             combine(engine.activity, engine.core, engine.beat) { a, core, _ -> WorkNote.of(a) to (core is CoreStatus.Ready) }
                 .collect { (note, alive) ->
                     val was = guard.isActive
-                    guard.onState(note != null, alive, note?.title, note?.count ?: 0, note?.sessionId)
+                    guard.onState(note != null, alive, note?.title, note?.count ?: 0, note?.sessionId, note?.turn ?: true)
                     if (guard.isActive && !was) log("turn guard: turn started, wake lock taken, foreground service started")
                     follow()
                 }
