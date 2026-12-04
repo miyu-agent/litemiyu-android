@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import io.github.miyu_agent.litemiyu.media.shownPictures
 import io.github.miyu_agent.litemiyu.ui.media.PictureThumb
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -105,68 +104,65 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val thumb = !opened && pics.isNotEmpty()
     val below = command != null || rolling || opened || thumb
     val rowH = remember { mutableIntStateOf(0) }
-    val fadeIn = remember { MutableTransitionState(!place.fresh).apply { targetState = true } }
     val still = reducedMotion()
-    AnimatedVisibility(
-        fadeIn,
-        // 只淡入：位置归列表的跟随器管（docs/02 第十一节第 1 条），这一行自己不再往上滑
-        enter = fadeIn(tween(if (still) 0 else Tl.FADE_MS, easing = Tl.Ease)),
+    val thinkingNow = thought && step.endedAt == null
+    // 只淡入（[fadeOnce]，只动图层的透明度）：位置归列表的跟随器管（docs/02 第十一节第 1 条），这一行自己不滑；大小一直是里面的真实大小
+    Column(
+        Modifier
+            .fadeOnce(place.fresh, tracing = thinkingNow)
+            .fillMaxWidth()
+            .testTag("step_${step.id}")
+            .traceThink(ThinkTrace.step, thinkingNow)
+            .drawBehind {
+                val x = Tl.Col.toPx() / 2
+                val w = 1.dp.toPx()
+                val h = if (place.bare) 21.dp.toPx() else rowH.intValue.toFloat()
+                val iconTop = (h - Tl.Icon.toPx()) / 2
+                val gap = 2.dp.toPx()
+                if (!place.first && !place.bare) drawLine(tc.rail, Offset(x, 0f), Offset(x, iconTop - gap), w)
+                if (!place.last || below) drawLine(tc.rail, Offset(x, iconTop + Tl.Icon.toPx() + gap), Offset(x, size.height), w)
+            },
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .testTag("step_${step.id}")
-                .drawBehind {
-                    val x = Tl.Col.toPx() / 2
-                    val w = 1.dp.toPx()
-                    val h = if (place.bare) 21.dp.toPx() else rowH.intValue.toFloat()
-                    val iconTop = (h - Tl.Icon.toPx()) / 2
-                    val gap = 2.dp.toPx()
-                    if (!place.first && !place.bare) drawLine(tc.rail, Offset(x, 0f), Offset(x, iconTop - gap), w)
-                    if (!place.last || below) drawLine(tc.rail, Offset(x, iconTop + Tl.Icon.toPx() + gap), Offset(x, size.height), w)
-                },
+        if (place.bare) {
+            // 只有这一步的思考、人点开了那一段：不画那一行，只留图标，和全文的第一行对齐（miyu-web `.is-bare`）
+            Box(Modifier.fillMaxWidth()) {
+                Box(Modifier.size(Tl.Col, 21.dp), contentAlignment = Alignment.Center) {
+                    Icon(TlIcons.of(line.icon), null, tint = tc.soft, modifier = Modifier.size(Tl.Icon))
+                }
+                ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
+            }
+            return@Column
+        }
+        StepRow(step, line, place, opened, canOpen, rolling, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
+        if (command != null) {
+            // 最多 8 行高（一行很长、折了几行的也算在里面），放不下的截掉；被截了行的写「⋮」（miyu-web `.tl-command`）
+            val maxH = with(LocalDensity.current) { (Tl.Command.lineHeight * StepLines.COMMAND_ROWS).toDp() }
+            Column(Modifier.padding(start = Tl.Indent, bottom = 4.dp).clickable(enabled = canOpen, onClick = toggle)) {
+                Column(Modifier.heightIn(max = maxH).clipToBounds()) {
+                    for (l in command.lines) Text(l, color = tc.soft, style = Tl.Command)
+                }
+                if (command.more) Text("⋮", color = tc.faint, style = Tl.Command)
+            }
+        }
+        if (rolling) {
+            ThinkWindow(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, top = 2.dp, bottom = 2.dp).clickable(onClick = toggle))
+        }
+        if (thumb) {
+            Row(Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (p in pics) PictureThumb(p, maxWidth = 120.dp, maxHeight = 80.dp, description = step.path?.substringAfterLast('/'))
+            }
+        }
+        AnimatedVisibility(
+            opened,
+            enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
+                fadeIn(tween(if (still) 0 else Tl.STEP_MS)),
+            exit = shrinkVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), shrinkTowards = Alignment.Top) +
+                fadeOut(tween(if (still) 0 else Tl.STEP_MS)),
         ) {
-            if (place.bare) {
-                // 只有这一步的思考、人点开了那一段：不画那一行，只留图标，和全文的第一行对齐（miyu-web `.is-bare`）
-                Box(Modifier.fillMaxWidth()) {
-                    Box(Modifier.size(Tl.Col, 21.dp), contentAlignment = Alignment.Center) {
-                        Icon(TlIcons.of(line.icon), null, tint = tc.soft, modifier = Modifier.size(Tl.Icon))
-                    }
-                    ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
-                }
-                return@Column
-            }
-            StepRow(step, line, place, opened, canOpen, rolling, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
-            if (command != null) {
-                // 最多 8 行高（一行很长、折了几行的也算在里面），放不下的截掉；被截了行的写「⋮」（miyu-web `.tl-command`）
-                val maxH = with(LocalDensity.current) { (Tl.Command.lineHeight * StepLines.COMMAND_ROWS).toDp() }
-                Column(Modifier.padding(start = Tl.Indent, bottom = 4.dp).clickable(enabled = canOpen, onClick = toggle)) {
-                    Column(Modifier.heightIn(max = maxH).clipToBounds()) {
-                        for (l in command.lines) Text(l, color = tc.soft, style = Tl.Command)
-                    }
-                    if (command.more) Text("⋮", color = tc.faint, style = Tl.Command)
-                }
-            }
-            if (rolling) {
-                ThinkWindow(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, top = 2.dp, bottom = 2.dp).clickable(onClick = toggle))
-            }
-            if (thumb) {
-                Row(Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (p in pics) PictureThumb(p, maxWidth = 120.dp, maxHeight = 80.dp, description = step.path?.substringAfterLast('/'))
-                }
-            }
-            AnimatedVisibility(
-                opened,
-                enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
-                    fadeIn(tween(if (still) 0 else Tl.STEP_MS)),
-                exit = shrinkVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), shrinkTowards = Alignment.Top) +
-                    fadeOut(tween(if (still) 0 else Tl.STEP_MS)),
-            ) {
-                if (thought) {
-                    ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
-                } else {
-                    StepBody(step, cwd, Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 8.dp))
-                }
+            if (thought) {
+                ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
+            } else {
+                StepBody(step, cwd, Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 8.dp))
             }
         }
     }
@@ -185,6 +181,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .traceThink(ThinkTrace.row, thinking)
             .fillMaxWidth()
             .heightIn(min = Tl.Row)
             .clickable(enabled = canOpen, onClickLabel = desc, onClick = toggle)
@@ -202,7 +199,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
             val name = if (line.preparing && tool != null) stringResource(R.string.step_prepare, tool) else tool ?: line.label.orEmpty()
             val nameModifier = if (line.titled) Modifier.weight(1f, fill = false) else Modifier
             if (thinking) {
-                ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }, Tl.Base, nameModifier)
+                ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }, Tl.Base, nameModifier, trace = true)
             } else {
                 Text(name, color = if (bad) c.error else tc.text, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
             }

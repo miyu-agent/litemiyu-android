@@ -32,6 +32,9 @@
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
+    SCENE-ROLL50  量在想的窗口闪不闪、点开上面一段抽不抽（帮手五十六）：先想一下、读工作目录、跑一条命令，说一句（上面那一段收起），
+                  再跑一条命令、接着想约 20 秒（每 50 毫秒来一段，行长短不一），再跑一条命令，最后说一句
+    SCENE-ROLL50L 同 SCENE-ROLL50，但第一段是三十条很快的命令（点开一段很长的时间线）
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
     SCENE-BGSLOW  同 SCENE-BG，叫醒的那一轮回得慢（约 15 秒），截得到它在跑的样子（运行状态行、停止键）
     SCENE-JOBS    起一条 30 秒、先出几行字的后台命令（短标题「睡三十秒😴」）就结束这一轮（看状态行的入口、面板、停一个）
@@ -350,6 +353,30 @@ def hold_scene(scene, step):
     return text("想好了。", think, thought_gap=0.1)
 
 
+ROLL_TOPICS = ["读一下配置文件", "看看 src/main 下面的目录结构，找出入口和几个主要的模块都在哪里", "跑一遍测试🧪", "核对日志里的报错",
+               "想想要改哪几处，先改最小的那一处，再看看别的地方会不会受影响", "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/App.kt 这个文件要先读"]
+
+
+def roll50_scene(scene, msgs, step):
+    """帮手五十六：上面一段收起的时间线（三步，或者三十步），说一句，再一段在想约 20 秒（每 50 毫秒一段）的时间线，最后说一句。"""
+    cwd = cwd_of(msgs)
+    first = 30 if scene == "SCENE-ROLL50L" else 3
+    pause = [(delta({"role": "assistant", "content": ""}), 0.3)]
+    if step == 0:
+        return stream_text("先想一下从哪里看起🤔：工作目录、配置，再跑几条命令。", "reasoning_content", piece=8, gap=0.05) + \
+            call(1, "read", {"file_path": cwd})
+    if step < first:
+        return pause + call(step + 1, "shell", {"command": f"ls -la {cwd} | head -n {step + 2}", "description": f"第 {step} 次查看目录📁"})
+    if step == first:
+        return stream_text("目录看过了，我接着跑一条命令，再仔细想一想。\n", gap=0.05) + \
+            call(step + 1, "shell", {"command": "sleep 1 && date", "description": "看一下时间"})
+    if step == first + 1:
+        think = "".join(f"第 {n} 步：{ROLL_TOPICS[n % len(ROLL_TOPICS)]}。\n" for n in range(1, 90))
+        return stream_text(think, "reasoning_content", piece=8, gap=0.05) + \
+            call(step + 1, "shell", {"command": "echo 想完了✅", "description": "收个尾"})
+    return text("都看完了✅：目录里只有几个小文件，配置没有问题。")
+
+
 def cwd_of(msgs):
     """核心写给模型的工作目录（`<env … cwd="…"/>`，在系统提示或者用户那一条里）。"""
     import re
@@ -561,7 +588,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -625,6 +652,8 @@ def script(req):
                     "second line\n```\n\n写了语言的：\n\n```kotlin\nfun main() = println(\"hi\")\n```\n")
     if scene in ("SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK"):
         return hold_scene(scene, step)
+    if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):
+        return roll50_scene(scene, msgs, step)
     if scene == "SCENE-LONG":
         return text(long_markdown())
     if scene == "SCENE-REAL":

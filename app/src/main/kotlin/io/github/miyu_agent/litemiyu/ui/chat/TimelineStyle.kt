@@ -159,6 +159,7 @@ fun ShimmerText(
     on: Boolean = true,
     restartKey: Any? = null,
     cut: ((Float) -> Int)? = null,
+    trace: Boolean = false,
 ) {
     if (!on || reducedMotion()) {
         BasicText(text, modifier, style.copy(color = spec.base), overflow = TextOverflow.Ellipsis, maxLines = 1)
@@ -167,14 +168,20 @@ fun ShimmerText(
     val clock = animClock()
     val t0 = remember(restartKey) { clock.peek() }
     val brush = remember(spec) { MovingGradient(spec) }
+    if (trace && MotionTrace.on) brush.traced = true
     val laid = remember { arrayOfNulls<TextLayoutResult>(1) }
     BasicText(
         text,
         modifier
+            .traceThink(ThinkTrace.name, trace)
             .graphicsLayer()
             .drawWithContent {
                 val phase = ((clock.millis - t0).mod(spec.periodMs.toLong())) / spec.periodMs.toFloat()
                 brush.moveTo(phase)
+                if (brush.traced) {
+                    ThinkTrace.phase = phase
+                    ThinkTrace.nameDraws++
+                }
                 val n = cut?.invoke(phase)
                 val r = laid[0]
                 if (n != null && r != null && n < r.layoutInput.text.length) {
@@ -199,7 +206,11 @@ private class MovingGradient(private val spec: Shimmer) : ShaderBrush() {
     private var width = 0f
     private val matrix = android.graphics.Matrix()
 
+    /** 量的时候（[ThinkTrace]）：在想的那一步的名字，建着色器时记一次。 */
+    var traced = false
+
     override fun createShader(size: Size): Shader {
+        if (traced) ThinkTrace.shaders++
         width = size.width
         val g = width * spec.widthFactor
         val (a, b, c) = spec.stops
@@ -225,11 +236,12 @@ fun Modifier.breathe(on: Boolean): Modifier = if (!on) this else composed {
     if (reducedMotion()) return@composed this
     val clock = animClock()
     val t0 = remember { clock.peek() }
-    graphicsLayer {
+    traceThink(ThinkTrace.icon).graphicsLayer {
         // 0 → 1 → 0 的三角波，一圈 SHIMMER_MS
         val x = ((clock.millis - t0).mod(Tl.SHIMMER_MS.toLong())) / Tl.SHIMMER_MS.toFloat()
         val tri = if (x < 0.5f) x * 2 else 2 - x * 2
         alpha = 1f - 0.65f * tri
+        if (MotionTrace.on) ThinkTrace.breathe = alpha
     }
 }
 
