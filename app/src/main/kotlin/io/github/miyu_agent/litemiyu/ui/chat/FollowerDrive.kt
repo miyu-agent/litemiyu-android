@@ -103,7 +103,11 @@ private fun Follower.frame(t: Long) {
         MotionTrace.frame { "S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured" }
         // 滚不动的那一截（到头了）：慢慢走过去
         val left = want - used
-        if (abs(left) >= 0.5f && motion) {
+        if (left < -0.5f && motion && System.nanoTime() < pinUntil && !state.canScrollBackward) {
+            // 点开、收起钉着的时候已经到了底、滚不下去（收起以后内容不满一屏、或者本来就在底上）：底下垫上，被点的那一行不动（网页 hold 时
+            // spacer 照 `padFor` 垫；三十步的一段收起时滚不动的那一截原来被慢慢滑走，被点的那一行往下漂，h56 量到 682、h62 量到 220 像素）。收完照常
+            padGoal += (-left).roundToInt()
+        } else if (abs(left) >= 0.5f && motion) {
             glide += left
             bridge -= left
         }
