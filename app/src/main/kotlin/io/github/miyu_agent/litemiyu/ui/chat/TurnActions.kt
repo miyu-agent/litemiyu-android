@@ -19,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -68,9 +67,7 @@ fun UserActions(item: ChatItem.User, modifier: Modifier = Modifier) {
     }
 }
 
-/** 脚注后面的一排：复制这一轮的回答（有回答的）、重做（最新的一轮、能撤的时候）。交回占多宽（脚注的最后一行给它留地方）。 */
-fun footerActionsWidth(copy: Boolean, redo: Boolean): Dp = (if (copy) ACTION_W else 0.dp) + (if (redo) ACTION_W else 0.dp)
-
+/** 脚注后面的一排：复制这一轮的回答（有回答的）、重做（最新的一轮、能撤的时候）。多宽由 [ActionsBeside] 照实际画出来的量。 */
 @Composable
 fun FooterActions(item: ChatItem.Footer, redo: Boolean, modifier: Modifier = Modifier) {
     val copy = rememberCopier()
@@ -92,7 +89,10 @@ fun redoHere(item: ChatItem.Footer): Boolean {
     return a.enabled && a.redoFooter == item.key
 }
 
-/** 一个图标按钮：16dp 的图标、暗色，点得到的地方 [ACTION_W]×[ACTION_H]（miyu-web 触屏 36×30）。 */
+/**
+ * 一个图标按钮：16dp 的图标、暗色，点得到的地方 [ACTION_W]×[ACTION_H]（44dp 见方：手机上的触摸目标不小于 44dp；miyu-web 触屏是 36×30，
+ * h62 照项目主人的要求放大），几个并排时触摸范围紧挨着不叠，图标之间的间距固定（44 - 16 = 28dp）。
+ */
 @Composable
 private fun ActionButton(icon: ImageVector, desc: String, tag: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
@@ -107,5 +107,5 @@ private fun ActionButton(icon: ImageVector, desc: String, tag: String, enabled: 
     }
 }
 
-private val ACTION_W = 36.dp
-private val ACTION_H = 32.dp
+internal val ACTION_W = 44.dp
+internal val ACTION_H = 44.dp

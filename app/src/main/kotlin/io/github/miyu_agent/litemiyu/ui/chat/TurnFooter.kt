@@ -65,35 +65,38 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val stillText = still?.let { stringResource(R.string.interrupted_jobs, it.running) }
     val parts = (footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()) + listOfNotNull(stillText)
     val redo = redoHere(item)
-    val room = footerActionsWidth(item.answer.isNotEmpty(), redo)
+    // 复制、重做那一排（[ActionsBeside] 先量它实际多宽、多高，字照它留地方）
+    val actions: @Composable () -> Unit = { FooterActions(item, redo) }
+    val density = LocalDensity.current
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
         // 出错的一轮没有脚注那一行（照终端）：复制、重做接在原因那一行后面（miyu-web 出错的一轮收尾那一行同样带按钮）
-        val failedRoom = if (parts.isEmpty()) room else 0.dp
+        val small = with(density) { SmallStyle.lineHeight.toDp() }
         when (val o = item.outcome) {
             TurnOutcome.Done -> Unit
             TurnOutcome.Cancelled -> Unit
             TurnOutcome.StepLimit -> Outcome(stringResource(R.string.step_limit), c.warn)
             TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
-            is TurnOutcome.Failed -> Outcome(
-                when (AttachProblem.of(o.message, o.errorClass)) {
+            is TurnOutcome.Failed -> {
+                val why = when (AttachProblem.of(o.message, o.errorClass)) {
                     AttachProblem.TOO_BIG -> stringResource(R.string.attach_core_too_big)
                     AttachProblem.NOT_IMAGE -> stringResource(R.string.attach_core_not_image)
                     AttachProblem.UNREADABLE -> stringResource(R.string.attach_core_unreadable)
                     null -> stringResource(R.string.failed, o.message)
-                },
-                c.error,
-                failedRoom,
-            )
+                }
+                if (parts.isEmpty()) {
+                    ActionsBeside(actions, small, OUTCOME_PAD + small / 2, Modifier.fillMaxWidth()) { reserve, _ ->
+                        Outcome(why, c.error, with(density) { reserve.toDp() })
+                    }
+                } else {
+                    Outcome(why, c.error)
+                }
+            }
         }
-        val lineHeight = with(LocalDensity.current) { FooterStyle.lineHeight.toDp() }
-        if (parts.isEmpty()) {
-            val small = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
-            if (room > 0.dp) Box(Modifier.fillMaxWidth()) { Actions(item, redo, OUTCOME_PAD + small / 2) }
-            return@Column
-        }
+        if (parts.isEmpty()) return@Column
+        val lineHeight = with(density) { FooterStyle.lineHeight.toDp() }
         val details = stringResource(R.string.turn_details)
         val model = (item.usage?.model ?: item.model)?.let { parts.indexOf(it) } ?: -1
-        Box(Modifier.fillMaxWidth()) {
+        ActionsBeside(actions, lineHeight, FOOTER_PAD + lineHeight / 2, Modifier.fillMaxWidth()) { reserve, beside ->
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -108,9 +111,8 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                 }
                 Spacer(Modifier.width(6.dp))
-                FooterLines(parts, model, room, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
+                FooterLines(parts, model, reserve, beside, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
             }
-            if (room > 0.dp) Actions(item, redo, FOOTER_PAD + lineHeight / 2)
         }
         val u = item.usage
         if (open && u != null) TurnDetails(u)
@@ -156,18 +158,17 @@ private fun TurnDetails(u: TurnUsage) {
     }
 }
 
-/** 照可用的宽度排（[footerRows]）；最后一行给复制按钮留出 [button]。 */
+/** 照可用的宽度排（[footerRows]）；按钮盖住的最后 [beside] 行给按钮留出 [buttonPx]（[ActionsBeside] 量的）。 */
 @Composable
-private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
+private fun FooterLines(parts: List<String>, model: Int, buttonPx: Int, beside: Int, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
     val measurer = rememberTextMeasurer()
     val dot = rememberDotStyle(FooterStyle)
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
-        val buttonPx = with(LocalDensity.current) { button.roundToPx() }
-        val lines = remember(parts, model, room, buttonPx, measurer, dot) {
-            footerRows(parts, model, room, buttonPx) {
+        val lines = remember(parts, model, room, buttonPx, beside, measurer, dot) {
+            footerRows(parts, model, room, buttonPx, measure = {
                 measurer.measure(dotted(it, dot), FooterStyle, maxLines = 1, softWrap = false).size.width
-            }.lines
+            }, beside = beside).lines
         }
         Column {
             for (l in lines) {
@@ -192,22 +193,6 @@ private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: M
             }
         }
     }
-}
-
-/** 复制、重做那一排：中线对着最后一行（离底边 [center]）的中线，不把这一行撑高（量出来的高是 0，Box 的高只看字）。 */
-@Composable
-private fun BoxScope.Actions(item: ChatItem.Footer, redo: Boolean, center: Dp) {
-    val px = with(LocalDensity.current) { center.roundToPx() }
-    FooterActions(
-        item,
-        redo,
-        Modifier
-            .align(Alignment.BottomEnd)
-            .layout { m, c ->
-                val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
-                layout(p.width, 0) { p.place(0, -px - p.height / 2) }
-            },
-    )
 }
 
 @Composable
