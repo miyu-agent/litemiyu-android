@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -79,7 +80,8 @@ fun UsageLine(
     )
     val state = stateText(cell, u.replaying, c, onCompact)
     val jobsFull = jobsBadgeText(jobs)
-    val a11y = usageDescription(cell, texts, state?.text)
+    // 圆环没有字：读屏时读「上下文 12%」（别的格子读它们自己的字）
+    val ringSays = cell.ring?.let { stringResource(R.string.usage_context_a11y, SideNumbers.percentTenths(it.used, it.window)) }
     BoxWithConstraints(modifier.fillMaxWidth().height(USAGE_LINE).testTag("usage_line")) {
         val room = constraints.maxWidth
         val row = remember(texts, state, jobsFull, jobs?.count, room, measurer, dot, cell.ring != null) {
@@ -105,12 +107,11 @@ fun UsageLine(
                     .weight(1f)
                     .fillMaxHeight()
                     .clickable(enabled = u.hasSession, onClickLabel = stringResource(R.string.session_usage_open), onClick = onOpen)
-                    .semantics { contentDescription = a11y }
                     .testTag("usage")
                     .padding(start = LINE_START, end = LINE_END),
             ) {
                 cell.ring?.let {
-                    UsageRing(it, Modifier.size(RING))
+                    UsageRing(it, Modifier.size(RING).semantics { contentDescription = ringSays.orEmpty() })
                     Spacer(Modifier.width(RING_GAP))
                 }
                 val text = leftText(state, row.cells, c, dot)
@@ -139,7 +140,7 @@ private fun JobsEntry(badge: JobsView.Badge, full: String, short: Boolean, onCli
         if (short) {
             Icon(if (badge.tasks) TlIcons.Bot else TlIcons.Terminal, null, tint = c.accent, modifier = Modifier.size(RING))
             Spacer(Modifier.width(4.dp))
-            Text(badge.count.toString(), color = c.accent, style = FooterStyle, maxLines = 1, softWrap = false)
+            Text(badge.count.toString(), color = c.accent, style = FooterStyle, maxLines = 1, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
         } else {
             Text(full, color = c.accent, style = FooterStyle, maxLines = 1, softWrap = false)
         }
@@ -179,13 +180,6 @@ private fun stateText(cell: UsageCell, replaying: Boolean, c: LmColors, onCompac
             }
         }
     }
-}
-
-/** 读屏的说明：上下文几成（圆环没有字）、卡住的字、各格的全文（不缩写）。 */
-@Composable
-private fun usageDescription(cell: UsageCell, texts: UsageTexts, state: String?): String {
-    val ring = cell.ring?.let { stringResource(R.string.usage_context_a11y, SideNumbers.percentTenths(it.used, it.window)) }
-    return listOfNotNull(ring, state, texts.total, texts.hitFull, texts.spent).joinToString(", ")
 }
 
 /**
