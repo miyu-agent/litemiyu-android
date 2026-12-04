@@ -16,5 +16,10 @@
             android:name=".DebugShellActivity"
             android:exported="true"
             android:permission="android.permission.DUMP" />
+        <!-- 验证 Linux 环境的安装逻辑用：装、删、看状态、设正在用的。同样要求 DUMP 权限。 -->
+        <activity
+            android:name=".DebugLinuxActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>
