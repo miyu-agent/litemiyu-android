@@ -41,6 +41,24 @@ class LinuxSpecTest {
     }
 
     @Test
+    fun installLineFollowsThePackageManagerAndCoreOwnedVariablesAreLeftOut() {
+        val e = LinuxSpec.Entry(
+            "alpine", "Alpine 3.25", listOf("/x/libproot.so"), emptyMap(),
+            linkedMapOf("PATH" to ProotCommand.PATH, "TERM" to "dumb", "NO_COLOR" to "1", "LANG" to "C.UTF-8"), "/bin/sh",
+            install = LinuxSpec.installCommand("apk"),
+        )
+        val lines = LinuxSpec.spec(on = true, entry = e).lines()
+        assertTrue("install\tapk add" in lines)
+        // 核心自己给 TERM 等五个、盖过同名的：规格里不写
+        assertFalse(lines.any { it.startsWith("env\tTERM\t") || it.startsWith("env\tNO_COLOR\t") })
+        assertTrue("env\tLANG\tC.UTF-8" in lines)
+        assertEquals("apt-get install -y", LinuxSpec.installCommand("apt"))
+        assertEquals(null, LinuxSpec.installCommand("pacman"))
+        // 没定的包管理器不写 install 这一行
+        assertFalse(LinuxSpec.spec(true, entry).lines().any { it.startsWith("install") })
+    }
+
+    @Test
     fun aTabInsideACellIsRefused() {
         val bad = LinuxSpec.Entry("x", "X\tY", emptyList(), emptyMap(), emptyMap(), "/bin/sh")
         assertThrows(IllegalArgumentException::class.java) { LinuxSpec.spec(true, bad) }

@@ -25,7 +25,12 @@ class AndroidLinux(context: Context) {
         val fake = if (BuildConfig.DEBUG) File(paths.files, DEBUG_FREE).takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull() else null
         fake ?: dir.usableSpace
     }
-    val installer = LinuxInstaller(layout, table, AndroidFs, abis, freeSpace = freeSpace)
+    private fun debugFlag(name: String): Boolean = BuildConfig.DEBUG && File(paths.files, name).isFile
+
+    val installer = LinuxInstaller(layout, table, AndroidFs, abis, Downloader(wrongSha = { debugFlag(DEBUG_BAD_SHA) }), freeSpace = freeSpace)
+
+    /** debug 包实测「PRoot 不在」用：`files/debug-linux-bad-proot` 在时，给核心的规格里 PRoot 的路径写成一个不存在的（开关动一下就重写）。 */
+    val badProot: Boolean get() = debugFlag(DEBUG_BAD_PROOT)
     val store = LinuxStore(layout, table, AndroidFs)
     val command = ProotCommand(File(app.applicationInfo.nativeLibraryDir), paths.files, paths.cacheDir)
 
@@ -45,5 +50,7 @@ class AndroidLinux(context: Context) {
     companion object {
         const val TABLE = "linux/distros.json"
         const val DEBUG_FREE = "debug-linux-free"
+        const val DEBUG_BAD_SHA = "debug-linux-bad-sha"
+        const val DEBUG_BAD_PROOT = "debug-linux-bad-proot"
     }
 }

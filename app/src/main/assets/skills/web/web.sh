@@ -24,16 +24,18 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'web.sh: %s\n' "$*" >&2; exit 2; }
 
 # Stock Android images ship no curl (some vendors add one), and Android 10 has no awk. When either
-# is missing, run this whole script inside the Linux environment if the app says how
-# (LITEMIYU_LINUX_RUN: a script run with sh that runs a command there, with the app's folders bound
-# at the same paths).
+# is missing in Android's own sh, run this whole script inside the Linux environment if the app says
+# how (LITEMIYU_LINUX_RUN: a script run with sh that runs a command there, with the app's folders
+# bound at the same paths). Commands that already run inside the Linux environment get
+# LITEMIYU_LINUX=<distribution id> from the core and no LITEMIYU_LINUX_RUN: there a missing program
+# can only be installed with the package manager.
 if ! command -v curl >/dev/null 2>&1 || ! command -v awk >/dev/null 2>&1; then
     missing=$(for c in curl awk; do command -v $c >/dev/null 2>&1 || printf '%s ' $c; done)
-    if [ -z "${WEB_IN_LINUX:-}" ] && [ -n "${LITEMIYU_LINUX_RUN:-}" ] && [ -f "$LITEMIYU_LINUX_RUN" ]; then
+    if [ -z "${WEB_IN_LINUX:-}" ] && [ -z "${LITEMIYU_LINUX:-}" ] && [ -n "${LITEMIYU_LINUX_RUN:-}" ] && [ -f "$LITEMIYU_LINUX_RUN" ]; then
         WEB_IN_LINUX=1 exec sh "$LITEMIYU_LINUX_RUN" env WEB_IN_LINUX=1 sh "$here/web.sh" "$@"
     fi
-    if [ -n "${WEB_IN_LINUX:-}" ]; then
-        say "web.sh: the Linux environment has no ${missing% }. Install it there first (apt-get install curl, or apk add curl) and try again."
+    if [ -n "${WEB_IN_LINUX:-}" ] || [ -n "${LITEMIYU_LINUX:-}" ]; then
+        say "web.sh: this Linux distribution (${LITEMIYU_LINUX:-the Linux environment}) has no ${missing% }. Install it with the package manager first (apt-get install -y curl, or apk add curl) and try again."
     else
         say "web.sh: this phone has no ${missing% }, so web search and fetch cannot run here."
         say "Installing the Linux environment (Settings) makes them work."
