@@ -78,7 +78,8 @@ class SettingsHubTest {
             assertEquals(Note.Failed(Op.ADD, null, "配置里、目录里都没有这个供应商"), s.note)
             hub(h).add(NewProvider.Custom(baseUrl = "not a url", key = Secret(KEY)))
             peer.answer(peer.expect("_litemiyu/providers/add"), Walk.record("walk", "providers_add-bad-url"))
-            val bad = awaitSettings("bad url") { (it.note as? Note.Failed)?.message?.startsWith("地址无效") == true }
+            // 出错的话先写、「忙」在这一件做完以后才清（SettingsHub.run）：等两样都到了再看（原来只等话，偶尔看到还忙着，三遍错一遍）
+            val bad = awaitSettings("bad url") { (it.note as? Note.Failed)?.message?.startsWith("地址无效") == true && it.busy == null }
             assertTrue(bad.busy == null)
             assertNoKey(h)
         }
