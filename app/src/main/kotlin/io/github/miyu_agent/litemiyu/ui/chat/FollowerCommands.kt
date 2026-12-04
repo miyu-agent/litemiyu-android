@@ -13,6 +13,8 @@ import kotlin.math.roundToInt
 fun Follower.sent(key: Any) {
     follow = true
     pinKey = null
+    // 发出去的那一会儿视口变高全垫：键盘收起、编辑那一条变成运行状态行、排着的那一条发出去时，你的那句话不先跟着往下、再被第一步推上来
+    sentUntil = System.nanoTime() + ((Tl.FOLD_MS + 200) * scale).toLong() * 1_000_000L
     if (kept != null && System.nanoTime() - keptAt > KEEP_FOR_NS) kept = null
     if (kept == null) releaseAt = System.nanoTime() else arriving = key
     wake.trySend(Unit)
@@ -56,6 +58,9 @@ fun Follower.keep(key: Any) {
     pinKey = null
     MotionTrace.frame { "K keep key=$key top=${kept?.roundToInt()}" }
 }
+
+/** 重做、编辑记下了位置、还在等重发的那一句（[sent]）。 */
+fun Follower.keeping(): Boolean = kept != null && arriving == null
 
 /** 重做、编辑没发成。 */
 fun Follower.forget() {
@@ -160,6 +165,7 @@ fun Follower.detach() {
 fun Follower.describe(): String = "y=${shown.floatValue.roundToInt()} glide=${glide.roundToInt()} bridge=${bridge.roundToInt()} pad=$pad follow=$follow pin=${pinKey != null}"
 
 internal fun Follower.stopMotion() {
+    forgetPushed()
     glide = 0f
     vel = 0f
     bridge = 0f
@@ -167,6 +173,12 @@ internal fun Follower.stopMotion() {
     release = null
     releaseAt = -1L
     write()
+}
+
+/** 忘掉输入区上面那一叠、键盘吃掉的空白（[Follower.ateKb]）：人滚了、换了会话、回到底部、停住在长回答上以后不再垫回。 */
+internal fun Follower.forgetPushed() {
+    ateKb = 0
+    ateDock = 0
 }
 
 /** 正文末尾、消息底下多出来的一行（三个球、压缩的进度、撤回以后那一行）的 key：最多同时有一行。 */
@@ -177,4 +189,26 @@ suspend fun Follower.jumpTo(items: List<io.github.miyu_agent.litemiyu.engine.Cha
     val at = items.indexOfFirst { it.key == key }
     if (at < 0) return
     jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key in TAIL_ROWS }) 1 else 0), key)
+}
+
+/** 一轮开始、结束：结束以后等收起走完，垫的空白收掉（`release`）。 */
+fun Follower.turn(running: Boolean) {
+    if (this.running == running) return
+    this.running = running
+    MotionTrace.frame { "T run=$running" }
+    releaseAt = if (running) -1L else System.nanoTime() + (Follower.FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
+    wake.trySend(Unit)
+}
+
+/**
+ * 一段时间线自己收起来了（开口、一轮结束），这一段净变矮 [gonePx]（收掉的步骤减去长出来的摘要那一行）：照收完以后的样子一开始就
+ * 算好上面的内容要往下走多少（垫的空白最多垫到最新的底边在视口四成处，多出来的才往下走），和收起的动画同时开始、同样长、同一条曲线
+ * 走过去（miyu-web `folding`、`foldTop`），不先垫满了再突然追着收起走。收到一半又收一段的从当时走到的地方接着算。
+ */
+fun Follower.folding(gonePx: Float) {
+    if (!follow || !motion) return
+    val now = System.nanoTime()
+    val prev = fold
+    val left = prev?.left() ?: 0f
+    fold = FoldPlan(now, now + (Tl.FOLD_MS * scale).toLong() * 1_000_000L, gonePx, left)
 }

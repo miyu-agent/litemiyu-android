@@ -69,6 +69,7 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
     if (away > 0f) scrollAsk += away
     if (pinNow && r != null) {
         follow = false
+        forgetPushed()
         pinKey = r.first
         pinned += r.first
         MotionTrace.frame { "P pin reply=${r.first} away=${away.roundToInt()}" }

@@ -16,24 +16,38 @@ internal data class FooterRows(val lines: List<String>, val form: ModelForm?)
  *   模型编号只写最后一段（`magpie/opencode-go/deepseek-v4.1-flash` → `magpie/deepseek-v4.1-flash`），还放不下只写最后一段
  *   （`deepseek-v4.1-flash`）。连最后一段都接不进第一行时，模型自己占一行，用这一行放得下的最全的写法，都放不下从末尾截。
  *   别的格子（用时、用量、速度）不缩写。
- * - **复制按钮只和最后一行并排**：别的行用整行的宽度 [room]；最后一行要给按钮留出 [button]，连按钮放不下时最后一格折到下一行，按钮跟着它。
+ * - **按钮只和最后几行并排**：别的行用整行的宽度 [room]；按钮那一排（触摸的范围比一行字高，竖着盖住最后 [beside] 行，[besideRows]）
+ *   盖住的几行都要给它留出 [button]（按钮量出来的宽度加上和字之间的间距）；放不下时那一行的最后一格折到下一行，按钮跟着最后一行
+ *   （h62：原来只给最后一行留，按钮的触摸范围竖着盖到上一行，上一行的字伸到按钮底下）。
  *
  * [measure] 量一段字有多宽（和 [room]、[button] 同一种单位）。
  */
-internal fun footerRows(parts: List<String>, model: Int, room: Int, button: Int, measure: (String) -> Int): FooterRows {
+internal fun footerRows(parts: List<String>, model: Int, room: Int, button: Int, measure: (String) -> Int, beside: Int = 1): FooterRows {
     if (parts.isEmpty()) return FooterRows(emptyList(), null)
-    if (model !in parts.indices) return FooterRows(render(pack(parts, room, button, measure), parts, room, button, measure), null)
+    val near = if (button > 0) beside.coerceAtLeast(1) else 0
+    if (model !in parts.indices) return FooterRows(render(pack(parts, room, button, near, measure), parts, room, button, near, measure), null)
     val forms = ModelForm.entries.filter { it != ModelForm.SHORT || shortModel(parts[model]) != parts[model] }
     fun with(form: ModelForm) = parts.toMutableList().also { it[model] = modelText(parts[model], form) }
     for (form in forms) {
         val cells = with(form)
-        val rows = pack(cells, room, button, measure)
-        if (model == 0 || model in rows[0]) return FooterRows(render(rows, cells, room, button, measure), form)
+        val rows = pack(cells, room, button, near, measure)
+        if (model == 0 || model in rows[0]) return FooterRows(render(rows, cells, room, button, near, measure), form)
     }
     // 连最后一段都接不进第一行：模型自己占一行，用放得下的最全的写法
     val alone = forms.firstOrNull { measure(WRAP_LEAD + modelText(parts[model], it)) <= room } ?: ModelForm.BARE
     val cells = with(alone)
-    return FooterRows(render(pack(cells, room, button, measure), cells, room, button, measure), alone)
+    return FooterRows(render(pack(cells, room, button, near, measure), cells, room, button, near, measure), alone)
+}
+
+/**
+ * 按钮那一排竖着盖住最后几行：它高 [box]、中线对着最后一行的中线，一行高 [line]（同一种单位）。盖到上面一行的一点点也算（字和按钮的触摸
+ * 范围不叠）。没有按钮（[box] ≤ 0）是 0。
+ */
+internal fun besideRows(line: Int, box: Int): Int {
+    if (box <= 0) return 0
+    if (line <= 0) return 1
+    val above = (box - line + 1) / 2
+    return 1 + if (above <= 0) 0 else (above + line - 1) / line
 }
 
 /** 模型那一格在这一种写法下写成什么：[ModelForm.FULL] 照核心给的；SHORT 只留第一段（供应商）和最后一段；BARE 只写最后一段。 */
@@ -53,24 +67,27 @@ private fun shortModel(cell: String): String {
 private fun lineText(row: List<Int>, cells: List<String>): String =
     (if (row.first() == 0) "" else WRAP_LEAD) + row.joinToString(SEP) { cells[it] }
 
-/** 贪心地排（[room]），再给最后一行的按钮让地方：最后一行连按钮放不下、又不止一格时，把它的最后一格挪到新的一行。交回每一行放哪几格。 */
-private fun pack(cells: List<String>, room: Int, button: Int, measure: (String) -> Int): List<List<Int>> {
+/**
+ * 贪心地排（[room]），再给按钮让地方：最后 [near] 行里有连按钮放不下、又不止一格的，把它的最后一格挪到下一行（下一行没有了就新起一行），
+ * 挪完再看（行多了，「最后几行」跟着变），直到最后 [near] 行都放得下或者只剩一格。交回每一行放哪几格。
+ */
+private fun pack(cells: List<String>, room: Int, button: Int, near: Int, measure: (String) -> Int): List<List<Int>> {
     val rows = mutableListOf(mutableListOf(0))
     for (k in 1 until cells.size) {
         val row = rows.last()
         if (measure(lineText(row + k, cells)) > room) rows += mutableListOf(k) else row += k
     }
     while (true) {
-        val last = rows.last()
-        if (last.size < 2 || measure(lineText(last, cells)) <= room - button) break
-        rows += mutableListOf(last.removeAt(last.size - 1))
+        val i = (maxOf(0, rows.size - near) until rows.size).firstOrNull { rows[it].size >= 2 && measure(lineText(rows[it], cells)) > room - button } ?: break
+        val moved = rows[i].removeAt(rows[i].size - 1)
+        if (i + 1 < rows.size) rows[i + 1].add(0, moved) else rows += mutableListOf(moved)
     }
     return rows
 }
 
-/** 每一行的字；一格比可用的宽度还宽时从末尾截（最后一行可用的要减掉按钮）。 */
-private fun render(rows: List<List<Int>>, cells: List<String>, room: Int, button: Int, measure: (String) -> Int): List<String> =
+/** 每一行的字；一格比可用的宽度还宽时从末尾截（按钮盖住的最后 [near] 行可用的要减掉按钮）。 */
+private fun render(rows: List<List<Int>>, cells: List<String>, room: Int, button: Int, near: Int, measure: (String) -> Int): List<String> =
     rows.mapIndexed { i, row ->
-        val limit = if (i == rows.size - 1) (room - button).coerceAtLeast(1) else room
+        val limit = if (i >= rows.size - near) (room - button).coerceAtLeast(1) else room
         clipEnd(lineText(row, cells), limit, measure)
     }
