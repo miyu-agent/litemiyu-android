@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -120,7 +121,10 @@ fun PulseDock(
                         style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
                             .clickable(role = Role.Button, onClick = onSendNow)
-                            .padding(start = 12.dp, top = 4.dp, bottom = 4.dp)
+                            // 触摸的范围不小于 44dp（同一行的循环那一格一起量出来的）
+                            .heightIn(min = 44.dp)
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .padding(start = 12.dp)
                             .testTag("send_now"),
                     )
                 }

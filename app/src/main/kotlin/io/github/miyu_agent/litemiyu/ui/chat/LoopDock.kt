@@ -74,7 +74,8 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
         // 最多占 [PILL_MAX]：运行状态行（左边的流光、用时、重试的原话）先拿地方，放不下的这一格只画记号
         modifier = Modifier
             .widthIn(max = PILL_MAX)
-            .heightIn(min = 32.dp)
+            // 触摸的范围不小于 44dp（帮手七十六量到和运行状态行、排着的话同时在时只有 30dp 高）
+            .heightIn(min = 44.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
             .padding(start = 8.dp, end = 2.dp)
