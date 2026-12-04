@@ -7,12 +7,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TipsTest {
-    private val none = TipFacts(attach = false, model = false, ring = false, drawerSwipe = false, commands = emptyList())
+    private val none = TipFacts(attach = false, model = false, usage = false, drawerSwipe = false, commands = emptyList())
 
     @Test
     fun onlyTipsForFeaturesThatExistAreOffered() {
         assertEquals(listOf(Tip.QUEUE, Tip.TIMELINE, Tip.COPY), Tips.available(none))
-        val all = TipFacts(attach = true, model = true, ring = true, drawerSwipe = true, commands = listOf("compact", "clear", "undo", "restore"))
+        val all = TipFacts(attach = true, model = true, usage = true, drawerSwipe = true, commands = listOf("compact", "clear", "undo", "restore"))
         assertEquals(Tip.entries.toList(), Tips.available(all))
         // 核心报告了命令才有「/ 打开命令列表」；/undo 那条要 undo 和 restore 两个都在
         val compactOnly = none.copy(commands = listOf("compact", "clear"))
@@ -23,7 +23,7 @@ class TipsTest {
 
     @Test
     fun aNewTipEachTimeTheBoxEmptiesAndNeverTheSameTwice() {
-        val tips = Tips.available(TipFacts(attach = true, model = true, ring = true, drawerSwipe = false, commands = listOf("compact")))
+        val tips = Tips.available(TipFacts(attach = true, model = true, usage = true, drawerSwipe = false, commands = listOf("compact")))
         val p = TipPicker(7)
         val first = p.see(true, tips)
         assertTrue(first in tips)

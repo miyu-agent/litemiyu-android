@@ -21,7 +21,9 @@ class UsageCellTest {
     fun withoutAWindowTheRingIsNotDrawnButTheRestIs() {
         val cell = UsageCell.of(session(10_000, window = null))
         assertNull(cell.ring)
-        assertEquals(listOf("Σ29.7k(C80%)", "$0.00212"), cell.parts)
+        assertEquals("29.7k", cell.total)
+        assertEquals("80", cell.hit)
+        assertEquals(listOf("$0.00212"), cell.spent)
         assertNull(UsageCell.of(session(10_000, window = 0)).ring)
     }
 
@@ -38,7 +40,9 @@ class UsageCellTest {
         val cell = UsageCell.of(s)
         assertNull(cell.ring)
         assertNull(cell.state)
-        assertEquals(listOf("Σ2.5k(C0%)"), cell.parts)
+        assertEquals("2.5k", cell.total)
+        assertEquals("0", cell.hit)
+        assertTrue(cell.spent.isEmpty())
     }
 
     @Test
@@ -57,17 +61,29 @@ class UsageCellTest {
     }
 
     @Test
-    fun thePartsAreTheCoresSegmentsInOrder() {
-        // 放不下时整段丢哪一段在界面上（StatusFitTest）；这里照核心给的先后：累计（缓存命中率）、花费。
-        assertEquals(listOf("Σ29.7k(C80%)", "$0.00212"), UsageCell.of(session(10_000)).parts)
-        assertEquals(listOf("Σ12k"), UsageCell.of(session(10_000, parts = listOf("Σ12k"))).parts)
+    fun theCoresTotalIsSplitIntoTokensAndHitRate() {
+        // 放不下时先省哪一格在界面上（UsageFitTest）；这里把核心写好的「Σ29.7k(C80%)」拆成累计和命中率（数照核心写的，不重算），花费照原样。
+        val cell = UsageCell.of(session(10_000))
+        assertEquals("29.7k" to "80", cell.total to cell.hit)
+        assertEquals(listOf("$0.00212"), cell.spent)
+        val noHit = UsageCell.of(session(10_000, parts = listOf("Σ12k")))
+        assertEquals("12k" to null, noHit.total to noHit.hit)
+        assertTrue(noHit.spent.isEmpty())
+        // 累计还是 0 时核心只给花费：没有累计，花费照写
+        val onlySpent = UsageCell.of(session(10_000, parts = listOf("$0.00")))
+        assertNull(onlySpent.total)
+        assertEquals(listOf("$0.00"), onlySpent.spent)
+        // 命中率带一位小数（99 以上，终端 hit_rate）
+        assertEquals("99.4", UsageCell.of(session(10_000, parts = listOf("Σ120M(C99.4%)"))).hit)
     }
 
     @Test
     fun withoutTheCostSegmentNothingIsLeftToDangle() {
         // 核心在花费是 0 时不给那一段（或者给空的）：每一种都只有累计这一段，界面拼的时候不会多出一个分隔点。
         for (parts in listOf(listOf("Σ126.2k(C88%)"), listOf("Σ126.2k(C88%)", ""), listOf("Σ126.2k(C88%)", "  "))) {
-            assertEquals(listOf("Σ126.2k(C88%)"), UsageCell.of(session(10_000, parts = parts)).parts)
+            val cell = UsageCell.of(session(10_000, parts = parts))
+            assertEquals("126.2k", cell.total)
+            assertTrue(cell.spent.isEmpty())
         }
     }
 
@@ -76,7 +92,8 @@ class UsageCellTest {
         val old = OpenSession(usage = Usage(64_000, 128_000, Cost(0.01, "USD")))
         val cell = UsageCell.of(old)
         assertEquals(0.5f, cell.ring!!.ratio, 1e-6f)
-        assertTrue(cell.parts.isEmpty())
+        assertNull(cell.total)
+        assertTrue(cell.spent.isEmpty())
         assertEquals(Cost(0.01, "USD"), cell.legacyCost)
         assertEquals(ContextState.COMPACTING, UsageCell.of(old.copy(compacting = Compacting(manual = true))).state)
         assertEquals(ContextState.OVER, UsageCell.of(OpenSession(usage = Usage(130_000, 128_000, null))).state)

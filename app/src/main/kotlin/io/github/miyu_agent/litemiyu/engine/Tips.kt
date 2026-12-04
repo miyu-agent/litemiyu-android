@@ -11,7 +11,7 @@ enum class Tip {
     /** 点「＋」添加图片和文件。 */
     ATTACH,
 
-    /** 点下面的模型名可以换模型。 */
+    /** 点模型名可以换模型（输入框第二行中间）。 */
     MODEL,
 
     /** 点时间线可以展开每一步。 */
@@ -23,7 +23,7 @@ enum class Tip {
     /** 从左边缘向右滑打开会话列表。 */
     DRAWER,
 
-    /** 点右下的圆环查看用量。 */
+    /** 点输入框下面的用量查看明细（右侧边栏）。 */
     USAGE,
 
     /** / 打开命令列表。 */
@@ -34,13 +34,13 @@ enum class Tip {
 }
 
 /**
- * 决定哪几条提示能显示的事实：[attach] 输入框左边有「＋」；[model] 状态行的模型名能点（核心给了模型这一项）；[ring] 状态行画着用量
- * 的圆环；[drawerSwipe] 在对话区里向右滑能打开抽屉；[commands] 核心报告的可用命令的名字（不带「/」）。
+ * 决定哪几条提示能显示的事实：[attach] 输入框左边有「＋」；[model] 输入框第二行的模型能点（核心给了模型这一项）；[usage] 输入框下面那一行
+ * 写着用量（圆环、累计、花费有一样）；[drawerSwipe] 在对话区里向右滑能打开抽屉；[commands] 核心报告的可用命令的名字（不带「/」）。
  */
 data class TipFacts(
     val attach: Boolean,
     val model: Boolean,
-    val ring: Boolean,
+    val usage: Boolean,
     val drawerSwipe: Boolean,
     val commands: Collection<String>,
 )
@@ -54,7 +54,7 @@ object Tips {
         add(Tip.TIMELINE)
         add(Tip.COPY)
         if (f.drawerSwipe) add(Tip.DRAWER)
-        if (f.ring) add(Tip.USAGE)
+        if (f.usage) add(Tip.USAGE)
         if (f.commands.isNotEmpty()) add(Tip.COMMANDS)
         if ("undo" in f.commands && "restore" in f.commands) add(Tip.UNDO)
     }

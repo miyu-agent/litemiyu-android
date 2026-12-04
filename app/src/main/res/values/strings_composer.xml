@@ -7,7 +7,7 @@
     <string name="tip_timeline">Tap steps to expand</string>
     <string name="tip_copy">Long-press to copy</string>
     <string name="tip_drawer">Swipe right for sessions</string>
-    <string name="tip_usage">Tap the ring for usage</string>
+    <string name="tip_usage">Tap the usage below for details</string>
     <string name="tip_commands">Type / for commands</string>
     <string name="tip_undo">/undo undoes a turn</string>
     <!-- 命令列表的头一行（miyu-web commands.header） -->

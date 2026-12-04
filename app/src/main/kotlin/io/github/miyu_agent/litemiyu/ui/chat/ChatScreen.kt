@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,7 +49,6 @@ import io.github.miyu_agent.litemiyu.engine.CommandMenu
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
-import io.github.miyu_agent.litemiyu.engine.UsageCell
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.AskTimer
 import io.github.miyu_agent.litemiyu.engine.Pending
@@ -93,7 +94,8 @@ import io.github.miyu_agent.litemiyu.ui.side.SidePanel
 import io.github.miyu_agent.litemiyu.ui.side.SideSection
 
 /**
- * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框、状态行；换模型的底部面板，右侧边栏（docs/02 第十八节）。
+ * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框（两行，docs/02 第二十节）、输入框下面那一行用量；换模型的底部面板，
+ * 右侧边栏（docs/02 第十八节）。
  * 内容限宽 720dp 居中（横屏、平板）。
  */
 @Composable
@@ -140,9 +142,11 @@ fun ChatScreen(
         keyboard?.show()
     }
     // 输入框空着时的小提示：只放这台手机上真有的功能（docs/02 第八节第 6 条）
-    val ring = remember(s.usage, s.sessionUsage, s.options) { UsageCell.of(s).ring != null }
-    val tips = remember(attacher != null, s.model != null, ring, s.commands) {
-        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, ring = ring, drawerSwipe = true, commands = s.commands.map { it.name }))
+    // 只在这几样变了时重算（流式时会话的状态一直在变，下面那一行不跟着重组）。
+    val usage = remember(s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { UsageFacts.of(s) }
+    val shown = usage.cell.let { it.ring != null || it.total != null || it.spent.isNotEmpty() || it.legacyCost != null }
+    val tips = remember(attacher != null, s.model != null, shown, s.commands) {
+        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, usage = shown, drawerSwipe = true, commands = s.commands.map { it.name }))
     }
     val hint = rememberTip(input, tips)
     // 换工作目录是在新目录里开新会话：只有空会话能换（「＋」菜单和「这个会话」面板同一条规矩）
@@ -219,7 +223,8 @@ fun ChatScreen(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                // 底边不在这里让：键盘和导航条由最下面那一块（[UnderKeyboard]）让，键盘弹出时盖住输入框下面那一行
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -297,8 +302,8 @@ fun ChatScreen(
                             input.setTextAndPlaceCursorAtEnd(CommandMenu.fill(cmd))
                             typeAgain()
                         },
-                        // 和输入框一样宽：左边让开「＋」，右边让开发送键
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = if (attacher != null) 52.dp else 4.dp, end = 60.dp, bottom = 6.dp),
+                        // 和输入框的框一样宽
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
                     )
                 }
                 // 确认、提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
@@ -344,6 +349,9 @@ fun ChatScreen(
                                 )
                             }
                         },
+                        model = {
+                            ModelButton(s.modelOption, effortLabel(s), onClick = { sheet = SHEET_MODEL; engine.refreshModelFacts() })
+                        },
                     )
                 }, drawer = { p ->
                     AskingDrawer(
@@ -356,11 +364,12 @@ fun ChatScreen(
                         onStop = { haptics.press(); engine.cancel() },
                     )
                 })
-                // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
-                val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
+                // 输入框下面那一行用量（docs/02 第二十节）：点了开右侧边栏的「用量」；键盘弹出时被键盘盖住
                 val compact = remember(engine) { { engine.send("/compact"); Unit } }
-                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { side?.open() }, onCompact = compact,
-                    jobs = jobsBadgeText(jobs?.badge), onJobs = { jobFocus = null; sheet = SHEET_JOBS })
+                UnderKeyboard {
+                    UsageLine(usage, onOpen = { side?.open(SideSection.USAGE) }, onCompact = compact,
+                        jobs = jobs?.badge, onJobs = { jobFocus = null; sheet = SHEET_JOBS })
+                }
             }
         }
     }
