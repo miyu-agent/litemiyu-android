@@ -12,6 +12,7 @@
     SCENE-ASK     ask_user 问三道题：单选、多选、没有选项（自己写）
     SCENE-SLOW    很慢的一轮（每 0.5 秒一段，共 120 段），用来测停止键
     SCENE-FILES   在工作目录里用命令（ls、cat、echo > 文件）和文件工具（写、改、读）各走一遍，文件名带中文和表情
+    SCENE-MANYFILES  用文件工具连着写 30 个文件（很深的目录、中文和表情、很长的文件名），最后改其中一个；看侧边栏「文件修改」列很多个
     SCENE-SDRM    两条会被核心拦下的、删共享存储的命令（rm -rf /sdcard/Download、rm -rf /storage/emulated/0/*）
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
@@ -326,6 +327,21 @@ def longrun_scene(msgs, words, step):
 
 LONGRUN_START = {}
 
+MANY_FILES = 30
+
+
+def many_files_scene(step):
+    """连着写 MANY_FILES 个文件（一步一个），再改第一个，最后说一句。"""
+    def path(i):
+        deep = "app/src/main/kotlin/io/github/miyu_agent/litemiyu/ui/side/很长的目录名字📁" if i % 3 == 0 else f"笔记/第{i}章"
+        name = f"侧边栏的第{i}个文件_with_a_rather_long_english_name_too_{i:02d}.kt" if i % 4 == 0 else f"notes-{i:02d}🙂.md"
+        return f"{deep}/{name}"
+    if step < MANY_FILES:
+        return call(step + 1, "write", {"file_path": path(step), "content": "".join(f"第 {k} 行 🙂\n" for k in range(step % 7 + 1))})
+    if step == MANY_FILES:
+        return call(step + 1, "edit", {"file_path": path(0), "edits": [{"old_string": "第 0 行 🙂\n", "new_string": "第 0 行改过了 ✅\n"}]})
+    return text(f"写了 {MANY_FILES} 个文件，又改了第一个📝")
+
 
 def hold_scene(scene, step):
     """量在跑时开销的几个场面，每个都在同一个样子上停约 40 秒（量的那一段落在里面）：
@@ -562,7 +578,7 @@ def scene_and_step(msgs):
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
     for key in ("SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
-                "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
+                "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
     return None, steps, words
@@ -696,6 +712,8 @@ def script(req):
         return "slow"
     if scene == "SCENE-FILES":
         return files_scene(step)
+    if scene == "SCENE-MANYFILES":
+        return many_files_scene(step)
     if scene == "SCENE-SDRM":
         if step == 0:
             return call(1, "shell", {"command": "rm -rf /sdcard/Download", "description": "删除下载文件夹"})

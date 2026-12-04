@@ -29,4 +29,15 @@ class DrawerSwipeTest {
         assertEquals(Verdict.OTHER, DrawerSwipe.decide(30f, 30f, slop)) // 45 度
         assertEquals(Verdict.OTHER, DrawerSwipe.decide(-30f, 0f, slop)) // 往左
     }
+
+    @Test
+    fun aLeftSwipeOpensTheSidePanelOnlyWhenThereIsOne() {
+        // 镜像的规矩：往左、离水平不超过 30 度（docs/02 第十八节）
+        assertEquals(Verdict.SIDE, DrawerSwipe.decide(-24f, 0f, slop, side = true))
+        assertEquals(Verdict.SIDE, DrawerSwipe.decide(-40f, 23f, slop, side = true)) // 约 29.9 度
+        assertEquals(Verdict.OTHER, DrawerSwipe.decide(-30f, 20f, slop, side = true)) // 约 33.7 度
+        assertEquals(Verdict.OTHER, DrawerSwipe.decide(-3f, 24f, slop, side = true)) // 竖着滚
+        assertEquals(Verdict.OTHER, DrawerSwipe.decide(-30f, 0f, slop, side = false)) // 没有右侧边栏
+        assertEquals(Verdict.OPEN, DrawerSwipe.decide(30f, 0f, slop, side = true)) // 往右照旧开左边的
+    }
 }

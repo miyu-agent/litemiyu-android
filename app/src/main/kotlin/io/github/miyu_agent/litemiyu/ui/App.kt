@@ -64,6 +64,8 @@ import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.chat.LocalAnimClock
 import io.github.miyu_agent.litemiyu.ui.chat.rememberAnimClock
 import io.github.miyu_agent.litemiyu.engine.dismissOtherNote
+import io.github.miyu_agent.litemiyu.ui.side.LocalSide
+import io.github.miyu_agent.litemiyu.ui.side.rememberSideState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -79,6 +81,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
+    // 右侧边栏（docs/02 第十八节）：对话页顶栏的按钮、状态行的圆环、加号菜单打开，对话区里往左滑也能拉开（[drawerSwipeGate]）
+    val side = rememberSideState()
     val scope = rememberCoroutineScope()
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
@@ -130,7 +134,12 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
         if (page == Page.Chat && engine.offerOnboarding(settings, progress.seen, progress.finished)) nav.push(Page.Onboarding)
     }
     LaunchedEffect(page) {
-        if (page == Page.Chat) engine.backToChat() else drawer.snapTo(DrawerValue.Closed)
+        if (page == Page.Chat) {
+            engine.backToChat()
+        } else {
+            drawer.snapTo(DrawerValue.Closed)
+            side.snapClosed()
+        }
     }
 
     // 打开抽屉时重取会话列表（别处删了、核心起了标题）。
@@ -139,7 +148,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     }
 
     exporting?.let { id -> ExportSheet(engine, id, onDismiss = { exporting = null }) }
-    CompositionLocalProvider(LocalAnimClock provides animClock, LocalSessionActions provides actions) {
+    CompositionLocalProvider(LocalAnimClock provides animClock, LocalSessionActions provides actions, LocalSide provides side) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -192,7 +201,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                 ) { shown ->
                     if (shown == Page.Chat) {
                         saved.SaveableStateProvider("chat") {
-                            Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen)) {
+                            Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen && !side.target, side = side)) {
                                 ChatScreen(
                                     engine,
                                     onOpenDrawer = { scope.launch { drawer.open() } },

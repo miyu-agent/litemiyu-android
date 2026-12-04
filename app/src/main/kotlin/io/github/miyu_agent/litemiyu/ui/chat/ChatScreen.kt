@@ -87,9 +87,13 @@ import io.github.miyu_agent.litemiyu.ui.media.LocalMdImages
 import io.github.miyu_agent.litemiyu.ui.media.LocalPictureViewer
 import io.github.miyu_agent.litemiyu.ui.media.MdImages
 import io.github.miyu_agent.litemiyu.ui.media.rememberAttachActions
+import io.github.miyu_agent.litemiyu.ui.side.LocalSide
+import io.github.miyu_agent.litemiyu.ui.side.SideIcons
+import io.github.miyu_agent.litemiyu.ui.side.SidePanel
+import io.github.miyu_agent.litemiyu.ui.side.SideSection
 
 /**
- * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框、状态行；换模型和「这个会话」两个底部面板。
+ * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框、状态行；换模型的底部面板，右侧边栏（docs/02 第十八节）。
  * 内容限宽 720dp 居中（横屏、平板）。
  */
 @Composable
@@ -108,6 +112,7 @@ fun ChatScreen(
     menuDot: Boolean = false,
 ) {
     val s by engine.open.collectAsState()
+    val side = LocalSide.current
     val queue by engine.queue.collectAsState()
     val core by engine.core.collectAsState()
     val c = LocalLm.current
@@ -237,11 +242,11 @@ fun ChatScreen(
                         modifier = Modifier.weight(1f),
                     )
                     IconButton(
-                        onClick = { sheet = SHEET_SESSION },
-                        enabled = s.sessionId != null,
-                        modifier = Modifier.testTag("more"),
+                        onClick = { side?.open() },
+                        enabled = s.sessionId != null && side != null,
+                        modifier = Modifier.testTag("side_open"),
                     ) {
-                        Icon(LmIcons.More, stringResource(R.string.this_session), tint = c.text)
+                        Icon(SideIcons.PanelRight, stringResource(R.string.side_open), tint = c.text)
                     }
                 }
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
@@ -334,8 +339,8 @@ fun ChatScreen(
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
                                     onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty() && s.editing == null) engine::undoLast else null,
-                                    onJump = { sheet = SHEET_JUMP },
-                                    onEdits = { sheet = SHEET_EDITS },
+                                    onJump = { side?.open(SideSection.JUMPS) },
+                                    onEdits = { side?.open(SideSection.FILES) },
                                 )
                             }
                         },
@@ -345,7 +350,7 @@ fun ChatScreen(
                         p,
                         timeoutSec = AskTimer.timeoutOf(settings.items),
                         // 会话列表开着时返回键是收起它（App 的），不是取消
-                        backEnabled = !sessionsOpen,
+                        backEnabled = !sessionsOpen && side?.target != true,
                         onQuestion = { id, content -> haptics.press(); engine.answerQuestion(id, content) },
                         onPermission = { id, option -> haptics.press(); engine.answerPermission(id, option) },
                         onStop = { haptics.press(); engine.cancel() },
@@ -354,7 +359,7 @@ fun ChatScreen(
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
                 val compact = remember(engine) { { engine.send("/compact"); Unit } }
-                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION }, onCompact = compact,
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { side?.open() }, onCompact = compact,
                     jobs = jobsBadgeText(jobs?.badge), onJobs = { jobFocus = null; sheet = SHEET_JOBS })
             }
         }
@@ -364,17 +369,12 @@ fun ChatScreen(
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
 
-    ChatSheets(
-        sheet,
-        s,
-        onPick = { k, v -> haptics.tick(); engine.setOption(k, v) },
-        onJump = { key -> scope.launch { follower.jumpTo(s.items, key) } },
-        onClose = { sheet = SHEET_NONE },
-        noFileAccess = noFileAccess,
-        canChangeDir = canChangeDir,
-        onPickDir = onPickDir,
-        onGrantFiles = onGrantFiles,
-    )
+    ChatSheets(sheet, s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE })
+    if (side != null) {
+        SidePanel(side, engine, follower, canChangeDir, noFileAccess, onJump = remember(follower) {
+            { key -> scope.launch { follower.jumpTo(engine.open.value.items, key) } }
+        }, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
+    }
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

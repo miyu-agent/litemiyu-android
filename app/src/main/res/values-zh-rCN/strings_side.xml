@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="side_open">展开右栏</string>
+    <string name="side_close">收起右栏</string>
+    <string name="side_id">#%1$s</string>
+    <string name="side_preset">预设 %1$s</string>
+    <string name="side_cwd">工作区</string>
+    <string name="side_context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="side_compactions">压缩 %1$d 次</string>
+    <string name="side_total">共 %1$s token</string>
+    <string name="side_split">输入 %1$s · 输出 %2$s</string>
+    <string name="side_hit">缓存命中 %1$s%%</string>
+    <string name="side_breaks">缓存断裂 %1$d 次</string>
+    <string name="side_recent">最近会话</string>
+    <string name="side_more">还有 %1$d 个</string>
+    <string name="side_more_said">更早的 %1$d 条</string>
+</resources>

@@ -5,10 +5,8 @@
     <string name="usage_over">Context exceeds the window</string>
     <string name="usage_hit">Cache hits</string>
     <string name="usage_cost">Spent</string>
-    <string name="usage_total">%1$s tokens in all</string>
     <string name="usage_split">in %1$s · out %2$s</string>
     <string name="usage_cache">cache read %1$s · cache write %2$s</string>
-    <string name="usage_line">auto at %1$s%%</string>
     <string name="usage_speed">%1$s tok/s</string>
     <string name="usage_compaction">Compaction</string>
     <string name="turn_details">Show this reply\'s details</string>
