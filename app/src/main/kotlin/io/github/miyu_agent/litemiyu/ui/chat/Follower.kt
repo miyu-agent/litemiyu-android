@@ -329,7 +329,9 @@ class Follower(val state: LazyListState) {
             }
             // 清空过的那一行还顶在上面（底下垫着）：视口变高（键盘收起）也不往下走，多出来的垫上（miyu-web `anchor` 里视口变高时
             // 不越过 `base`）
-            val grow = if (basePad > 0 && dv > 0) dv - g.roundToInt() - back else 0
+            // 视口变高时 base 那一行（不满一屏时最老的那一行、清空的那一行）先跟着输入区往下落，落到顶在最上面为止，多的才垫（网页视口变高时
+            // `floor` 跟着退、停在 `base`）。原来一律垫：不满一屏时键盘把内容顶上去了，收起时内容不落回来，最老的那一行停在上面 82 像素（h62）
+            val grow = if (basePad > 0 && dv > 0) min(dv - g.roundToInt() - back, basePad - pad).coerceAtLeast(0) else 0
             if (basePad > 0 && g > 0f) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
@@ -362,11 +364,11 @@ class Follower(val state: LazyListState) {
 
     internal fun busy() = glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0
 
-    /** 上一次画的时候最底下那一行的 key（[MessageList] 认「新到的」用；切回来时照现在的算，离开的时候到的不算新到的）。 */
-    var lastBottom: Any? = null
     /** 上一次最底下那一行变了的时候，你说的每一句的 key（[MessageList] 认「多了哪一句」用）。 */
     var lastUsers: Set<Any> = emptySet()
 
+    /** 上一次画的时候最底下那一行的 key（[MessageList] 认「新到的」用；切回来时照现在的算，离开的时候到的不算新到的）。 */
+    var lastBottom: Any? = null
 
     companion object {
         /** 列表里垫空白的那一行的 key（第 0 行，贴着底）。 */
