@@ -3,8 +3,14 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +57,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 消息列表：倒着排的 LazyColumn（第 0 行是垫空白的那一行，贴着底部）。列表的位置只由 [Follower] 管：跟着最新的时底下多出来的
- * 平滑地滑上来、变矮的上面不动；往上翻了以后看着的那几行不动，右下角出现「回到底部」。
+ * 平滑地滑上来、变矮的上面不动；往上翻了以后看着的那几行不动，输入区上面正中出现「回到底部」。
  *
  * 每一行的 key 是 [ChatItem.key]：正在增长的那一行（最后一块 Markdown、正在跑的时间线）每次是新的实例，重排它自己；
  * 别的行是同一个实例，Compose 跳过。
@@ -72,7 +77,9 @@ fun MessageList(
 ) {
     val state = follower.state
     val scope = rememberCoroutineScope()
-    val awayFromBottom by remember { derivedStateOf { state.canScrollBackward } }
+    // 「回到底部」照 miyu-web：最新的那一行离视口下沿超过 [JUMP_AFTER] 才露（不算底下垫的空白），差一点到底时不露、不压着最后那一行的按钮
+    val jumpAfter = with(LocalDensity.current) { JUMP_AFTER.roundToPx() }
+    val awayFromBottom by remember(follower, jumpAfter) { derivedStateOf { follower.distanceToBottom() > jumpAfter } }
     // 列表的位置只由 [Follower] 管（docs/02 第十一节）
     follower.motion = Motion.on()
     follower.ime = LocalIme.current
@@ -152,23 +159,38 @@ fun MessageList(
         }
         // 往上翻时顶上钉着这一段对应的你说的话（[PinnedSaid]），点了跳回去
         PinnedSaid(items, follower, onJump = { key -> scope.launch { follower.jumpTo(items, key) } }, Modifier.align(Alignment.TopCenter))
-        // 「回到底部」：出现、消失时缩放加淡入淡出。
+        // 「回到底部」（miyu-web `composer.css` 的 `.composer-jump`）：输入区上沿正中、上面 10dp 浮一个 32dp 的圆按钮，细边、浮起的底、
+        // 暗一档的箭头；进来从下面升上来、走的时候沉下去（`rise-in`、`sink-out`：淡入淡出加 4dp）。原来在右下角，压住最后一行右端的
+        // 复制、重做；正中只会盖住一行字的中间，按钮都在两端。
         val motion = Motion.on()
+        val rise = with(LocalDensity.current) { 4.dp.roundToPx() }
         AnimatedVisibility(
             visible = awayFromBottom,
-            enter = scaleIn(Motion.spec(motion)) + fadeIn(Motion.spec(motion)),
-            exit = scaleOut(Motion.spec(motion)) + fadeOut(Motion.spec(motion)),
-            modifier = Modifier.align(Alignment.BottomEnd),
+            enter = fadeIn(Motion.spec(motion)) + slideInVertically(Motion.spec(motion)) { rise },
+            exit = fadeOut(Motion.spec(motion)) + slideOutVertically(Motion.spec(motion)) { rise },
+            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            SmallFloatingActionButton(
-                onClick = { scope.launch { follower.toBottom() } },
-                containerColor = LocalLm.current.panel,
-                contentColor = LocalLm.current.accent,
+            val c = LocalLm.current
+            Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .padding(12.dp)
+                    // 触摸的范围 48dp，看得见的圆 32dp 的下沿离输入区 10dp
+                    .padding(bottom = 2.dp)
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.to_bottom)) { scope.launch { follower.toBottom() } }
                     .testTag("to_bottom"),
             ) {
-                Icon(LmIcons.Down, stringResource(R.string.to_bottom))
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .shadow(2.dp, CircleShape)
+                        .background(c.panel, CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                ) {
+                    Icon(LmIcons.Down, stringResource(R.string.to_bottom), tint = c.dim, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
@@ -181,6 +203,9 @@ internal fun replyStart(items: List<ChatItem>): Pair<Any, Boolean>? {
     while (k > 0 && items[k - 1] is ChatItem.Answer) k--
     return items[k].key to last.live
 }
+
+/** 最新的那一行离视口下沿超过这么多才露「回到底部」（miyu-web `layout.json` 的 `jump_after` 240）。 */
+private val JUMP_AFTER = 240.dp
 
 /** 列表上面多排的一截（[Follower.extendPx]）：内容往下滑时上沿不露空。 */
 private val EXTEND = 320.dp
