@@ -117,6 +117,16 @@ class Follower(val state: LazyListState) {
     internal var arriving: Any? = null
     internal var dragFrom: Pair<Int, Int>? = null
     internal var scale = 1f
+    /**
+     * 底下被占掉多少（补充一，「贴着输入框的东西出现和消失」只走这里）：输入区上面那一叠（提示条、运行状态行、排着的话、确认的抽屉……）
+     * 和键盘出来时先吃掉垫的空白，吃掉的记下来，分键盘和别的两份（[measured]）；它们收回去时一轮在跑的只把吃掉的那么多垫回去（和出来
+     * 以前一样），多出来的那一截（出来时把正文顶上去的）正文跟着输入区落回去。发出一句话的那一会儿（[sentUntil]：键盘收起、编辑那一条
+     * 变成运行状态行、排着的那一条发出去）照旧全垫（你的那句话不先跟着往下、再被第一步推上来）。人一滚、换会话、回到底部就忘掉。
+     */
+    internal var ateKb = 0
+    internal var ateDock = 0
+    internal var sentUntil = 0L
+    internal var lastIme = 0
     internal var dispatching = false
     internal var keepTop: Pair<Any, Float>? = null
     internal var remeasured = false
@@ -151,6 +161,9 @@ class Follower(val state: LazyListState) {
         val view = info.viewportEndOffset - info.viewportStartOffset - extendPx
         val items = info.visibleItemsInfo
         val top = items.maxByOrNull { it.index }
+        val imeNow = ime?.shown() ?: 0
+        val imeMoved = imeNow != lastIme
+        lastIme = imeNow
         // 内容自己挪了多少：照上一帧也看得见的、最上面的那一行量（原来只认上一帧最上面那一行，它这一帧被顶出视口时当成「一下翻过了
         // 一屏」不补，h43 量到底下新来一步时整屏一下跳 172 像素）；钉着的照最下面的那一行量
         var movedTop: Float? = null
@@ -228,6 +241,8 @@ class Follower(val state: LazyListState) {
         // 键盘在动：还没滑完的照键盘的进度缩，和键盘同时停（两样一起是同一条曲线，不先往下再往上）。在排版这一步做：键盘的位置和
         // 这一帧的视口是同一个数，不差一帧
         val l = ime?.left() ?: 0
+        // 这一帧视口的变化是不是键盘的（键盘在动，或者露着的高度变了）
+        val kb = l > 0 || imeMoved
         // 只在视口没变高时（键盘弹出）：键盘收起时视口变高，还没滑上来的由下面拿视口多出来的抵掉（藏着的露出来），不再照键盘的进度
         // 往上滑（h49 量到键盘弹着发一句很快结束的话、键盘收起时内容先往上滑 28 像素，一轮结束再落回来）
         if (imeLeft > 0 && glide != 0f && dv <= 0) {
@@ -272,6 +287,8 @@ class Follower(val state: LazyListState) {
                 val use = min(padGoal, -dv)
                 padGoal -= use
                 bridge += use
+                // 吃掉的记下来：它收回去时一轮在跑的只垫回这么多，顶上去的那一截正文落回去（补充一）
+                if (kb) ateKb += use else ateDock += use
             }
             // 视口变高（键盘收起、输入区上面那一叠收回去），看着的不动（同一时刻两件事编成一个：h48 量到列表正往上滑时一叠收回去，
             // 内容先跟着往下沉再接着往上滑）：底下还藏着没滑上来的（glide）先拿它抵，等于藏着的露出来；一轮在跑时剩下的垫成空白
@@ -279,10 +296,22 @@ class Follower(val state: LazyListState) {
             // 底下还藏着没滑上来的（glide）先拿视口多出来的抵：等于藏着的露出来，看着不动（不满一屏的也一样）
             val g = if (dv > 0 && motion) min(max(glide, 0f), dv.toFloat()) else 0f
             glide -= g
+            // 一轮在跑时只垫回它出来时吃掉的那么多（同一个来源的：键盘收起垫回键盘吃掉的，提示条收回垫回提示条吃掉的），它出来时
+            // 顶上去的那一截正文跟着输入区落回原来的位置（什么都不做就是跟着底边走）。原来一轮在跑时视口变高一律垫成空白（h48 为
+            // 发送时键盘收起加的），点掉被系统暂停的提示条以后正文停在被顶上去的地方、下面空着一块（h62 量到一轮在跑时空 304 像素）
+            var back = 0
+            val settling = releaseAt >= 0 || release != null
+            if (dv > 0 && motion) {
+                val room = dv - g.roundToInt()
+                val ate = if (kb) ateKb else ateDock
+                val sending = System.nanoTime() < sentUntil
+                back = if (sending || settling || !running) 0 else (room - ate).coerceAtLeast(0)
+                if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - room).coerceAtLeast(0)
+                if (back > 0) MotionTrace.frame { "G back=$back kb=$kb ate=$ate" }
+            }
             if (dv > 0 && motion && basePad == 0) {
                 // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下
-                val settling = releaseAt >= 0 || release != null
-                var rest = if (running || settling) dv - g.roundToInt() else 0
+                var rest = if (running || settling) dv - g.roundToInt() - back else 0
                 // 视口变高以后内容不满一屏了（键盘弹着时多出一屏、收起后放得下）：只垫到最老的那一行顶在最上面为止，多的那一截跟着键盘
                 // 往下落到靠上的位置（网页视口变高时 `floor` 跟着退、停在 `base`），和键盘同时停；不然垫着的一轮结束才收，字那时才往下走
                 fitPad?.let { f -> rest = min(rest, max(0f, f - padGoal + glide).roundToInt()) }
@@ -298,7 +327,7 @@ class Follower(val state: LazyListState) {
             }
             // 清空过的那一行还顶在上面（底下垫着）：视口变高（键盘收起）也不往下走，多出来的垫上（miyu-web `anchor` 里视口变高时
             // 不越过 `base`）
-            val grow = if (basePad > 0 && dv > 0) dv - g.roundToInt() else 0
+            val grow = if (basePad > 0 && dv > 0) dv - g.roundToInt() - back else 0
             if (basePad > 0 && g > 0f) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
@@ -330,28 +359,6 @@ class Follower(val state: LazyListState) {
     }
 
     internal fun busy() = glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0
-
-    /** 一轮开始、结束：结束以后等收起走完，垫的空白收掉（`release`）。 */
-    fun turn(running: Boolean) {
-        if (this.running == running) return
-        this.running = running
-        MotionTrace.frame { "T run=$running" }
-        releaseAt = if (running) -1L else System.nanoTime() + (FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
-        wake.trySend(Unit)
-    }
-
-    /**
-     * 一段时间线自己收起来了（开口、一轮结束），这一段净变矮 [gonePx]（收掉的步骤减去长出来的摘要那一行）：照收完以后的样子一开始就
-     * 算好上面的内容要往下走多少（垫的空白最多垫到最新的底边在视口四成处，多出来的才往下走），和收起的动画同时开始、同样长、同一条曲线
-     * 走过去（miyu-web `folding`、`foldTop`），不先垫满了再突然追着收起走。收到一半又收一段的从当时走到的地方接着算。
-     */
-    fun folding(gonePx: Float) {
-        if (!follow || !motion) return
-        val now = System.nanoTime()
-        val prev = fold
-        val left = prev?.left() ?: 0f
-        fold = FoldPlan(now, now + (Tl.FOLD_MS * scale).toLong() * 1_000_000L, gonePx, left)
-    }
 
     /** 上一次画的时候最底下那一行的 key（[MessageList] 认「新到的」用；切回来时照现在的算，离开的时候到的不算新到的）。 */
     var lastBottom: Any? = null

@@ -22,6 +22,7 @@ suspend fun Follower.drive() = coroutineScope {
                 // 人往上滚就算离开（`leave`）：不跟，停住的正文交给人；还没滑完的定在原处，换成真的滚动或者真的空白
                 follow = false
                 pinKey = null
+                forgetPushed()
                 dragFrom = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
                 bridge += glide
                 if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
@@ -128,7 +129,11 @@ private fun Follower.frame(t: Long) {
                 pad = next
                 padGoal = next
             }
-            if (k >= 1f || pad <= basePad) release = null
+            if (k >= 1f || pad <= basePad) {
+                release = null
+                // 垫的收完了：输入区上面那一叠吃掉的那一份不再垫回
+                forgetPushed()
+            }
         }
     }
     if (padPx.intValue != pad) padPx.intValue = pad
