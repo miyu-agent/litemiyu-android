@@ -99,7 +99,7 @@ private fun Follower.frame(t: Long) {
                 carryLow = 0f
             }
         }
-        MotionTrace.frame("S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured")
+        MotionTrace.frame { "S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured" }
         // 滚不动的那一截（到头了）：慢慢走过去
         val left = want - used
         if (abs(left) >= 0.5f && motion) {

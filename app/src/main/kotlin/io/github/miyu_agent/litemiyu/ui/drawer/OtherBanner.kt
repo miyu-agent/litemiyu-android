@@ -26,6 +26,8 @@ import io.github.miyu_agent.litemiyu.engine.SessionActivity
 import io.github.miyu_agent.litemiyu.engine.Unseen
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.chat.dotted
+import io.github.miyu_agent.litemiyu.ui.chat.rememberDotStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -62,14 +64,13 @@ fun OtherBanner(note: OtherNote, onOpen: () -> Unit, onDismiss: () -> Unit) {
     ) {
         SessionMark(mark, moving = false)
         Spacer(Modifier.width(8.dp))
-        Text(
-            "$title · $why",
-            color = c.text,
-            style = SmallStyle,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        // 放不下时只截标题（终端 summary.rs：先截短标题），「· 回答完了」这半句一直在：原来整句一起从末尾截，标题长一点、字大一点
+        // 就只剩标题，看不出那个会话怎么了（帮手五十一）
+        val dot = rememberDotStyle(SmallStyle)
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = c.text, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(dotted(" · $why", dot), color = c.text, style = SmallStyle, maxLines = 1, softWrap = false)
+        }
         Text(stringResource(R.string.other_open), color = c.accent, style = SmallStyle, modifier = Modifier.padding(horizontal = 8.dp))
         IconButton(onClick = onDismiss, modifier = Modifier.size(40.dp).testTag("other_banner_close")) {
             Icon(LmIcons.Close, stringResource(R.string.dismiss), tint = c.dim, modifier = Modifier.size(16.dp))
