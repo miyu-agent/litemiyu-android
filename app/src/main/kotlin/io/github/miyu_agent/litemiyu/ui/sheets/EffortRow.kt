@@ -87,9 +87,9 @@ fun EffortRow(effort: ConfigOption.Select, onPick: (configId: String, value: Str
     }
 }
 
-/** 一档的名字：认得的照 miyu-web 的字，「继承默认设置」和认不出的用核心给的。 */
+/** 一档的名字：认得的照 miyu-web 的字，「继承默认设置」和认不出的用核心给的（换模型的面板、输入框第二行的模型都读这里）。 */
 @Composable
-private fun effortName(value: String, core: String): String = when (value) {
+internal fun effortName(value: String, core: String): String = when (value) {
     "off" -> stringResource(R.string.effort_off)
     "minimal" -> stringResource(R.string.effort_minimal)
     "low" -> stringResource(R.string.effort_low)

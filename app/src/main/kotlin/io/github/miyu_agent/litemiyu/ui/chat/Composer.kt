@@ -3,13 +3,13 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -39,10 +40,14 @@ import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 输入区（docs/02 第七节第 1 条）：圆角的输入框，左边「＋」（附件，[leading]），右边圆形的发送或停止键（停止发 session/cancel）。
- * 点了发送以后收起键盘、输入框失去焦点，这一轮的输出整屏都看得见（docs/02 第八节第 2 条：项目主人试过不收以后改回收起）。
- * 空着时框里写 [hint]（一条小提示，[io.github.miyu_agent.litemiyu.engine.Tips]）。[focus] 给外面在撤回、填命令时把焦点放回来。
- * 在跑的时候输入框里有字（或者带着附件，[attached]），右边是发送（排进队里，第七节第 4 条）；都没有是停止。
+ * 输入框（docs/02 第二十节，项目主人 2026-12-04 定，照 DeepSeek 手机应用）：一个圆角的框，里面两行。
+ *
+ * - 第一行输入：多行时往上长高，最多 6 行，再多在里面滚；空着时写 [hint]（一条小提示，[io.github.miyu_agent.litemiyu.engine.Tips]）。
+ * - 第二行：左边 [leading]（「＋」），中间 [model]（模型和思考程度，[ModelButton]），右边圆形的发送或停止键（停止发 session/cancel）。
+ *   在跑的时候输入框里有字（或者带着附件，[attached]）是发送（排进队里）；都没有是停止。三样的触摸范围各 48dp、并排不叠，模型那一格
+ *   占中间剩下的宽度，放不下自己截短，不挤发送键。
+ *
+ * 点了发送以后收起键盘、输入框失去焦点（docs/02 第八节第 2 条）。[focus] 给外面在撤回、填命令时把焦点放回来。
  */
 @Composable
 fun Composer(
@@ -56,26 +61,20 @@ fun Composer(
     hint: String = "",
     focus: FocusRequester? = null,
     leading: @Composable () -> Unit = {},
+    model: @Composable () -> Unit = {},
 ) {
     val c = LocalLm.current
     val scheme = MaterialTheme.colorScheme
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    Row(
-        verticalAlignment = Alignment.Bottom,
-        modifier = modifier
+    Column(
+        modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 8.dp, top = 8.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            .background(scheme.surfaceContainerHigh, FieldShape)
+            .testTag("composer"),
     ) {
-        leading()
-        Box(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .background(scheme.surfaceContainerHigh, FieldShape)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
+        Box(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 2.dp)) {
             BasicTextField(
                 state = input,
                 textStyle = BodyStyle.copy(color = c.text),
@@ -88,39 +87,44 @@ fun Composer(
             )
             if (input.text.isEmpty()) {
                 Text(hint.ifEmpty { stringResource(R.string.input_hint) }, color = c.faint, style = BodyStyle, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("input_hint"))
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("input_hint"))
             }
         }
-        Spacer(Modifier.width(4.dp))
-        val typed = input.text.isNotBlank() || attached
-        if (running && !typed) {
-            RoundButton(
-                onClick = onStop,
-                enabled = true,
-                container = c.text,
-                tag = "stop",
-                description = stringResource(R.string.stop),
-            ) { Icon(LmIcons.Stop, null, tint = scheme.surface, modifier = Modifier.size(16.dp)) }
-        } else {
-            val enabled = canSend && typed
-            RoundButton(
-                onClick = {
-                    // 先收键盘、放掉焦点，再发（发的时候清空输入框）：反过来的话清空让输入法重新接上输入框，键盘收到一半又弹出来再收
-                    // （h37 在模拟器上量到：收 → 300 毫秒后又弹出 → 再收）
-                    focusManager.clearFocus()
-                    keyboard?.hide()
-                    onSend()
-                },
-                enabled = enabled,
-                container = if (enabled) c.accent else scheme.surfaceContainerHigh,
-                tag = "send",
-                description = stringResource(R.string.send),
-            ) { Icon(LmIcons.Send, null, tint = if (enabled) scheme.onPrimary else c.faint, modifier = Modifier.size(20.dp)) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 2.dp)) {
+            leading()
+            Box(Modifier.weight(1f)) { model() }
+            Spacer(Modifier.width(4.dp))
+            val typed = input.text.isNotBlank() || attached
+            if (running && !typed) {
+                RoundButton(
+                    onClick = onStop,
+                    enabled = true,
+                    container = c.text,
+                    tag = "stop",
+                    description = stringResource(R.string.stop),
+                ) { Icon(LmIcons.Stop, null, tint = scheme.surface, modifier = Modifier.size(14.dp)) }
+            } else {
+                val enabled = canSend && typed
+                RoundButton(
+                    onClick = {
+                        // 先收键盘、放掉焦点，再发（发的时候清空输入框）：反过来的话清空让输入法重新接上输入框，键盘收到一半又弹出来再收
+                        // （h37 在模拟器上量到：收 → 300 毫秒后又弹出 → 再收）
+                        focusManager.clearFocus()
+                        keyboard?.hide()
+                        onSend()
+                    },
+                    enabled = enabled,
+                    // 框里的底是 surfaceContainerHigh：点不了时的圆用高一档的底，看得出是一个键
+                    container = if (enabled) c.accent else scheme.surfaceContainerHighest,
+                    tag = "send",
+                    description = stringResource(R.string.send),
+                ) { Icon(LmIcons.Send, null, tint = if (enabled) scheme.onPrimary else c.faint, modifier = Modifier.size(18.dp)) }
+            }
         }
     }
 }
 
-/** 圆形的按钮：圆 40dp，触摸目标 48dp。 */
+/** 圆形的按钮：圆 36dp，触摸目标 48dp。 */
 @Composable
 private fun RoundButton(
     onClick: () -> Unit,
@@ -141,10 +145,11 @@ private fun RoundButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(40.dp)
+                .size(36.dp)
                 .background(container, CircleShape),
         ) { content() }
     }
 }
 
+/** 框的圆角（原来一行的输入框是 24dp 的胶囊；两行的框用同一个半径，看着是一家的）。 */
 private val FieldShape = RoundedCornerShape(24.dp)

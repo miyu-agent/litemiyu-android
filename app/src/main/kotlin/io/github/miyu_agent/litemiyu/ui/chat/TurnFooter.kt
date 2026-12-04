@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -49,9 +51,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token（缓存命中率）· 每秒 token`，
+ * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token · 缓存命中率 · 每秒 token`，
  * 普通字体、小一号、暗色；字是核心写好的（[TurnUsage.parts]），旧的核心只有时间、模型、用时。放不下时照 [footerRows] 排：只在「 · 」处
- * 折行，折下来的那一行以「· 」打头、和第一行的字左对齐；模型那一格接不进第一行时先缩短（不让第一行只有时刻），别的格子不缩写。
+ * 折行，折下来的那一行以「· 」打头、和第一行的字左对齐；模型那一格接不进第一行时先缩短（不让第一行只有时刻），缓存那一格能少折一行时
+ * 缩成「缓存 68%」（[footerRowsHit]），别的格子不缩写。
  * 点这一行展开这一轮的明细；「复制」这一轮的回答、最新的一轮的「重做」只和最后一行并排（[FooterActions]）。被打断的一轮这一行就是「已中断」；出错的一轮只有一行原因，
  * 没有这一行（照终端）；别的没有正常结束的，上面另写一行原因。
  */
@@ -63,7 +66,14 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val jobs = LocalJobs.current
     val still = jobs?.takeIf { item.outcome == TurnOutcome.Cancelled && it.running > 0 && it.lastFooter == item.key }
     val stillText = still?.let { stringResource(R.string.interrupted_jobs, it.running) }
-    val parts = (footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()) + listOfNotNull(stillText)
+    val raw = (footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()) + listOfNotNull(stillText)
+    // 「13.9k(C68%)」写成「13.9k · 缓存命中 68%」（放不下缩成「缓存 68%」），同输入框下面那一行（docs/02 第二十节）
+    val context = LocalContext.current
+    val config = LocalConfiguration.current
+    val cells = remember(raw, config) {
+        footerCells(raw, { context.getString(R.string.usage_hit_full, it) }, { context.getString(R.string.usage_hit_short, it) })
+    }
+    val parts = cells.parts
     val redo = redoHere(item)
     // 复制、重做那一排（[ActionsBeside] 先量它实际多宽、多高，字照它留地方）
     val actions: @Composable () -> Unit = { FooterActions(item, redo) }
@@ -111,7 +121,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                 }
                 Spacer(Modifier.width(6.dp))
-                FooterLines(parts, model, reserve, beside, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
+                FooterLines(cells, model, reserve, beside, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
             }
         }
         val u = item.usage
@@ -158,15 +168,15 @@ private fun TurnDetails(u: TurnUsage) {
     }
 }
 
-/** 照可用的宽度排（[footerRows]）；按钮盖住的最后 [beside] 行给按钮留出 [buttonPx]（[ActionsBeside] 量的）。 */
+/** 照可用的宽度排（[footerRowsHit]）；按钮盖住的最后 [beside] 行给按钮留出 [buttonPx]（[ActionsBeside] 量的）。 */
 @Composable
-private fun FooterLines(parts: List<String>, model: Int, buttonPx: Int, beside: Int, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
+private fun FooterLines(cells: FooterCells, model: Int, buttonPx: Int, beside: Int, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
     val measurer = rememberTextMeasurer()
     val dot = rememberDotStyle(FooterStyle)
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
-        val lines = remember(parts, model, room, buttonPx, beside, measurer, dot) {
-            footerRows(parts, model, room, buttonPx, measure = {
+        val lines = remember(cells, model, room, buttonPx, beside, measurer, dot) {
+            footerRowsHit(cells, model, room, buttonPx, measure = {
                 measurer.measure(dotted(it, dot), FooterStyle, maxLines = 1, softWrap = false).size.width
             }, beside = beside).lines
         }

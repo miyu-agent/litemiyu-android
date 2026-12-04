@@ -1,9 +1,8 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 /*
- * 一轮下面那一行和输入框下面的状态行放不下时怎么排（docs/02 第八节第 8 条：照终端 `lm2-ui/src/ui/footer.rs`、`done_row.rs`）。
- * 这里不碰界面：给定各段的字、量字宽的办法（界面上是 TextMeasurer，测试里是假的）和可用的宽度，交回怎么排。
- * 两行的共同点：省略号只会出现在末尾，开头不出现省略号。
+ * 放不下时截短的共用的几样（一轮下面那一行 [footerRows]、输入框第二行的模型 [modelChip]）：省略号只会出现在末尾，开头不出现省略号
+ * （docs/02 第八节第 8 条）。输入框下面那一行怎么省在 UsageFit.kt。
  */
 
 internal const val ELLIPSIS = "…"
@@ -38,90 +37,14 @@ internal fun longestHead(n: Int, fits: (Int) -> Boolean): Int {
     return best
 }
 
-/** 状态行左边模型那一格写多全（终端 `footer.rs` 的 `Model`），[statusFit] 从全的往窄里挑。 */
+/** 一轮下面那一行模型那一格写多全（[footerRows] 从全的往窄里挑，照终端 `footer.rs` 的 `Model`）：写法见 [modelText]。 */
 internal enum class ModelForm {
-    /** 模型编号接暗色的供应商名。 */
+    /** 照核心给的（`magpie/opencode-go/deepseek-v4.1-flash`）。 */
     FULL,
 
-    /** 模型编号只写最后一段（`opencode-go/deepseek-v4.1-flash` 写 `deepseek-v4.1-flash`），供应商名照写。 */
+    /** 只留第一段（供应商）和最后一段（`magpie/deepseek-v4.1-flash`）。 */
     SHORT,
 
-    /** 只写最后一段，供应商名也收掉（最窄的时候）。 */
+    /** 只写最后一段（`deepseek-v4.1-flash`）。 */
     BARE,
-    ;
-
-    /** 这一种写法下模型编号写成什么。 */
-    fun name(model: String): String = if (this == FULL) model else model.substringAfterLast('/')
-
-    /** 这一种写法写不写供应商名。 */
-    val provider: Boolean get() = this != BARE
-}
-
-/**
- * 状态行右边每一格放不下时谁先丢（数小的先丢，终端 `usage_cell.rs` 的 keep）：上下文（圆环）留到最后，卡住的红字其次，
- * 累计、花费比供应商名先丢（[EARLY]）。
- */
-internal object Keep {
-    /** 上下文（圆环）：手机上一直留着、不省（它也是打开「这个会话」用量面板的入口；终端放不下时连它也不画）。 */
-    const val CONTEXT = 6
-    const val STATE = 5
-
-    /** 后台任务的入口（docs/02 第十六节）：比累计、花费、供应商名晚省，比圆环早。 */
-    const val JOBS = 4
-    const val TOTAL = 3
-    const val SPENT = 2
-
-    /** 不过它的格子（累计、花费）比供应商名先丢；比它大的比供应商名晚丢。 */
-    const val EARLY = TOTAL
-}
-
-/** 状态行怎么排：左边用哪一种写法，右边哪几格留下（照传进来的先后）。 */
-internal data class StatusFit(val form: ModelForm, val kept: List<Boolean>)
-
-/**
- * 状态行怎么排（终端 `footer.rs` 的 `split`）：左边从全的到窄的三种，右边的格子全放得下就用全的；放不下时先缩模型编号，
- * 再照 [chooseCells] 从右往左整段丢花费、累计，这些都丢了还放不下才收供应商名，再丢后台任务的入口；上下文（圆环）手机上一直留着，
- * 左边最窄的写法还放不下时从末尾截短给它让位（2026-12-04 定：圆环同时是打开用量面板的入口，终端放不下时连它也不画）。
- *
- * [keeps] 是右边每一格的 [Keep]；[leftWidth] 量左边那一种写法的整段字；[rightWidth] 量右边留下的那几格（连分隔、圆环、
- * 内边距，什么都不留时是 0）；[gap] 是左右两段之间至少空多少；[room] 是整行可用的宽度。左边选定以后实在放不下，界面上
- * 照 [clipEnd] 从末尾截。
- */
-internal fun statusFit(
-    keeps: List<Int>,
-    room: Int,
-    gap: Int,
-    leftWidth: (ModelForm) -> Int,
-    rightWidth: (List<Boolean>) -> Int,
-): StatusFit {
-    val all = keeps.map { true }
-    val late = keeps.map { it > Keep.EARLY }
-    fun fits(form: ModelForm, kept: List<Boolean>) = leftWidth(form) + gap + rightWidth(kept) <= room
-    val form = when {
-        fits(ModelForm.FULL, all) -> ModelForm.FULL
-        fits(ModelForm.SHORT, late) -> ModelForm.SHORT
-        else -> ModelForm.BARE
-    }
-    // 圆环（[Keep.CONTEXT]）一直留着：左边最窄的写法还放不下时从末尾截短给它让位（界面照 [clipEnd]）
-    val must = keeps.map { it >= Keep.CONTEXT }
-    val mustWidth = if (must.any { it }) rightWidth(must) + gap else 0
-    val left = minOf(leftWidth(form), room - mustWidth).coerceAtLeast(0)
-    return StatusFit(form, chooseCells(keeps, room - left - gap, rightWidth))
-}
-
-/**
- * 右边哪几格留下（终端 `footer.rs` 的 `choose`）：照 keep 从大到小（一样的照原来的先后）一格一格加，头一个放不下的连同比它
- * 先丢的都不要（整段省，不拿后面短的补空）。
- */
-internal fun chooseCells(keeps: List<Int>, room: Int, width: (List<Boolean>) -> Int): List<Boolean> {
-    // 圆环不省（手机上，见 [Keep.CONTEXT]）：先放上，别的照 keep 往里加
-    val kept = MutableList(keeps.size) { keeps[it] >= Keep.CONTEXT }
-    for (i in keeps.indices.filter { !kept[it] }.sortedWith(compareByDescending<Int> { keeps[it] }.thenBy { it })) {
-        kept[i] = true
-        if (width(kept) > room) {
-            kept[i] = false
-            break
-        }
-    }
-    return kept
 }

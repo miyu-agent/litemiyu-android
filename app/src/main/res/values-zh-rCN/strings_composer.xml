@@ -6,7 +6,7 @@
     <string name="tip_timeline">点时间线展开每一步</string>
     <string name="tip_copy">长按消息可以复制</string>
     <string name="tip_drawer">向右滑打开会话列表</string>
-    <string name="tip_usage">点圆环查看用量</string>
+    <string name="tip_usage">点输入框下面的用量查看明细</string>
     <string name="tip_commands">/ 打开命令列表</string>
     <string name="tip_undo">/undo 撤回上一轮</string>
     <string name="commands_header">命令 · %1$d 条</string>

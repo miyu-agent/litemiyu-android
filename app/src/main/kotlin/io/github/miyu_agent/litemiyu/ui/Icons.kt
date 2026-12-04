@@ -74,6 +74,11 @@ object LmIcons {
         moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f)
     }
 
+    /** 朝下的小箭头：输入框第二行模型那一格的末尾（点了弹出换模型的面板）。 */
+    val ChevronDown = icon("chevron_down") {
+        moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f)
+    }
+
     /** 设置：一个齿轮（圆加八个齿）。 */
     val Gear = icon("gear") {
         moveTo(15f, 12f)
