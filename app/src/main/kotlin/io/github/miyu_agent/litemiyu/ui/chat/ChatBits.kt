@@ -103,9 +103,16 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
 @Composable
 fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
     val c = LocalLm.current
+    // 点一行打开后台面板、定位到说的那个任务（docs/02 第十六节；核心给了任务编号、核心能列后台任务时才能点）
+    val jobs = LocalJobs.current
+    val label = stringResource(R.string.jobs_open)
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("woke_${item.key}")) {
-        for (line in item.lines) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        for ((k, line) in item.lines.withIndex()) {
+            val job = item.jobs.getOrNull(k)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = if (jobs != null && job != null) Modifier.clickable(onClickLabel = label) { jobs.open(job, null) } else Modifier,
+            ) {
                 Box(Modifier.width(18.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(6.dp).background(c.dim, CircleShape))
                 }

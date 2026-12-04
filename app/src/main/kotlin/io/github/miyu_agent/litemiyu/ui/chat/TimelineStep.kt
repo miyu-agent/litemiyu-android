@@ -81,11 +81,17 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val key = "$segment/${step.id}"
     val line = remember(step, cwd) { StepLines.of(step, cwd) }
     val thought = step.kind == StepKind.THOUGHT
-    val canOpen = if (thought) step.text.isNotBlank() else hasDetail(step)
-    val opened = place.bare || (open[key] ?: place.lead)
+    // 放到后台的命令、派子代理（做成了的）：点了打开后台面板、定位到它派出的任务，不在这里展开（展开只有一句给模型看的「Started j1 …」，
+    // 命令和输出面板里都有；docs/02 第十六节）
+    val jobs = LocalJobs.current
+    val toJobs = jobs != null && step.background && step.status == StepStatus.DONE
+    val canOpen = toJobs || if (thought) step.text.isNotBlank() else hasDetail(step)
+    val opened = !toJobs && (place.bare || (open[key] ?: place.lead))
     val pin = rememberPinTarget()
-    val toggle = {
-        if (place.bare) {
+    val toggle: () -> Unit = {
+        if (toJobs) {
+            jobs.open(null, step.id)
+        } else if (place.bare) {
             foldSegment()
         } else if (canOpen) {
             pin.pin()
@@ -192,7 +198,7 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
         Spacer(Modifier.width(Tl.Gap))
         // 字那几段放在一格里、占满中间：放不下时只在它们之间分（对象、预览照比例截），转圈留在最右边
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            val tool = line.name?.let { stringResource(nameRes(it)) }
+            val tool = line.name?.let { stringResource(stepNameRes(it)) }
             val name = if (line.preparing && tool != null) stringResource(R.string.step_prepare, tool) else tool ?: line.label.orEmpty()
             val nameModifier = if (line.titled) Modifier.weight(1f, fill = false) else Modifier
             if (thinking) {
@@ -293,7 +299,7 @@ private fun hasDetail(step: Step): Boolean =
     step.text.isNotEmpty() || step.diffs.isNotEmpty() || step.refusal != null ||
         StepLines.commandLines(step)?.more == true || step.shownPictures().isNotEmpty()
 
-private fun nameRes(n: StepName): Int = when (n) {
+internal fun stepNameRes(n: StepName): Int = when (n) {
     StepName.THINKING -> R.string.step_thinking
     StepName.THOUGHT -> R.string.step_thought
     StepName.RUN -> R.string.step_run

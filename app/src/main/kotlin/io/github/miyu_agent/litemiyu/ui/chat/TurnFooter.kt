@@ -1,5 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -55,7 +59,11 @@ import java.util.Locale
 fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
-    val parts = footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()
+    // 被打断的最新一轮、后台还有在跑的：「已中断 · 后台仍有 N 个任务在运行」，后一段点了开后台面板（miyu-web said.js `interrupted_jobs`）
+    val jobs = LocalJobs.current
+    val still = jobs?.takeIf { item.outcome == TurnOutcome.Cancelled && it.running > 0 && it.lastFooter == item.key }
+    val stillText = still?.let { stringResource(R.string.interrupted_jobs, it.running) }
+    val parts = (footerParts(item, stringResource(R.string.interrupted)) ?: emptyList()) + listOfNotNull(stillText)
     val redo = redoHere(item)
     val room = footerActionsWidth(item.answer.isNotEmpty(), redo)
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
@@ -100,7 +108,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                 }
                 Spacer(Modifier.width(6.dp))
-                FooterLines(parts, model, room, Modifier.weight(1f))
+                FooterLines(parts, model, room, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
             }
             if (room > 0.dp) Actions(item, redo, FOOTER_PAD + lineHeight / 2)
         }
@@ -150,7 +158,7 @@ private fun TurnDetails(u: TurnUsage) {
 
 /** 照可用的宽度排（[footerRows]）；最后一行给复制按钮留出 [button]。 */
 @Composable
-private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: Modifier = Modifier) {
+private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
     val measurer = rememberTextMeasurer()
     val dot = rememberDotStyle(FooterStyle)
     BoxWithConstraints(modifier) {
@@ -163,8 +171,18 @@ private fun FooterLines(parts: List<String>, model: Int, button: Dp, modifier: M
         }
         Column {
             for (l in lines) {
+                val text = dotted(l, dot)
+                val at = link?.let { l.indexOf(it.first) } ?: -1
                 Text(
-                    dotted(l, dot),
+                    if (link == null || at < 0) {
+                        text
+                    } else {
+                        buildAnnotatedString {
+                            append(text)
+                            val style = TextLinkStyles(SpanStyle(color = LocalLm.current.accent))
+                            addLink(LinkAnnotation.Clickable("jobs", style) { link.second() }, at, at + link.first.length)
+                        }
+                    },
                     color = LocalLm.current.faint,
                     style = FooterStyle,
                     maxLines = 1,

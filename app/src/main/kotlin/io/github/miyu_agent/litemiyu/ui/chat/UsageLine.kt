@@ -2,7 +2,9 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +51,15 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 左边实在放不下时从末尾截掉加 `…`，开头不出现省略号。LiteMiyu 没有权限级别，不显示。
  */
 @Composable
-fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifier: Modifier = Modifier, onCompact: (() -> Unit)? = null) {
+fun StatusLine(
+    s: StatusFacts,
+    onModel: () -> Unit,
+    onUsage: () -> Unit,
+    modifier: Modifier = Modifier,
+    onCompact: (() -> Unit)? = null,
+    jobs: String? = null,
+    onJobs: () -> Unit = {},
+) {
     val c = LocalLm.current
     val option = s.model
     val cell = s.cell
@@ -63,13 +73,16 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
         val provider = option?.description
         val effort = s.effort?.takeIf { it != "default" }
         // 左边、右边各自的内边距（各 12dp 两侧）和圆环占的宽度不在字里，量的时候加上；两段之间的空当就是这两份内边距。
-        val laid = remember(model, provider, effort, cells, room, measurer, c, dot) {
+        // 后台任务的入口（[jobs]，docs/02 第十六节）放在左右两段之间的空当正中（终端 footer.rs），右边的格子先让给它
+        val jobsWidth = jobs?.let { with(density) { measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width + 16.dp.roundToPx() } } ?: 0
+        val laid = remember(model, provider, effort, cells, room, measurer, c, dot, jobsWidth) {
             val pad = with(density) { 24.dp.roundToPx() }
+            val space = room - jobsWidth
             val ring = with(density) { 14.dp.roundToPx() }
             val ringGap = with(density) { 6.dp.roundToPx() }
             fun width(t: AnnotatedString) = measurer.measure(t, FooterStyle, maxLines = 1, softWrap = false).size.width
             fun left(form: ModelForm) = modelText(form.name(model), provider?.takeIf { form.provider }, effort, c, dot)
-            val fit = statusFit(cells.map { it.keep }, room, 0, { pad + width(left(it)) }) { kept ->
+            val fit = statusFit(cells.map { it.keep }, space, 0, { pad + width(left(it)) }) { kept ->
                 val shown = cells.filterIndexed { i, _ -> kept[i] }
                 if (shown.isEmpty()) return@statusFit 0
                 val text = joinCells(shown, dot)
@@ -78,7 +91,7 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
             }
             // 左边选定的写法实在放不下：从末尾截掉加 `…`
             val full = left(fit.form)
-            val avail = room - pad
+            val avail = space - pad
             val shownLeft = if (width(full) <= avail) {
                 full
             } else {
@@ -93,13 +106,31 @@ fun StatusLine(s: StatusFacts, onModel: () -> Unit, onUsage: () -> Unit, modifie
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .weight(1f)
+                    .then(if (jobs == null) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 44.dp)
                     .clickable(enabled = option != null, onClickLabel = stringResource(R.string.choose_model), onClick = onModel)
                     .testTag("model")
                     .padding(horizontal = 12.dp),
             ) {
                 Text(leftText, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
+            }
+            if (jobs != null) {
+                // 强调色的字，能点（终端底栏的后台按钮；miyu-web 的「N 个后台任务」）。没有呼吸的圆点：面板关着时一帧都不多画
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text(
+                        jobs,
+                        color = c.accent,
+                        style = FooterStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .clickable(onClickLabel = stringResource(R.string.jobs_open), onClick = onJobs)
+                            .testTag("jobs")
+                            .padding(horizontal = 8.dp)
+                            .wrapContentHeight(),
+                    )
+                }
             }
             if (shown.isNotEmpty()) {
                 Row(

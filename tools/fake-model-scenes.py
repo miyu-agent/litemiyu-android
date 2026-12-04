@@ -34,6 +34,11 @@
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
     SCENE-BGSLOW  同 SCENE-BG，叫醒的那一轮回得慢（约 15 秒），截得到它在跑的样子（运行状态行、停止键）
+    SCENE-JOBS    起一条 30 秒、先出几行字的后台命令（短标题「睡三十秒😴」）就结束这一轮（看状态行的入口、面板、停一个）
+    SCENE-JOBS2   同时起两条后台命令：一条睡 30 秒，一条很快以退出码 3 出错，就结束这一轮
+    SCENE-JOBAGENT  派一个子代理（「查测试🧪」）：它先慢慢说约 8 秒，再跑一条 sleep 8 的命令，最后交回报告，约 20 秒
+    SCENE-JOBCHATTY  起一条不停出输出的后台命令（每 0.5 秒一行、约 60 秒，每行带很长的路径）
+    SCENE-JOBLONG 起一条很长的多行后台命令（第一行就很长，约 40 秒），看面板、状态行放不下时怎么办
     SCENE-CTX     一条命令再回答，两次请求报的输入 token 不一样（3000、5200，第二次缓存命中 5120、用量单独一条）：看「上下文」取的是哪一次
     SCENE-OVER    说一句，报的用量是 15 万 token 的输入（超过 128k 的窗口），看「上下文超出窗口」和「压缩」
     SCENE-RETRY   同一句话头两次请求回 HTTP 429（Retry-After: 1），第三次照常答（看运行状态行上的重试）
@@ -108,6 +113,53 @@ def call(n, name, args):
     c = {"index": 0, "id": f"call_scene_{n}", "type": "function",
          "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}}
     return [(delta({"role": "assistant", "tool_calls": [c]}), 0.05), (delta({}, "tool_calls", True), 0)]
+
+
+def calls(pairs):
+    """一次回几个工具调用（模型同时起几条后台命令）。"""
+    cs = [{"index": k, "id": f"call_scene_{k + 1}", "type": "function",
+           "function": {"name": name, "arguments": json.dumps(args, ensure_ascii=False)}} for k, (name, args) in enumerate(pairs)]
+    return [(delta({"role": "assistant", "tool_calls": cs}), 0.05), (delta({}, "tool_calls", True), 0)]
+
+
+JOB_SLEEP = "echo 开始🚀; for i in 1 2 3; do echo 第${i}行🙂; done; sleep 30; echo 完成🎉"
+JOB_LONG = ("cd /storage/emulated/0/LiteMiyu/projects/demo-application-with-a-very-long-name/app/src/main/kotlin && "
+            "find . -name '*.kt' -newer ../../../../build.gradle.kts -exec grep -l 'TODO' {} \\; | sort | head -n 40\n"
+            "for f in $(seq 1 40); do echo \"第 $f 个文件：io/github/example/feature$f/FeatureScreen$f.kt 还有 TODO📝\"; sleep 1; done")
+
+
+def jobs_scene(scene, step):
+    """后台命令和子代理的几个场面（帮手五十三）。参数照真模型（h52/walk 里真核心收到的样子）：run_in_background、description。"""
+    if step > 0:
+        return text("已经放到后台了，做完会自己报回来⏳")
+    if scene == "SCENE-JOBS":
+        return stream_text("我把它放到后台去跑。\n", gap=0.03) + call(
+            1, "shell", {"command": JOB_SLEEP, "run_in_background": True, "description": "睡三十秒😴"})
+    if scene == "SCENE-JOBS2":
+        return stream_text("两条一起放到后台。\n", gap=0.03) + calls([
+            ("shell", {"command": JOB_SLEEP, "run_in_background": True, "description": "睡三十秒😴"}),
+            ("shell", {"command": "ls /不存在的目录📁; echo 找不到目录❌ >&2; exit 3", "run_in_background": True, "description": "很快失败的命令❌"}),
+        ])
+    if scene == "SCENE-JOBCHATTY":
+        cmd = ('for i in $(seq 1 120); do echo "第 $i 行输出：/storage/emulated/0/LiteMiyu/projects/demo/build/intermediates/'
+               'compiled_kotlin/很长很长的路径/文件$i.class 🙂"; sleep 0.5; done')
+        return stream_text("这条会一直出输出，放到后台。\n", gap=0.03) + call(
+            1, "shell", {"command": cmd, "run_in_background": True, "description": "不停地出输出📜"})
+    if scene == "SCENE-JOBLONG":
+        return stream_text("这条要跑一阵，放到后台。\n", gap=0.03) + call(
+            1, "shell", {"command": JOB_LONG, "run_in_background": True,
+                         "description": "在整个工程里找出比构建脚本新、还带 TODO 的 Kotlin 文件，逐个列出来🔍"})
+    # SCENE-JOBAGENT：派一个子代理，交代里带 SCENE-JOBSUB（子代理那边照它演）
+    return stream_text("我派一个子代理去查。\n", gap=0.03) + call(
+        1, "subagent", {"description": "查测试🧪", "prompt": "查一下 src/ 里有没有测试，列出没有测试的函数。\nSCENE-JOBSUB"})
+
+
+def jobsub_scene(step):
+    """子代理那一边：先慢慢说约 8 秒，再跑一条 sleep 8 的命令，最后交回报告。"""
+    if step == 0:
+        return stream_text("我先看看 src/ 下面有哪些文件，再逐个对照测试目录🔍：main、util、parser 三个包都要看。\n", piece=2, gap=0.25) + call(
+            1, "shell", {"command": "sleep 8; ls -R /storage/emulated/0/LiteMiyu/projects/demo/src", "description": "列出源码目录"})
+    return stream_text("查完了：3 个函数没有测试🧪\n\n1. `parseHeader`\n2. `mergeRows`\n3. `formatTitle`", piece=4, gap=0.1) + [(delta({}, "stop", True), 0)]
 
 
 def stream_text(words, field="content", piece=12, gap=0.02):
@@ -508,7 +560,7 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
-    for key in ("SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -532,6 +584,10 @@ def script(req):
             # 慢一点出字（约 3 秒）：看得到叫醒的一轮在跑（运行状态行、停止键）
             return stream_text("后台的命令做完了，输出是「完成🎉」。我再核对一下结果，一切正常✅", piece=3, gap=0.25) + [(delta({}, "stop", True), 0)]
         return text("好的，收到了🙂")
+    if scene == "SCENE-JOBSUB":
+        return jobsub_scene(step)
+    if scene in ("SCENE-JOBS", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG"):
+        return jobs_scene(scene, step)
     if scene == "SCENE-OVER":
         return text("这一次的输入有 15 万 token，超过了窗口📏")
     if scene == "SCENE-BGSLOW":

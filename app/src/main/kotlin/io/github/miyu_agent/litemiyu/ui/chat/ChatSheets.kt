@@ -46,3 +46,4 @@ internal const val SHEET_MODEL = 1
 internal const val SHEET_SESSION = 2
 internal const val SHEET_JUMP = 3
 internal const val SHEET_EDITS = 4
+internal const val SHEET_JOBS = 5

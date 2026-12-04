@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 后台命令和子代理（docs/02 第十六节）。字照终端 resources/tui/text/en.json 的 jobs、miyu-web packages/jobs/manifest.json，对照在帮手五十三的笔记里。 -->
+<resources>
+    <!-- 状态行的入口：只有命令在跑（终端 jobs.button）、有子代理在跑（miyu-web jobs 的 button） -->
+    <string name="jobs_button_commands">Background: %1$d</string>
+    <string name="jobs_button_tasks">Background tasks: %1$d</string>
+    <string name="jobs_open">View background tasks</string>
+    <!-- 面板（miyu-web 的浮层：标题、数目） -->
+    <string name="jobs_title">Background tasks</string>
+    <string name="jobs_count_running">%1$d running</string>
+    <string name="jobs_count_finished">%1$d finished</string>
+    <string name="jobs_group_commands">Background commands</string>
+    <string name="jobs_group_agents">Subagents</string>
+    <string name="jobs_empty">No background tasks in this session</string>
+    <!-- 一行的状态：在跑的（终端 jobs.running 去掉括号） -->
+    <string name="jobs_running">running %1$s</string>
+    <!-- 结束的多于一个时（终端 jobs.more_ended、less_ended） -->
+    <string name="jobs_more_ended">%1$d collapsed</string>
+    <string name="jobs_less_ended">Collapse finished ones</string>
+    <!-- 展开一行（miyu-web 预览的两段） -->
+    <string name="jobs_command">Command</string>
+    <string name="jobs_output">Output</string>
+    <string name="jobs_said">Latest reply</string>
+    <string name="jobs_loading">Loading…</string>
+    <string name="jobs_show_output">View command and output</string>
+    <!-- 停一个：先问一句，后果照约定（docs/01 第十一节「停一个」） -->
+    <string name="jobs_stop">Stop</string>
+    <string name="jobs_stop_command_title">Stop this background command?</string>
+    <string name="jobs_stop_agent_title">Stop this subagent?</string>
+    <string name="jobs_stop_effect">The AI will know you stopped it and carry on from there.</string>
+    <string name="jobs_keep">Keep running</string>
+    <!-- 全部停止（终端 /stop 的说法） -->
+    <string name="jobs_stop_all">Stop all</string>
+    <string name="jobs_stop_all_title">Stop everything?</string>
+    <string name="jobs_stop_all_effect">Stops everything going on in this session: the current turn, background commands and subagents. The AI hears about the stopped tasks the next time you send a message.</string>
+    <!-- 被打断的一轮收尾行后面（miyu-web said.js interrupted_jobs） -->
+    <string name="interrupted_jobs">Background tasks still running: %1$d</string>
+</resources>

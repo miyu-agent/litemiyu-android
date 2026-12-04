@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import io.github.miyu_agent.litemiyu.ui.sheets.JobsSheet
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
@@ -194,7 +195,12 @@ fun ChatScreen(
     TakeBackEffect(engine, s.sessionId, input, attacher, typeAgain, restoreRow = restore, onUndoFailed = follower::forget)
     RestoredEffect(engine, s.sessionId, input)
     val justOpened = rememberJustOpened(s.sessionId)
+    // 后台命令和子代理（ChatJobs.kt，docs/02 第十六节）：状态行的入口、正文里的口子、面板；换了会话面板收起
+    var jobFocus by rememberSaveable { mutableStateOf<String?>(null) }
+    val jobs = rememberJobs(engine, s, core) { focus -> jobFocus = focus; sheet = SHEET_JOBS }
+    LaunchedEffect(s.sessionId) { if (sheet == SHEET_JOBS) sheet = SHEET_NONE }
     CompositionLocalProvider(
+        LocalJobs provides jobs,
         LocalTurnActions provides turnActions,
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
@@ -348,10 +354,12 @@ fun ChatScreen(
                 // 只在这几样变了时重算（流式时会话的状态一直在变，状态行不跟着重组）。
                 val facts = remember(s.options, s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { StatusFacts.of(s) }
                 val compact = remember(engine) { { engine.send("/compact"); Unit } }
-                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION }, onCompact = compact)
+                StatusLine(facts, onModel = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, onUsage = { sheet = SHEET_SESSION }, onCompact = compact,
+                    jobs = jobsBadgeText(jobs?.badge), onJobs = { jobFocus = null; sheet = SHEET_JOBS })
             }
         }
     }
+    if (sheet == SHEET_JOBS) s.sessionId?.let { JobsSheet(engine, it, s.running, jobFocus) { sheet = SHEET_NONE } }
     viewing?.let { ImageViewer(it) { viewing = null } }
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
