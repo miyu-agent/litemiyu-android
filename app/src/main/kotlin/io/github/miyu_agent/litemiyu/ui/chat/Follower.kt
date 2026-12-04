@@ -364,6 +364,9 @@ class Follower(val state: LazyListState) {
 
     /** 上一次画的时候最底下那一行的 key（[MessageList] 认「新到的」用；切回来时照现在的算，离开的时候到的不算新到的）。 */
     var lastBottom: Any? = null
+    /** 上一次最底下那一行变了的时候，你说的每一句的 key（[MessageList] 认「多了哪一句」用）。 */
+    var lastUsers: Set<Any> = emptySet()
+
 
     companion object {
         /** 列表里垫空白的那一行的 key（第 0 行，贴着底）。 */

@@ -103,7 +103,12 @@ fun MessageList(
     SideEffect {
         if (bottomKey != follower.lastBottom) {
             follower.lastBottom = bottomKey
-            if (sent != null) follower.sent(sent)
+            // 你说的话（[ChatItem.User]）这一次多了哪一句：重做、编辑以后这一轮快得一次就连回答一起到了（假模型、很快的模型），重发的那一句
+            // 不在最底下，也照它落回原处（h62：原来只认最底下那一行，日志里只有 K keep、没有 K land）
+            val users = items.mapNotNullTo(HashSet()) { (it as? ChatItem.User)?.key }
+            val fresh = items.lastOrNull { it is ChatItem.User && it.key !in follower.lastUsers }?.key
+            if (sent != null) follower.sent(sent) else if (fresh != null && follower.keeping()) follower.sent(fresh)
+            follower.lastUsers = users
             // 看着的时候来的「上下文已清空」：那一行顶到最上面（载入的历史不算）
             val last = items.lastOrNull()
             if (newKey != null && last is ChatItem.Notice && last.cleared) follower.toTop(last.key)

@@ -59,6 +59,9 @@ fun Follower.keep(key: Any) {
     MotionTrace.frame { "K keep key=$key top=${kept?.roundToInt()}" }
 }
 
+/** 重做、编辑记下了位置、还在等重发的那一句（[sent]）。 */
+fun Follower.keeping(): Boolean = kept != null && arriving == null
+
 /** 重做、编辑没发成。 */
 fun Follower.forget() {
     kept = null
