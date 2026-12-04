@@ -43,6 +43,12 @@ sealed interface AcpEvent {
     /** session/load 的回答到了：重放的历史都在它前面。 */
     data class ReplayFinished(val sessionId: String) : AcpEvent
 
+    /**
+     * 排在这里以前读到的都交出去了（[AcpClient.caughtUp]）：收事件的那一头处理到这一条时 [done]。请求的回答不走事件流、到了当场交给等它的，
+     * 会比核心在它前面发的通知先到上层；要照「前面的都到了」办的（切进去看子代理：核心先重放再回答）等这一条。
+     */
+    class CaughtUp(val done: kotlinx.coroutines.CompletableDeferred<Unit>) : AcpEvent
+
     /** 连接断了（核心退出、管道断了、我们关了）。这是流里的最后一条，之后流结束。[cause] 是读的一头碰到的错误。 */
     data class Disconnected(val cause: Throwable?) : AcpEvent
 }

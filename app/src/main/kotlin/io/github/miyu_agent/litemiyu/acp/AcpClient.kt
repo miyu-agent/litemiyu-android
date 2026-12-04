@@ -77,6 +77,15 @@ class AcpClient(
             if (result.isSuccess) queue.trySend(AcpEvent.ReplayFinished(sessionId))
         }
 
+    /**
+     * 等到现在为止读到的通知都交给收事件的那一头处理完（[AcpEvent.CaughtUp]）：在一个请求的回答到了以后调，核心在回答前面发的通知
+     * 这时都已经在队列里了。收事件的那一头没在收（换了核心）、连接断了的最多等 [CAUGHT_UP_MS]。
+     */
+    suspend fun caughtUp() {
+        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+        if (queue.trySend(AcpEvent.CaughtUp(done)).isSuccess) kotlinx.coroutines.withTimeoutOrNull(CAUGHT_UP_MS) { done.await() }
+    }
+
     /** 接上磁盘上的会话，不重放。 */
     suspend fun resumeSession(sessionId: String, cwd: String, mcpServers: JSONArray = JSONArray()): OpenedSession =
         open("session/resume", sessionId, cwd, mcpServers, null)
@@ -307,3 +316,6 @@ internal inline fun <T> decode(method: String, block: () -> T): T = try {
 } catch (e: Malformed) {
     throw UnexpectedResponseException(method, e.message ?: "malformed")
 }
+
+/** [AcpClient.caughtUp] 最多等多久（毫秒）。 */
+private const val CAUGHT_UP_MS = 2_000L

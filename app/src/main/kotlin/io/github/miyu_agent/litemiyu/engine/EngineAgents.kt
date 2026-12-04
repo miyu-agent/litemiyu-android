@@ -58,6 +58,9 @@ fun Engine.viewAgent(job: String) {
         publish()
         try {
             val r = c.viewAgent(pid, job)
+            // 核心先把到现在为止的重放完再回答：回答不走事件流、比重放的通知先到这里，等它们都进了这一份再说「载入好了」（不然页面先画出
+            // 不在载入、只有一半的对话，下一刻才补全；EngineAgentsTest 时好时坏就是这个，帮手七十七查到的）
+            c.caughtUp()
             if (peek !== p) return@launch
             val tag = r.tag.ifEmpty { item.title }
             chat.transcript.liveTurns = true

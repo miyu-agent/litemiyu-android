@@ -318,6 +318,7 @@ class Engine(
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
             }
+            is AcpEvent.CaughtUp -> event.done.complete(Unit)
             is AcpEvent.Disconnected -> onDisconnected()
             is AcpEvent.RequestWithdrawn -> replies.withdrawn(event.requestId)
             is AcpEvent.UnknownNotification -> log("unknown notification ${event.method}")
