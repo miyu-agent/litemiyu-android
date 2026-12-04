@@ -146,11 +146,15 @@ private fun Follower.frame(t: Long) {
     }
     if (padPx.intValue != pad) padPx.intValue = pad
     // 键盘在动：还没滑完的在排版那一步照键盘的进度缩（[measured]），这里不走
-    if ((ime?.left() ?: 0) > 0 || fold?.let { System.nanoTime() < it.end } == true) {
-        // 键盘在动、一段在收：还没滑的先不走（键盘的照键盘的进度缩，收着的收完再走）
+    val grew = growing
+    growing = false
+    if ((ime?.left() ?: 0) > 0 || grew || fold?.let { System.nanoTime() < it.end } == true) {
+        // 键盘在动、视口在变高、一段在收：还没滑的先不走（键盘弹出的照键盘的进度缩；视口变高的由多出来的露出来，不往上推，变完了
+        // 还藏着的才滑上来：放不放得下照变完以后的视口判；收着的收完再走）
         vel = 0f
     } else if (glide != 0f || vel != 0f) {
         val at = Spring.step(glide, vel, 0f, dt, if (scale <= 0f || !motion) 0f else Follower.GLIDE_TAU_MS * scale)
+        MotionTrace.frame { "SP ${glide.roundToInt()}->${at.pos.roundToInt()} ime=${ime?.shown()}" }
         glide = at.pos
         vel = at.vel
     }

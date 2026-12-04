@@ -74,7 +74,7 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
         pinned += r.first
         MotionTrace.frame { "P pin reply=${r.first} away=${away.roundToInt()}" }
     }
-    MotionTrace.frame { "D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()} fold=$folding" }
+    MotionTrace.frame { "D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} base=${(base - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()} fold=$folding" }
 }
 
 /**

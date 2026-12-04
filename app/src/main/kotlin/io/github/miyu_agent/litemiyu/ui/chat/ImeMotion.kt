@@ -36,6 +36,9 @@ class Ime(private val now: WindowInsets, private val target: WindowInsets, priva
     /** 键盘还要走多少像素；不在动是 0。 */
     fun left(): Int = Snapshot.withoutReadObservation { abs(target.getBottom(density) - now.getBottom(density)) }
 
+    /** 键盘在往下收（要去的比现在露着的矮）。 */
+    fun closing(): Boolean = Snapshot.withoutReadObservation { target.getBottom(density) < now.getBottom(density) }
+
     /** 键盘现在露着多高。 */
     fun shown(): Int = Snapshot.withoutReadObservation { now.getBottom(density) }
 

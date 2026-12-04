@@ -155,6 +155,7 @@ fun Follower.detach() {
     lastEdges.clear()
     lastView = 0
     imeLeft = 0
+    imeClosing = false
     ime = null
     pinUntil = 0L
     fold = null
