@@ -126,7 +126,6 @@
     <string name="prompt_placeholder">写下希望 AI 遵守的规则</string>
     <string name="reset_builtin">恢复内置</string>
     <string name="prompt_saved">提示词已保存，新会话开始使用。</string>
-    <string name="prompt_reset_done">已恢复成内置的提示词，新会话开始使用。</string>
     <string name="prompt_reset_ask">恢复成内置的提示词？</string>
     <string name="prompt_reset_ask_note">你改过的内容会被去掉，以后跟着内置的那一份走。</string>
     <string name="unsaved_title">放弃没有保存的改动？</string>

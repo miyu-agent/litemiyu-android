@@ -62,7 +62,7 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             val busy = state.busy
             PromptField(text.orEmpty(), { text = it }, enabled = !readOnly && busy == null)
             when (val n = state.note) {
-                is Note.PromptSaved -> Outcome(stringResource(if (n.reset) R.string.prompt_reset_done else R.string.prompt_saved), ok = true)
+                is Note.PromptSaved -> promptSavedLine(prompt.builtin)?.let { Outcome(stringResource(it), ok = true) }
                 is Note.Failed -> if (n.op == Op.PROMPT) Outcome(n.message, ok = false)
                 else -> Unit
             }
@@ -105,6 +105,12 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
         )
     }
 }
+
+/**
+ * 存了、恢复了以后编辑框下面那一行绿字。现在用的是内置的（恢复了内置、或者存成了和内置一样的）时上面的说明框已经写着「没有改过，用的是
+ * 内置的」，不再说第二遍（帮手五十一记的：恢复以后说明框和绿字同时在）；说明框不在时写「已保存，新会话开始使用」。
+ */
+internal fun promptSavedLine(builtin: Boolean): Int? = if (builtin) null else R.string.prompt_saved
 
 /**
  * 提示词的编辑框（「提示词」那一页和首次引导的「AI 提示词」一步共用）：固定高度，内容多了在框里面滚动，不把页面撑长（docs/02

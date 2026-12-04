@@ -129,7 +129,6 @@
     <string name="prompt_placeholder">Rules you want the AI to follow</string>
     <string name="reset_builtin">Restore built-in</string>
     <string name="prompt_saved">The prompt has been saved. New sessions will use it.</string>
-    <string name="prompt_reset_done">The built-in prompt has been restored. New sessions will use it.</string>
     <string name="prompt_reset_ask">Restore the built-in prompt?</string>
     <string name="prompt_reset_ask_note">Your changes will be removed, and the prompt will follow the built-in one from now on.</string>
     <string name="unsaved_title">Discard the unsaved changes?</string>
