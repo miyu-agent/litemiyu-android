@@ -90,7 +90,11 @@ private fun Follower.frame(t: Long) {
         val used = state.dispatchRawDelta(want)
         dispatching = false
         if (!remeasured) {
+            // 列表没当场重排（滚得少、看得见的几行够用时 LazyList 只挪各行的位置，不叫排版），这一帧画出来的已经是滚过的，补位却要等
+            // 下一次对账才减掉：一帧里内容多挪了这一截，看着往回跳一下（h55/h56 量到 LONG 里一帧 12～24 像素的回头，前后都是
+            // `S … now=false`）。让列表这一帧再对一次账（读 [nudge] 的是排版那一步），补位和滚动在同一帧换过去
             expectHidden -= used
+            if (abs(used) >= 0.5f) nudge.intValue++
         } else {
             // 滚出来的是 -used（倒着排：往前滚内容往下走）；量到的多出来的那一截交给下一次对账（[measured]）
             carryTop += dispTop + used
