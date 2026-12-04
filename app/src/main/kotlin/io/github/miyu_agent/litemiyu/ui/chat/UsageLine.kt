@@ -132,7 +132,10 @@ private fun JobsEntry(badge: JobsView.Badge, full: String, short: Boolean, onCli
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxHeight()
+            // 触摸的范围不小于 44dp（这一行定死 32dp，多出来的上下各伸一半，看着不变）
+            .touchAtLeast()
             .clickable(onClickLabel = stringResource(R.string.jobs_open), onClick = onClick)
+            .touchContent()
             .then(if (short) Modifier.semantics { contentDescription = full } else Modifier)
             .testTag("jobs")
             .padding(horizontal = JOBS_PAD),

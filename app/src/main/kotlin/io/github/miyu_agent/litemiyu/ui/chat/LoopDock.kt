@@ -74,10 +74,11 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
         // 最多占 [PILL_MAX]：运行状态行（左边的流光、用时、重试的原话）先拿地方，放不下的这一格只画记号
         modifier = Modifier
             .widthIn(max = PILL_MAX)
-            // 触摸的范围不小于 44dp（帮手七十六量到和运行状态行、排着的话同时在时只有 30dp 高）
-            .heightIn(min = 44.dp)
+            // 触摸的范围不小于 44dp、这一行看着的高不变（[touchAtLeast]，往上伸进这一叠上沿的空和列表底下的空，[DOCK_TOUCH_UP]）
+            .touchAtLeast(up = DOCK_TOUCH_UP)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = label }
+            .touchContent(DOCK_TOUCH_UP)
             .padding(start = 8.dp, end = 2.dp)
             .testTag("loop_tag"),
     ) {

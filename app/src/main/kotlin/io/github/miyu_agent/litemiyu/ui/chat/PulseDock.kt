@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +29,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -96,7 +96,8 @@ fun PulseDock(
     Unfold(shown, "dock", Modifier.testTag("pulse")) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
-            if (face.running || held != null || face.loop != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
+            // zIndex：这一行里能点的那几格（循环那一格、「立即发送」）触摸的范围往下伸进下一行时它们先接到（[touchAtLeast]）
+            if (face.running || held != null || face.loop != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp).zIndex(1f)) {
                 Box(Modifier.weight(1f)) {
                     when {
                         face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
@@ -120,10 +121,10 @@ fun PulseDock(
                         color = LocalLm.current.accent,
                         style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
                         modifier = Modifier
+                            // 触摸的范围不小于 44dp、这一行看着的高不变（同循环那一格）；字在那 44dp 里居中
+                            .touchAtLeast(up = DOCK_TOUCH_UP)
                             .clickable(role = Role.Button, onClick = onSendNow)
-                            // 触摸的范围不小于 44dp（同一行的循环那一格一起量出来的）
-                            .heightIn(min = 44.dp)
-                            .wrapContentHeight(Alignment.CenterVertically)
+                            .touchContent(DOCK_TOUCH_UP)
                             .padding(start = 12.dp)
                             .testTag("send_now"),
                     )
@@ -160,7 +161,10 @@ private fun EditingRow(onCancel: () -> Unit) {
             color = c.accent,
             style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
             modifier = Modifier
+                // 触摸的范围不小于 44dp、看着不变（它是这一叠最下面一行，往下伸进这一叠下沿的 6dp，往上伸进上一行：它后画，先接到）
+                .touchAtLeast()
                 .clickable(role = Role.Button, onClick = onCancel)
+                .touchContent()
                 .padding(start = 12.dp, top = 6.dp, bottom = 6.dp)
                 .testTag("edit_cancel"),
         )
@@ -297,6 +301,13 @@ private fun liveBeat(live: State<ChatItem?>): Int {
 }
 
 private const val TICK_MS = 250L
+
+/**
+ * 输入框上面那一叠第一行里能点的那几格（循环那一格、「立即发送」），触摸的范围多出来的那截往上伸的份（[touchAtLeast]）：这一行 24dp、
+ * 字约 20dp 居中，44dp 多出来约 24dp，往上三分之二（约 16dp：这一叠上沿留的 6dp 加列表底下留的 8dp，都是空的），往下三分之一
+ * （约 8dp：到这一叠下沿，下面是输入框，不往里伸；下面还有一行时伸进它的上沿，这一行 zIndex 在上，先接到）。
+ */
+internal const val DOCK_TOUCH_UP = 2f / 3f
 private const val DOTS = 3
 
 /** 运行状态行：14sp、600 粗（miyu-web `.dock-pulse`）。 */

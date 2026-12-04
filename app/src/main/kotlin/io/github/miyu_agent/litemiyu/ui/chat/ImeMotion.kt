@@ -18,7 +18,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -123,7 +123,8 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
     if (!drawn && !visible) return
     Box(
         modifier
-            .clipToBounds()
+            // 只在收、出来的那一段裁边（高比里面矮）；出来停稳了不裁：里面能点的小东西触摸的范围伸出这一块（[touchAtLeast]）时点得到
+            .graphicsLayer { clip = keyboard.value != null || frac.value < 1f }
             .layout { m, c ->
                 val p = m.measure(c)
                 val f = keyboard.value?.at(ime) ?: frac.value
