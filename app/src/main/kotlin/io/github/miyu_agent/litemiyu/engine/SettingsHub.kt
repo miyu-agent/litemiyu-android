@@ -47,6 +47,9 @@ class SettingsHub(
      */
     internal var onWritten: () -> Unit = {}
 
+    /** 应用这头的失败给人看的话（核心退出了、核心的回答读不懂）：由应用照界面语言给（[LocalFailure]），不把英文的异常名给人看。 */
+    var localText: (LocalFailure) -> String = { it.name }
+
     private inline fun update(f: (SettingsState) -> SettingsState) {
         _state.value = f(_state.value)
     }
@@ -376,9 +379,9 @@ class SettingsHub(
                 } catch (e: RpcException) {
                     failed(op, target, e, e.message.orEmpty(), onFail)
                 } catch (e: java.io.IOException) {
-                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                    failed(op, target, e, localText(LocalFailure.CORE_GONE), onFail)
                 } catch (e: UnexpectedResponseException) {
-                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                    failed(op, target, e, localText(LocalFailure.BAD_REPLY), onFail)
                 }
                 return@launch
             }
@@ -391,10 +394,11 @@ class SettingsHub(
                 } catch (e: RpcException) {
                     failed(op, target, e, e.message.orEmpty(), onFail)
                 } catch (e: java.io.IOException) {
-                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                    // 和核心之间的管道断了（核心退出了）：英文的异常名不给人看
+                    failed(op, target, e, localText(LocalFailure.CORE_GONE), onFail)
                 } catch (e: UnexpectedResponseException) {
                     // 回答的形状不对。
-                    failed(op, target, e, e.message ?: e.javaClass.simpleName, onFail)
+                    failed(op, target, e, localText(LocalFailure.BAD_REPLY), onFail)
                 }
             }
             job = me
@@ -422,4 +426,13 @@ class SettingsHub(
         /** 模型这一层的操作在 [Busy.target]、[Note.Failed.target] 里怎么写：`供应商/模型`（模型名里可以有 `/`，只拿它比对）。 */
         fun modelTarget(provider: String, model: String): String = "$provider/$model"
     }
+}
+
+/** 应用这头认出来的失败（不是核心回的话）。 */
+enum class LocalFailure {
+    /** 和核心之间断了：核心退出了。 */
+    CORE_GONE,
+
+    /** 核心的回答读不懂（形状不对）。 */
+    BAD_REPLY,
 }

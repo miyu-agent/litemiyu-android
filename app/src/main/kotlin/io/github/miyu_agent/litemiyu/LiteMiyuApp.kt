@@ -7,6 +7,7 @@ import java.io.File
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.engine.AndroidCore
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.LocalFailure
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
@@ -99,6 +100,15 @@ class LiteMiyuApp : Application() {
         )
         // 回到上次正在看的会话；正在看的换了就记下来
         val last = LastSession(this)
+        // 设置页上应用自己认出来的失败（核心退出了、回答读不懂）照界面语言写，不给人看英文的异常名
+        engine.settings.localText = { f ->
+            getString(
+                when (f) {
+                    LocalFailure.CORE_GONE -> R.string.settings_core_gone
+                    LocalFailure.BAD_REPLY -> R.string.settings_bad_reply
+                },
+            )
+        }
         engine.start(last.read())
         main.launch { engine.open.map { it.sessionId }.distinctUntilChanged().collect { id -> if (id != null) last.write(id) } }
         followFileAccess(files, workDirs)

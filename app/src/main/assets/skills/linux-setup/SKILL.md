@@ -15,10 +15,10 @@ Android's own shell has no python3, pip, git, gcc or node. LiteMiyu can install 
 ## 1. Find out where commands run
 
 ```sh
-cat /etc/os-release 2>/dev/null | grep -E '^(ID|VERSION_ID)=' || echo "android"; echo "run=${LITEMIYU_LINUX_RUN:-}"
+cat /etc/os-release 2>/dev/null | grep -E '^(ID|VERSION_ID)=' || echo "android"; echo "linux=${LITEMIYU_LINUX:-} run=${LITEMIYU_LINUX_RUN:-}"
 ```
 
-- `ID=ubuntu`, `ID=debian` or `ID=alpine`: your commands already run in the Linux environment. Go on with step 2 and run the commands as they are.
+- `ID=ubuntu`, `ID=debian` or `ID=alpine` (and `linux=` is followed by that id): your commands already run in the Linux environment. Go on with step 2 and run the commands as they are.
 - `android`, and `run=` is followed by a path to a file that exists (`[ -f "$LITEMIYU_LINUX_RUN" ]`): a Linux environment is installed, but your commands run in Android's shell. Put `sh "$LITEMIYU_LINUX_RUN"` in front of each command to run it inside, in the same working folder, for example `sh "$LITEMIYU_LINUX_RUN" apt-get update`. For a pipeline or `&&`, wrap it: `sh "$LITEMIYU_LINUX_RUN" sh -c 'cd src && make'`. Run `sh "$LITEMIYU_LINUX_RUN" cat /etc/os-release` to see which distribution it is.
 - `android` and no such file: there is no Linux environment. Do not try to install anything. Tell the user that Python, git and similar tools need the Linux environment, which they can install in Settings › Linux environment (Ubuntu is a download of a few tens of MB; with Python and git it takes a few hundred MB). Then stop.
 

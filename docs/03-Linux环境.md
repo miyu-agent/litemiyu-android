@@ -97,7 +97,7 @@ Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，�
 - **失败和取消**（结果卡片写原因，能重试）：没网（下了的接着下）、校验不对（已删，重试从头下）、空间不够、解包出错、取消（下了的留着，
   「继续安装」接着下；解到一半的 `.staging` 马上删）；Python、git 没装上时发行版照样算装好，写原因（连不上软件源、空间不够、包管理器报错、取消了），
   「装 Python 和 git」重试。应用被结束（强行停止、被系统杀）：下次起来时删掉解到一半的 `.staging`，清单里写「上次没装完：已下载 X / Y」。
-- **没解决的（实测，模拟器 API 37）**：应用在后台（有前台服务、没被冻住）时，Debian 的 `apt-get install` 配 ca-certificates 那一步
+- **没解决的（实测，模拟器 API 37；帮手六十八补在第十节）**：应用在后台（有前台服务、没被冻住）时，Debian 的 `apt-get install` 配 ca-certificates 那一步
   失败：配置脚本 `update-ca-certificates` 第 138 行 `echo` 写标准输出得到 `I/O error`，两次都这样；回到前台用 `dpkg --configure -a` 配好了。
   同样在后台，Ubuntu 的 apt、Alpine 的 apk 都没出这个错。原因没查清；apt 那一段失败时再跑一次 `dpkg --configure -a`，装没完成
   （dpkg 的状态文件里有 half-configured、unpacked 的包）时设置里照旧给「装 Python 和 git」。
@@ -119,5 +119,35 @@ Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，�
   `shell`（有 bash 的是 `/bin/bash`，Alpine 是 `/bin/sh`：`--noprofile --norc` 只有 bash 认）。
 - `LITEMIYU_LINUX_RUN=<files>/linux/run.sh`：`sh run.sh <命令…>` 在正在用的发行版里、当前目录下跑一条命令（没给命令开 `/bin/sh`）；
   没有正在用的时不存在。开关关着也在：随应用带的技能（web、linux-setup）和 AI 自己都能用它进去。
-- 应用在这几时重写两个文件：起来时（应用更新以后 nativeLibraryDir 会变）、装好、换正在用的、删、开关变了。
-- 核心接上以后在握手里报 `_meta.litemiyu.linux`（版本号），应用照它去掉「需要新的核心」。
+- 应用在这几时重写两个文件：起来时（应用更新以后 nativeLibraryDir 会变）、装好、换正在用的、删、开关变了。删的是正在用的时，先清掉
+  正在用的、写成 `off`，再删根文件系统，删完换成下一个再写：规格不会指着删到一半的根文件系统。
+- 核心接上以后在握手里报 `_meta.litemiyu.linux`（版本号），应用照它去掉「需要新的核心」。核心 7a0b029 起报（帮手六十五），
+  约定的全文在 docs/01 第十六节；和上面不一样的四处，应用这头照它改了（帮手六十八）：规格多一行可选的 `install<TAB>apt-get install -y`
+  （apk 是 `apk add`）；`TERM`、`NO_COLOR`、`PAGER`、`GIT_PAGER`、`GIT_TERMINAL_PROMPT` 由核心给、盖过同名的，规格里不写；
+  读不懂、PRoot 不在时核心照旧在 Android 的 sh 里跑、输出最前面说一句原因；在 Linux 环境里的命令拿到 `LITEMIYU_LINUX=<id>`、
+  没有 `LITEMIYU_LINUX_RUN`，随应用带的 `web.sh` 照它判断（在 Linux 里缺 curl 照实说用包管理器装，在 Android 的 sh 里缺 curl、awk 才经 run.sh 进去）。
+
+## 十、失败、卡住、大小（帮手六十八，2026-12-04）
+
+项目主人：「下载失败的话要给重试和跳过的按钮」。引导和设置里会联网、会失败、会等很久的地方逐个过了一遍，表在帮手六十八的笔记里。
+
+- **卡住**：下载 15 秒没有新的字节、装 Python 和 git 60 秒没有新的进度（读出来的样子变了才算：空行、重复的行不算）算卡住（`LinuxTask.stalledFor`）。
+  卡片上多一句警告色的说明，按钮换成「跳过」「重试」（引导）或「取消安装」「重试」（设置）。「重试」停下这一次、原地重来（`LinuxJobs.restart`）：
+  下载接着下，装包的重跑包管理器，中间不出「已取消」。下载的读超时 30 秒，到了照旧报「连不上」。
+- **按钮**（`TaskActions`，JVM 测试守着）：引导里没成的「换一个发行版」「跳过」「重试」（取消了的是「继续安装」、只差 Python 和 git 的是
+  「装 Python 和 git」），页底那排这时不画；设置里「关闭」和重来。重来不了的（没有这台手机的包、解不开这种包）只给前面几样。
+  下载停在半路的写「已下载的 X / Y 留着，下次接着下」；引导里写跳过以后在「设置 › Linux 环境」里再装；包管理器、解包的原话收在「显示详细信息」里。
+- **大小**：「装好约多大」「Python、git 多占多少」「占多少」都是实际占的块（`LinuxFs.diskBytes`：`lstat` 的 `st_blocks`，硬链接只算一次，
+  符号链接不跟）。表里的数是 2026-12-04 x86_64 模拟器（Android 13）上量的：
+
+  | | 装好 | Python、git 多占 | 原来（文件大小之和） |
+  |---|---|---|---|
+  | Ubuntu 26.04.1 | 132,055,040 | 229,646,336 | 90.3 MB、187 MB |
+  | Debian 13.8 | 101,052,416 | 209,285,120 | 78.8 MB、170.7 MB |
+  | Alpine 3.25.0 | 11,341,824 | 90,308,608 | 11 MB、68 MB |
+
+  空间检查（界面和安装器同一个 `LinuxSpace.need`）多要 128 MB 余量：装 Python、git 时包管理器先下好的包装完才删，Ubuntu 实测最多比装好以后
+  多占 41 MB；另给手机自己留一点。
+- **后台给 Debian 装包的 I/O error**：包管理器的标准输入改成 `/dev/null`（同核心）。Android 13 模拟器上改前、改后在后台各重装 ca-certificates
+  四遍、六遍都成，复现不出来（h64 是在 API 37 上复现的）；`update-ca-certificates` 第 138 行是它第一次写标准输出，写管道不会得到 EIO，
+  应用进程没有控制终端（`tty_nr` 0），所以根因不在应用的接法上，没查清；兜底留着。

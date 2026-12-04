@@ -20,17 +20,20 @@ class Downloader(
     private val allowHttp: Boolean = false,
     private val connectTimeoutMillis: Int = 15_000,
     private val readTimeoutMillis: Int = 30_000,
+    /** debug 包实测「校验不对」用：为真时照一个不可能对上的校验值核对（[AndroidLinux] 看 `files/debug-linux-bad-sha`）。 */
+    private val wrongSha: () -> Boolean = { false },
 ) {
     @Throws(InstallFailure::class)
     fun download(url: String, part: File, size: Long, sha256: String, cancel: Cancel, progress: (done: Long, total: Long) -> Unit) {
         checkScheme(url)
+        val expected = if (wrongSha()) "0".repeat(64) else sha256
         val resumed = part.isFile && part.length() > 0
         fetch(url, part, size, cancel, progress)
-        val problem = verify(part, size, sha256) ?: return
+        val problem = verify(part, size, expected) ?: return
         part.delete()
         if (!resumed) throw InstallFailure(FailureKind.CHECKSUM, problem)
         fetch(url, part, size, cancel, progress)
-        val again = verify(part, size, sha256) ?: return
+        val again = verify(part, size, expected) ?: return
         part.delete()
         throw InstallFailure(FailureKind.CHECKSUM, again)
     }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,12 +76,10 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
     SettingsPage(stringResource(R.string.linux_title), onBack = { nav.pop() }) {
         Hint(stringResource(R.string.linux_page_sub))
         for (t in tasks) {
-            InstallCard(
-                hub,
-                t,
-                onRetry = if (!t.active && canRetry(t)) ({ retry(hub, t) }) else null,
-                onDismiss = if (!t.active) ({ hub.jobs.dismiss(t.id) }) else null,
-            )
+            key(t.id) {
+                val stalled by rememberStalled(t)
+                InstallCard(hub, t, stalled, onboarding = false)
+            }
         }
         val list = states
         if (list == null) {
@@ -155,7 +154,7 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
             Switch(checked = runOn, onCheckedChange = null)
         }
         // 核心那一头还没接上（握手没有 `_meta.litemiyu.linux`）：照实写，不装作已经生效
-        if ((core as? CoreStatus.Ready)?.linux != true) Banner(stringResource(R.string.linux_run_needs_core), warn = true)
+        if (linuxNeedsCore(core)) Banner(stringResource(R.string.linux_run_needs_core), warn = true)
     }
 
     when (val a = asking) {
@@ -214,6 +213,9 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
         )
     }
 }
+
+/** 「需要新的核心」要不要写：握手里没有 `_meta.litemiyu.linux`（核心还没接上规格）、核心没起来时写。 */
+fun linuxNeedsCore(core: CoreStatus): Boolean = (core as? CoreStatus.Ready)?.linux != true
 
 /** 删之前要问的几种。 */
 private sealed interface Ask {

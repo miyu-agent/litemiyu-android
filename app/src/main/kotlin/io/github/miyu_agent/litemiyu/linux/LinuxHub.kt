@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.linux
 
 import android.content.Context
+import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
@@ -137,6 +138,11 @@ class LinuxHub(context: Context, private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.IO) {
                 val wasActive = linux.store.active() == id
+                // 先让规格不再指着它（核心下一条命令就回到 Android 的 sh），再删：删到一半的根文件系统不会被当成能用的
+                if (wasActive) {
+                    linux.store.clearActive()
+                    writeSpec()
+                }
                 try {
                     linux.store.delete(id)
                 } catch (e: IOException) {
@@ -182,10 +188,11 @@ class LinuxHub(context: Context, private val scope: CoroutineScope) {
         return LinuxSpec.Entry(
             id = id,
             name = "${distro.name.en} ${distro.version}",
-            argv = linux.command.prefix(root, distro),
+            argv = linux.command.prefix(root, distro).let { a -> if (linux.badProot) listOf(a[0] + ".missing") + a.drop(1) else a },
             outside = linux.command.outside(),
             inside = linux.command.inside(distro, "dumb"),
             shell = shell,
+            install = LinuxSpec.installCommand(distro.packageManager),
         )
     }
 
@@ -209,7 +216,9 @@ class LinuxHub(context: Context, private val scope: CoroutineScope) {
             val distro = requireNotNull(linux.table[id])
             val root = linux.layout.root(id).canonicalFile
             val launch = linux.command.build(root, distro, listOf("/bin/sh", "-c", script), term = "dumb")
-            val process = launch.processBuilder().redirectErrorStream(true).start()
+            val process = launch.processBuilder().redirectErrorStream(true).also(::quietInput).start()
+            // Android 8 以前没有 Redirect：标准输入那根管道马上关掉，读到的是文件尾（同 /dev/null）
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) process.outputStream.close()
             cancel.onCancel {
                 // PRoot 带 --kill-on-exit，但被 SIGKILL 的 PRoot 来不及收拾：照进程树从下往上结束（只找自己起的那个 PRoot）
                 val mine = procs.running(root).filter { r -> r.tree.isNotEmpty() && parentOf(r.pid) == Process.myPid() }
@@ -221,6 +230,14 @@ class LinuxHub(context: Context, private val scope: CoroutineScope) {
             cancel.onCancel(null)
             return code
         }
+    }
+
+    /**
+     * 包管理器的标准输入接 /dev/null（同核心起命令：stdin 是 /dev/null，stdout、stderr 接同一根管道）。原来是 ProcessBuilder 默认的
+     * 一根管道、一直开着没人写：读标准输入的配置脚本会一直等，[docs/03 第八节] 后台装 Debian 时 ca-certificates 配置失败的事见 h68 笔记。
+     */
+    private fun quietInput(builder: ProcessBuilder) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) builder.redirectInput(ProcessBuilder.Redirect.from(File("/dev/null")))
     }
 
     /** 做一件出错也不要紧的事（删解到一半的、设正在用的）：出错只记日志。 */

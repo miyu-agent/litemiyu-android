@@ -15,7 +15,9 @@ import java.io.IOException
  * argv<TAB>…/libproot.so<TAB>--kill-on-exit<TAB>…    PRoot 和它的参数，不带 -w 和命令（核心接 -w <工作目录> <shell> -c …）
  * env<TAB>PATH<TAB>/usr/local/sbin:…  核心 env_clear 以后给 PRoot 的环境变量（PRoot 交给里面的程序）；PROOT_LOADER、PROOT_TMP_DIR 也在这里
  * shell<TAB>/bin/bash                 进去以后用的 shell（没有 bash 的发行版是 /bin/sh：--noprofile 之类的参数只有 bash 认）
+ * install<TAB>apt-get install -y      可选：装软件的命令开头，核心照它在系统提示里告诉模型用什么装（docs/01 第十六节）
  * ```
+ * 核心自己给命令的 `TERM`、`NO_COLOR`、`PAGER`、`GIT_PAGER`、`GIT_TERMINAL_PROMPT` 会盖过 `env` 里同名的（[CORE_ENV]），这里不写。
  *
  * `run.sh`：`sh run.sh <命令…>` 在正在用的发行版里、当前目录下跑一条命令（没给命令时开 /bin/sh）。没有正在用的发行版时不存在。
  * 随应用带的技能（web）在系统缺 curl、awk 时经它进去跑；开关关着也能用（开关只管核心的命令默认进不进去）。
@@ -38,7 +40,19 @@ object LinuxSpec {
         val outside: Map<String, String>,
         val inside: Map<String, String>,
         val shell: String,
+        /** 装软件的命令开头（[installCommand]）；这种包管理器没定的是 null，不写这一行。 */
+        val install: String? = null,
     )
+
+    /** 核心自己给每条命令的环境变量（docs/01 第十六节第三条），规格里写了也会被盖过：不写。 */
+    val CORE_ENV = setOf("TERM", "NO_COLOR", "PAGER", "GIT_PAGER", "GIT_TERMINAL_PROMPT")
+
+    /** 规格里 `install` 那一行：apt 是 `apt-get install -y`，apk 是 `apk add`；别的不写。 */
+    fun installCommand(packageManager: String): String? = when (packageManager) {
+        "apt" -> "apt-get install -y"
+        "apk" -> "apk add"
+        else -> null
+    }
 
     /** `spec` 的内容。[on]：开关开着并且有正在用的（[entry] 不是 null）。 */
     fun spec(on: Boolean, entry: Entry?): String {
@@ -52,8 +66,9 @@ object LinuxSpec {
         line("id", entry.id)
         line("name", entry.name)
         line("argv", *entry.argv.toTypedArray())
-        for ((k, v) in entry.outside + entry.inside) line("env", k, v)
+        for ((k, v) in entry.outside + entry.inside) if (k !in CORE_ENV) line("env", k, v)
         line("shell", entry.shell)
+        entry.install?.let { line("install", it) }
         return out.toString()
     }
 

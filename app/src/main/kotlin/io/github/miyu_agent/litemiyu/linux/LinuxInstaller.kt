@@ -67,7 +67,8 @@ class LinuxInstaller(
         for (old in layout.parts(distro.id)) if (old != part) old.delete()
 
         val have = if (part.isFile) part.length().coerceAtMost(download.size) else 0L
-        val needed = (download.size - have) + distro.unpackedBytes
+        // 和界面的空间检查同一个算法（[LinuxSpace.need]，含余量），两处说法一致
+        val needed = LinuxSpace.need(distro, abis, have, withTools = false)
         val free = freeSpace(layout.dir)
         if (free < needed) throw InstallFailure(FailureKind.NO_SPACE, "needs about $needed bytes, $free available")
 

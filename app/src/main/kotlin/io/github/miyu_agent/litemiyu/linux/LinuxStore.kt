@@ -10,7 +10,7 @@ sealed class DistroStatus {
     /** 下载了一部分：`.part` 里已经有 [bytes] 字节（一共 [total]）。 */
     class Partial(val bytes: Long, val total: Long) : DistroStatus()
 
-    /** 装好了：[bytes] 是根文件系统现在占多少（走一遍目录树量的）。 */
+    /** 装好了：[bytes] 是根文件系统现在实际占多少（走一遍目录树量的占的块，[diskBytes]）。 */
     class Ready(val installed: Installed, val bytes: Long) : DistroStatus()
 }
 
@@ -40,7 +40,7 @@ class LinuxStore(
 
     fun status(distro: Distro): DistroStatus {
         val installed = installed(distro.id)
-        if (installed != null) return DistroStatus.Ready(installed, fs.treeBytes(layout.root(distro.id)))
+        if (installed != null) return DistroStatus.Ready(installed, fs.diskBytes(layout.root(distro.id)))
         // 只认这一版表里的包的半截（名字里带校验值）；按设备的 ABI 找不到时看有没有任何一个半截。
         val parts = layout.parts(distro.id)
         val part = parts.maxByOrNull { it.length() } ?: return DistroStatus.NotInstalled

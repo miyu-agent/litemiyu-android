@@ -28,6 +28,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -185,6 +186,12 @@ fun BusyButton(text: String, busy: Boolean, enabled: Boolean, tag: String, modif
         }
         Text(text)
     }
+}
+
+/** 联网的操作在等时的「取消」：停下这一次（核心回「已取消」，已经写进配置的不撤回，列表重读一次）。 */
+@Composable
+fun CancelButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.heightIn(min = 48.dp).testTag("cancel_wait")) { Text(stringResource(R.string.cancel)) }
 }
 
 /** 一行转圈加一句话（正在取、正在载入）。 */
