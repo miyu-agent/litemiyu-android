@@ -69,6 +69,7 @@ class DebugPanelsActivity : ComponentActivity() {
                     if (panel.startsWith("usage")) {
                         DebugUsage(sheet = panel == "usage_sheet")
                     }
+                    if (panel == "icons") DebugIcons()
                 }
             }
         }

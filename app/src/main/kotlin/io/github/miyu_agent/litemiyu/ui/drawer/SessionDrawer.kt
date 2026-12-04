@@ -42,7 +42,10 @@ import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.ui.SearchField
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 会话抽屉（docs/02 第三节的 2、第十节、第十七节）：最上面「新会话」，中间「会话」那一行（[SessionsHeader]）、搜索框、会话列表（[SessionRow]），
@@ -79,6 +82,7 @@ fun SessionDrawer(
     val c = LocalLm.current
     val haptics = Haptics.current()
     val motion = Motion.on()
+    val scope = rememberCoroutineScope()
     var armed by remember { mutableStateOf<String?>(null) }
     // 长按出菜单的那一个；在改名的那一个
     var menuFor by remember { mutableStateOf<String?>(null) }
@@ -129,8 +133,14 @@ fun SessionDrawer(
             busy = ids.count { activity[it]?.busy == true },
             onConfirm = {
                 asking = null
+                // 先出多选（勾选框换回原来的记号），这几行照换回来的样子画上一帧以后再开始删、淡出（miyu-web `removeAll`：多选当场退出，
+                // 同时这几项开始收）；同一帧里一起变的话，拿掉的那几行是带着勾选框淡出去的
                 picking = picking.exit()
-                onDelete(ids)
+                scope.launch {
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    onDelete(ids)
+                }
             },
             onDismiss = { asking = null },
         )

@@ -11,7 +11,8 @@ import io.github.miyu_agent.litemiyu.engine.StepIcon
 
 /**
  * 时间线的图标：照 miyu-web `resources/timeline.json` 用 lucide 的图标（ISC 许可证，原文在「开源许可」里），路径从 miyu-web 的
- * `resources/lucide.json` 搬过来（圆、矩形、折线都换成了 path 的写法，h26 的 gen/lucide2kt.py）。24×24、线宽 2、圆头，
+ * `resources/lucide.json` 搬过来（圆、矩形、折线都换成了 path 的写法，h26 的 gen/lucide2kt.py；几段接成一串以后，后一段开头的小写 `m`
+ * 是从上一段的终点算的，所以每一段用大写的 `M` 开头）。24×24、线宽 2、圆头，
  * 颜色由 Icon 的 tint 给。用到时才建。
  */
 object TlIcons {
@@ -64,7 +65,7 @@ object TlIcons {
     val Chevron: ImageVector by lazy { lucide("chevron-right", "m9 18 6-6-6-6") }
 
     /** lucide `search`。 */
-    val Search: ImageVector by lazy { lucide("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 m21 21-4.3-4.3") }
+    val Search: ImageVector by lazy { lucide("search", "M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0 M21 21l-4.3-4.3") }
 
     /** lucide `wrench`。 */
     val Wrench: ImageVector by lazy { lucide("wrench", "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z") }
@@ -73,10 +74,10 @@ object TlIcons {
     val Bot: ImageVector by lazy { lucide("bot", "M12 8V4H8 M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z M2 14h2 M20 14h2 M15 13v2 M9 13v2") }
 
     /** lucide `bot-message-square`。 */
-    val BotMessage: ImageVector by lazy { lucide("bot-message-square", "M12 6V2H8 m8 18-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z M2 12h2 M9 11v2 M15 11v2 M20 12h2") }
+    val BotMessage: ImageVector by lazy { lucide("bot-message-square", "M12 6V2H8 M8 18l-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z M2 12h2 M9 11v2 M15 11v2 M20 12h2") }
 
     /** lucide `list-checks`。 */
-    val ListChecks: ImageVector by lazy { lucide("list-checks", "m3 17 2 2 4-4 m3 7 2 2 4-4 M13 6h8 M13 12h8 M13 18h8") }
+    val ListChecks: ImageVector by lazy { lucide("list-checks", "M3 17l2 2 4-4 M3 7l2 2 4-4 M13 6h8 M13 12h8 M13 18h8") }
 
     /** lucide `message-circle`。 */
     val Sessions: ImageVector by lazy { lucide("message-circle", "M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z") }
