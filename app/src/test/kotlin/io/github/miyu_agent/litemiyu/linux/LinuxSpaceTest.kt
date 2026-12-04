@@ -16,10 +16,11 @@ class LinuxSpaceTest {
         val s = LinuxSpace.sizes(ubuntu, arm)
         assertEquals(35092106L, s.download)
         val tree = maxOf(ubuntu.unpackedBytes, s.installed)
-        assertEquals(35092106L + tree, LinuxSpace.need(ubuntu, arm, have = 0, withTools = false))
-        assertEquals(35092106L - 1000 + tree + s.tools!!, LinuxSpace.need(ubuntu, arm, have = 1000, withTools = true))
+        val r = LinuxSpace.RESERVE
+        assertEquals(35092106L + tree + r, LinuxSpace.need(ubuntu, arm, have = 0, withTools = false))
+        assertEquals(35092106L - 1000 + tree + s.tools!! + r, LinuxSpace.need(ubuntu, arm, have = 1000, withTools = true))
         // 已经装好、只差 Python 和 git
-        assertEquals(s.tools, LinuxSpace.need(ubuntu, arm, have = 0, withTools = true, installed = true))
+        assertEquals(s.tools + r, LinuxSpace.need(ubuntu, arm, have = 0, withTools = true, installed = true))
     }
 
     @Test
@@ -32,6 +33,6 @@ class LinuxSpaceTest {
     fun aPhoneWithoutABuildHasNoDownload() {
         // Ubuntu 的 armhf 还没填：只有 armeabi-v7a 的手机没有下载
         assertNull(LinuxSpace.sizes(ubuntu, listOf("armeabi-v7a")).download)
-        assertEquals(maxOf(ubuntu.unpackedBytes, ubuntu.installedBytes!!), LinuxSpace.need(ubuntu, listOf("armeabi-v7a"), 0, false))
+        assertEquals(maxOf(ubuntu.unpackedBytes, ubuntu.installedBytes!!) + LinuxSpace.RESERVE, LinuxSpace.need(ubuntu, listOf("armeabi-v7a"), 0, false))
     }
 }

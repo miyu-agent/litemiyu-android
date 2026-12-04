@@ -53,7 +53,9 @@ class LinuxStoreTest {
         val ready = store.list().single().status as DistroStatus.Ready
         assertEquals("1.2.3", ready.installed.version)
         assertEquals(7L, ready.installed.installedAt)
-        assertEquals("演示 🐧".toByteArray().size + 1000L, ready.bytes) // 符号链接不跟、不算
+        // 实际占的块（h68 起；原来是文件大小之和）：符号链接不跟，比文件大小之和多（块的零头、目录本身）
+        assertEquals(f.fs.diskBytes(f.layout.root("demo")), ready.bytes)
+        assertTrue(ready.bytes > "演示 🐧".toByteArray().size + 1000L)
     }
 
     @Test

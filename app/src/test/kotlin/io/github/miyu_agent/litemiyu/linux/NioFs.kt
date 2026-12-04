@@ -33,6 +33,25 @@ class NioFs(private val hardlinks: Boolean = true) : LinuxFs {
 
     override fun readlink(link: File): String = Files.readSymbolicLink(link.toPath()).toString()
 
+    /**
+     * JVM 拿不到 `st_blocks`：照 4 KB 一块折（普通文件向上取整到整块，目录一块，符号链接 0 块，同 ext4 上的短链接），
+     * dev、ino、链接数从 `unix:` 读（Linux 上的 JDK 有）。
+     */
+    override fun stat(file: File): FileStat? = try {
+        val a = Files.readAttributes(file.toPath(), "unix:dev,ino,nlink,size,isDirectory,isSymbolicLink", java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        val dir = a["isDirectory"] as Boolean
+        val link = a["isSymbolicLink"] as Boolean
+        val size = a["size"] as Long
+        val blocks = when {
+            link -> 0L
+            dir -> 8L
+            else -> (size + 4095) / 4096 * 8
+        }
+        FileStat(blocks, a["dev"] as Long, a["ino"] as Long, (a["nlink"] as Int).toLong(), dir, link)
+    } catch (_: IOException) {
+        null
+    }
+
     companion object {
         private val BITS = listOf(
             0x100 to PosixFilePermission.OWNER_READ, 0x80 to PosixFilePermission.OWNER_WRITE, 0x40 to PosixFilePermission.OWNER_EXECUTE,

@@ -28,7 +28,16 @@ interface LinuxFs {
     /** [link] 这个符号链接里写的目标。 */
     @Throws(IOException::class)
     fun readlink(link: File): String
+
+    /** [file] 本身的几项（`lstat`，不跟符号链接）；不存在、读不了的是 null。 */
+    fun stat(file: File): FileStat?
 }
+
+/**
+ * `lstat` 里量占用要的几项：[blocks] 是占的 512 字节块数（`st_blocks`），[dev]、[ino] 认同一个文件（硬链接），[links] 是硬链接数，
+ * [dir]、[symlink] 是不是目录、符号链接。
+ */
+class FileStat(val blocks: Long, val dev: Long, val ino: Long, val links: Long, val dir: Boolean, val symlink: Boolean)
 
 /** [file] 在不在（符号链接本身在就算在，哪怕它指到的东西不在）。 */
 internal fun LinuxFs.present(file: File): Boolean = isSymlink(file) || file.exists()

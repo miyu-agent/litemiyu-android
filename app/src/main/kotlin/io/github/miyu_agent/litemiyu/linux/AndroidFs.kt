@@ -41,6 +41,13 @@ object AndroidFs : LinuxFs {
         }
     }
 
+    override fun stat(file: File): FileStat? = try {
+        val s = Os.lstat(file.path)
+        FileStat(s.st_blocks, s.st_dev, s.st_ino, s.st_nlink, OsConstants.S_ISDIR(s.st_mode), OsConstants.S_ISLNK(s.st_mode))
+    } catch (_: ErrnoException) {
+        null
+    }
+
     private inline fun call(what: String, block: () -> Unit) {
         try {
             block()
