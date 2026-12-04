@@ -18,7 +18,7 @@ import io.github.miyu_agent.litemiyu.ui.Page
  * 「关于」在核心不支持设置扩展时也能进（它不调设置扩展）。
  */
 @Composable
-fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform) {
+fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platform: Platform, skills: Boolean = false) {
     val filesGranted by platform.files.granted.collectAsState()
     // 进来时读一回供应商列表：配置读不懂时上面要显示原因。
     LaunchedEffect(state.supported) { if (state.supported == true) hub.loadProviders() }
@@ -30,6 +30,9 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
                 onClick = { nav.push(Page.General) }) { Chevron() }
             MenuRow(stringResource(R.string.menu_prompt), stringResource(R.string.menu_prompt_note), "menu_prompt",
                 onClick = { nav.push(Page.Prompt) }) { Chevron() }
+            // 技能（docs/02 第二十四节，终端设置的「技能」页）：核心能列、能开关时才有
+            if (skills) MenuRow(stringResource(R.string.skills_title), stringResource(R.string.skills_note), "menu_skills",
+                onClick = { nav.push(Page.Skills) }) { Chevron() }
         }
         // 外观、文件访问、保持后台运行是应用自己的事（应用自己的偏好、权限、系统设置），核心不支持设置扩展时也能进。
         MenuRow(stringResource(R.string.look_title), stringResource(R.string.menu_look_note), "menu_look",

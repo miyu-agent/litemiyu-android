@@ -69,7 +69,33 @@ class JsonRpc(
      *
      * [onArrival] 在读线程上、回答一到就调（早于这个函数返回），用来在事件流里按到达的先后放一个标记。它不能阻塞。
      */
-    suspend fun request(method: String, params: Any?, onArrival: ((Result<Any?>) -> Unit)? = null): Any? {
+    suspend fun request(method: String, params: Any?, onArrival: ((Result<Any?>) -> Unit)? = null): Any? =
+        call(method, onArrival) { id ->
+            val message = JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method)
+            if (params != null) message.put("params", params)
+            write(message)
+        }
+
+    /**
+     * 同 [request]，但 `params` 那一格由 [params] 边拼边写进这一行（写一个完整的 JSON 值）：大图的 base64 一段一段写，不在内存里
+     * 拼整行（docs/02 第二十五节）。写的这一段时间里别的消息排在后面（同一把写锁），不会搅进这一行。
+     */
+    suspend fun requestStreamed(method: String, params: (java.io.Writer) -> Unit, onArrival: ((Result<Any?>) -> Unit)? = null): Any? =
+        call(method, onArrival) { id ->
+            val head = JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method).toString().removeSuffix("}")
+            withContext(io) {
+                synchronized(writeLock) {
+                    transport.writeLineWith { w ->
+                        w.write(head)
+                        w.write(",\"params\":")
+                        params(w)
+                        w.write("}")
+                    }
+                }
+            }
+        }
+
+    private suspend fun call(method: String, onArrival: ((Result<Any?>) -> Unit)?, send: suspend (Long) -> Unit): Any? {
         closed?.let { throw ConnectionClosedException("connection closed; $method not sent", it) }
         val id = nextId.incrementAndGet()
         val waiting = Pending(method, onArrival)
@@ -79,12 +105,10 @@ class JsonRpc(
             pending.remove(id)
             throw ConnectionClosedException("connection closed; $method not sent", it)
         }
-        val message = JSONObject().put("jsonrpc", "2.0").put("id", id).put("method", method)
-        if (params != null) message.put("params", params)
         try {
             // 写这一行不能被取消打断：写出去以后才看到取消的话，下面 await 那里照常发 $/cancel_request；要是在这里就抛出
             // 取消，对方已经收到请求，却收不到取消。
-            withContext(NonCancellable) { write(message) }
+            withContext(NonCancellable) { send(id) }
         } catch (e: IOException) {
             pending.remove(id)
             throw ConnectionClosedException("connection closed while sending $method", e)

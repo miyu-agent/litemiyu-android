@@ -11,8 +11,21 @@ internal object WokeLines {
     /** 每一条回报一行：核心写好的 `line`（没有的照标题）。 */
     fun lines(causes: List<WokeCause>): List<String> = causes.map { it.line.ifEmpty { it.title } }
 
-    /** 每一行说的是哪个任务（点了打开后台面板、定位到它）。别的会话来的那几行没有。 */
-    fun jobs(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS) null else it.job }
+    /** 每一行说的是哪个任务（点了打开后台面板、定位到它）。别的会话来的那几行、到点的那一行（循环不在后台面板里）没有。 */
+    fun jobs(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS || it.kind == TIMER) null else it.job }
+
+    /**
+     * 到点交进来的那一行（`kind: timer`，docs/01 第二十节第三小节）的全文：终端「这句话太长时只显示开头，点击这一行可以看全文」
+     * （`user_rows.rs` 照 `foreign_rows` 画）。全文是那一行打头的「循环 · 」加上交的原话（原话里的换行留着）；光打 `/loop` 开的
+     * （那一行写「由 AI 自己决定」，交的是出厂的英文）不给看、不能点，同终端。别的起因是 null。
+     */
+    fun fulls(causes: List<WokeCause>): List<String?> = causes.map { c ->
+        if (c.kind != TIMER || c.title.isEmpty()) return@map null
+        val flat = c.title.replace('\n', ' ')
+        if (!c.line.endsWith(flat)) null else c.line.removeSuffix(flat) + c.title
+    }
+
+    private const val TIMER = "timer"
 
     /** 每一行说的是哪个会话（别的会话发来的话、它空了：点了切过去，docs/02 第二十二节）。 */
     fun sessions(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS) it.session else null }
@@ -38,7 +51,7 @@ internal object WokeLines {
  */
 internal fun Transcript.replayedWoke(woke: ReplayedWoke) {
     if (woke.inTurn || woke.causes.isEmpty()) return
-    wokeTurn(WokeLines.lines(woke.causes), WokeLines.jobs(woke.causes), live = false, sessions = WokeLines.sessions(woke.causes))
+    wokeTurn(WokeLines.lines(woke.causes), WokeLines.jobs(woke.causes), live = false, sessions = WokeLines.sessions(woke.causes), fulls = WokeLines.fulls(woke.causes))
 }
 
 /**

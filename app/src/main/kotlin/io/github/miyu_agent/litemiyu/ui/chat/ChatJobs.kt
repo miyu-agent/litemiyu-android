@@ -39,7 +39,12 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
     val open by rememberUpdatedState(onOpen)
     val context = LocalContext.current
     LaunchedEffect(engine) {
-        engine.jobNotes.collect { n -> if (n is JobNote.Failed) Toast.makeText(context, n.message, Toast.LENGTH_LONG).show() }
+        engine.jobNotes.collect { n ->
+            when (n) {
+                is JobNote.Failed -> Toast.makeText(context, n.message, Toast.LENGTH_LONG).show()
+                is JobNote.Said -> Toast.makeText(context, n.message, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
     if (!on) return null
     val lastFooter = s.items.lastOrNull { it is ChatItem.Footer }?.key

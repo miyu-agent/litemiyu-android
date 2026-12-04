@@ -35,6 +35,11 @@
     <!-- 前台服务和通知 -->
     <string name="channel_working">Working</string>
     <string name="channel_attention">Needs your response, task finished</string>
+    <string name="notif_looping">A LiteMiyu loop is on</string>
+    <plurals name="notif_looping_many">
+        <item quantity="one">%d session has a loop on</item>
+        <item quantity="other">%d sessions have loops on</item>
+    </plurals>
     <string name="notif_working">LiteMiyu is working</string>
     <plurals name="notif_working_many">
         <item quantity="one">%d session is working</item>

@@ -12,6 +12,10 @@ import io.github.miyu_agent.litemiyu.acp.turnOf
 
 /** 一条 session/update 并进消息列表；改的是会话本身（用量、配置项、标题）的，交回怎么改它。 */
 internal object Updates {
+    private const val LOOP = "loop"
+    private const val LOOP_STARTED = "started"
+    private const val LOOP_CLOSED = "closed"
+
     /** 算不算这一轮的输出（回答的字、思考、工具调用）：[Chat.turnOutput]。 */
     fun isOutput(u: SessionUpdate): Boolean = u is SessionUpdate.AgentMessageChunk || u is SessionUpdate.AgentThoughtChunk ||
         u is SessionUpdate.ToolCall || u is SessionUpdate.ToolCallUpdate
@@ -19,10 +23,19 @@ internal object Updates {
     /**
      * [marks] 是核心重放时给回报打标记（握手的 `replayMarks`，docs/01 第十二节）；旧的核心没有，回报的原文照 [WokeLines.isRawReport] 认。
      */
-    fun apply(u: SessionUpdate, t: Transcript, marks: Boolean = true, clock: () -> Long): ((OpenSession) -> OpenSession)? {
+    fun apply(u: SessionUpdate, t: Transcript, marks: Boolean = true, say: (String) -> Unit = {}, clock: () -> Long): ((OpenSession) -> OpenSession)? {
         when (u) {
             is SessionUpdate.AgentMessageChunk -> {
                 val notice = slashResultOf(u.raw)
+                // `/loop` 的回执（docs/01 第二十节）：终端弹一下提示（[say]），不进正文；上次关掉时停了的那一句画成系统说明（重放里有它）
+                if (notice?.command == LOOP) {
+                    val text = (u.content as? ContentBlock.Text)?.text?.trim().orEmpty()
+                    if (notice.result == LOOP_CLOSED) t.compactionNote(NoticeKind.INFO, text) else {
+                        t.loopReceipt(notice.result == LOOP_STARTED)
+                        if (text.isNotEmpty()) say(text)
+                    }
+                    return null
+                }
                 (u.content as? ContentBlock.Text)?.let { t.messageChunk(it.text, notice) }
                 // `/compact` 的结果到了：进度那一行换成结果那一行（同一刻，不先空一下）
                 if (notice != null) return { it.copy(compacting = null) }
@@ -106,7 +119,7 @@ internal object Updates {
                     else -> t.userMessage("", pictures = listOf(path), coreTurn = turn)
                 }
             }
-            is ContentBlock.Resource, is ContentBlock.Unknown -> Unit
+            is ContentBlock.Resource, is ContentBlock.Unknown, is ContentBlock.ImageFile -> Unit
         }
     }
 }

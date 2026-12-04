@@ -15,9 +15,7 @@ import io.github.miyu_agent.litemiyu.markdown.MarkdownStream
  */
 class Transcript(private val clock: () -> Long) {
     internal val items = ArrayList<ChatItem>()
-    internal var turn = 0
-    private var piece = 0
-    internal var notices = 0
+    internal var turn = 0; private var piece = 0; internal var notices = 0
 
     /** 正在增长的回答：它的块占 items 的 [answerStart] 到末尾。 */
     internal var answer: MarkdownStream? = null
@@ -110,9 +108,9 @@ class Transcript(private val clock: () -> Long) {
      * 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。现场（[live]）和载入旧会话时的重放（核心另带
      * `_meta.litemiyu.woke`，[Updates]）走这一处，画成同一个样子；重放的没有用时（同重放的你说的话）。
      */
-    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList(), live: Boolean = true, sessions: List<String?> = emptyList()) {
+    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList(), live: Boolean = true, sessions: List<String?> = emptyList(), fulls: List<String?> = emptyList()) {
         newTurn(if (live || liveTurns) clock() else null)
-        items.add(ChatItem.Woke("w$turn", lines, jobs, sessions))
+        items.add(ChatItem.Woke("w$turn", lines, jobs, sessions, fulls))
     }
 
     /** 开新的一轮（[started] 是界面看着开始的时刻，载入的历史是 null）。 */
@@ -289,7 +287,8 @@ class Transcript(private val clock: () -> Long) {
             return
         }
         closeLive()
-        items.add(ChatItem.Footer(key, null, usage.model, null, TurnOutcome.Done, usage, turnAnswer.toString()))
+        val outcome = usage.errorMessage?.let { TurnOutcome.Failed(it, usage.errorClass) } ?: TurnOutcome.Done // 出错的那一轮照现场画（AD-60）
+        items.add(ChatItem.Footer(key, null, usage.model, null, outcome, usage, turnAnswer.toString()))
     }
 
     /** 这一轮还在进行时，正在进行的工具调用（核心退出了）都算失败。 */

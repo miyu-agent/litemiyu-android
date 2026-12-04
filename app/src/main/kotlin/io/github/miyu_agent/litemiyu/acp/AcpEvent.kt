@@ -34,6 +34,12 @@ sealed interface AcpEvent {
     /** 一个会话的后台命令、子代理的列表变了（`_litemiyu/session/jobs`，docs/01 第十一节）：整份列表。 */
     data class Jobs(val sessionId: String, val note: JobsNote) : AcpEvent
 
+    /** 一个会话的循环、定时触发变了（`_litemiyu/session/loop`，docs/01 第二十节）：[loop] 是 null 的没有了。 */
+    data class Loop(val sessionId: String, val loop: LoopState?) : AcpEvent
+
+    /** 核心给人看的一句提示（`_litemiyu/session/notice`，docs/01 第二十三节）。 */
+    data class Notice(val sessionId: String, val notice: CoreNotice) : AcpEvent
+
     /** session/load 的回答到了：重放的历史都在它前面。 */
     data class ReplayFinished(val sessionId: String) : AcpEvent
 

@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,6 +25,7 @@ import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.sendNow
+import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.ui.Haptics
@@ -52,6 +56,13 @@ fun ChatDock(
     val viewing = s.agent?.job
     val jobs = engine.jobs.collectAsState()
     val agents by remember(viewing) { derivedStateOf { AgentRows.listed(jobs.value, viewing) } }
+    var loopOpen by remember(s.sessionId) { mutableStateOf(false) }
+    val loop = s.loop
+    if (loopOpen && loop != null && s.agent == null) {
+        LoopSheet(loop, s.running, onStop = { haptics.press(); loopOpen = false; s.sessionId?.let { engine.stopLoop(it) } }, onDismiss = { loopOpen = false })
+    }
+    // 循环没了（停了、AI 不再定下一次、核心退出）：详情跟着收
+    LaunchedEffect(loop == null) { if (loop == null) loopOpen = false }
     key(s.sessionId) {
         Column(
             Modifier
@@ -83,6 +94,9 @@ fun ChatDock(
                     typeAgain()
                 }
             },
+            // 看着子代理时不写（同终端、miyu-web：循环是主会话的）
+            loop = s.loop.takeIf { s.agent == null },
+            onLoop = { haptics.press(); loopOpen = true },
             startedAt = s.turnStartedAt,
             retry = s.retry,
             editing = s.editing != null,

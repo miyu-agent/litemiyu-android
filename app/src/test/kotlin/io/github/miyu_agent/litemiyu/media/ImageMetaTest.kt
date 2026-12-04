@@ -97,8 +97,10 @@ class ImageMetaTest {
         assertTrue(AttachRules.passThrough("image/png", AttachRules.PASS_BYTES, 8000, 8000))
         // 大小查不到（0、写完再看）的也先试
         assertTrue(AttachRules.passThrough("image/jpeg", 0, 640, 480))
-        // 更大的（36 MB 的 PNG 编 base64 时应用的内存不够）、边长超过核心上限的、别的格式：应用自己缩到 2000
-        assertFalse(AttachRules.passThrough("image/png", 36L * 1024 * 1024, 4000, 3000))
+        // 36 MB 的 PNG 原样交（帮手七十四起发的时候边读边写，不在内存里拼整张；核心收原图到 40 MB）
+        assertTrue(AttachRules.passThrough("image/png", 36L * 1024 * 1024, 4000, 3000))
+        // 超过核心上限的、边长超过核心上限的、别的格式：应用自己缩到 2000
+        assertFalse(AttachRules.passThrough("image/png", 41L * 1024 * 1024, 4000, 3000))
         assertFalse(AttachRules.passThrough("image/jpeg", AttachRules.PASS_BYTES + 1, 4000, 3000))
         assertFalse(AttachRules.passThrough("image/jpeg", 1024, 8001, 10))
         assertFalse(AttachRules.passThrough("image/gif", 1024, 100, 100))

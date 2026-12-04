@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun JobsSheet(engine: Engine, sessionId: String, turnRunning: Boolean, focus: String?, onDismiss: () -> Unit) {
+fun JobsSheet(engine: Engine, sessionId: String, turnRunning: Boolean, focus: String?, looping: Boolean = false, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val list by engine.jobs.collectAsState()
     var open by remember { mutableStateOf(focus) }
@@ -154,7 +154,7 @@ fun JobsSheet(engine: Engine, sessionId: String, turnRunning: Boolean, focus: St
                     is JobsView.Row.Fold -> item(key = "fold-$kind") { FoldRow(r.hidden, r.open) { showEnded[kind] = !r.open } }
                 }
             }
-            if (JobsView.stopAllShown(turnRunning, list)) {
+            if (JobsView.stopAllShown(turnRunning, list, looping)) {
                 item(key = "stop_all") {
                     Box(
                         Modifier
@@ -187,7 +187,7 @@ fun JobsSheet(engine: Engine, sessionId: String, turnRunning: Boolean, focus: St
     if (askingAll) {
         AskDialog(
             title = stringResource(R.string.jobs_stop_all_title),
-            text = stringResource(R.string.jobs_stop_all_effect),
+            text = stringResource(if (looping) R.string.jobs_stop_all_effect_loop else R.string.jobs_stop_all_effect),
             confirm = stringResource(R.string.jobs_stop_all),
             dismiss = stringResource(R.string.jobs_keep),
             onConfirm = {

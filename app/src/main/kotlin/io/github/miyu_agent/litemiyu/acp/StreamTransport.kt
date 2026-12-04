@@ -30,6 +30,17 @@ class StreamTransport(
         }
     }
 
+    override fun writeLineWith(body: (java.io.Writer) -> Unit) {
+        synchronized(writeLock) {
+            // 不关这个 Writer（会连着关掉底下的流）：写完刷到 [out]，再写换行
+            val w = java.io.OutputStreamWriter(out, Charsets.UTF_8)
+            body(w)
+            w.flush()
+            out.write('\n'.code)
+            out.flush()
+        }
+    }
+
     /** 先关写的一头（对方读到头可以自己收尾），再关读的一头。不拿写锁：另一条线程卡在写上时也关得掉。 */
     override fun close() {
         try {

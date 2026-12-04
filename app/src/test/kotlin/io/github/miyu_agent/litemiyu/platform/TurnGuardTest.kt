@@ -53,6 +53,26 @@ class TurnGuardTest {
     }
 
     @Test
+    fun anOpenLoopKeepsTheServiceButNotTheLock() {
+        // 循环开着、没在跑（docs/02 第二十三节）：服务留着（通知写着循环开着），不拿唤醒锁；到点开一轮时拿，那一轮完了放掉、服务照旧
+        val g = guard()
+        g.onState(running = false, coreAlive = true, sessionTitle = "盯着 CI🚀", count = 0, loops = 1)
+        assertEquals(listOf("show 盯着 CI🚀"), events)
+        assertTrue(shown && g.serviceOn && !g.lockHeld)
+        g.onState(running = true, coreAlive = true, sessionTitle = "盯着 CI🚀", count = 1, loops = 0)
+        assertTrue(g.lockHeld)
+        g.onState(running = false, coreAlive = true, sessionTitle = "盯着 CI🚀", count = 0, loops = 1)
+        assertTrue(shown && g.serviceOn && !g.lockHeld && !held)
+        // 停了循环：全放掉
+        g.onState(running = false, coreAlive = true, sessionTitle = null, count = 0, loops = 0)
+        assertFalse(shown || g.serviceOn || g.isActive)
+        // 核心不在了：循环跟着没了，也放掉
+        g.onState(running = false, coreAlive = true, sessionTitle = "x", count = 0, loops = 1)
+        g.onState(running = false, coreAlive = false, sessionTitle = "x", count = 0, loops = 1)
+        assertFalse(shown || g.serviceOn)
+    }
+
+    @Test
     fun cancellingEndsTheTurnTheSameWay() {
         val g = guard()
         g.onState(true, true, null)

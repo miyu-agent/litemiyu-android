@@ -81,7 +81,14 @@ sealed interface ChatItem {
      * 载入旧会话时重放的回报画成同一个样子（docs/01 第十二节）；旧的核心重放的只有原文，[lines] 是空的，界面写「后台任务的回报」。
      */
     /** [jobs] 是每一行说的任务（点了开后台面板），[sessions] 是别的会话发来的、空了的那几行说的会话（点了切过去）。 */
-    data class Woke(override val key: String, val lines: List<String>, val jobs: List<String?> = emptyList(), val sessions: List<String?> = emptyList()) : ChatItem
+    data class Woke(
+        override val key: String,
+        val lines: List<String>,
+        val jobs: List<String?> = emptyList(),
+        val sessions: List<String?> = emptyList(),
+        /** 到点交进来的那一行的全文（[WokeLines.fulls]）：有的那一行只画一行、点开看全文。 */
+        val fulls: List<String?> = emptyList(),
+    ) : ChatItem
 
     /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
     data class Asked(override val key: String, val record: AskRecord) : ChatItem

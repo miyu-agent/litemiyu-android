@@ -17,11 +17,11 @@ object AttachRules {
     const val CORE_INPUT_BYTES = 40L * 1024 * 1024
 
     /**
-     * 原样交的 PNG、JPEG 最大多少字节：同核心不缩、原样存的那条线（litemiyu2 `picture::MAX_BYTES`）。不放宽到核心的 [CORE_INPUT_BYTES]：
-     * 图是整张编成 base64 放进一行 JSON 交给核心的，36 MB 的 PNG 在 192 MB 的堆上编 base64 时内存不够、应用崩了（帮手七十三在模拟器上
-     * 实测）。超过它的应用自己缩到 [MAX_SIDE]，核心收到时已经不超过，不再缩第二遍；不超过它、边长超过 2000 的由核心缩。结果都只缩一遍。
+     * 原样交的 PNG、JPEG 最大多少字节：核心收原图的上限 [CORE_INPUT_BYTES]，核心自己缩到 2000 像素以内（只缩一遍）。发的时候边读文件边编
+     * base64 写进那一行（[io.github.miyu_agent.litemiyu.acp.ContentBlock.ImageFile]），不在内存里拼整张（原来整张拼进一行 JSON，36 MB 的
+     * PNG 在 192 MB 的堆上内存耗尽、应用崩了，帮手七十三；只放到 5 MB）。更大的应用自己缩到 [MAX_SIDE]。
      */
-    const val PASS_BYTES = 5L * 1024 * 1024
+    const val PASS_BYTES = CORE_INPUT_BYTES
 
     /** 核心收图每一边的上限（litemiyu2 `picture::MAX_SIDE`），超过的核心不收（`attachment_too_big`）。 */
     const val CORE_MAX_SIDE = 8000

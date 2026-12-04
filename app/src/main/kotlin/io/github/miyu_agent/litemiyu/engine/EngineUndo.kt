@@ -284,7 +284,8 @@ internal fun spoken(prompt: List<ContentBlock>, exists: (String) -> Boolean = { 
                     path != null -> attachments += Attachment.File(-1, path, b.name, b.size ?: -1)
                 }
             }
-            is ContentBlock.Resource, is ContentBlock.Unknown -> Unit
+            // 本机文件的图只在发的时候有（核心交回来的不会是它）
+            is ContentBlock.Resource, is ContentBlock.Unknown, is ContentBlock.ImageFile -> Unit
         }
     }
     return Spoken(text.toString(), attachments, inline, lost)

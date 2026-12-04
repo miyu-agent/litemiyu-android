@@ -99,6 +99,15 @@ class SettingsApi internal constructor(private val client: AcpClient) {
     /** 恢复内置的提示词。 */
     suspend fun resetPrompt(): PromptText = call("_litemiyu/prompt/set", JSONObject().put("reset", true), ::promptText)
 
+    /** 技能的列表（docs/01 第二十一节）：一个技能一项，读不成的一行一句在 [SkillList.broken]。 */
+    suspend fun skills(): SkillList = call("_litemiyu/skills/list", JSONObject()) {
+        SkillList(need(it.arr("skills"), "skills").objects().mapNotNull(Skill::parse), it.arr("broken")?.strings().orEmpty())
+    }
+
+    /** 开、关一个技能（写配置的 `features.skill-<名字>`），交回改完的那一项。全部会话的下一轮生效。 */
+    suspend fun setSkill(name: String, on: Boolean): Skill =
+        call("_litemiyu/skills/set", JSONObject().put("name", name).put("on", on)) { need(Skill.parse(need(it.obj("skill"), "skill")), "skill") }
+
     private fun promptText(o: JSONObject) = PromptText(need(o.str("text"), "text"), o.bool("builtin") == true)
 
     private suspend fun <T> call(method: String, params: JSONObject, read: (JSONObject) -> T): T {

@@ -87,6 +87,16 @@ class CoreProcess private constructor(
         }
     }
 
+    /** 边拼边写一行到标准输入（大图的 base64 一段一段写，不在内存里攒整行），写完加换行、刷出去。 */
+    @Throws(IOException::class)
+    override fun writeLineWith(body: (java.io.Writer) -> Unit) {
+        synchronized(stdin) {
+            body(stdin)
+            stdin.write("\n")
+            stdin.flush()
+        }
+    }
+
     /** 关掉标准输入（核心读到文件尾会自己退出），再结束进程。退出由 [Listener.onExit] 报告。 */
     override fun close() {
         synchronized(stdin) {

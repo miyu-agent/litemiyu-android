@@ -141,8 +141,8 @@ data class JobOutput(
     }
 }
 
-/** `_litemiyu/session/stop_all` 的回答：停了一轮没有、停了几条后台命令、几个子代理。 */
-data class StopAllResult(val turn: Boolean, val commands: Int, val agents: Int)
+/** `_litemiyu/session/stop_all` 的回答：停了一轮没有、停了几条后台命令、几个子代理，停掉了循环、定时触发没有（docs/01 第二十节第四小节）。 */
+data class StopAllResult(val turn: Boolean, val commands: Int, val agents: Int, val loop: Boolean = false)
 
 /** 列表变了的通知（`_litemiyu/session/jobs`）：整份列表，[changed] 是这一次变的那一项。 */
 data class JobsNote(val changed: String?, val list: JobList)
@@ -174,7 +174,7 @@ suspend fun AcpClient.stopJob(sessionId: String, job: String) {
 /** 全部停下：这一轮、后台命令、子代理（都停完了才回）。 */
 suspend fun AcpClient.stopAll(sessionId: String): StopAllResult {
     val o = decode(JobsApi.STOP_ALL) { resultObject(JobsApi.STOP_ALL, call(JobsApi.STOP_ALL, JSONObject().put("sessionId", sessionId))) }
-    return StopAllResult(o.bool("turn") == true, o.int("commands") ?: 0, o.int("agents") ?: 0)
+    return StopAllResult(o.bool("turn") == true, o.int("commands") ?: 0, o.int("agents") ?: 0, o.bool("loop") == true)
 }
 
 /** 停一个时它已经结束了（`-32600`，`data.reason` 是 `job_ended`），或者没有这个编号（`unknown_job`）。 */

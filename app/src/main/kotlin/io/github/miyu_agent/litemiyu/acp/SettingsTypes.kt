@@ -244,3 +244,22 @@ data class SettingsList(val items: List<SettingItem>, val broken: String?)
 
 /** 提示词。[builtin] 为真表示用户没有自己的提示词文件，[text] 是内置的那一份。 */
 data class PromptText(val text: String, val builtin: Boolean)
+
+/**
+ * 一个技能（`_litemiyu/skills/list`，docs/01 第二十一节）：[name] 是名字，[shown]、[summary] 照界面语言（核心挑好的），[source] 是
+ * `builtin`（程序自带）、`bundled`（随应用带的）、`user`（人放的），[on] 开着没有。
+ */
+data class Skill(val name: String, val shown: String, val summary: String, val source: String, val on: Boolean) {
+    /** 自带的（终端说明前面写「自带 · 」的两种）。 */
+    val builtIn: Boolean get() = source == "builtin" || source == "bundled"
+
+    companion object {
+        fun parse(o: JSONObject): Skill? {
+            val name = o.str("name") ?: return null
+            return Skill(name, o.str("shown") ?: name, o.str("summary").orEmpty(), o.str("source").orEmpty(), o.bool("on") != false)
+        }
+    }
+}
+
+/** 技能的列表：[broken] 是读不成的，一行一句（字同终端技能页）。 */
+data class SkillList(val skills: List<Skill>, val broken: List<String>)

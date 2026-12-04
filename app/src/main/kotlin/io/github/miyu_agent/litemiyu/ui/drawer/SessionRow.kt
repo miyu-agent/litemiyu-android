@@ -33,8 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
+import io.github.miyu_agent.litemiyu.engine.LoopView
 import io.github.miyu_agent.litemiyu.engine.SessionActivity
 import io.github.miyu_agent.litemiyu.engine.Times
+import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -99,7 +101,8 @@ internal fun SessionRow(
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             if (armed) {
-                val ask = if (activity?.busy == true) R.string.delete_running_confirm else R.string.delete_confirm
+                // 开着循环的也算在跑（删了循环跟着停）
+                val ask = if (activity?.busy == true || activity?.looping == true) R.string.delete_running_confirm else R.string.delete_confirm
                 Text(stringResource(ask), color = c.error, style = BodyStyle, fontWeight = FontWeight.Medium)
                 Text(s.title ?: untitled, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
@@ -112,7 +115,15 @@ internal fun SessionRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 val label = remember(s.updatedAt) { Times.parse(s.updatedAt)?.let { whenText(context, it) } }
-                if (label != null) Text(label, color = c.dim, style = SmallStyle, maxLines = 1)
+                // 开着循环、挂着定时触发的（docs/02 第二十三节）：第二行后面「◷ 循环 13:07」，到点会自己开一轮、自己花钱，一眼看得出
+                if (activity?.looping == true) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (label != null) Text(label, color = c.dim, style = SmallStyle, maxLines = 1, modifier = Modifier.padding(end = 10.dp))
+                        LoopMark(activity)
+                    }
+                } else if (label != null) {
+                    Text(label, color = c.dim, style = SmallStyle, maxLines = 1)
+                }
             }
         }
     }
@@ -130,5 +141,17 @@ private fun whenText(context: Context, at: Long): String {
         DateUtils.getRelativeTimeSpanString(at, now, DateUtils.MINUTE_IN_MILLIS).toString()
     } else {
         DateUtils.formatDateTime(context, at, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+    }
+}
+
+/** 会话列表上开着循环的那一格：记号加「循环 13:07」（时刻照输入框上面那一格的写法，[LoopView.at]），强调色。 */
+@Composable
+private fun LoopMark(a: SessionActivity) {
+    val c = LocalLm.current
+    val name = stringResource(if (a.loopOnce) R.string.once_tag else R.string.loop_tag)
+    val at = a.loopNext?.let { LoopView.at(it, System.currentTimeMillis()) }
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.testTag("session_loop")) {
+        Icon(LmIcons.Clock, null, tint = c.accent, modifier = Modifier.size(12.dp))
+        Text(if (at != null) "$name $at" else name, color = c.accent, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
     }
 }

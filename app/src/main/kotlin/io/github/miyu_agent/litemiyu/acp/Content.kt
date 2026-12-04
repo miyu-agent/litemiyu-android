@@ -22,6 +22,49 @@ sealed interface ContentBlock {
     }
 
     /**
+     * 要发的一张图，数据还在本机的文件 [path] 里（docs/02 第二十五节）：发的时候边读边编 base64、一段一段写进那一行（[writeJson]），
+     * 不在内存里拼整张图的字符串（36 MB 的 PNG 编成 base64 有 48 MB，原来整张拼进一行 JSON，模拟器 192 MB 的堆上内存耗尽）。
+     * 写出去的同 [Image]。[toJson] 整张读进内存，只给测试、小图用。
+     */
+    data class ImageFile(val path: String, val mimeType: String) : ContentBlock {
+        override fun toJson(): JSONObject =
+            jsonOf("type" to "image", "data" to kotlin.io.encoding.Base64.Default.encode(java.io.File(path).readBytes()), "mimeType" to mimeType)
+
+        /**
+         * 写成 `{"type":"image","mimeType":…,"data":"…"}`，data 一段一段写（每段 [CHUNK] 字节，3 的倍数，段和段接起来就是整张的 base64）。
+         * [input] 是已经打开的文件（发之前先打开：打不开的不写这一行的任何一个字）；读到一半出错的照已经读到的收尾，这一行照旧是完整的 JSON
+         * （核心收到坏图照它的规矩回错，这一轮照出错收尾，不留半行）。交回读到一半出的错（没有是 null）。
+         */
+        fun writeJson(w: java.io.Writer, input: java.io.InputStream): java.io.IOException? {
+            w.write("{\"type\":\"image\",\"mimeType\":")
+            w.write(JSONObject.quote(mimeType))
+            w.write(",\"data\":\"")
+            val buf = ByteArray(CHUNK)
+            var failed: java.io.IOException? = null
+            while (true) {
+                var n = 0
+                try {
+                    while (n < buf.size) {
+                        val k = input.read(buf, n, buf.size - n)
+                        if (k < 0) break
+                        n += k
+                    }
+                } catch (e: java.io.IOException) {
+                    failed = e
+                }
+                if (n > 0) w.write(kotlin.io.encoding.Base64.Default.encode(buf, 0, n))
+                if (n < buf.size || failed != null) break
+            }
+            w.write("\"}")
+            return failed
+        }
+
+        companion object {
+            const val CHUNK = 3 * 16 * 1024
+        }
+    }
+
+    /**
      * 指向一个文件或地址的链接。发给核心时：核心把它写成路径（`file://` 去掉）拼进这句话。核心重放旧会话里用户发过的图时也用它
      * （docs/01「载入旧会话时用户发过的图和文件」）：[mimeType] 是 `image/…`，[size] 是文件的字节数，文件已经不在了时没有 [size]。
      */

@@ -118,6 +118,9 @@ fun Engine.stopEverything(sessionId: String) {
 /** 停一个、全部停下没成（界面弹核心的原话）。 */
 sealed interface JobNote {
     data class Failed(val message: String) : JobNote
+
+    /** 核心的一句回执（`/loop` 开了、停了，docs/01 第二十节）：同终端弹一下。 */
+    data class Said(val message: String) : JobNote
 }
 
 /** 正在看的会话里时间线上的一步 [stepId] 派出的任务（[JobLink]）；配不上的是 null。 */

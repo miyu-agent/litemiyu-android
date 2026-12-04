@@ -51,3 +51,18 @@ fun Transcript.pendingAnswer(): String {
     val now = answer?.text()?.trim().orEmpty()
     return listOf(turnAnswer.toString(), now).filter { it.isNotBlank() }.joinToString("\n\n")
 }
+
+/**
+ * `/loop` 的回执到了（docs/01 第二十节第二小节）：开了的（[started]）这一轮照常是你说的话加回答；停的、读不懂的不开一轮，照
+ * `/compact` 的办法收成命令的一轮：你的那句话不画（读不懂的发的时候当成开循环画了，这里收掉）、不加收尾行。回执的字由 Engine 弹一下。
+ */
+internal fun Transcript.loopReceipt(started: Boolean) {
+    if (started) return
+    closeLive()
+    if (slash == null) {
+        slash = StringBuilder()
+        val u = items.getOrNull(turnStart) as? ChatItem.User
+        if (u != null && turnStart == items.size - 1 && LoopWords.isLoop(u.text)) items.removeAt(turnStart)
+    }
+    slashDone = turn
+}

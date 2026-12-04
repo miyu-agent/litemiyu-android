@@ -81,18 +81,21 @@ fun PulseDock(
     agents: List<AgentRows.Row> = emptyList(),
     viewingAgent: String? = null,
     onPickAgent: (String?) -> Unit = {},
+    loop: io.github.miyu_agent.litemiyu.acp.LoopState? = null,
+    onLoop: () -> Unit = {},
 ) {
     // 正在编辑一句（[Editor]）：最下面一行「正在编辑这一句 · 取消」，同排着的话一家；发出去时这一叠接着变成运行状态行，不收起再出来。
     // 子代理的状态行（[AgentBlock]，docs/02 第二十一节）在运行状态行下面、排着的话上面，和它们是一叠、一起出来收回
-    val shown = running || !queue.isEmpty || editing || agents.isNotEmpty()
+    // 开着循环（docs/02 第二十三节）：运行状态行那一行右边一格（终端 loop_tag、miyu-web loop-tag.js），没在跑时那一行只有它
+    val shown = running || !queue.isEmpty || editing || agents.isNotEmpty() || loop != null
     // 收回去的那一段照收之前最后的样子画：不然里面的行先没了，整叠一下矮一截再收（h48 量到每一轮结束时输入区上沿一帧跳 72 像素）
-    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents))
+    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents, loop))
     val held = face.queue.held
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
     Unfold(shown, "dock", Modifier.testTag("pulse")) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
-            if (face.running || held != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
+            if (face.running || held != null || face.loop != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
                 Box(Modifier.weight(1f)) {
                     when {
                         face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
@@ -109,6 +112,7 @@ fun PulseDock(
                         )
                     }
                 }
+                face.loop?.let { LoopPill(it, onLoop) }
                 if (!face.queue.isEmpty && (face.running || held != null)) {
                     Text(
                         stringResource(if (face.running) R.string.send_now else R.string.send),
@@ -129,7 +133,15 @@ fun PulseDock(
 }
 
 /** 这一叠里画什么（[lastShown]：收回去的那一段照收之前最后的样子）。 */
-private data class DockFace(val running: Boolean, val queue: MessageQueue, val editing: Boolean, val startedAt: Long?, val retry: RetryState?, val agents: List<AgentRows.Row>)
+private data class DockFace(
+    val running: Boolean,
+    val queue: MessageQueue,
+    val editing: Boolean,
+    val startedAt: Long?,
+    val retry: RetryState?,
+    val agents: List<AgentRows.Row>,
+    val loop: io.github.miyu_agent.litemiyu.acp.LoopState?,
+)
 
 /** 正在编辑一句：「✎ 正在编辑这一句」，右边「取消」（同「立即发送」的样子）。终端输入框上沿「编辑上一条 · Esc 取消」。 */
 @Composable

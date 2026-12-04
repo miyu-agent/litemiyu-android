@@ -84,6 +84,10 @@ data class AgentCapabilities(
     val agentsVersion: Int? = null,
     /** `_meta.litemiyu.peers`：会话之间的消息（叫醒的起因 `session`、`idle`，列表上的 `mail`，发话那一步的 `peer`；docs/01 第十七节）。 */
     val peersVersion: Int? = null,
+    /** `_meta.litemiyu.loop`：循环（`/loop`）和定时触发（`schedule_wakeup`），状态通知 `_litemiyu/session/loop`（docs/01 第二十节）。 */
+    val loopVersion: Int? = null,
+    /** `_meta.litemiyu.skills`：技能的列表和开关（`_litemiyu/skills/list`、`set`，docs/01 第二十一节）。 */
+    val skillsVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -117,6 +121,8 @@ data class AgentCapabilities(
                 linuxVersion = lm?.int("linux"),
                 agentsVersion = lm?.int("agents"),
                 peersVersion = lm?.int("peers"),
+                loopVersion = lm?.int("loop"),
+                skillsVersion = lm?.int("skills"),
             )
         }
     }

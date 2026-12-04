@@ -113,7 +113,8 @@ internal suspend fun Engine.startTurn(
     val files = attachments.filterIsInstance<Attachment.File>().map { SentFile(it.name, it.path, it.size) }
     chat.shownPictures += pictures
     // 核心列出来的斜杠命令（/compact、/clear）：不画你的那句话，结果画成一行系统说明（[SlashNotice]）
-    val command = attachments.isEmpty() && inline.isEmpty() && SlashNotice.isCommand(text, chat.session.commands)
+    // `/loop` 开循环的那一句照终端画成你说的话（[LoopWords]），停的那一句同 /compact
+    val command = attachments.isEmpty() && inline.isEmpty() && SlashNotice.isCommand(text, chat.session.commands) && (!LoopWords.isLoop(text) || LoopWords.isOff(text))
     chat.transcript.userMessage(text, live = true, pictures = pictures, files = files, inline = inline, missing = lost, command = command)
     chat.turnOutput = false
     chat.takeBack = false
@@ -136,13 +137,16 @@ internal suspend fun Engine.startTurn(
     chat.turnModel = chat.session.model?.currentValue
     try {
         val blocks = try {
-            PromptBlocks.build(text, attachments, readFile) + inline.map { ContentBlock.Image(it.data, it.mimeType) }
+            PromptBlocks.build(text, attachments) + inline.map { ContentBlock.Image(it.data, it.mimeType) }
         } catch (e: java.io.IOException) {
             // 附件的文件没了（缓存被系统清掉、文件被删）：这一轮不发，写出原因。
             finishTurn(chat, TurnOutcome.Failed(e.message ?: e.toString(), Engine.ATTACHMENT_UNREADABLE))
             return
         }
         c.prompt(id, blocks)
+    } catch (e: java.io.FileNotFoundException) {
+        // 图的文件打不开（缓存被系统清掉、文件被删）：发之前先打开，打不开的这一行一个字都没写，这一轮不发，写出原因
+        finishTurn(chat, TurnOutcome.Failed(e.message ?: e.toString(), Engine.ATTACHMENT_UNREADABLE))
     } catch (e: RpcException) {
         // 一轮出错：事件流里的 PromptFinished 带着这个错误，在那里收尾。
         log("prompt failed: ${e.code} ${e.message}")

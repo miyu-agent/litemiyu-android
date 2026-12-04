@@ -353,7 +353,7 @@ fun ChatScreen(
             }
         }
     }
-    if (sheet == SHEET_JOBS) (s.agent?.parent ?: s.sessionId)?.let { JobsSheet(engine, it, s.running, jobFocus) { sheet = SHEET_NONE } }
+    if (sheet == SHEET_JOBS) (s.agent?.parent ?: s.sessionId)?.let { JobsSheet(engine, it, s.running, jobFocus, looping = s.loop != null) { sheet = SHEET_NONE } }
     viewing?.let { ImageViewer(it) { viewing = null } }
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)

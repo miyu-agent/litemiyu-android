@@ -26,6 +26,18 @@ interface LineTransport : Closeable {
     @Throws(IOException::class)
     fun writeLine(line: String)
 
+    /**
+     * 边拼边写一行（[body] 往 Writer 里写这一行的字，不能写换行符），写完加换行、刷出去；拼的时候不在内存里攒整行（大图的 base64，
+     * docs/02 第二十五节）。两行不会搅在一起（同 [writeLine]）。默认的实现先攒成一个字符串再 [writeLine]（测试里的假通道用），
+     * 接核心的两种都另写成边写边送。
+     */
+    @Throws(IOException::class)
+    fun writeLineWith(body: (java.io.Writer) -> Unit) {
+        val w = java.io.StringWriter()
+        body(w)
+        writeLine(w.toString())
+    }
+
     override fun close()
 }
 

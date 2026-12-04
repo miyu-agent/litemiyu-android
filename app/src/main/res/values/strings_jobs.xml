@@ -34,6 +34,7 @@
     <string name="jobs_stop_all_title">Stop everything?</string>
     <string name="jobs_stop_all_effect">Stops everything going on in this session: the current turn, background commands and subagents. The AI hears about the stopped tasks the next time you send a message.</string>
     <!-- 被打断的一轮收尾行后面（miyu-web said.js interrupted_jobs） -->
+    <string name="jobs_stop_all_effect_loop">Stops everything going on in this session: the current turn, background commands, subagents, and the loop or scheduled run. The AI hears about the stopped tasks the next time you send a message.</string>
     <string name="interrupted_jobs">Background tasks still running: %1$d</string>
     <!-- 旧的核心（没有 replayMarks）载入旧会话时，回报的原文不摆出来，叫醒那一行写这一句（docs/02 第十六节） -->
     <string name="woke_report">Background task report</string>

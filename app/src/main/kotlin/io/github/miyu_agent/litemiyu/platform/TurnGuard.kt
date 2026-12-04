@@ -59,10 +59,13 @@ class TurnGuard(
         sessionId: String? = null,
         turn: Boolean = true,
         install: InstallNote? = null,
+        loops: Int = 0,
     ) {
-        val sessions = running && coreAlive
+        val sessions = (running || loops > 0) && coreAlive
+        // 只开着循环、没有在跑的：服务留着，唤醒锁不拿（到点开一轮时才拿；屏幕灭了手机睡着，循环照不算睡眠的钟晚到，docs/01 第二十节第三小节）
+        val wantLock = running && count > 0 || install != null
         // 装 Linux 环境不靠核心：核心不在也要留着服务和锁
-        val now = WorkNote(if (sessions) count else 0, sessionTitle.takeIf { sessions }, sessionId.takeIf { sessions }, turn, install)
+        val now = WorkNote(if (sessions) count else 0, sessionTitle.takeIf { sessions }, sessionId.takeIf { sessions }, turn, install, if (sessions) loops else 0)
         val t = now()
         if (!sessions && install == null) {
             if (active) stopAll()
@@ -74,12 +77,19 @@ class TurnGuard(
             note = now
             foreground.show(now)
             serviceOn = true
-            take(t)
+            if (wantLock) take(t)
             return
         }
         if (now != note) {
             note = now
             foreground.show(now)
+        }
+        if (!wantLock) {
+            if (lockHeld) {
+                lock.release()
+                lockHeld = false
+            }
+            return
         }
         if (!lockHeld || t - lastAcquire >= REFRESH_MS) take(t)
     }
@@ -133,17 +143,27 @@ class TurnGuard(
  * 「正在工作」的通知上写什么：[count] 个会话在跑；只有一个时是它的标题 [title] 和编号 [sessionId]（「停止」停它）。
  * [install]：正在装 Linux 环境（同一个前台服务、同一条通知，docs/03 第六节）。
  */
-data class WorkNote(val count: Int, val title: String?, val sessionId: String?, val turn: Boolean = true, val install: InstallNote? = null) {
+data class WorkNote(
+    val count: Int,
+    val title: String?,
+    val sessionId: String?,
+    val turn: Boolean = true,
+    val install: InstallNote? = null,
+    /** 只开着循环、挂着定时触发（没在跑）的会话有几个（docs/02 第二十三节）：前台服务留着、通知上写着，不拿唤醒锁。 */
+    val loops: Int = 0,
+) {
     companion object {
         /**
          * 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在忙的（一轮在跑，或者后台还有在跑的）有几个、只有一个时
-         * 是哪个、它有没有一轮在跑（[turn]：通知上的「停止」只停这一轮，只有后台任务在跑的不带它）。没有在忙的交回 null。
+         * 是哪个、它有没有一轮在跑（[turn]：通知上的「停止」只停这一轮，只有后台任务在跑的不带它）。没有在忙的、也没有开着循环的交回 null。
+         * 只开着循环的（[loops]）：到点会自己开一轮、自己花钱，前台服务留着（系统不大会把进程冻住），通知上写着（用户要知道）。
          */
         fun of(activity: Map<String, io.github.miyu_agent.litemiyu.engine.SessionActivity>): WorkNote? {
             val busy = activity.filterValues { it.busy }
-            if (busy.isEmpty()) return null
-            val one = busy.entries.singleOrNull()
-            return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true)
+            val loops = activity.filterValues { !it.busy && it.looping }
+            if (busy.isEmpty() && loops.isEmpty()) return null
+            val one = busy.entries.singleOrNull() ?: loops.entries.singleOrNull()?.takeIf { busy.isEmpty() }
+            return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true, loops = loops.size)
         }
     }
 }

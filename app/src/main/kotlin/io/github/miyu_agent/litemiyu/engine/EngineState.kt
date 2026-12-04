@@ -28,6 +28,8 @@ sealed interface CoreStatus {
         val jobs: Boolean = false,
         /** 核心照应用的规格把命令放进 Linux 环境里跑（`_meta.litemiyu.linux`，docs/03 第八节）：设置「Linux 环境」页看它。 */
         val linux: Boolean = false,
+        /** 核心能列技能、开关技能（`_meta.litemiyu.skills`，docs/01 第二十一节）：设置里「技能」那一页看它。 */
+        val skills: Boolean = false,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
@@ -106,6 +108,10 @@ data class OpenSession(
      * 跟随器、滚到哪），[AgentPeek.parent] 是派它的会话（抽屉上标着它、回去回到它）。
      */
     val agent: AgentPeek? = null,
+    /** 这个会话现在的循环或者定时触发（`_litemiyu/session/loop`，docs/01 第二十节）；没有的是 null。核心退出时跟着没了。 */
+    val loop: io.github.miyu_agent.litemiyu.acp.LoopState? = null,
+    /** 核心给人看的提示（`_litemiyu/session/notice`，docs/01 第二十三节），还没点掉的：输入框上面一条一条。 */
+    val notices: List<io.github.miyu_agent.litemiyu.acp.CoreNotice> = emptyList(),
 ) {
     /**
      * 一句话都没说过的会话（[empty] 是消息列表空不空；没开过一轮、没有标题）：换工作目录（其实是在别的目录开一个新的）、离开时当空会话删掉、

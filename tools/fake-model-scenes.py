@@ -37,6 +37,8 @@
     SCENE-ROLL50  量在想的窗口闪不闪、点开上面一段抽不抽（帮手五十六）：先想一下、读工作目录、跑一条命令，说一句（上面那一段收起），
                   再跑一条命令、接着想约 20 秒（每 50 毫秒来一段，行长短不一），再跑一条命令，最后说一句
     SCENE-ROLL50L 同 SCENE-ROLL50，但第一段是三十条很快的命令（点开一段很长的时间线）
+    SCENE-WAKE    AI 自己定一次「一分钟以后再看」（schedule_wakeup），说一句就结束
+    SCENE-PACE    放在 `/loop SCENE-PACE` 里：每一次都用 schedule_wakeup 定下一次（一分钟以后），循环一直开着
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
     SCENE-BGSLOW  同 SCENE-BG，叫醒的那一轮回得慢（约 15 秒），截得到它在跑的样子（运行状态行、停止键）
     SCENE-JOBS    起一条 30 秒、先出几行字的后台命令（短标题「睡三十秒😴」）就结束这一轮（看状态行的入口、面板、停一个）
@@ -44,6 +46,8 @@
     SCENE-JOBAGENT  派一个子代理（「查测试🧪」）：它先慢慢说约 8 秒，再跑一条 sleep 8 的命令，最后交回报告，约 20 秒
     SCENE-AGENTS2 同时派两个子代理（帮手七十三）：「查甲🅰️」很快做完（约 4 秒）；名字很长的那个慢（想、跑两条命令、慢慢说，约 30 秒）
     SCENE-AGENTS7 同时派七个子代理（看状态行「还有 N 个」）：各自慢慢说约 25 秒
+    SCENE-AGENTS3 派三个子代理（约 6、12、18 秒做完），这一轮还在跑、40 秒不出字（状态行的行数单独变）
+    SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）
     SCENE-SEND-<会话编号的开头>  给那个会话发一句话（send_message；对方闲着的会自己开一轮），发完说一句
     SCENE-WATCH-<会话编号的开头> 订「对方空了告诉我」（send_message 的 notify_when_idle）
     SCENE-JOBCHATTY  起一条不停出输出的后台命令（每 0.5 秒一行、约 60 秒，每行带很长的路径）
@@ -169,9 +173,18 @@ LONG_AGENT = "把工程里所有比构建脚本新、还带 TODO 的 Kotlin 文�
 
 
 def agents_scene(scene, step):
-    """帮手七十三：同时派两个 / 七个子代理。参数照真模型（subagent 的 description、prompt）。"""
+    """帮手七十三：同时派两个 / 七个子代理。参数照真模型（subagent 的 description、prompt）。
+    帮手七十四：SCENE-AGENTS3 派三个（约 6、12、18 秒做完），派完以后这一轮还在跑、40 秒不出字（量状态行的行数单独变、正文没有新内容）；
+    SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）。"""
     if step > 0:
+        if scene == "SCENE-AGENTS3":
+            return [(delta({"role": "assistant"}), 40)] + text("三个子代理都做完了✅")
         return text("子代理都派出去了，做完会报回来⏳")
+    if scene in ("SCENE-AGENTS3", "SCENE-AGENTS3E"):
+        return stream_text("我派三个子代理分头查。\n", gap=0.03) + calls([
+            ("subagent", {"description": f"查第{k}个目录📂 /storage/emulated/0/LiteMiyu/projects/demo/module{k}", "prompt": f"查第{k}个目录。\nSCENE-SUBT-{6 * k}"})
+            for k in (1, 2, 3)
+        ])
     if scene == "SCENE-AGENTS2":
         return stream_text("我派两个子代理分头查。\n", gap=0.03) + calls([
             ("subagent", {"description": "查甲🅰️", "prompt": "查一下甲🅰️。\nSCENE-SUBFAST"}),
@@ -182,8 +195,12 @@ def agents_scene(scene, step):
     ])
 
 
-def sub_scene(scene, step):
-    """子代理那一边：SUBFAST 说一句就交；SUBSLOW 想、跑两条命令、慢慢说；SUBMID 慢慢说约 25 秒。"""
+def sub_scene(scene, step, words=""):
+    """子代理那一边：SUBFAST 说一句就交；SUBSLOW 想、跑两条命令、慢慢说；SUBMID 慢慢说约 25 秒；SUBT-<秒> 慢慢说这么多秒。"""
+    if scene == "SCENE-SUBT":
+        secs = int(re.search(r"SCENE-SUBT-(\d+)", words).group(1))
+        pieces = max(1, secs * 2)
+        return stream_text("查" * pieces + "完了✅", piece=1, gap=0.5) + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-SUBFAST":
         return stream_text("甲🅰️查完了，一切正常✅", piece=3, gap=0.3) + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-SUBMID":
@@ -210,6 +227,20 @@ def peer_scene(words, step):
     if m.group(1) == "SEND":
         return stream_text("我给那个会话发一句。\n", gap=0.03) + call(1, "send_message", {"to": to, "message": "接口改好了🔧 新的字段名是 user_name，请照这个改前端。"})
     return stream_text("对方空了我再接着做。\n", gap=0.03) + call(1, "send_message", {"to": to, "notify_when_idle": True})
+
+
+def wake_scene(scene, step):
+    """帮手七十四：定时触发（schedule_wakeup，参数照真核心 h72/walk/fin-loop 收到的样子）。
+    SCENE-WAKE：AI 自己定一次「一分钟以后再看」（核心照 60 秒的下限），说一句就结束；到点交进来的那句不带记号，照平常回。
+    SCENE-PACE：放在 `/loop SCENE-PACE` 里（AI 自己定节奏）：每一次都定下一次（一分钟以后），循环一直开着，直到停。"""
+    if step > 0:
+        return text("定好了，一分钟以后再来看⏰" if scene == "SCENE-WAKE" else "这一次看过了，一分钟以后再看一次🔁")
+    if scene == "SCENE-WAKE":
+        return stream_text("CI 还在跑，我一分钟以后再来看看。\n", gap=0.03) + call(
+            1, "schedule_wakeup", {"delay_seconds": 60, "prompt": "看一下 /storage/emulated/0/LiteMiyu/projects/demo 的 CI 结果出来了没有，失败了就看日志🧾",
+                                   "reason": "CI 大约需要一分钟⏳"})
+    return stream_text("看了一眼，还没好。\n", gap=0.03) + call(
+        1, "schedule_wakeup", {"delay_seconds": 60, "prompt": "接着盯着 CI🔁", "reason": "再等一分钟⏳"})
 
 
 def jobsub_scene(step):
@@ -666,6 +697,8 @@ def scene_and_step(msgs):
     if at is None:
         return None, 0, ""
     words = said(msgs[at])
+    # 循环、定时触发到点交进来的那句：核心用标签包着（帮手七十四），去掉标签再认记号，原来的场面在循环里照样演
+    words = re.sub(r"</?(scheduled-task|loop-wakeup)[^>]*>", "", words)
     lines = words.rstrip().splitlines() or [""]
     last_line = lines[-1]
     steps = sum(1 for m in msgs[at + 1:] if m.get("role") == "assistant" and m.get("tool_calls"))
@@ -677,7 +710,12 @@ def scene_and_step(msgs):
     m = re.search(r"SCENE-(SEND|WATCH|SENDLATE)-[0-9a-f-]+", last_line)
     if m:
         return "SCENE-PEER", steps, words
-    for key in ("SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+    for key in ("SCENE-WAKE", "SCENE-PACE"):
+        if key in last_line:
+            return key, steps, words
+    if re.search(r"SCENE-SUBT-\d+", last_line):
+        return "SCENE-SUBT", steps, words
+    for key in ("SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
     for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
@@ -709,12 +747,14 @@ def script(req):
             # 慢一点出字（约 3 秒）：看得到叫醒的一轮在跑（运行状态行、停止键）
             return stream_text("后台的命令做完了，输出是「完成🎉」。我再核对一下结果，一切正常✅", piece=3, gap=0.25) + [(delta({}, "stop", True), 0)]
         return text("好的，收到了🙂")
+    if scene in ("SCENE-WAKE", "SCENE-PACE"):
+        return wake_scene(scene, step)
     if scene == "SCENE-JOBSUB":
         return jobsub_scene(step)
-    if scene in ("SCENE-AGENTS2", "SCENE-AGENTS7"):
+    if scene in ("SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
-    if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
-        return sub_scene(scene, step)
+    if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
+        return sub_scene(scene, step, words)
     if scene == "SCENE-PEER":
         return peer_scene(words, step)
     if scene in ("SCENE-JOBS", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG"):

@@ -26,7 +26,7 @@ import kotlin.coroutines.CoroutineContext
  */
 class AcpClient(
     transport: LineTransport,
-    log: (String) -> Unit = {},
+    private val log: (String) -> Unit = {},
     io: CoroutineContext = Dispatchers.IO,
 ) : Closeable {
     private val queue = Channel<AcpEvent>(Channel.UNLIMITED)
@@ -125,17 +125,63 @@ class AcpClient(
      * `$/cancel_request`），但核心之后的回答对不上了，事件流里不会有 [AcpEvent.PromptFinished]。
      */
     suspend fun prompt(sessionId: String, prompt: List<ContentBlock>): StopReason {
-        val params = JSONObject().put("sessionId", sessionId).put("prompt", jsonArrayOf(prompt.map { it.toJson() }))
-        val result = rpc.request("session/prompt", params) { arrived ->
+        val onArrival: (Result<Any?>) -> Unit = { arrived ->
             val event = arrived.fold(
                 { AcpEvent.PromptFinished(sessionId, (it as? JSONObject)?.str("stopReason")?.let(::StopReason), null, turnOf(it as? JSONObject)) },
                 { AcpEvent.PromptFinished(sessionId, null, it as? RpcException, turnOf((it as? RpcException)?.data as? JSONObject)) },
             )
             queue.trySend(event)
         }
+        val files = prompt.filterIsInstance<ContentBlock.ImageFile>()
+        val result = if (files.isEmpty()) {
+            rpc.request("session/prompt", JSONObject().put("sessionId", sessionId).put("prompt", jsonArrayOf(prompt.map { it.toJson() })), onArrival)
+        } else {
+            // 带本机文件的图：发之前先都打开（打不开的抛出，一个字都不写），再边读边写这一行（[ContentBlock.ImageFile.writeJson]）
+            val inputs = openAll(files)
+            try {
+                rpc.requestStreamed("session/prompt", { w -> writePrompt(w, sessionId, prompt, inputs) }, onArrival)
+            } finally {
+                inputs.values.forEach(::closeQuietly)
+            }
+        }
         return decode("session/prompt") {
             StopReason(need(resultObject("session/prompt", result).str("stopReason"), "stopReason"))
         }
+    }
+
+    private fun openAll(files: List<ContentBlock.ImageFile>): Map<ContentBlock.ImageFile, java.io.InputStream> {
+        val out = LinkedHashMap<ContentBlock.ImageFile, java.io.InputStream>()
+        try {
+            for (f in files) out[f] = java.io.FileInputStream(f.path)
+        } catch (e: java.io.IOException) {
+            out.values.forEach(::closeQuietly)
+            throw e
+        }
+        return out
+    }
+
+    private fun closeQuietly(input: java.io.InputStream) {
+        try {
+            input.close()
+        } catch (_: java.io.IOException) {
+            // 读的一头，关不上也不要紧
+        }
+    }
+
+    private fun writePrompt(w: java.io.Writer, sessionId: String, prompt: List<ContentBlock>, inputs: Map<ContentBlock.ImageFile, java.io.InputStream>) {
+        w.write("{\"sessionId\":")
+        w.write(JSONObject.quote(sessionId))
+        w.write(",\"prompt\":[")
+        prompt.forEachIndexed { k, b ->
+            if (k > 0) w.write(",")
+            val input = (b as? ContentBlock.ImageFile)?.let { inputs[it] }
+            if (b is ContentBlock.ImageFile && input != null) {
+                b.writeJson(w, input)?.let { log("image ${b.path} read failed midway: ${it.javaClass.simpleName}") }
+            } else {
+                w.write(b.toJson().toString())
+            }
+        }
+        w.write("]}")
     }
 
     /** 打断这个会话在答的那一句（通知，没有回答）。核心随后照常回那一句的 prompt，停下的原因是 cancelled。 */
@@ -200,6 +246,18 @@ class AcpClient(
                     val p = params as? JSONObject
                     val sid = p?.str("sessionId")
                     if (sid != null) AcpEvent.Jobs(sid, JobsNote(p.str("changed"), JobList.parse(p))) else AcpEvent.UnknownNotification(method, params)
+                }
+                LoopApi.NOTE -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    // `loop` 是 null 的是没有了；形状不对的也当没有（[LoopState.parse]）
+                    if (sid != null && p.has("loop")) AcpEvent.Loop(sid, LoopState.parse(p.optJSONObject("loop"))) else AcpEvent.UnknownNotification(method, params)
+                }
+                LoopApi.NOTICE -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    val text = p?.str("text")
+                    if (sid != null && !text.isNullOrBlank()) AcpEvent.Notice(sid, CoreNotice(p.str("key").orEmpty(), text)) else AcpEvent.UnknownNotification(method, params)
                 }
                 JsonRpc.CANCEL_REQUEST -> AcpEvent.RequestWithdrawn((params as? JSONObject)?.raw("requestId"))
                 WOKE, RETRY -> {

@@ -70,7 +70,8 @@ internal fun Engine.markChanged() {
     val out = LinkedHashMap<String, SessionActivity>()
     for (chat in all()) {
         val id = chat.id ?: continue
-        val a = SessionActivity(chat.session.running, replies.waiting(id), unseen[id], chat.session.title, chat.jobs.running)
+        val loop = chat.session.loop
+        val a = SessionActivity(chat.session.running, replies.waiting(id), unseen[id], chat.session.title, chat.jobs.running, loop != null, loop?.next, loop?.once == true)
         if (!a.quiet) out[id] = a
     }
     for ((id, u) in unseen) if (id !in out) out[id] = SessionActivity(unseen = u)

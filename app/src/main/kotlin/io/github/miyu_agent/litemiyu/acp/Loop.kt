@@ -1,0 +1,56 @@
+package io.github.miyu_agent.litemiyu.acp
+
+import org.json.JSONObject
+
+/**
+ * 一个会话现在的循环或者定时触发（`_litemiyu/session/loop` 的 `loop`，docs/01 第二十节第五小节）。[pace]：`fixed`（固定间隔，带
+ * [every] 秒）、`dynamic`（AI 自己定节奏）、`once`（AI 定的一次定时触发）。[auto] 是光打 `/loop` 开的（[prompt] 是出厂的英文，
+ * 不给人看）。[next] 是下一次的时刻（毫秒，1970 年起；AI 还没定下一次的是 null）；[held] 是到点了、在等撤回处理；[count] 是交过几次。
+ */
+data class LoopState(
+    val id: String,
+    val pace: String,
+    val every: Long?,
+    val prompt: String,
+    val auto: Boolean,
+    val next: Long?,
+    val held: Boolean,
+    val count: Int,
+) {
+    val once: Boolean get() = pace == ONCE
+    val fixed: Boolean get() = pace == FIXED
+
+    companion object {
+        const val FIXED = "fixed"
+        const val DYNAMIC = "dynamic"
+        const val ONCE = "once"
+
+        /** `loop` 那一格：null（没有循环）交回 null；形状不对的也交回 null（当没有）。 */
+        fun parse(o: JSONObject?): LoopState? {
+            o ?: return null
+            val id = o.str("id") ?: return null
+            val pace = o.str("pace") ?: return null
+            return LoopState(
+                id = id,
+                pace = pace,
+                every = o.long("every"),
+                prompt = o.str("prompt").orEmpty(),
+                auto = o.bool("auto") == true,
+                next = o.long("next"),
+                held = o.bool("held") == true,
+                count = o.int("count") ?: 0,
+            )
+        }
+    }
+}
+
+/** `_litemiyu/session/notice`（docs/01 第二十三节）：核心给人看的一句提示，[key] 是这一句的编号，[text] 照核心起来时的语言。 */
+data class CoreNotice(val key: String, val text: String)
+
+object LoopApi {
+    /** 状态通知（变了才发）。 */
+    const val NOTE = "_litemiyu/session/loop"
+
+    /** 核心给人看的提示。 */
+    const val NOTICE = "_litemiyu/session/notice"
+}

@@ -30,10 +30,17 @@ data class TurnUsage(
     val cacheRead: Long?,
     val cacheWrite: Long?,
     val tokensPerSecond: Double?,
+    /**
+     * 重放时出错的那一轮另带的 `error`（docs/01 第二十二节，核心 AD-60）：和现场 session/prompt 回的错误同样的话 [errorMessage]、
+     * 分类 [errorClass]（`data.class`）。现场的和别的轮没有。
+     */
+    val errorMessage: String? = null,
+    val errorClass: String? = null,
 ) {
     companion object {
         fun parse(o: JSONObject): TurnUsage? {
             val parts = o.arr("parts")?.strings() ?: return null
+            val err = o.obj("error")
             return TurnUsage(
                 parts = parts,
                 startedAt = o.str("startedAt"),
@@ -44,6 +51,8 @@ data class TurnUsage(
                 cacheRead = o.long("cacheRead"),
                 cacheWrite = o.long("cacheWrite"),
                 tokensPerSecond = o.double("tokensPerSecond"),
+                errorMessage = err?.str("message"),
+                errorClass = err?.obj("data")?.str("class"),
             )
         }
     }

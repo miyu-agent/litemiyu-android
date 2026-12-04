@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.background.BackgroundPage
@@ -23,6 +24,7 @@ import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
 import io.github.miyu_agent.litemiyu.ui.settings.LinuxPage
 import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
+import io.github.miyu_agent.litemiyu.ui.settings.SkillsPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProvidersPage
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsMenu
@@ -34,7 +36,10 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
     val hub = engine.settings
     when (page) {
         Page.Chat -> Unit
-        Page.Settings -> SettingsMenu(state, hub, nav, platform)
+        Page.Settings -> {
+            val core by engine.core.collectAsState()
+            SettingsMenu(state, hub, nav, platform, skills = (core as? CoreStatus.Ready)?.skills == true)
+        }
         Page.Providers -> ProvidersPage(state, hub, nav)
         Page.AddProvider -> AddProviderPage(state, hub, nav)
         is Page.Provider -> ProviderPage(page.id, state, hub, nav, offeredModels(engine))
@@ -43,6 +48,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         is Page.DefaultModel -> DefaultModelPage(page.vision, state, hub, nav)
         Page.General -> GeneralPage(state, hub, nav)
         Page.Prompt -> PromptPage(state, hub, nav)
+        Page.Skills -> SkillsPage(engine, nav)
         Page.Appearance -> AppearancePage(platform, nav)
         Page.About -> {
             val core by engine.core.collectAsState()

@@ -24,6 +24,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.miyu_agent.litemiyu.ui.sheets.ExportSheet
@@ -33,6 +34,7 @@ import androidx.compose.ui.platform.LocalContext
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.rename
+import io.github.miyu_agent.litemiyu.engine.dismissNotice
 import io.github.miyu_agent.litemiyu.ui.drawer.RenameToasts
 import io.github.miyu_agent.litemiyu.ui.drawer.RemovalToasts
 import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
@@ -56,6 +58,7 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
+import io.github.miyu_agent.litemiyu.ui.chat.CoreNoticeBanner
 import io.github.miyu_agent.litemiyu.ui.chat.AfterSettle
 import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
@@ -88,9 +91,9 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
     val openFlow = remember(engine) {
         // 在看子代理的对话时（docs/02 第二十一节）这一层照派它的那个会话：抽屉上标着它，横幅、小点照它算
-        engine.open.map { AppFacts(it.agent?.parent ?: it.sessionId, it.running && it.agent == null, it.cwd, it.agent == null && !it.running && it.items.lastOrNull() is ChatItem.Footer, it.spoke) }.distinctUntilChanged()
+        engine.open.map { AppFacts(it.agent?.parent ?: it.sessionId, it.running && it.agent == null, it.cwd, it.agent == null && !it.running && it.items.lastOrNull() is ChatItem.Footer, it.spoke, it.notices) }.distinctUntilChanged()
     }
-    val open by openFlow.collectAsState(AppFacts(null, false, "", false, false))
+    val open by openFlow.collectAsState(AppFacts(null, false, "", false, false, emptyList()))
     // 会话列表上的标记（在跑、在等你、做完了没看）；不在看的会话有事时的横幅
     val activity by engine.activity.collectAsState()
     val otherNote by engine.otherNote.collectAsState()
@@ -224,6 +227,12 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                                 OtherBanner(n, onOpen = { engine.switchTo(n.sessionId) }, onDismiss = engine::dismissOtherNote)
                                             }
                                         }
+                                        // 核心给人看的提示（MCP 工具超过上限……）：一条一张，点掉了这次运行里不再出
+                                        for (n in open.notices) {
+                                            key(n.key, n.text) {
+                                                CoreNoticeBanner(n, onDismiss = { open.sessionId?.let { engine.dismissNotice(it, n.key, n.text) } })
+                                            }
+                                        }
                                         // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
                                         val f = freeze
                                         if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
@@ -258,4 +267,12 @@ private fun pageTransition(forward: Boolean, on: Boolean): ContentTransform {
 }
 
 /** App 这一层要的会话状态。[turnEnded]：刚做完一轮（不在跑，最后一项是一轮下面那一行）。 */
-private data class AppFacts(val sessionId: String?, val running: Boolean, val cwd: String, val turnEnded: Boolean, val spoke: Boolean)
+private data class AppFacts(
+    val sessionId: String?,
+    val running: Boolean,
+    val cwd: String,
+    val turnEnded: Boolean,
+    val spoke: Boolean,
+    /** 核心给人看的提示（docs/01 第二十三节），横幅那一格画。 */
+    val notices: List<io.github.miyu_agent.litemiyu.acp.CoreNotice>,
+)

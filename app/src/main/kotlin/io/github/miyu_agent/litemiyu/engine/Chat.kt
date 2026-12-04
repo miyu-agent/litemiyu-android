@@ -49,6 +49,9 @@ internal class Chat(wallClock: () -> Long) {
     /** 这个会话的后台命令和子代理（核心的整份列表，[Engine.jobsArrived]）。 */
     var jobs: io.github.miyu_agent.litemiyu.acp.JobList = io.github.miyu_agent.litemiyu.acp.JobList.EMPTY
 
+    /** 点掉了的核心的提示（key 和字）：这次运行里同一句不再出（[Engine.coreNotice]）。 */
+    val dismissedNotices = HashSet<Pair<String, String>>()
+
     /** 载入不成以后自动再试了几次（[Engine.retryLoad]）。 */
     var loadTries = 0
 
@@ -70,11 +73,19 @@ data class SessionActivity(
     val title: String? = null,
     /** 在跑的后台命令、子代理一共几个（核心的列表，docs/01 第十一节）。 */
     val jobs: Int = 0,
+    /**
+     * 开着循环或者挂着定时触发（docs/01 第二十节）：到点自己开一轮、自己花钱，抽屉上标着；前台服务留着（不拿唤醒锁，[busy] 不算它）。
+     * [loopNext] 是下一次的时刻（毫秒；AI 还没定的是 null）。
+     */
+    val looping: Boolean = false,
+    val loopNext: Long? = null,
+    /** 挂着的是 AI 定的一次定时触发（不是循环）。 */
+    val loopOnce: Boolean = false,
 ) {
     /** 在忙：一轮在跑，或者后台还有在跑的（前台服务、唤醒锁、删会话前的确认看它）。 */
     val busy: Boolean get() = running || jobs > 0
 
-    val quiet: Boolean get() = !busy && !waiting && unseen == null
+    val quiet: Boolean get() = !busy && !waiting && unseen == null && !looping
 }
 
 /** 做完了还没看的那一轮是怎么结束的。 */

@@ -34,6 +34,10 @@
     <!-- 前台服务和通知 -->
     <string name="channel_working">正在工作</string>
     <string name="channel_attention">需要你回应、任务完成</string>
+    <string name="notif_looping">LiteMiyu 的循环开着</string>
+    <plurals name="notif_looping_many">
+        <item quantity="other">%d 个会话开着循环</item>
+    </plurals>
     <string name="notif_working">LiteMiyu 正在工作</string>
     <plurals name="notif_working_many">
         <item quantity="other">%d 个会话正在工作</item>

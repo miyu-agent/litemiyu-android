@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 循环、定时触发（docs/02 第二十三节）。照终端 resources/tui/text 的 loop_held、woke_loop、woke_auto、woke_once，
+         miyu-web packages/schedules 的 loop_tag、every、when.dynamic、detail.next -->
+    <string name="loop_tag">Loop</string>
+    <string name="once_tag">Scheduled</string>
+    <string name="loop_held">Loop waiting on undo</string>
+    <string name="loop_tag_next">%1$s, next %2$s</string>
+    <string name="loop_auto">Decided by the AI</string>
+    <string name="loop_when">When</string>
+    <string name="loop_every_seconds">Every %d s</string>
+    <string name="loop_every_minutes">Every %d min</string>
+    <string name="loop_every_hours">Every %d h</string>
+    <string name="loop_every_days">Every %d days</string>
+    <string name="loop_by_ai">Paced by AI</string>
+    <string name="loop_once">Once</string>
+    <string name="loop_next">Next</string>
+    <string name="loop_next_in">in %1$s (%2$s)</string>
+    <string name="loop_next_none">When the AI schedules it</string>
+    <string name="loop_count">Runs so far</string>
+    <plurals name="loop_times">
+        <item quantity="one">%d time</item>
+        <item quantity="other">%d times</item>
+    </plurals>
+    <string name="loop_stop">Stop loop</string>
+    <string name="once_stop">Cancel scheduled run</string>
+    <string name="loop_stop_after_turn">Stops when this turn ends</string>
+    <string name="woke_expand">Show full text</string>
+    <string name="woke_collapse">Collapse</string>
+    <string name="mark_loop">Loop on</string>
+    <!-- 技能（docs/02 第二十四节）：照终端 resources/tui/settings 的 extras.skills、empty、shipped，终端文档 guide/skills-mcp.md 的「开关」「让 AI 自己写技能」 -->
+    <string name="skills_title">Skills</string>
+    <string name="skills_note">Skill descriptions, on/off</string>
+    <string name="skills_empty">No skills yet</string>
+    <string name="skills_shipped">built-in · %1$s</string>
+    <string name="skills_effect">Changes apply to all sessions from their next turn. A skill must be on both here and in the session\'s preset to be used.</string>
+    <string name="skills_own">To add a skill of your own, ask the AI to write one, for example “turn these steps into a skill”. The built-in skill-creator teaches it how, and the new skill works from the next turn.</string>
+</resources>

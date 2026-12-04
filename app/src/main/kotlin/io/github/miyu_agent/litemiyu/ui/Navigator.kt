@@ -25,6 +25,9 @@ sealed interface Page {
     data object General : Page
     data object Prompt : Page
 
+    /** 技能：列表和开关（docs/02 第二十四节）。 */
+    data object Skills : Page
+
     /** 外观：配色来源、明暗。 */
     data object Appearance : Page
     data object About : Page

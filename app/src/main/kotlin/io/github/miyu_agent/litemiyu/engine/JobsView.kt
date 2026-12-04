@@ -114,9 +114,11 @@ object JobsView {
     private fun pad(v: Long) = if (v < 10) "0$v" else "$v"
 
     /**
-     * 「全部停止」露不露（miyu-web：活着的至少 2 个才露，免得和那一行的「停止」重复）：这一轮在跑算一个，加上在跑的后台命令、子代理。
+     * 「全部停止」露不露（miyu-web：活着的至少 2 个才露，免得和那一行的「停止」重复）：这一轮在跑算一个，加上在跑的后台命令、子代理；
+     * 开着的循环、挂着的定时触发也算一个（全部停止连它一起停，docs/01 第二十节第四小节，同终端 `/stop`）。
      */
-    fun stopAllShown(turnRunning: Boolean, list: JobList): Boolean = (if (turnRunning) 1 else 0) + list.running >= 2
+    fun stopAllShown(turnRunning: Boolean, list: JobList, looping: Boolean = false): Boolean =
+        (if (turnRunning) 1 else 0) + list.running + (if (looping) 1 else 0) >= 2
 
     /** 被打断的一轮下面写「后台仍有 N 个任务在运行」的 N（miyu-web `entries.js`：照会话现在的列表数在跑的，都结束了就不写）。 */
     fun stillRunning(list: JobList): Int = list.running

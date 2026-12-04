@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
@@ -121,6 +122,12 @@ fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
             val job = item.jobs.getOrNull(k)
             // 别的会话发来的话、它空了（docs/02 第二十二节）：点了切到那个会话，后面一个小箭头（miyu-web `said.js` 的 arrow-up-right）
             val peer = item.sessions.getOrNull(k)
+            // 循环、定时触发到点交进来的（docs/02 第二十三节）：只画一行，放不下的截掉，点开看全文、再点收回（终端 `user_rows.rs`）
+            val full = item.fulls.getOrNull(k)
+            if (full != null) {
+                TimerLine(line, full, k)
+                continue
+            }
             // 长的一行（「后台命令已停止 · 名字 · 上次退出时已停止」、英文、大字体）折成两行时，圆点对着第一行（终端的记号在第一行）
             Row(
                 verticalAlignment = Alignment.Top,
@@ -140,6 +147,32 @@ fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
                 if (peer != null) Icon(LmIcons.ArrowUpRight, null, tint = c.dim, modifier = Modifier.padding(start = 4.dp, top = 2.dp).size(14.dp))
             }
         }
+    }
+}
+
+/** 到点交进来的那一行（[WokeLine]）：收着一行、截掉的加省略号；点开原地换成全文（原话里的换行照留），再点收回。 */
+@Composable
+private fun TimerLine(line: String, full: String, k: Int) {
+    val c = LocalLm.current
+    var open by rememberSaveable(full) { mutableStateOf(false) }
+    val label = stringResource(if (open) R.string.woke_collapse else R.string.woke_expand)
+    Row(
+        verticalAlignment = Alignment.Top,
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = label) { open = !open }.testTag("woke_timer_$k"),
+    ) {
+        val lineDp = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
+        Box(Modifier.width(18.dp).height(lineDp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(6.dp).background(c.dim, CircleShape))
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (open) full else line,
+            color = c.dim,
+            style = SmallStyle,
+            maxLines = if (open) Int.MAX_VALUE else 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 

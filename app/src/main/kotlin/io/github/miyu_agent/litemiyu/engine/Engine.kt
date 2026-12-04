@@ -39,7 +39,6 @@ import kotlinx.coroutines.launch
  * @param monoClock 单调时钟（毫秒），节流用。
  * @param realtime 开机以来的时钟（毫秒，冻住、深睡都照走；Android 上是 `SystemClock.elapsedRealtime`），察觉被冻住（[FreezeWatch]）用。
  * @param isForeground 应用在不在前台（别的线程上读）。
- * @param readFile 读一个本机文件的全部字节（发图时编 base64）。
  * @param discard 不再显示的图片文件（发出去的话里的图；一个会话的状态收掉、删会话时）交给它删掉。
  */
 class Engine(
@@ -53,7 +52,6 @@ class Engine(
     internal val log: (String) -> Unit = {},
     internal val realtime: () -> Long = monoClock,
     internal val isForeground: () -> Boolean = { true },
-    internal val readFile: (String) -> ByteArray = { java.io.File(it).readBytes() },
     internal val discard: (List<String>) -> Unit = {},
 ) {
     // 下面几样是 internal：会话、排队、标记的那几个方法在同一个包的 Engine*.kt 里（Engine.kt 不超过 400 行）。
@@ -115,8 +113,7 @@ class Engine(
     internal val _jobs = MutableStateFlow(io.github.miyu_agent.litemiyu.acp.JobList.EMPTY)
     val jobs: StateFlow<io.github.miyu_agent.litemiyu.acp.JobList> = _jobs.asStateFlow()
     internal val _jobNotes = MutableSharedFlow<JobNote>(extraBufferCapacity = 8)
-    val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow()
-    internal var jobsOn = false
+    val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow(); internal var jobsOn = false
     // 切进去看的子代理（EngineAgents.kt）：在看的那一个、到后台时在看的（回前台再看）；核心带不带 agents、peers 两样
     internal var peek: Peek? = null; internal var pausedPeek: Pair<String, String>? = null
     internal var agentsOn = false; internal var peersOn = false
@@ -288,7 +285,7 @@ class Engine(
         agentsOn = caps.agentsVersion != null
         peersOn = caps.peersVersion != null
         replayMarks = caps.replayMarksVersion != null
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null)
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null, caps.skillsVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd, last)
@@ -300,7 +297,7 @@ class Engine(
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
                 val chat = target(event.sessionId) ?: return
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
-                val changed = Updates.apply(event.update, chat.transcript, replayMarks, wallClock)
+                val changed = Updates.apply(event.update, chat.transcript, replayMarks, { _jobNotes.tryEmit(JobNote.Said(it)) }, wallClock)
                 if (changed != null) {
                     val before = chat.session.title
                     chat.session = changed(chat.session)
@@ -314,6 +311,8 @@ class Engine(
             is AcpEvent.Woke -> woke(event)
             is AcpEvent.Retry -> target(event.sessionId)?.let { retried(it, event.note) }
             is AcpEvent.Jobs -> jobsArrived(event)
+            is AcpEvent.Loop -> loopChanged(event)
+            is AcpEvent.Notice -> coreNotice(event)
             is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
@@ -348,7 +347,7 @@ class Engine(
                 chat.transcript.abandonRunning()
                 chat.transcript.finishTurn(TurnOutcome.CoreExited, chat.turnModel)
             }
-            chat.session = chat.session.copy(running = false, replaying = false, compacting = null, retry = null, reverting = false)
+            chat.session = chat.session.copy(running = false, replaying = false, compacting = null, retry = null, reverting = false, loop = null, notices = emptyList())
             chat.wokeTurn = null
             jobsGone(chat)
             chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }

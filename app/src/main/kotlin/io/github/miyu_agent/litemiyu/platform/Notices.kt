@@ -55,6 +55,14 @@ object Notices {
             b.setContentTitle(context.getString(if (install.toolsOnly) R.string.linux_notif_tools else R.string.linux_notif_install))
                 .setContentText(LinuxNotice.line(context, install))
                 .setContentIntent(openApp(context, null))
+        } else if (note.count == 0 && note.loops > 0) {
+            // 只开着循环、挂着定时触发（docs/02 第二十三节）：写明开着循环、哪个会话，点了进那个会话（停在输入框上面那一格）
+            val text = if (note.loops == 1) note.title ?: context.getString(R.string.untitled)
+            else context.resources.getQuantityString(R.plurals.notif_looping_many, note.loops, note.loops)
+            b.setContentTitle(context.getString(R.string.notif_looping))
+                .setContentText(text)
+                .setContentIntent(openApp(context, if (note.loops == 1) note.sessionId else null))
+            if (install != null) b.setSubText(LinuxNotice.line(context, install))
         } else {
             val text = if (one) note.title ?: context.getString(R.string.untitled)
             else context.resources.getQuantityString(R.plurals.notif_working_many, note.count, note.count)

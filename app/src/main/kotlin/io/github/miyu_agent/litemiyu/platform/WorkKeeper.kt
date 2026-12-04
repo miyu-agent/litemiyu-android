@@ -55,7 +55,7 @@ class WorkKeeper(context: Context, engine: Engine, linux: LinuxHub, private val 
             }
                 .collect { (note, alive, install) ->
                     val was = guard.isActive
-                    guard.onState(note != null, alive, note?.title, note?.count ?: 0, note?.sessionId, note?.turn ?: true, install)
+                    guard.onState((note?.count ?: 0) > 0, alive, note?.title, note?.count ?: 0, note?.sessionId, note?.turn ?: true, install, note?.loops ?: 0)
                     if (guard.isActive && !was) log("turn guard: turn started, wake lock taken, foreground service started")
                     follow()
                 }
