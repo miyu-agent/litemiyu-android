@@ -82,4 +82,15 @@ object Looks {
         DarkMode.LIGHT -> false
         DarkMode.DARK -> true
     }
+
+    /**
+     * 抽屉「设置」那一行右边的按钮切到的明暗：切到和现在显示的（[dark]）相反的那一边；切完和手机这一刻的明暗（[systemDark]）一样的，
+     * 回到「跟随系统」，不一样的才记成定的浅色、深色（项目主人 2026-12-04：「主题的明暗不是应该跟随手机吗」：点一下再点回来又是跟着
+     * 手机走的，不留下一个不知道的固定值）。miyu-web `packages/theme` 的 `toggle` 只写定的那一边，不回跟随系统，这里不一样。
+     */
+    fun toggled(dark: Boolean, systemDark: Boolean): DarkMode = when {
+        !dark == systemDark -> DarkMode.SYSTEM
+        dark -> DarkMode.LIGHT
+        else -> DarkMode.DARK
+    }
 }

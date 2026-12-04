@@ -4,6 +4,8 @@ import android.app.UiModeManager
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +14,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
 import io.github.miyu_agent.litemiyu.ui.theme.DarkMode
 import io.github.miyu_agent.litemiyu.ui.theme.Look
 import io.github.miyu_agent.litemiyu.ui.theme.LookPrefs
+import io.github.miyu_agent.litemiyu.ui.theme.Looks
 import io.github.miyu_agent.litemiyu.ui.theme.Schemes
 import io.github.miyu_agent.litemiyu.ui.theme.SimpleAccent
 import io.github.miyu_agent.litemiyu.ui.theme.StoredLook
@@ -32,6 +35,8 @@ import kotlinx.coroutines.launch
  *
  * 明暗：Android 12 起同时告诉系统这个应用的明暗（`UiModeManager.setApplicationNightMode`），系统画的启动画面、键盘之外的窗口
  * 也就跟着变，打开应用时不会先亮一下再变暗。
+ *
+ * 人改的（外观页、抽屉里换明暗的按钮）经 [transition] 换：页面开着时由它整页淡过去（[Retheme]），没有页面时直接换。
  */
 class AppearanceStore(private val context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -43,6 +48,11 @@ class AppearanceStore(private val context: Context) {
         // 「跟随系统」却一直是深色。一样的时候系统什么都不做。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(_look.value.mode)
     }
+
+    /** 换颜色的过渡（[Retheme.run]）：页面在的时候由 Activity 交进来，没了交回 null。 */
+    var transition: ((() -> Unit) -> Unit)? = null
+
+    private fun change(block: () -> Unit) = transition?.invoke(block) ?: block()
 
     /** 这台手机读不读得到壁纸的颜色（Android 8.1 起）。 */
     val wallpaperSupported: Boolean get() = Build.VERSION.SDK_INT >= Look.WALLPAPER_MIN_SDK
@@ -70,20 +80,49 @@ class AppearanceStore(private val context: Context) {
 
     fun setSource(source: ColorSource) {
         if (source == ColorSource.WALLPAPER && !wallpaperSupported) return
-        prefs.edit().putString(KEY_SOURCE, source.name).apply()
-        _look.update { it.copy(source = source) }
+        if (source == _look.value.source) return
+        change {
+            prefs.edit().putString(KEY_SOURCE, source.name).apply()
+            _look.update { it.copy(source = source) }
+        }
     }
 
     fun setMode(mode: DarkMode) {
-        prefs.edit().putString(KEY_MODE, mode.name).apply()
-        _look.update { it.copy(mode = mode) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(mode)
+        if (mode == _look.value.mode) return
+        change {
+            prefs.edit().putString(KEY_MODE, mode.name).apply()
+            _look.update { it.copy(mode = mode) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tellSystem(mode)
+        }
+    }
+
+    /**
+     * 抽屉里换明暗的按钮（[Looks.toggled]）：[dark] 是现在显示的明暗。切完和手机一样的回到「跟随系统」。
+     */
+    fun toggleDark(dark: Boolean) = setMode(Looks.toggled(dark, systemDark()))
+
+    /**
+     * 手机这一刻是不是深色。应用自己的配置、`Resources.getSystem()` 都不行：Android 12 起应用的明暗经 setApplicationNightMode 告诉了
+     * 系统，这两处读到的都是这个应用的明暗（模拟器上实测，帮手五十七）。12 起读系统的夜间模式设置（`UiModeManager.getNightMode`，
+     * 是手机的那一项）；设成「自动」「定时」的这里算不出这一刻，照系统那一份配置。
+     */
+    private fun systemDark(): Boolean {
+        val config = Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return config
+        return when (context.getSystemService(UiModeManager::class.java)?.nightMode) {
+            UiModeManager.MODE_NIGHT_YES -> true
+            UiModeManager.MODE_NIGHT_NO -> false
+            else -> config
+        }
     }
 
     /** 「简洁」的强调色。 */
     fun setAccent(accent: SimpleAccent) {
-        prefs.edit().putString(KEY_ACCENT, accent.id).apply()
-        _look.update { it.copy(accent = accent) }
+        if (accent == _look.value.accent) return
+        change {
+            prefs.edit().putString(KEY_ACCENT, accent.id).apply()
+            _look.update { it.copy(accent = accent) }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)

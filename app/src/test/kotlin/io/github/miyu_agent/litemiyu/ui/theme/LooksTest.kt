@@ -59,4 +59,28 @@ class LooksTest {
         // 第一次打开、还没读到壁纸颜色：是「简洁」。
         assertEquals(PaletteChoice.Simple(SimpleAccent.BLUE), Looks.resolve(Look.default(33), 33))
     }
+
+    @Test
+    fun theDrawerButtonFlipsAndComesBackToFollowingThePhone() {
+        // 手机浅色、跟随系统：点一下 → 定的深色
+        var mode = DarkMode.SYSTEM
+        var phoneDark = false
+        mode = Looks.toggled(Looks.isDark(mode, phoneDark), phoneDark)
+        assertEquals(DarkMode.DARK, mode)
+        assertTrue(Looks.isDark(mode, phoneDark))
+        // 再点一下 → 回到跟随系统（浅色）
+        mode = Looks.toggled(Looks.isDark(mode, phoneDark), phoneDark)
+        assertEquals(DarkMode.SYSTEM, mode)
+        assertFalse(Looks.isDark(mode, phoneDark))
+        // 手机这时切成深色 → 应用跟着变深
+        phoneDark = true
+        assertTrue(Looks.isDark(mode, phoneDark))
+        // 手机深色、偏好是定的浅色：点一下 → 跟随系统（深色）
+        mode = DarkMode.LIGHT
+        mode = Looks.toggled(Looks.isDark(mode, phoneDark), phoneDark)
+        assertEquals(DarkMode.SYSTEM, mode)
+        assertTrue(Looks.isDark(mode, phoneDark))
+        // 手机深色、跟随系统：点一下 → 定的浅色
+        assertEquals(DarkMode.LIGHT, Looks.toggled(dark = true, systemDark = true))
+    }
 }

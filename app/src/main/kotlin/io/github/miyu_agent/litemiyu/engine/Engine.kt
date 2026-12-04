@@ -70,6 +70,9 @@ class Engine(
         changed = ::pendingChanged,
     )
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
+    // 正在删的一批（EngineRemove.kt）：抽屉照它先不画、写进度；删完交一次结果
+    internal val _removal = MutableStateFlow<Removal?>(null)
+    internal val removalDone = MutableSharedFlow<Removal>(extraBufferCapacity = 8)
 
     internal val _live = MutableStateFlow<ChatItem?>(null)
 

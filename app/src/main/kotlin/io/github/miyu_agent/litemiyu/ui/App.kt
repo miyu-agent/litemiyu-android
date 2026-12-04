@@ -34,6 +34,8 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.rename
 import io.github.miyu_agent.litemiyu.ui.drawer.RenameToasts
+import io.github.miyu_agent.litemiyu.ui.drawer.RemovalToasts
+import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -44,7 +46,8 @@ import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Listed
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToChat
-import io.github.miyu_agent.litemiyu.engine.deleteSession
+import io.github.miyu_agent.litemiyu.engine.deleteSessions
+import io.github.miyu_agent.litemiyu.engine.removal
 import io.github.miyu_agent.litemiyu.engine.dismissFreeze
 import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.offerOnboarding
@@ -86,6 +89,9 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     // 会话列表上的标记（在跑、在等你、做完了没看）；不在看的会话有事时的横幅
     val activity by engine.activity.collectAsState()
     val otherNote by engine.otherNote.collectAsState()
+    // 正在删的一批（抽屉先不画、写进度）
+    val removal by engine.removal.collectAsState()
+    val dark = LocalDark.current
     // 抽屉和对话页共用一块表：同一屏上转圈、流光不管几处在动，每秒只多那几拍
     val animClock = rememberAnimClock()
     val settings by engine.settings.state.collectAsState()
@@ -103,6 +109,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val context = LocalContext.current
     val copyId = remember(copier) { { id: String -> copier(id); Toast.makeText(context, R.string.session_id_copied, Toast.LENGTH_SHORT).show() } }
     RenameToasts(engine)
+    RemovalToasts(engine)
     // 导出：抽屉里会话的菜单、「这个会话」面板点了「导出…」的那个会话（不是正在看的先切过去，面板等它载入完再写）
     var exporting by remember { mutableStateOf<String?>(null) }
     val actions = remember(engine, core, copyId) {
@@ -152,6 +159,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         activity = activity,
                         // 抽屉开着、或者正在拉开时转圈才走表
                         moving = drawer.isOpen || drawer.isAnimationRunning,
+                        removal = removal,
+                        dark = dark,
                         onNew = {
                             engine.newSession()
                             scope.launch { drawer.close() }
@@ -159,7 +168,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                         onOpen = { info ->
                             if (engine.switchTo(info)) scope.launch { drawer.close() }
                         },
-                        onDelete = { info -> engine.deleteSession(info.sessionId) },
+                        onDelete = { ids -> engine.deleteSessions(ids) },
                         onCopyId = { info -> actions.copyId(info.sessionId) },
                         onRename = actions.rename?.let { r -> { info, how -> r(info.sessionId, how) } },
                         onExport = { info ->
@@ -170,6 +179,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                             nav.push(Page.Settings)
                             scope.launch { drawer.close() }
                         },
+                        // 「设置」那一行右边换明暗：写进外观的偏好（和「设置 › 外观」的「明暗」是同一个）；切完和手机一样的回到跟随系统
+                        onToggleTheme = { platform.appearance.toggleDark(dark) },
                     )
                 },
             ) {

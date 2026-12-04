@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 抽屉的多选、批量删除、「设置」那一行右边换明暗的按钮。字的来处：miyu-web resources/text/*.json 的 sidebar（select、select_all、
+     selected、select_exit、bulk_failed、theme_to_light、theme_to_dark）；「选择」是项目主人的说法（长按菜单里那一项）；删除前问的那一句、
+     删除的进度是应用自己写的（miyu-web 删除不问、不写进度）。 -->
+<resources>
+    <string name="drawer_select">Select</string>
+    <string name="drawer_select_mode">Select</string>
+    <string name="drawer_selected">%1$d selected</string>
+    <string name="drawer_select_all">Select all</string>
+    <string name="drawer_select_exit">Exit selection</string>
+    <plurals name="drawer_delete_ask">
+        <item quantity="one">Delete %1$d selected session?</item>
+        <item quantity="other">Delete %1$d selected sessions?</item>
+    </plurals>
+    <string name="drawer_delete_busy_one">It is running and will be stopped.</string>
+    <plurals name="drawer_delete_busy">
+        <item quantity="one">%1$d of them is running and will be stopped.</item>
+        <item quantity="other">%1$d of them are running and will be stopped.</item>
+    </plurals>
+    <string name="drawer_deleting">Deleting %1$d/%2$d</string>
+    <string name="drawer_delete_failed">%1$d failed to delete: %2$s</string>
+    <string name="theme_to_light">Switch to light</string>
+    <string name="theme_to_dark">Switch to dark</string>
+</resources>

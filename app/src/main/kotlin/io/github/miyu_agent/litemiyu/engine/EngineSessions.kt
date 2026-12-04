@@ -7,7 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Engine 里会话抽屉要的那几个方法：开新会话、切换、删除、重取列表；还有从设置页回来、首次引导的判断、过期的会话重接。
+// Engine 里会话抽屉要的那几个方法：开新会话、切换、重取列表（删除在 EngineRemove.kt）；还有从设置页回来、首次引导的判断、过期的会话重接。
 // 和 Engine.kt 是一个东西，只是分开放（Engine.kt 不超过 400 行）；线程的规矩同 Engine：活都交给 scope。
 //
 // 几个会话同时运行（docs/02 第十节）：切会话、开新会话任何时候都行，切走的会话接着跑（不关它），切回来是它现在的样子；
@@ -71,49 +71,6 @@ fun Engine.switchTo(sessionId: String, cwd: String = ""): Boolean {
         trim()
     }
     return true
-}
-
-/**
- * 删掉会话 [id]（磁盘上的）。在跑的先停下它（界面先问过一句），等它这一轮收尾再删。删的是正在看的会话时再开一个新的。
- * 删完重取列表。
- */
-fun Engine.deleteSession(id: String) {
-    scope.launch {
-        val c = client ?: return@launch
-        val chat = chatOf(id)
-        if (chat != null && chat.session.running) {
-            cancelTurn(id)
-            // 等核心回 cancelled（一般很快）；最多 5 秒，过了照样删
-            var waited = 0
-            while (chat.session.running && waited < 50) {
-                delay(100)
-                waited++
-            }
-        }
-        try {
-            c.closeSession(id)
-        } catch (e: Exception) {
-            log("session/close failed: $e")
-        }
-        queues.drop(id)
-        unseen.remove(id)
-        freezeNotes.remove(id)
-        if (_otherNote.value?.sessionId == id) _otherNote.value = null
-        if (chat != null) {
-            chats.remove(id)
-            drop(chat)
-            if (chat.session.running) chat.session = chat.session.copy(running = false)
-        }
-        if (none { it.session.running }) stopHeartbeat()
-        try {
-            c.deleteSession(id)
-        } catch (e: Exception) {
-            log("session/delete failed: $e")
-        }
-        if (chat != null && chat === view) openNew(c, chat.session.cwd.ifEmpty { workDir() })
-        markChanged()
-        refreshTitle(c)
-    }
 }
 
 /** 重取会话列表（打开抽屉时）。 */

@@ -37,7 +37,8 @@ import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 长按一个会话出的菜单（照 miyu-web 左栏会话的菜单 `sidebar.js`：复制会话编号、重命名、导出…、删除，删除是红的）。
+ * 长按一个会话出的菜单（照 miyu-web 左栏会话的菜单 `sidebar.js`：复制会话编号、重命名、导出…、删除，删除是红的）。最上面多一项
+ * 「选择」（[onSelect]）：进多选并且勾上这一个（miyu-web 是「会话」那一行右边悬停才露的按钮进多选，触屏上长按是选择的常规入口）。
  * 核心不能改名的（旧的核心）不列「重命名」；没给导出的（[onExport] 是 null）不列「导出…」。点「删除」照原来的样子让那一行
  * 变成「再点一次删除」（[onDelete]）。
  */
@@ -45,6 +46,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 fun SessionMenu(
     expanded: Boolean,
     onDismiss: () -> Unit,
+    onSelect: () -> Unit,
     onCopyId: () -> Unit,
     onRename: (() -> Unit)?,
     onExport: (() -> Unit)?,
@@ -60,6 +62,7 @@ fun SessionMenu(
         properties = PopupProperties(focusable = false),
         modifier = DialogTags.testTag("session_menu"),
     ) {
+        DropdownMenuItem(text = { Text(stringResource(R.string.drawer_select)) }, onClick = { onDismiss(); onSelect() }, modifier = Modifier.testTag("menu_select"))
         DropdownMenuItem(text = { Text(stringResource(R.string.copy_session_id)) }, onClick = { onDismiss(); onCopyId() }, modifier = Modifier.testTag("menu_copy_id"))
         if (onRename != null) {
             DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, onClick = { onDismiss(); onRename() }, modifier = Modifier.testTag("menu_rename"))

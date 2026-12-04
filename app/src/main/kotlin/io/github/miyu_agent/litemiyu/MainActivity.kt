@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
 import io.github.miyu_agent.litemiyu.platform.Notices
+import io.github.miyu_agent.litemiyu.platform.Retheme
 import io.github.miyu_agent.litemiyu.ui.App
 import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
@@ -38,6 +39,8 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         val appearance = app.platform.appearance
+        // 人改颜色时整页淡过去（[Retheme]）：这一页在的时候由它来换
+        appearance.transition = transition
         setContent {
             val saved by appearance.look.collectAsState()
             val look = if (simple) saved.copy(source = ColorSource.SIMPLE) else saved
@@ -53,6 +56,16 @@ class MainActivity : ComponentActivity() {
     }
 
     private var applied: Pair<Boolean, Int>? = null
+    private val retheme = Retheme(this)
+    private val transition: (() -> Unit) -> Unit = { retheme.run(it) }
+
+    override fun onDestroy() {
+        retheme.drop()
+        val appearance = (application as LiteMiyuApp).platform.appearance
+        // 新的一页可能已经交了自己的（重建时新的先 onCreate）
+        if (appearance.transition === transition) appearance.transition = null
+        super.onDestroy()
+    }
 
     private fun followLook(dark: Boolean, background: Int) {
         if (applied == dark to background) return
