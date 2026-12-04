@@ -62,8 +62,12 @@ internal enum class ModelForm {
  * 累计、花费比供应商名先丢（[EARLY]）。
  */
 internal object Keep {
+    /** 上下文（圆环）：手机上一直留着、不省（它也是打开「这个会话」用量面板的入口；终端放不下时连它也不画）。 */
     const val CONTEXT = 6
     const val STATE = 5
+
+    /** 后台任务的入口（docs/02 第十六节）：比累计、花费、供应商名晚省，比圆环早。 */
+    const val JOBS = 4
     const val TOTAL = 3
     const val SPENT = 2
 
@@ -76,7 +80,8 @@ internal data class StatusFit(val form: ModelForm, val kept: List<Boolean>)
 
 /**
  * 状态行怎么排（终端 `footer.rs` 的 `split`）：左边从全的到窄的三种，右边的格子全放得下就用全的；放不下时先缩模型编号，
- * 再照 [chooseCells] 从右往左整段丢花费、累计，这些都丢了还放不下才收供应商名，上下文留到最后。
+ * 再照 [chooseCells] 从右往左整段丢花费、累计，这些都丢了还放不下才收供应商名，再丢后台任务的入口；上下文（圆环）手机上一直留着，
+ * 左边最窄的写法还放不下时从末尾截短给它让位（2026-12-04 定：圆环同时是打开用量面板的入口，终端放不下时连它也不画）。
  *
  * [keeps] 是右边每一格的 [Keep]；[leftWidth] 量左边那一种写法的整段字；[rightWidth] 量右边留下的那几格（连分隔、圆环、
  * 内边距，什么都不留时是 0）；[gap] 是左右两段之间至少空多少；[room] 是整行可用的宽度。左边选定以后实在放不下，界面上
@@ -97,7 +102,10 @@ internal fun statusFit(
         fits(ModelForm.SHORT, late) -> ModelForm.SHORT
         else -> ModelForm.BARE
     }
-    val left = minOf(leftWidth(form), room)
+    // 圆环（[Keep.CONTEXT]）一直留着：左边最窄的写法还放不下时从末尾截短给它让位（界面照 [clipEnd]）
+    val must = keeps.map { it >= Keep.CONTEXT }
+    val mustWidth = if (must.any { it }) rightWidth(must) + gap else 0
+    val left = minOf(leftWidth(form), room - mustWidth).coerceAtLeast(0)
     return StatusFit(form, chooseCells(keeps, room - left - gap, rightWidth))
 }
 
@@ -106,8 +114,9 @@ internal fun statusFit(
  * 先丢的都不要（整段省，不拿后面短的补空）。
  */
 internal fun chooseCells(keeps: List<Int>, room: Int, width: (List<Boolean>) -> Int): List<Boolean> {
-    val kept = MutableList(keeps.size) { false }
-    for (i in keeps.indices.sortedWith(compareByDescending<Int> { keeps[it] }.thenBy { it })) {
+    // 圆环不省（手机上，见 [Keep.CONTEXT]）：先放上，别的照 keep 往里加
+    val kept = MutableList(keeps.size) { keeps[it] >= Keep.CONTEXT }
+    for (i in keeps.indices.filter { !kept[it] }.sortedWith(compareByDescending<Int> { keeps[it] }.thenBy { it })) {
         kept[i] = true
         if (width(kept) > room) {
             kept[i] = false

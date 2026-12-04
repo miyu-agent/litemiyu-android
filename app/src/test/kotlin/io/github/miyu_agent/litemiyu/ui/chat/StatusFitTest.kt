@@ -10,7 +10,8 @@ import org.junit.Test
 /**
  * 输入框下面的状态行（照终端 `lm2-ui/src/ui/footer.rs` 和 `footer/tests.rs`，一条对一条）：左边从全到窄三种写法；放不下时先缩模型编号，
  * 再从右往左整段丢花费、累计，都丢了还放不下才收供应商名，上下文留到最后；左边实在放不下从末尾截，开头不出现省略号。
- * 终端的后台按钮（`middle`、按钮让位的两条）手机上没有，不搬。
+ * 和终端不同的一处：圆环（上下文）手机上一直留着（它也是打开用量面板的入口），左边截短给它让位。后台任务的入口（[Keep.JOBS]）
+ * 和右边的格子一起排：花费、累计、供应商名先省，再省它，圆环不省。
  *
  * 和终端对照的几条按列数量（[cols]），左边照终端拼成「模型 供应商」、两段之间空 [GAP] 列；手机上的那一条按像素量（[fake]）。
  */
@@ -44,7 +45,8 @@ class StatusFitTest {
         assertEquals("5.6k/1M(0.6%) · Σ120M(C99%)", fit(27))
         assertEquals("累计放不下：短的花费也不补上来", "5.6k/1M(0.6%)", fit(26))
         assertEquals("5.6k/1M(0.6%)", fit(13))
-        assertEquals("上下文也放不下：都不画", "", fit(12))
+        // 终端这一格放不下时都不画；手机上圆环同时是打开用量面板的入口，一直留着（2026-12-04 定）
+        assertEquals("上下文也放不下：手机上照样留着", "5.6k/1M(0.6%)", fit(12))
     }
 
     @Test
@@ -78,8 +80,8 @@ class StatusFitTest {
         }
         fun left(form: ModelForm) = form.name(LONG) + if (form.provider) " $provider" else ""
         val fit = statusFit(keeps, width, GAP, { cols(left(it)) }, right(texts, cols))
-        val l = clipEnd(left(fit.form), width, cols)
         val r = shown(texts, fit.kept)
+        val l = clipEnd(left(fit.form), if (r.isEmpty()) width else width - GAP - cols(r), cols)
         if (r.isNotEmpty()) assertTrue("$width 列叠了：$l | $r", cols(l) + GAP + cols(r) <= width)
         return l to r
     }
@@ -99,7 +101,8 @@ class StatusFitTest {
         assertEquals("再丢累计，供应商名还在", short to one, at(65))
         assertEquals(short to one, at(57))
         assertEquals("最后才收供应商名", bare to one, at(56))
-        assertEquals("上下文也放不下", bare to "", at(40))
+        assertEquals("上下文也放不下：圆环留着，左边从末尾截短", clipEnd(bare, 40 - GAP - cols(one), cols) to one, at(40))
+        assertTrue(at(40).first.endsWith(ELLIPSIS))
     }
 
     @Test
@@ -141,6 +144,49 @@ class StatusFitTest {
                 assertTrue(where, pad + m(l) + rightWidth(fit.kept) <= room)
             }
         }
+    }
+
+    @Test
+    fun theLongestModelAtFontScale13KeepsTheRingAndClipsTheLeft() {
+        // 最长的模型名、字体 1.3：圆环在，左边截短（末尾「…」、开头没有），左右不叠
+        val pad = 72
+        val ring = 42 + 18
+        val m = fake(1.3)
+        val model = "opencode-go/deepseek-v4.1-flash-preview-0901-thinking-max-with-a-very-long-suffix"
+        val provider = "magpie-proxy-asia-east"
+        val texts = listOf("", "Σ126.2k(C88%)", "$0.00212")
+        val keeps = listOf(Keep.CONTEXT, Keep.TOTAL, Keep.SPENT)
+        fun left(form: ModelForm) = form.name(model) + if (form.provider) "$SEP$provider" else ""
+        val rightWidth = { kept: List<Boolean> ->
+            if (kept.none { it }) 0 else pad + ring + texts.filterIndexed { i, t -> kept[i] && t.isNotEmpty() }.joinToString(SEP).let(m)
+        }
+        val room = 1056
+        val fit = statusFit(keeps, room, 0, { pad + m(left(it)) }, rightWidth)
+        assertEquals(listOf(true, false, false), fit.kept)
+        assertEquals(ModelForm.BARE, fit.form)
+        val l = clipEnd(left(fit.form), room - pad - rightWidth(fit.kept), m)
+        assertTrue(l, l.endsWith(ELLIPSIS) && !l.startsWith(ELLIPSIS))
+        assertTrue(pad + m(l) + rightWidth(fit.kept) <= room)
+    }
+
+    @Test
+    fun theJobsEntryGoesAfterTotalSpentAndProviderButBeforeTheRing() {
+        // 后台任务的入口：比累计、花费、供应商名晚省，圆环不省（列数量：入口「2 个后台命令」两边各空一列）
+        val texts = listOf("203k/1M(20.3%)", "Σ120M(C99%)", "$0.42")
+        val entry = "2 个后台命令"
+        val keeps = listOf(Keep.CONTEXT, Keep.TOTAL, Keep.SPENT, Keep.JOBS)
+        val right = { kept: List<Boolean> ->
+            texts.filterIndexed { i, _ -> kept[i] }.joinToString(SEP).let { if (it.isEmpty()) 0 else cols(it) } + if (kept[3]) cols(entry) + 2 else 0
+        }
+        fun at(width: Int): Triple<ModelForm, String, Boolean> {
+            val fit = statusFit(keeps, width, GAP, { cols(ModelForm.SHORT.name(LONG).let { m -> if (it.provider) "$m 硅基流动" else m }) }, right)
+            return Triple(fit.form, shown(texts, fit.kept.take(3)), fit.kept[3])
+        }
+        assertEquals(Triple(ModelForm.FULL, "203k/1M(20.3%) · Σ120M(C99%) · $0.42", true), at(110))
+        assertEquals("先省花费、累计，入口在", Triple(ModelForm.SHORT, "203k/1M(20.3%)", true), at(73))
+        assertEquals("再收供应商名，入口还在", Triple(ModelForm.BARE, "203k/1M(20.3%)", true), at(64))
+        assertEquals("最后省入口，圆环不省", Triple(ModelForm.BARE, "203k/1M(20.3%)", false), at(50))
+        assertEquals(Triple(ModelForm.BARE, "203k/1M(20.3%)", false), at(20))
     }
 
     private companion object {

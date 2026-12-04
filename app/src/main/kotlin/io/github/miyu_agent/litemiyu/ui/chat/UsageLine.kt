@@ -73,40 +73,46 @@ fun StatusLine(
         val provider = option?.description
         val effort = s.effort?.takeIf { it != "default" }
         // 左边、右边各自的内边距（各 12dp 两侧）和圆环占的宽度不在字里，量的时候加上；两段之间的空当就是这两份内边距。
-        // 后台任务的入口（[jobs]，docs/02 第十六节）放在左右两段之间的空当正中（终端 footer.rs），右边的格子先让给它
+        // 后台任务的入口（[jobs]，docs/02 第十六节）放在左右两段之间的空当正中（终端 footer.rs）；放不下时照 [Keep.JOBS] 和右边的格子一起排：
+        // 花费、累计、供应商名先省，再省它，圆环不省
         val jobsWidth = jobs?.let { with(density) { measurer.measure(it, FooterStyle, maxLines = 1, softWrap = false).size.width + 16.dp.roundToPx() } } ?: 0
         val laid = remember(model, provider, effort, cells, room, measurer, c, dot, jobsWidth) {
             val pad = with(density) { 24.dp.roundToPx() }
-            val space = room - jobsWidth
+            val space = room
             val ring = with(density) { 14.dp.roundToPx() }
             val ringGap = with(density) { 6.dp.roundToPx() }
             fun width(t: AnnotatedString) = measurer.measure(t, FooterStyle, maxLines = 1, softWrap = false).size.width
             fun left(form: ModelForm) = modelText(form.name(model), provider?.takeIf { form.provider }, effort, c, dot)
-            val fit = statusFit(cells.map { it.keep }, space, 0, { pad + width(left(it)) }) { kept ->
+            val n = cells.size
+            fun rightWidth(kept: List<Boolean>): Int {
                 val shown = cells.filterIndexed { i, _ -> kept[i] }
-                if (shown.isEmpty()) return@statusFit 0
+                val entry = if (jobs != null && kept[n]) jobsWidth else 0
+                if (shown.isEmpty()) return entry
                 val text = joinCells(shown, dot)
                 val hasRing = shown.any { it.ring }
-                pad + (if (hasRing) ring else 0) + (if (hasRing && text.isNotEmpty()) ringGap else 0) + (if (text.isEmpty()) 0 else width(text))
+                return entry + pad + (if (hasRing) ring else 0) + (if (hasRing && text.isNotEmpty()) ringGap else 0) + (if (text.isEmpty()) 0 else width(text))
             }
-            // 左边选定的写法实在放不下：从末尾截掉加 `…`
+            val keeps = cells.map { it.keep } + listOfNotNull(Keep.JOBS.takeIf { jobs != null })
+            val fit = statusFit(keeps, space, 0, { pad + width(left(it)) }) { kept -> rightWidth(if (jobs != null) kept else kept + false) }
+            val kept = if (jobs != null) fit.kept else fit.kept + false
+            // 左边选定的写法实在放不下：从末尾截掉加 `…`（给圆环、入口让位）
             val full = left(fit.form)
-            val avail = space - pad
+            val avail = space - pad - rightWidth(kept)
             val shownLeft = if (width(full) <= avail) {
                 full
             } else {
-                val n = full.text.codePointCount(0, full.length)
+                val count = full.text.codePointCount(0, full.length)
                 fun head(k: Int) = full.subSequence(0, full.text.offsetByCodePoints(0, k)) + AnnotatedString(ELLIPSIS)
-                head(longestHead(n) { width(head(it)) <= avail })
+                head(longestHead(count) { width(head(it)) <= avail })
             }
-            shownLeft to cells.filterIndexed { i, _ -> fit.kept[i] }
+            Laid(shownLeft, cells.filterIndexed { i, _ -> kept[i] }, kept[n])
         }
-        val (leftText, shown) = laid
+        val (leftText, shown, entry) = laid
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .then(if (jobs == null) Modifier.weight(1f) else Modifier)
+                    .then(if (!entry) Modifier.weight(1f) else Modifier)
                     .heightIn(min = 44.dp)
                     .clickable(enabled = option != null, onClickLabel = stringResource(R.string.choose_model), onClick = onModel)
                     .testTag("model")
@@ -114,7 +120,7 @@ fun StatusLine(
             ) {
                 Text(leftText, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
             }
-            if (jobs != null) {
+            if (jobs != null && entry) {
                 // 强调色的字，能点（终端底栏的后台按钮；miyu-web 的「N 个后台任务」）。没有呼吸的圆点：面板关着时一帧都不多画
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
@@ -160,6 +166,10 @@ private fun modelText(name: String, provider: String?, effort: String?, c: LmCol
     val extra = listOfNotNull(provider, effort)
     if (extra.isNotEmpty()) withStyle(SpanStyle(color = c.dim)) { appendDotted(SEP + extra.joinToString(SEP), dot) }
 }
+
+/** 状态行排好的样子：左边的字、右边留下的格子、后台任务的入口放不放。 */
+@Immutable
+private data class Laid(val left: AnnotatedString, val shown: List<RightCell>, val entry: Boolean)
 
 /** 右边的一格：圆环（[ring]，没有字）或者一段字；[keep] 是放不下时谁先丢（[Keep]）。 */
 @Immutable
