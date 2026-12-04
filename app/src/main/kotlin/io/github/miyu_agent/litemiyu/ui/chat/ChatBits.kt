@@ -90,11 +90,13 @@ fun UserMessage(item: ChatItem.User, modifier: Modifier = Modifier) {
                 )
             }
         }
-        // 复制、编辑（miyu-web 气泡右下角下面那一排）：往上收一点，贴着气泡
+        // 复制、编辑（miyu-web 气泡右下角下面那一排）：往上收一点，贴着气泡。触摸范围 44dp 见方，排版只占原来 32dp 高的那么多
+        // （图标的位置和原来一样），多出来的上下各一半伸进旁边的空白，不把下面推开
         UserActions(item, Modifier.layout { m, c ->
             val p = m.measure(c)
             val up = 4.dp.roundToPx()
-            layout(p.width, (p.height - up).coerceAtLeast(0)) { p.place(0, -up) }
+            val extra = (p.height - USER_ACTIONS_ROW.roundToPx()).coerceAtLeast(0)
+            layout(p.width, (p.height - extra - up).coerceAtLeast(0)) { p.place(0, -up - extra / 2) }
         })
     }
 }
@@ -215,3 +217,6 @@ fun CoreBanner(core: CoreStatus, onRestart: () -> Unit, onHelp: () -> Unit, modi
         }
     }
 }
+
+/** 你说的话下面那一排按钮在排版里占多高（触摸范围是 [ACTION_H]，多出来的伸进旁边的空白）。 */
+private val USER_ACTIONS_ROW = 32.dp

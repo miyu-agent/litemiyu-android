@@ -22,6 +22,7 @@ suspend fun Follower.drive() = coroutineScope {
                 // 人往上滚就算离开（`leave`）：不跟，停住的正文交给人；还没滑完的定在原处，换成真的滚动或者真的空白
                 follow = false
                 pinKey = null
+                forgetPushed()
                 dragFrom = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
                 bridge += glide
                 if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
@@ -89,7 +90,11 @@ private fun Follower.frame(t: Long) {
         val used = state.dispatchRawDelta(want)
         dispatching = false
         if (!remeasured) {
+            // 列表没当场重排（滚得少、看得见的几行够用时 LazyList 只挪各行的位置，不叫排版），这一帧画出来的已经是滚过的，补位却要等
+            // 下一次对账才减掉：一帧里内容多挪了这一截，看着往回跳一下（h55/h56 量到 LONG 里一帧 12～24 像素的回头，前后都是
+            // `S … now=false`）。让列表这一帧再对一次账（读 [nudge] 的是排版那一步），补位和滚动在同一帧换过去
             expectHidden -= used
+            if (abs(used) >= 0.5f) nudge.intValue++
         } else {
             // 滚出来的是 -used（倒着排：往前滚内容往下走）；量到的多出来的那一截交给下一次对账（[measured]）
             carryTop += dispTop + used
@@ -102,7 +107,11 @@ private fun Follower.frame(t: Long) {
         MotionTrace.frame { "S want=${want.roundToInt()} used=${used.roundToInt()} now=$remeasured" }
         // 滚不动的那一截（到头了）：慢慢走过去
         val left = want - used
-        if (abs(left) >= 0.5f && motion) {
+        if (left < -0.5f && motion && System.nanoTime() < pinUntil && !state.canScrollBackward) {
+            // 点开、收起钉着的时候已经到了底、滚不下去（收起以后内容不满一屏、或者本来就在底上）：底下垫上，被点的那一行不动（网页 hold 时
+            // spacer 照 `padFor` 垫；三十步的一段收起时滚不动的那一截原来被慢慢滑走，被点的那一行往下漂，h56 量到 682、h62 量到 220 像素）。收完照常
+            padGoal += (-left).roundToInt()
+        } else if (abs(left) >= 0.5f && motion) {
             glide += left
             bridge -= left
         }
@@ -128,7 +137,11 @@ private fun Follower.frame(t: Long) {
                 pad = next
                 padGoal = next
             }
-            if (k >= 1f || pad <= basePad) release = null
+            if (k >= 1f || pad <= basePad) {
+                release = null
+                // 垫的收完了：输入区上面那一叠吃掉的那一份不再垫回
+                forgetPushed()
+            }
         }
     }
     if (padPx.intValue != pad) padPx.intValue = pad
