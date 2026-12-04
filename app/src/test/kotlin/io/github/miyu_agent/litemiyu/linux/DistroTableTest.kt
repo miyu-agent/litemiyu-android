@@ -19,7 +19,8 @@ class DistroTableTest {
     fun shippedTableParses() {
         assertTrue("run from the app module: ${File(".").absolutePath}", asset.isFile)
         val table = DistroTable.parse(asset.readText())
-        assertEquals(listOf("ubuntu", "alpine"), table.distros.map { it.id })
+        // 先后：推荐的 Ubuntu、和它一家的 Debian、最小的 Alpine（帮手六十四加了 Debian）
+        assertEquals(listOf("ubuntu", "debian", "alpine"), table.distros.map { it.id })
         assertEquals(listOf("ubuntu"), table.distros.filter { it.recommended }.map { it.id })
 
         val alpine = table["alpine"]!!
@@ -47,6 +48,29 @@ class DistroTableTest {
         assertNull(ubuntu.abiFor(listOf("armeabi-v7a")))
         assertEquals("arm64-v8a", ubuntu.abiFor(listOf("arm64-v8a")))
         assertEquals("x86_64", alpine.abiFor(listOf("riscv64", "x86_64", "arm64-v8a")))
+    }
+
+    @Test
+    fun debianAndTheMeasuredSizes() {
+        val table = DistroTable.parse(asset.readText())
+        val debian = table["debian"]!!
+        assertEquals("apt", debian.packageManager)
+        assertEquals("13.8", debian.version)
+        assertEquals(setOf("arm64-v8a", "x86_64"), debian.downloads.keys)
+        // 地址固定提交号（分支会前进，旧的层会被换掉）；校验值是 OCI 清单里的层摘要，2026-12-04 下载核对过
+        assertEquals(
+            "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts/657d5664bd8e7d6833fa48225b8110774cc17666/trixie/slim/oci/blobs/rootfs.tar.gz",
+            debian.url("arm64-v8a"),
+        )
+        assertEquals("48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6", debian.downloads.getValue("arm64-v8a").sha256)
+        assertEquals(30198034L, debian.downloads.getValue("arm64-v8a").size)
+        assertEquals("40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861", debian.downloads.getValue("x86_64").sha256)
+        assertEquals(29842182L, debian.downloads.getValue("x86_64").size)
+        for (d in table.distros) {
+            // 给人看的大小只从数里来（界面照这几个数写），说明里不再写一遍
+            assertTrue(d.id, (d.installedBytes ?: 0) > 0 && (d.toolsBytes ?: 0) > 0)
+            assertFalse(d.id, d.summary.zh.contains("MB") || d.summary.en.contains("MB"))
+        }
     }
 
     private fun demo(change: (JSONObject) -> Unit): String {

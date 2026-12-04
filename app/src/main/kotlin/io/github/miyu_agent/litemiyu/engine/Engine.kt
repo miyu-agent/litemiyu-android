@@ -283,7 +283,7 @@ class Engine(
         val caps = init.agentCapabilities
         jobsOn = caps.jobsVersion != null
         replayMarks = caps.replayMarksVersion != null
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn)
+        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
         val cwd = view.session.cwd.ifEmpty { workDir() }
         if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd, last)

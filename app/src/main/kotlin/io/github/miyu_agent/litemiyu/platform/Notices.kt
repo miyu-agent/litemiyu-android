@@ -48,15 +48,35 @@ object Notices {
      */
     fun working(context: Context, note: WorkNote): Notification {
         val one = note.count <= 1
-        val text = if (one) note.title ?: context.getString(R.string.untitled)
-        else context.resources.getQuantityString(R.plurals.notif_working_many, note.count, note.count)
-        val b = NotificationCompat.Builder(context, CH_WORKING)
-            .setSmallIcon(R.drawable.ic_notify)
-            .setContentTitle(context.getString(R.string.notif_working))
-            .setContentText(text)
-            .setContentIntent(openApp(context, if (one) note.sessionId else null))
+        val install = note.install
+        val b = NotificationCompat.Builder(context, CH_WORKING).setSmallIcon(R.drawable.ic_notify)
+        if (note.count == 0 && install != null) {
+            // 只在装 Linux 环境：标题说装什么，正文说走到哪，点了进应用
+            b.setContentTitle(context.getString(if (install.toolsOnly) R.string.linux_notif_tools else R.string.linux_notif_install))
+                .setContentText(LinuxNotice.line(context, install))
+                .setContentIntent(openApp(context, null))
+        } else {
+            val text = if (one) note.title ?: context.getString(R.string.untitled)
+            else context.resources.getQuantityString(R.plurals.notif_working_many, note.count, note.count)
+            b.setContentTitle(context.getString(R.string.notif_working))
+                .setContentText(text)
+                .setContentIntent(openApp(context, if (one) note.sessionId else null))
+            // 会话在跑、同时在装：装的那一件写在通知头上的小字里
+            if (install != null) b.setSubText(LinuxNotice.line(context, install))
+        }
+        if (install != null) {
+            // 百分比不知道的（更新软件列表）不画进度条：不画系统那种一直在走的条
+            if (install.percent != null) b.setProgress(100, install.percent, false)
+            val cancel = PendingIntent.getService(
+                context,
+                REQ_CANCEL_INSTALL,
+                Intent(context, WorkService::class.java).setAction(WorkService.ACTION_CANCEL_INSTALL),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, context.getString(R.string.linux_cancel_install), cancel)
+        }
         // 只有后台任务在跑的（这一轮已经结束）不带「停止」：它只停这一轮；停后台任务要在应用里先问一句（docs/02 第十六节）
-        if (one && note.sessionId != null && note.turn) {
+        if (one && note.count > 0 && note.sessionId != null && note.turn) {
             val stop = PendingIntent.getService(
                 context,
                 REQ_STOP,
@@ -116,4 +136,5 @@ object Notices {
 
     private const val REQ_STOP = 1
     private const val REQ_OPEN = 2
+    private const val REQ_CANCEL_INSTALL = 3
 }

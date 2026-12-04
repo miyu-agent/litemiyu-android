@@ -75,6 +75,11 @@ data class AgentCapabilities(
     val jobsVersion: Int? = null,
     /** `_meta.litemiyu.replayMarks`：载入旧会话时重放的回报带标记、补压缩和清空的那几行（docs/01 第十二、十三节）。 */
     val replayMarksVersion: Int? = null,
+    /**
+     * `_meta.litemiyu.linux`：核心照应用写的规格（`LITEMIYU_LINUX_SPEC`，docs/03 第八节）把命令放进 Linux 环境里跑。
+     * 还没有核心带它；没有时设置里「在 Linux 环境里运行命令」照实写「需要新的核心」。
+     */
+    val linuxVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -105,6 +110,7 @@ data class AgentCapabilities(
                 restoreVersion = lm?.int("restore"),
                 jobsVersion = lm?.int("jobs"),
                 replayMarksVersion = lm?.int("replayMarks"),
+                linuxVersion = lm?.int("linux"),
             )
         }
     }

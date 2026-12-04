@@ -3,6 +3,7 @@ package io.github.miyu_agent.litemiyu.linux
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.Build
+import io.github.miyu_agent.litemiyu.BuildConfig
 import io.github.miyu_agent.litemiyu.CorePaths
 import java.io.File
 
@@ -17,7 +18,14 @@ class AndroidLinux(context: Context) {
     val table: DistroTable = DistroTable.parse(app.assets.open(TABLE).use { it.readBytes().toString(Charsets.UTF_8) })
     val layout = LinuxLayout(File(paths.files, "linux"))
     val abis: List<String> = Build.SUPPORTED_ABIS.toList()
-    val installer = LinuxInstaller(layout, table, AndroidFs, abis)
+    /**
+     * 可用空间。debug 包里 `files/debug-linux-free` 写了一个数时用它（实测「空间不够」用的假上限：`run-as` 写进去，测完删掉）。
+     */
+    val freeSpace: (File) -> Long = { dir ->
+        val fake = if (BuildConfig.DEBUG) File(paths.files, DEBUG_FREE).takeIf { it.isFile }?.readText()?.trim()?.toLongOrNull() else null
+        fake ?: dir.usableSpace
+    }
+    val installer = LinuxInstaller(layout, table, AndroidFs, abis, freeSpace = freeSpace)
     val store = LinuxStore(layout, table, AndroidFs)
     val command = ProotCommand(File(app.applicationInfo.nativeLibraryDir), paths.files, paths.cacheDir)
 
@@ -36,5 +44,6 @@ class AndroidLinux(context: Context) {
 
     companion object {
         const val TABLE = "linux/distros.json"
+        const val DEBUG_FREE = "debug-linux-free"
     }
 }

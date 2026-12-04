@@ -42,6 +42,9 @@ sealed interface Page {
 
     /** 帮助页「保持后台运行」。 */
     data object Background : Page
+
+    /** Linux 环境（docs/03）。 */
+    data object Linux : Page
 }
 
 /**

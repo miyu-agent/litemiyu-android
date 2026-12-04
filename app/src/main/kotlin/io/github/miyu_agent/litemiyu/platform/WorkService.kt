@@ -39,6 +39,10 @@ class WorkService : Service() {
             intent.getStringExtra(Notices.EXTRA_SESSION)?.let { (application as LiteMiyuApp).engine.cancel(it) }
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_CANCEL_INSTALL) {
+            (application as LiteMiyuApp).platform.linux.cancelCurrent()
+            return START_NOT_STICKY
+        }
         post(note)
         if (!wanted) {
             // 一轮已经完了（或者是系统重建的服务）：不留着。
@@ -61,6 +65,7 @@ class WorkService : Service() {
 
     companion object {
         const val ACTION_STOP_TURN = "io.github.miyu_agent.litemiyu.STOP_TURN"
+        const val ACTION_CANCEL_INSTALL = "io.github.miyu_agent.litemiyu.CANCEL_INSTALL"
         private const val TAG = "LiteMiyu"
 
         // 只在主线程上读写（服务的回调、TurnGuard 都在主线程）。

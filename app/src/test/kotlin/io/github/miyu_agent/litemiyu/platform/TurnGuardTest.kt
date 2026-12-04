@@ -143,4 +143,25 @@ class TurnGuardTest {
         assertFalse(held || shown)
         assertEquals(listOf("show null", "acquire 600000", "release", "stop"), events)
     }
+
+    @Test
+    fun installingTheLinuxEnvironmentKeepsTheServiceWithoutACoreAndEndsWithIt() {
+        val g = guard()
+        val ubuntu = io.github.miyu_agent.litemiyu.linux.Localized("Ubuntu", "Ubuntu")
+        val note = InstallNote(ubuntu, io.github.miyu_agent.litemiyu.linux.TaskPhase.DOWNLOAD, null, 12, toolsOnly = false)
+        // 核心还没起来（或者退出了）也要留着：装不靠核心
+        g.onState(running = false, coreAlive = false, sessionTitle = null, count = 0, install = note)
+        assertTrue(shown && held)
+        assertEquals(listOf("acquire ${TurnGuard.IDLE_LIMIT_MS}", "show null").sorted(), events.sorted())
+        // 进度变了换通知上写的，不重新起
+        g.onState(running = false, coreAlive = false, sessionTitle = null, count = 0, install = note.copy(percent = 40))
+        assertFalse("stop" in events)
+        // 一轮开始又结束，装的还在：服务留着
+        g.onState(running = true, coreAlive = true, sessionTitle = "修 bug 🐛", count = 1, sessionId = "s1", install = note.copy(percent = 60))
+        g.onState(running = false, coreAlive = true, sessionTitle = null, count = 0, install = note.copy(percent = 70))
+        assertTrue(shown && held)
+        // 装完了：都放掉
+        g.onState(running = false, coreAlive = true, sessionTitle = null, count = 0, install = null)
+        assertFalse(shown || held)
+    }
 }

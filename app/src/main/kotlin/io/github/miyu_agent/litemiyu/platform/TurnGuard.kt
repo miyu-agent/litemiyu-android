@@ -1,5 +1,11 @@
 package io.github.miyu_agent.litemiyu.platform
 
+import io.github.miyu_agent.litemiyu.linux.DistroTable
+import io.github.miyu_agent.litemiyu.linux.LinuxTask
+import io.github.miyu_agent.litemiyu.linux.Localized
+import io.github.miyu_agent.litemiyu.linux.TaskPhase
+import io.github.miyu_agent.litemiyu.linux.ToolsStage
+
 /**
  * 一轮在跑的时候让系统知道「这个进程在做用户看得见的事」：起前台服务、拿 `PARTIAL_WAKE_LOCK`（屏幕灭了 CPU 不睡，
  * 不然网络会停住）；所有会话都空闲了（这一轮结束、取消了、核心不在了）就停服务、放锁。不碰 Android 的接口，
@@ -45,10 +51,20 @@ class TurnGuard(
      * Engine 交出了新的状态（每次都算有新内容）。[running]：有一轮在跑（任何一个会话）；[coreAlive]：核心握过手、还在；
      * [sessionTitle]：通知上显示的会话标题（一个会话在跑时）；[count]：几个会话在跑；[sessionId]：只有一个在跑时是它。
      */
-    fun onState(running: Boolean, coreAlive: Boolean, sessionTitle: String?, count: Int = 1, sessionId: String? = null, turn: Boolean = true) {
-        val now = WorkNote(count, sessionTitle, sessionId, turn)
+    fun onState(
+        running: Boolean,
+        coreAlive: Boolean,
+        sessionTitle: String?,
+        count: Int = 1,
+        sessionId: String? = null,
+        turn: Boolean = true,
+        install: InstallNote? = null,
+    ) {
+        val sessions = running && coreAlive
+        // 装 Linux 环境不靠核心：核心不在也要留着服务和锁
+        val now = WorkNote(if (sessions) count else 0, sessionTitle.takeIf { sessions }, sessionId.takeIf { sessions }, turn, install)
         val t = now()
-        if (!(running && coreAlive)) {
+        if (!sessions && install == null) {
             if (active) stopAll()
             return
         }
@@ -113,8 +129,11 @@ class TurnGuard(
     }
 }
 
-/** 「正在工作」的通知上写什么：[count] 个会话在跑；只有一个时是它的标题 [title] 和编号 [sessionId]（「停止」停它）。 */
-data class WorkNote(val count: Int, val title: String?, val sessionId: String?, val turn: Boolean = true) {
+/**
+ * 「正在工作」的通知上写什么：[count] 个会话在跑；只有一个时是它的标题 [title] 和编号 [sessionId]（「停止」停它）。
+ * [install]：正在装 Linux 环境（同一个前台服务、同一条通知，docs/03 第六节）。
+ */
+data class WorkNote(val count: Int, val title: String?, val sessionId: String?, val turn: Boolean = true, val install: InstallNote? = null) {
     companion object {
         /**
          * 照会话列表上的标记（[io.github.miyu_agent.litemiyu.engine.Engine.activity]）：在忙的（一轮在跑，或者后台还有在跑的）有几个、只有一个时
@@ -125,6 +144,27 @@ data class WorkNote(val count: Int, val title: String?, val sessionId: String?, 
             if (busy.isEmpty()) return null
             val one = busy.entries.singleOrNull()
             return WorkNote(busy.size, one?.value?.title, one?.key, one?.value?.running ?: true)
+        }
+    }
+}
+
+/**
+ * 通知上写的装 Linux 环境：哪一个（[name]，英文、中文各一份）、走到哪（[phase]、装 Python 和 git 时的 [stage]）、这一段的百分比（不知道的是 null）。
+ * 百分比取整：通知最多换一百次，不是每 64 KB 一次。
+ */
+data class InstallNote(
+    val name: Localized,
+    val phase: TaskPhase,
+    val stage: ToolsStage?,
+    val percent: Int?,
+    val toolsOnly: Boolean,
+) {
+    companion object {
+        fun of(task: LinuxTask?, table: DistroTable): InstallNote? {
+            if (task == null || !task.active) return null
+            val distro = table[task.id] ?: return null
+            val stage = if (task.phase == TaskPhase.TOOLS) task.tools?.stage else null
+            return InstallNote(distro.name, task.phase, stage, task.fraction?.let { (it * 100).toInt() }, task.toolsOnly)
         }
     }
 }

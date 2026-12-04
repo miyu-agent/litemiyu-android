@@ -21,6 +21,7 @@ import io.github.miyu_agent.litemiyu.ui.settings.ModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.AppearancePage
 import io.github.miyu_agent.litemiyu.ui.settings.DefaultModelPage
 import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
+import io.github.miyu_agent.litemiyu.ui.settings.LinuxPage
 import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProvidersPage
@@ -53,6 +54,10 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.Folders -> FolderPage(engine, platform, nav)
         Page.FileAccess -> FileAccessPage(platform, nav)
         Page.Background -> BackgroundPage(platform, nav)
+        Page.Linux -> {
+            val core by engine.core.collectAsState()
+            LinuxPage(platform.linux, core, nav)
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.Page
@@ -39,9 +40,26 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
             "menu_files",
             onClick = { nav.push(Page.FileAccess) },
         ) { Chevron() }
+        // Linux 环境：应用自己装的（不经核心），核心不支持设置扩展时也能进；这台设备没有能装的发行版时不列
+        if (platform.linux.available) LinuxMenuRow(platform.linux) { nav.push(Page.Linux) }
         MenuRow(stringResource(R.string.bg_title), stringResource(R.string.menu_bg_note), "menu_background",
             onClick = { nav.push(Page.Background) }) { Chevron() }
         MenuRow(stringResource(R.string.menu_about), stringResource(R.string.menu_about_note), "menu_about",
             onClick = { nav.push(Page.About) }) { Chevron() }
     }
+}
+
+/** 主菜单的「Linux 环境」：下面一行写在装的、正在用的，或者没有安装。 */
+@Composable
+private fun LinuxMenuRow(hub: LinuxHub, onClick: () -> Unit) {
+    val tasks by hub.jobs.tasks.collectAsState()
+    val states by hub.states.collectAsState()
+    val installing = tasks.firstOrNull { it.active }?.let { hub.linux.table[it.id] }
+    val active = states?.firstOrNull { it.active }?.distro
+    val note = when {
+        installing != null -> stringResource(R.string.menu_linux_installing, distroTitle(installing))
+        active != null -> stringResource(R.string.menu_linux_active, distroTitle(active))
+        else -> stringResource(R.string.menu_linux_none)
+    }
+    MenuRow(stringResource(R.string.linux_title), note, "menu_linux", onClick = onClick) { Chevron() }
 }

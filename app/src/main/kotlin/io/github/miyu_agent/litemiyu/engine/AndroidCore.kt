@@ -4,6 +4,8 @@ import android.os.Build
 import io.github.miyu_agent.litemiyu.CoreProcess
 import io.github.miyu_agent.litemiyu.CorePaths
 import io.github.miyu_agent.litemiyu.acp.LineTransport
+import io.github.miyu_agent.litemiyu.linux.LinuxSpec
+import java.io.File
 import java.util.Locale
 
 /**
@@ -29,7 +31,9 @@ class AndroidCore(private val paths: CorePaths, private val beforeLaunch: () -> 
         paths.prepare()
         beforeLaunch()
         val env = paths.environment() + ("LITEMIYU_OS" to "Android " + Build.VERSION.RELEASE) +
-            CoreLocale.environment(Locale.getDefault())
+            CoreLocale.environment(Locale.getDefault()) +
+            // Linux 环境（docs/03 第八节）：命令怎么进去的规格和 run.sh 的路径；文件在不在、开没开由应用随时改，核心每条命令读一次
+            LinuxSpec.environment(File(paths.files, "linux"))
         return CoreProcess.start(
             listOf(paths.executable.path, "acp"),
             env,

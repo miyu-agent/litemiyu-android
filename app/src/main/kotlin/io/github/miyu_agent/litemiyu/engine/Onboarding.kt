@@ -15,6 +15,9 @@ enum class OnbStep {
     PROFILE,
     PRESET,
     FILES,
+
+    /** 是否安装 Linux 环境（docs/03；这台设备没有能装的发行版时不显示，[OnboardingPlan.steps] 的 linux = false）。 */
+    LINUX,
     DONE,
 }
 
@@ -30,16 +33,19 @@ object OnboardingPlan {
     val BUILTIN_PRESETS = listOf("full", "bare")
 
     /** 显示的步骤。[theme] 为假时不显示配色方案一步（引导页传真；外观那一页做出来以前是假）。 */
-    fun steps(theme: Boolean = false): List<OnbStep> = OnbStep.entries.filter { theme || it != OnbStep.THEME }
+    fun steps(theme: Boolean = false, linux: Boolean = false): List<OnbStep> =
+        OnbStep.entries.filter { (theme || it != OnbStep.THEME) && (linux || it != OnbStep.LINUX) }
 
     /**
      * 已经做过的步骤：人走过的（点了下一步或者跳过，[seen]），加上模型已经接好的（[modelReady]：有能用的供应商、也设了默认对话模型）、
-     * 文件权限已经给了的。模型没接好时「模型」一步不算做过（哪怕以前跳过）：引导就是因为没有模型才又提的。
+     * 文件权限已经给了的、Linux 环境已经装了或者正在装的（[linuxReady]）。模型没接好时「模型」一步不算做过（哪怕以前跳过）：引导就是因为没有模型才又提的。
      */
-    fun done(seen: Set<OnbStep>, modelReady: Boolean, filesGranted: Boolean): Set<OnbStep> {
+    fun done(seen: Set<OnbStep>, modelReady: Boolean, filesGranted: Boolean, linuxReady: Boolean = false): Set<OnbStep> {
         val out = seen.filterTo(HashSet()) { it != OnbStep.MODEL && it != OnbStep.DONE }
         if (modelReady) out += OnbStep.MODEL
         if (filesGranted) out += OnbStep.FILES
+        // 已经装了（或者正在装）Linux 环境的：这一步算做过
+        if (linuxReady) out += OnbStep.LINUX
         return out
     }
 
