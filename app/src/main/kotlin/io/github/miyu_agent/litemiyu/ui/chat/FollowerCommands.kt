@@ -54,7 +54,7 @@ fun Follower.keep(key: Any) {
     if (kept == null) return
     follow = true
     pinKey = null
-    MotionTrace.frame("K keep key=$key top=${kept?.roundToInt()}")
+    MotionTrace.frame { "K keep key=$key top=${kept?.roundToInt()}" }
 }
 
 /** 重做、编辑没发成。 */

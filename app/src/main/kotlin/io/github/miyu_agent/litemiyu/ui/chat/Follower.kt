@@ -210,7 +210,7 @@ class Follower(val state: LazyListState) {
             if (basePad > padGoal) {
                 padGoal = basePad
                 bridge = -(padGoal - pad).toFloat()
-                MotionTrace.frame("B first pad=$padGoal")
+                MotionTrace.frame { "B first pad=$padGoal" }
             }
             // 切回来时不在跟的（停在长回答的第一行、人翻上去看的）：离开时看着的那一行照旧在屏幕上原来的地方（离开以后运行状态行、
             // 提示条变了，视口的高不一样了；倒着排的列表是贴着底放回去的，不补就差这么一截）
@@ -251,7 +251,7 @@ class Follower(val state: LazyListState) {
                     rest = m - use
                 }
                 if (abs(rest) >= 0.5f) hold(rest)
-                MotionTrace.frame("TG m=${m.roundToInt()} pad=$padGoal rest=${rest.roundToInt()}")
+                MotionTrace.frame { "TG m=${m.roundToInt()} pad=$padGoal rest=${rest.roundToInt()}" }
             }
             write()
             if (busy()) wake.trySend(Unit)
@@ -294,12 +294,12 @@ class Follower(val state: LazyListState) {
                     release = null
                     releaseAt = if (running) -1L else System.nanoTime() + (FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
                 }
-                if (g > 0f || rest > 0) MotionTrace.frame("G dv=$dv glide=${g.roundToInt()} pad=$rest")
+                if (g > 0f || rest > 0) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} pad=$rest" }
             }
             // 清空过的那一行还顶在上面（底下垫着）：视口变高（键盘收起）也不往下走，多出来的垫上（miyu-web `anchor` 里视口变高时
             // 不越过 `base`）
             val grow = if (basePad > 0 && dv > 0) dv - g.roundToInt() else 0
-            if (basePad > 0 && g > 0f) MotionTrace.frame("G dv=$dv glide=${g.roundToInt()} base")
+            if (basePad > 0 && g > 0f) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
             if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)
@@ -308,7 +308,7 @@ class Follower(val state: LazyListState) {
             // 钉着：看着的那几行不动（最底下看得见的那一行的上沿），键盘弹出、收起也一样
             val ext = (movedLow ?: movedTop) - hidden - seen - dv
             if (abs(ext) >= 0.5f) {
-                MotionTrace.frame("h low=${movedLow?.roundToInt()} top=${movedTop.roundToInt()} hidden=${hidden.roundToInt()} seen=${seen.roundToInt()} dv=$dv key=$lowKey")
+                MotionTrace.frame { "h low=${movedLow?.roundToInt()} top=${movedTop.roundToInt()} hidden=${hidden.roundToInt()} seen=${seen.roundToInt()} dv=$dv key=$lowKey" }
                 hold(ext)
             }
         }
@@ -321,7 +321,7 @@ class Follower(val state: LazyListState) {
     internal fun hold(ext: Float) {
         if (motion) bridge += ext
         scrollAsk += ext
-        MotionTrace.frame("H ext=${ext.roundToInt()} bridge=${bridge.roundToInt()} ask=${scrollAsk.roundToInt()}")
+        MotionTrace.frame { "H ext=${ext.roundToInt()} bridge=${bridge.roundToInt()} ask=${scrollAsk.roundToInt()}" }
     }
 
     internal fun write() {
@@ -335,7 +335,7 @@ class Follower(val state: LazyListState) {
     fun turn(running: Boolean) {
         if (this.running == running) return
         this.running = running
-        MotionTrace.frame("T run=$running")
+        MotionTrace.frame { "T run=$running" }
         releaseAt = if (running) -1L else System.nanoTime() + (FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
         wake.trySend(Unit)
     }
