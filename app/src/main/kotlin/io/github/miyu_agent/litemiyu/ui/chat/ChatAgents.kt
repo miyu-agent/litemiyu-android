@@ -1,0 +1,171 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.OpenSession
+import io.github.miyu_agent.litemiyu.engine.backToMain
+import io.github.miyu_agent.litemiyu.engine.pausePeek
+import io.github.miyu_agent.litemiyu.engine.resumePeek
+import io.github.miyu_agent.litemiyu.engine.stopJob
+import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
+import io.github.miyu_agent.litemiyu.ui.settings.AskDialog
+import io.github.miyu_agent.litemiyu.ui.side.SideIcons
+import io.github.miyu_agent.litemiyu.ui.side.SideState
+import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
+
+/**
+ * 顶栏（从 [ChatScreen] 拆出来的）：左边打开会话列表，中间会话的名字，右边打开右侧边栏。在看子代理的对话时（docs/02 第二十一节）左边换成
+ * 返回（回到主会话），中间写核心给的那一句「子代理 · 名字」（终端切进去以后输入框右上角写的，miyu-web 是顶上的路径加「← 返回」）；
+ * 右侧边栏是主会话的（名字、文件修改、用量），这时点不了。
+ */
+@Composable
+internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, onOpenDrawer: () -> Unit, onBack: () -> Unit) {
+    val c = LocalLm.current
+    val agent = s.agent
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+        if (agent != null) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("agent_back")) {
+                Icon(LmIcons.Back, stringResource(R.string.agents_back), tint = c.text)
+            }
+        } else {
+            IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
+                Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
+                if (menuDot) MenuDot()
+            }
+        }
+        Text(
+            agent?.let { it.tag.ifEmpty { stringResource(R.string.agents_tag, it.title) } } ?: s.title ?: stringResource(R.string.untitled),
+            color = c.text,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).testTag("title"),
+        )
+        IconButton(
+            onClick = { side?.open() },
+            enabled = s.sessionId != null && side != null && agent == null,
+            modifier = Modifier.testTag("side_open"),
+        ) {
+            Icon(SideIcons.PanelRight, stringResource(R.string.side_open), tint = if (agent == null) c.text else c.faint)
+        }
+    }
+}
+
+/**
+ * 在看子代理的对话时输入框的位置（docs/02 第二十一节）：子代理的对话只能看（这一版核心不开往里发话，docs/01 第十五节「只读」），框里
+ * 写明这一点和「回到主会话」；它这一轮在跑时右边是停止键：停这个子代理（核心 `jobs/stop`，先问一句，同后台面板），不是停主会话。
+ * 系统的返回键同样回到主会话。
+ */
+@Composable
+internal fun AgentBar(engine: Engine, s: OpenSession) {
+    val agent = s.agent ?: return
+    val c = LocalLm.current
+    var asking by remember { mutableStateOf(false) }
+    BackHandler { engine.backToMain() }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, FieldShape)
+            .heightIn(min = 64.dp)
+            .padding(start = 18.dp, end = 4.dp)
+            .testTag("agent_bar"),
+    ) {
+        // 放不下（英文、大字体）：说明最多折两行、末尾截短，「回到主会话」一行不折、不截（它是这里要做的事）
+        Text(
+            stringResource(R.string.agents_read_only),
+            color = c.faint,
+            style = SmallStyle,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) { engine.backToMain() }
+                .padding(horizontal = 10.dp)
+                .testTag("agent_to_main"),
+        ) {
+            Text(stringResource(R.string.agents_to_main), color = c.accent, style = SmallStyle, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
+        if (s.running) {
+            RoundButton(
+                onClick = { asking = true },
+                enabled = true,
+                container = c.text,
+                tag = "agent_stop",
+                description = stringResource(R.string.jobs_stop),
+            ) { Icon(LmIcons.Stop, null, tint = MaterialTheme.colorScheme.surface, modifier = Modifier.size(14.dp)) }
+        }
+    }
+    if (asking) {
+        AskDialog(
+            title = stringResource(R.string.jobs_stop_agent_title),
+            text = agent.title + "\n\n" + stringResource(R.string.jobs_stop_effect),
+            confirm = stringResource(R.string.jobs_stop),
+            dismiss = stringResource(R.string.jobs_keep),
+            onConfirm = {
+                asking = false
+                engine.stopJob(agent.parent, agent.job)
+            },
+            onDismiss = { asking = false },
+        )
+    }
+}
+
+/** 子代理的对话里只能复制：你说的话（主会话交代的那一句）没有编辑，收尾行没有重做。 */
+internal val ReadOnlyTurns = TurnActions(undo = false, enabled = false, editable = emptySet(), redoFooter = null, onEdit = {}, onRedo = {})
+
+/**
+ * 在看子代理时应用到了后台：告诉核心不看了（不推了，docs/01 第十五节「应用说不看了以后不再推」），回到前台再要一遍它的对话（后台时没推的
+ * 接上）。不在看子代理的什么都不做。
+ */
+@Composable
+internal fun PeekLifecycle(engine: Engine, active: Boolean) {
+    if (!active) return
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner, engine) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> engine.pausePeek()
+                androidx.lifecycle.Lifecycle.Event.ON_START -> engine.resumePeek()
+                else -> Unit
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+}

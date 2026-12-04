@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.AgentRows
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Hold
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
@@ -77,11 +78,15 @@ fun PulseDock(
     retry: RetryState? = null,
     editing: Boolean = false,
     onCancelEdit: () -> Unit = {},
+    agents: List<AgentRows.Row> = emptyList(),
+    viewingAgent: String? = null,
+    onPickAgent: (String?) -> Unit = {},
 ) {
-    // 正在编辑一句（[Editor]）：最下面一行「正在编辑这一句 · 取消」，同排着的话一家；发出去时这一叠接着变成运行状态行，不收起再出来
-    val shown = running || !queue.isEmpty || editing
+    // 正在编辑一句（[Editor]）：最下面一行「正在编辑这一句 · 取消」，同排着的话一家；发出去时这一叠接着变成运行状态行，不收起再出来。
+    // 子代理的状态行（[AgentBlock]，docs/02 第二十一节）在运行状态行下面、排着的话上面，和它们是一叠、一起出来收回
+    val shown = running || !queue.isEmpty || editing || agents.isNotEmpty()
     // 收回去的那一段照收之前最后的样子画：不然里面的行先没了，整叠一下矮一截再收（h48 量到每一轮结束时输入区上沿一帧跳 72 像素）
-    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry))
+    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents))
     val held = face.queue.held
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
     Unfold(shown, "dock", Modifier.testTag("pulse")) {
@@ -116,6 +121,7 @@ fun PulseDock(
                     )
                 }
             }
+            if (face.agents.isNotEmpty()) AgentBlock(face.agents, viewingAgent, onPickAgent)
             face.queue.items.forEachIndexed { k, q -> QueuedRow(q, Modifier.testTag("queued_$k")) { onWithdraw(q) } }
             if (face.editing) EditingRow(onCancelEdit)
         }
@@ -123,7 +129,7 @@ fun PulseDock(
 }
 
 /** 这一叠里画什么（[lastShown]：收回去的那一段照收之前最后的样子）。 */
-private data class DockFace(val running: Boolean, val queue: MessageQueue, val editing: Boolean, val startedAt: Long?, val retry: RetryState?)
+private data class DockFace(val running: Boolean, val queue: MessageQueue, val editing: Boolean, val startedAt: Long?, val retry: RetryState?, val agents: List<AgentRows.Row>)
 
 /** 正在编辑一句：「✎ 正在编辑这一句」，右边「取消」（同「立即发送」的样子）。终端输入框上沿「编辑上一条 · Esc 取消」。 */
 @Composable

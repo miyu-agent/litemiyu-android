@@ -25,6 +25,7 @@ internal fun Engine.jobsArrived(event: AcpEvent.Jobs) {
 internal fun Engine.setJobs(chat: Chat, list: JobList) {
     val before = chat.jobs.running
     chat.jobs = list
+    followPeek(chat)
     if (chat === view) showJobs()
     if (list.running != before) markChanged()
 }

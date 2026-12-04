@@ -95,7 +95,8 @@ internal fun JobRow(job: Job, now: Long, open: Boolean, onToggle: () -> Unit, on
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val doing = if (job.running && job.kind == JobKind.AGENT) doingText(job.tools) else null
+                // 子代理在做什么：核心照终端状态行写好的那一格（「执行命令 · sleep 3」，核心 AD-51 起）；旧的核心只有工具名
+                val doing = if (job.running && job.kind == JobKind.AGENT) job.status?.takeIf { it.isNotBlank() } ?: doingText(job.tools) else null
                 if (doing != null) Text(doing, color = c.dim, style = Tl.Soft.copy(fontSize = Tl.Pre.fontSize), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))

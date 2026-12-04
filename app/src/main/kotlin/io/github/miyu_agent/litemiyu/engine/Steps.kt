@@ -112,8 +112,18 @@ object Steps {
                 preparing = preparing,
                 startedAt = started,
                 background = old.background || backgroundOf(u.name ?: old.tool, input),
+                peer = peerOf(u.raw) ?: old.peer,
             ),
         )
+    }
+
+    /** `_meta.litemiyu.peer`（发话那一步做完时带）：没有的、认不出的（核心不带）是 null。 */
+    fun peerOf(raw: JSONObject?): StepPeer? {
+        val p = raw?.optJSONObject("_meta")?.optJSONObject("litemiyu")?.optJSONObject("peer") ?: return null
+        if (p.optBoolean("parent")) return StepPeer(null, null, null, null, parent = true)
+        val session = p.optStringOrNull("session")
+        return StepPeer(session, p.optStringOrNull("short"), p.optStringOrNull("title")?.ifBlank { null }, p.optStringOrNull("job"), parent = false)
+            .takeIf { session != null || it.job != null }
     }
 
     /** 重放时只有 update、没有发起的那一条：照 update 做一步。 */

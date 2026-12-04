@@ -70,6 +70,12 @@ object LmIcons {
         moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
     }
 
+    /** 去别的会话（lucide `arrow-up-right`，miyu-web 别的会话发来的那一行后面）。 */
+    val ArrowUpRight = icon("arrow_up_right") {
+        moveTo(7f, 7f); lineTo(17f, 7f); lineTo(17f, 17f)
+        moveTo(7f, 17f); lineTo(17f, 7f)
+    }
+
     val Chevron = icon("chevron") {
         moveTo(9f, 6f); lineTo(15f, 12f); lineTo(9f, 18f)
     }

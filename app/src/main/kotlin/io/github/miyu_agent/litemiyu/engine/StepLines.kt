@@ -125,6 +125,11 @@ object StepLines {
                 val subject = (step.path ?: step.arg)?.let { relative(it, cwd) }
                 StepLine(icon, face.name, null, false, subject, said ?: readSaid(step), added, removed, bad)
             }
+            // 发给了谁核心认出来了的（docs/02 第二十二节）：写那个会话、子代理的名字（不是编号），点了切过去
+            StepName.SEND_MESSAGE -> {
+                val who = step.peer?.let { it.title ?: it.short }
+                StepLine(icon, face.name, null, false, (who ?: step.arg)?.let { Subject.Text(firstLine(it), mono = who == null) }, said, 0, 0, bad)
+            }
             else -> StepLine(icon, face.name, null, false, step.arg?.let { Subject.Text(firstLine(it), mono = true) }, said, 0, 0, bad)
         }
     }

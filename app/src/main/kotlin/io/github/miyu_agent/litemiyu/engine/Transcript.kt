@@ -98,7 +98,7 @@ class Transcript(private val clock: () -> Long) {
             )
             return
         }
-        newTurn(if (live) clock() else null)
+        newTurn(if (live || liveTurns) clock() else null)
         if (command) {
             slash = StringBuilder()
             return
@@ -110,9 +110,9 @@ class Transcript(private val clock: () -> Long) {
      * 核心自己开的一轮（[ChatItem.Woke] 打头）：同界面发的一轮，有用时、有脚注。现场（[live]）和载入旧会话时的重放（核心另带
      * `_meta.litemiyu.woke`，[Updates]）走这一处，画成同一个样子；重放的没有用时（同重放的你说的话）。
      */
-    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList(), live: Boolean = true) {
-        newTurn(if (live) clock() else null)
-        items.add(ChatItem.Woke("w$turn", lines, jobs))
+    fun wokeTurn(lines: List<String>, jobs: List<String?> = emptyList(), live: Boolean = true, sessions: List<String?> = emptyList()) {
+        newTurn(if (live || liveTurns) clock() else null)
+        items.add(ChatItem.Woke("w$turn", lines, jobs, sessions))
     }
 
     /** 开新的一轮（[started] 是界面看着开始的时刻，载入的历史是 null）。 */
@@ -233,6 +233,8 @@ class Transcript(private val clock: () -> Long) {
         return true
     }
 
+    // 子代理的对话照现场开轮、切进去那一刻在跑的那一轮收尾行不写用时（TranscriptAgents.kt）
+    internal var liveTurns = false; internal var untimed = false
     /** 这一轮结束了。界面发起的轮加一行脚注；载入的历史不加（没有用时）。 */
     fun finishTurn(outcome: TurnOutcome, model: String?) {
         closeLive()
@@ -252,7 +254,8 @@ class Transcript(private val clock: () -> Long) {
         }
         val started = turnStartedAt ?: return
         val now = clock()
-        items.add(ChatItem.Footer("f$turn", now, model, now - started, outcome, earlyUsage, turnAnswer.toString()))
+        items.add(ChatItem.Footer("f$turn", now, model, (now - started).takeUnless { untimed }, outcome, earlyUsage, turnAnswer.toString()))
+        untimed = false
         lastFooterKey = if (earlyUsage == null) "f$turn" else null
         earlyUsage = null
         turnStartedAt = null

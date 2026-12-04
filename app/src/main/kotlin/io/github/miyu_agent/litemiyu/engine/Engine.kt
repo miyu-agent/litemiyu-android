@@ -117,6 +117,9 @@ class Engine(
     internal val _jobNotes = MutableSharedFlow<JobNote>(extraBufferCapacity = 8)
     val jobNotes: SharedFlow<JobNote> = _jobNotes.asSharedFlow()
     internal var jobsOn = false
+    // 切进去看的子代理（EngineAgents.kt）：在看的那一个、到后台时在看的（回前台再看）；核心带不带 agents、peers 两样
+    internal var peek: Peek? = null; internal var pausedPeek: Pair<String, String>? = null
+    internal var agentsOn = false; internal var peersOn = false
 
     /** 核心重放时给回报打标记（`_meta.litemiyu.replayMarks`）；旧的核心没有，回报的原文另认（[Updates.apply]）。 */
     private var replayMarks = false
@@ -282,6 +285,8 @@ class Engine(
         val settingsVersion = init.agentCapabilities.settingsVersion
         val caps = init.agentCapabilities
         jobsOn = caps.jobsVersion != null
+        agentsOn = caps.agentsVersion != null
+        peersOn = caps.peersVersion != null
         replayMarks = caps.replayMarksVersion != null
         _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null)
         settings.connected(settingsVersion, caps.modelsVersion)
@@ -293,7 +298,7 @@ class Engine(
         when (event) {
             is AcpEvent.Update -> {
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
-                val chat = chatOf(event.sessionId) ?: adopt(event.sessionId)
+                val chat = target(event.sessionId) ?: return
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
                 val changed = Updates.apply(event.update, chat.transcript, replayMarks, wallClock)
                 if (changed != null) {
@@ -302,12 +307,12 @@ class Engine(
                     if (chat.session.title != before) markChanged()
                 }
                 // 载入时历史在重放：放完（ReplayFinished）一次交出去，不一段一段排版。不在看的会话不交（页面不重组）。
-                if (chat === view && !chat.session.replaying) throttle.poke()
+                if (chat === shown() && !chat.session.replaying) throttle.poke()
                 beatNow()
             }
             is AcpEvent.PromptFinished -> chatOf(event.sessionId)?.let { promptFinished(it, event) }
             is AcpEvent.Woke -> woke(event)
-            is AcpEvent.Retry -> chatOf(event.sessionId)?.let { retried(it, event.note) }
+            is AcpEvent.Retry -> target(event.sessionId)?.let { retried(it, event.note) }
             is AcpEvent.Jobs -> jobsArrived(event)
             is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
@@ -335,6 +340,7 @@ class Engine(
 
     private fun onDisconnected() {
         disconnected = true
+        peek = null
         settings.disconnected()
         replies.clear()
         for (chat in all()) {
@@ -369,7 +375,7 @@ class Engine(
 
     /** 把正在看的会话交给页面。 */
     internal fun publish() {
-        val chat = view
+        val chat = shown()
         val items = chat.transcript.snapshot()
         val prev = _open.value
         val tail = items.lastOrNull()

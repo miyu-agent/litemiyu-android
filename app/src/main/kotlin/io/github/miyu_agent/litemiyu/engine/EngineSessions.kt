@@ -53,6 +53,8 @@ fun Engine.switchTo(sessionId: String, cwd: String = ""): Boolean {
     if (_core.value !is CoreStatus.Ready) return false
     scope.launch {
         val c = client ?: return@launch
+        // 在看子代理时点了它的主会话（抽屉、横幅、通知）：回到主会话
+        stopPeek(c)
         if (sessionId == view.id) return@launch
         val dir = cwd.ifEmpty { chats[sessionId]?.session?.cwd.orEmpty() }
             .ifEmpty { _sessions.value.firstOrNull { it.sessionId == sessionId }?.cwd.orEmpty() }
@@ -258,6 +260,7 @@ internal fun Engine.publishView() {
  * 有标题的）照终端留着：日志还在，能恢复，标题照旧（终端撤回不改标题）。
  */
 private suspend fun Engine.leave(c: AcpClient, chat: Chat) {
+    if (chat === view) stopPeek(c)
     val id = chat.id ?: return
     val s = chat.session
     if (!s.untouched(chat.transcript.isEmpty) || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return

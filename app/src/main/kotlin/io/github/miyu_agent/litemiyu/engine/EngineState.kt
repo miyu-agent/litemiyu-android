@@ -101,6 +101,11 @@ data class OpenSession(
     val editing: Editing? = null,
     /** 刚撤回、还能恢复（终端 `/restore` 的条件，docs/01 第九节）：正文底下「已撤回 · 恢复」那一行；开了新的一轮就是 null。 */
     val restorable: Restorable? = null,
+    /**
+     * 这一份是切进去看的子代理的对话（docs/01 第十五节，docs/02 第二十一节），不是一个会话：只读，[sessionId] 是子会话的编号（各有各的
+     * 跟随器、滚到哪），[AgentPeek.parent] 是派它的会话（抽屉上标着它、回去回到它）。
+     */
+    val agent: AgentPeek? = null,
 ) {
     /**
      * 一句话都没说过的会话（[empty] 是消息列表空不空；没开过一轮、没有标题）：换工作目录（其实是在别的目录开一个新的）、离开时当空会话删掉、
@@ -171,3 +176,6 @@ sealed interface Pending {
 
     data class Choice(val id: String, val name: String, val allow: Boolean)
 }
+
+/** 正在看的子代理：派它的会话 [parent]、任务编号 [job]、名字 [title]、核心给的那一句 [tag]（「子代理 · 名字」）。 */
+data class AgentPeek(val parent: String, val job: String, val title: String, val tag: String, val fork: Boolean)

@@ -42,6 +42,10 @@
     SCENE-JOBS    起一条 30 秒、先出几行字的后台命令（短标题「睡三十秒😴」）就结束这一轮（看状态行的入口、面板、停一个）
     SCENE-JOBS2   同时起两条后台命令：一条睡 30 秒，一条很快以退出码 3 出错，就结束这一轮
     SCENE-JOBAGENT  派一个子代理（「查测试🧪」）：它先慢慢说约 8 秒，再跑一条 sleep 8 的命令，最后交回报告，约 20 秒
+    SCENE-AGENTS2 同时派两个子代理（帮手七十三）：「查甲🅰️」很快做完（约 4 秒）；名字很长的那个慢（想、跑两条命令、慢慢说，约 30 秒）
+    SCENE-AGENTS7 同时派七个子代理（看状态行「还有 N 个」）：各自慢慢说约 25 秒
+    SCENE-SEND-<会话编号的开头>  给那个会话发一句话（send_message；对方闲着的会自己开一轮），发完说一句
+    SCENE-WATCH-<会话编号的开头> 订「对方空了告诉我」（send_message 的 notify_when_idle）
     SCENE-JOBCHATTY  起一条不停出输出的后台命令（每 0.5 秒一行、约 60 秒，每行带很长的路径）
     SCENE-JOBLONG 起一条很长的多行后台命令（第一行就很长，约 40 秒），看面板、状态行放不下时怎么办
     SCENE-CTX     一条命令再回答，两次请求报的输入 token 不一样（3000、5200，第二次缓存命中 5120、用量单独一条）：看「上下文」取的是哪一次
@@ -159,6 +163,53 @@ def jobs_scene(scene, step):
     # SCENE-JOBAGENT：派一个子代理，交代里带 SCENE-JOBSUB（子代理那边照它演）
     return stream_text("我派一个子代理去查。\n", gap=0.03) + call(
         1, "subagent", {"description": "查测试🧪", "prompt": "查一下 src/ 里有没有测试，列出没有测试的函数。\nSCENE-JOBSUB"})
+
+
+LONG_AGENT = "把工程里所有比构建脚本新、还带 TODO 的 Kotlin 文件找出来并逐个说明要改什么🔍"
+
+
+def agents_scene(scene, step):
+    """帮手七十三：同时派两个 / 七个子代理。参数照真模型（subagent 的 description、prompt）。"""
+    if step > 0:
+        return text("子代理都派出去了，做完会报回来⏳")
+    if scene == "SCENE-AGENTS2":
+        return stream_text("我派两个子代理分头查。\n", gap=0.03) + calls([
+            ("subagent", {"description": "查甲🅰️", "prompt": "查一下甲🅰️。\nSCENE-SUBFAST"}),
+            ("subagent", {"description": LONG_AGENT, "prompt": "照描述做。\nSCENE-SUBSLOW"}),
+        ])
+    return stream_text("我派七个子代理分头查。\n", gap=0.03) + calls([
+        ("subagent", {"description": f"查第{k}个模块📦", "prompt": f"查第{k}个模块。\nSCENE-SUBMID"}) for k in range(1, 8)
+    ])
+
+
+def sub_scene(scene, step):
+    """子代理那一边：SUBFAST 说一句就交；SUBSLOW 想、跑两条命令、慢慢说；SUBMID 慢慢说约 25 秒。"""
+    if scene == "SCENE-SUBFAST":
+        return stream_text("甲🅰️查完了，一切正常✅", piece=3, gap=0.3) + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-SUBMID":
+        return stream_text("我一点一点地看这个模块里的每个文件，逐个核对📝……" * 3, piece=2, gap=0.35) + [(delta({}, "stop", True), 0)]
+    if step == 0:
+        return stream_text("先想想从哪里找起🤔：构建脚本、源码目录、测试目录。", "reasoning_content", piece=3, gap=0.25) + call(
+            1, "shell", {"command": "sleep 6; find /storage/emulated/0/LiteMiyu/projects/demo -name '*.kt' | head", "description": "找出所有 Kotlin 文件📂"})
+    if step == 1:
+        return stream_text("再看看哪些带 TODO。", piece=3, gap=0.2) + call(
+            2, "shell", {"command": "sleep 6; grep -rl TODO /storage/emulated/0/LiteMiyu/projects/demo || true", "description": "找出带 TODO 的文件📝"})
+    return stream_text("找到 3 个文件要改🧪\n\n1. `App.kt`：去掉旧的初始化\n2. `Feature.kt`：补上空值检查\n3. `Util.kt`：换掉过时的接口", piece=3, gap=0.2) + [(delta({}, "stop", True), 0)]
+
+
+def peer_scene(words, step):
+    """帮手七十三：给别的会话发话、订「空了告诉我」（会话编号的开头写在记号后面）。"""
+    m = re.search(r"SCENE-(SEND|WATCH|SENDLATE)-([0-9a-f-]+)", words)
+    if step > 0:
+        return text("消息发出去了📨")
+    to = m.group(2)
+    if m.group(1) == "SENDLATE":
+        # 先慢慢说约 10 秒（给人时间把应用切到后台），再发
+        return stream_text("我先把接口改完，再告诉前端那个会话。" * 2, piece=2, gap=0.5) + call(
+            1, "send_message", {"to": to, "message": "接口改好了🔧 新的字段名是 user_name，请照这个改前端。"})
+    if m.group(1) == "SEND":
+        return stream_text("我给那个会话发一句。\n", gap=0.03) + call(1, "send_message", {"to": to, "message": "接口改好了🔧 新的字段名是 user_name，请照这个改前端。"})
+    return stream_text("对方空了我再接着做。\n", gap=0.03) + call(1, "send_message", {"to": to, "notify_when_idle": True})
 
 
 def jobsub_scene(step):
@@ -623,6 +674,12 @@ def scene_and_step(msgs):
         if key in words:
             return key, steps, words
     # SCENE-LONGRUN 要在 SCENE-LONG 前面认（SCENE-LONG 是它的前缀）。
+    m = re.search(r"SCENE-(SEND|WATCH|SENDLATE)-[0-9a-f-]+", last_line)
+    if m:
+        return "SCENE-PEER", steps, words
+    for key in ("SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+        if key in last_line:
+            return key, steps, words
     for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
@@ -637,6 +694,11 @@ def script(req):
     PROMPT_TOKENS[0] = 150_000 if scene == "SCENE-OVER" else 1200
     if scene is None:
         if "Write a title" in words:
+            # 帮手七十三：会话之间发话要分得清两个会话的名字（第一句里带 TITLE-A、TITLE-B）
+            if "TITLE-A" in words:
+                return text("甲会话🅰️ 改后端接口")
+            if "TITLE-B" in words:
+                return text("乙会话🅱️ 照新的接口改前端页面和表单校验的那个很长的会话")
             return text("场面演示")
         if "Write a detailed summary of the conversation" in words:
             # 压缩上下文时核心要的摘要：慢慢回（约 6 秒），截得到「正在压缩」那一行
@@ -649,6 +711,12 @@ def script(req):
         return text("好的，收到了🙂")
     if scene == "SCENE-JOBSUB":
         return jobsub_scene(step)
+    if scene in ("SCENE-AGENTS2", "SCENE-AGENTS7"):
+        return agents_scene(scene, step)
+    if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+        return sub_scene(scene, step)
+    if scene == "SCENE-PEER":
+        return peer_scene(words, step)
     if scene in ("SCENE-JOBS", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG"):
         return jobs_scene(scene, step)
     if scene == "SCENE-OVER":

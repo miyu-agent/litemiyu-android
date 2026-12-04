@@ -11,8 +11,13 @@ internal object WokeLines {
     /** 每一条回报一行：核心写好的 `line`（没有的照标题）。 */
     fun lines(causes: List<WokeCause>): List<String> = causes.map { it.line.ifEmpty { it.title } }
 
-    /** 每一行说的是哪个任务（点了打开后台面板、定位到它）。 */
-    fun jobs(causes: List<WokeCause>): List<String?> = causes.map { it.job }
+    /** 每一行说的是哪个任务（点了打开后台面板、定位到它）。别的会话来的那几行没有。 */
+    fun jobs(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS) null else it.job }
+
+    /** 每一行说的是哪个会话（别的会话发来的话、它空了：点了切过去，docs/02 第二十二节）。 */
+    fun sessions(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS) it.session else null }
+
+    private val PEER_KINDS = setOf("session", "idle")
 
     /**
      * 旧的核心（握手没有 `replayMarks`）重放时，回报是一条「你说的话」，字是交给模型的原文（`<command-ended job=… reason=…>`
@@ -33,7 +38,7 @@ internal object WokeLines {
  */
 internal fun Transcript.replayedWoke(woke: ReplayedWoke) {
     if (woke.inTurn || woke.causes.isEmpty()) return
-    wokeTurn(WokeLines.lines(woke.causes), WokeLines.jobs(woke.causes), live = false)
+    wokeTurn(WokeLines.lines(woke.causes), WokeLines.jobs(woke.causes), live = false, sessions = WokeLines.sessions(woke.causes))
 }
 
 /**

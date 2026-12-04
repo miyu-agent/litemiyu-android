@@ -43,6 +43,12 @@ data class Job(
     val fork: Boolean = false,
     val working: Boolean = false,
     val tools: List<String> = emptyList(),
+    /**
+     * 子代理（核心 AD-51 起，`agents = 1`）：终端状态行上「正在做什么」那一列的字（「思考中」「执行命令 · 对象」「完成」……，核心照终端写好；
+     * 一轮没在跑的是空字，旧的核心没有这一格是 null），[tokens] 是它一共用了多少 token（0 的终端不写）。
+     */
+    val status: String? = null,
+    val tokens: Long = 0,
 ) {
     val running: Boolean get() = state == JobState.RUNNING
 
@@ -72,6 +78,8 @@ data class Job(
                 fork = o.bool("fork") == true,
                 working = activity?.bool("working") == true,
                 tools = activity?.arr("tools")?.strings().orEmpty(),
+                status = o.str("status"),
+                tokens = activity?.long("tokens") ?: 0,
             )
         }
     }
@@ -172,3 +180,33 @@ suspend fun AcpClient.stopAll(sessionId: String): StopAllResult {
 /** 停一个时它已经结束了（`-32600`，`data.reason` 是 `job_ended`），或者没有这个编号（`unknown_job`）。 */
 val RpcException.jobEnded: Boolean
     get() = dataString("reason") == "job_ended" || dataString("reason") == "unknown_job"
+
+// 切进去看子代理的对话（docs/01 第十五节第二条，核心 AD-52 起，能力号 `_meta.litemiyu.agents`）：先照 session/load 重放的样子把到现在为止的
+// 对话发完（`sessionId` 是子会话自己的编号），再回答；之后照现场的样子推，直到 unview。
+
+/** `_litemiyu/session/agents/view` 的回答：子会话的编号、是不是 fork 出来的、这一轮在不在跑、终端输入框右上角那一句（「子代理 · 名字」）。 */
+data class AgentView(val job: String, val session: String, val fork: Boolean, val running: Boolean, val tag: String) {
+    companion object {
+        fun parse(o: JSONObject): AgentView = AgentView(
+            job = o.str("job").orEmpty(),
+            session = o.str("session").orEmpty(),
+            fork = o.bool("fork") == true,
+            running = o.bool("running") == true,
+            tag = o.str("tag").orEmpty(),
+        )
+    }
+}
+
+object AgentsApi {
+    const val VIEW = "_litemiyu/session/agents/view"
+    const val UNVIEW = "_litemiyu/session/agents/unview"
+}
+
+suspend fun AcpClient.viewAgent(sessionId: String, job: String): AgentView {
+    val params = JSONObject().put("sessionId", sessionId).put("job", job)
+    return decode(AgentsApi.VIEW) { AgentView.parse(resultObject(AgentsApi.VIEW, call(AgentsApi.VIEW, params))) }
+}
+
+suspend fun AcpClient.unviewAgent(sessionId: String, job: String) {
+    call(AgentsApi.UNVIEW, JSONObject().put("sessionId", sessionId).put("job", job))
+}

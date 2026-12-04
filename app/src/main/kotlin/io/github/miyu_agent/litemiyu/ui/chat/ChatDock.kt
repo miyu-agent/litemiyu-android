@@ -6,12 +6,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import io.github.miyu_agent.litemiyu.engine.AgentRows
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.backToMain
+import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.sendNow
@@ -41,6 +48,10 @@ fun ChatDock(
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
     val motion = Motion.on()
+    // 子代理的状态行（docs/02 第二十一节）：主会话的列表（在看子代理时也是派它的那个会话的），只在列着的那几行变了时重组这一叠
+    val viewing = s.agent?.job
+    val jobs = engine.jobs.collectAsState()
+    val agents by remember(viewing) { derivedStateOf { AgentRows.listed(jobs.value, viewing) } }
     key(s.sessionId) {
         Column(
             Modifier
@@ -52,7 +63,14 @@ fun ChatDock(
             items = s.items,
             live = engine.live,
             asking = engine.pending,
-            queue = queue,
+            // 在看子代理时排着的话还是主会话的，不在这一页列（回到主会话照旧在）
+            queue = if (s.agent != null) MessageQueue() else queue,
+            agents = agents,
+            viewingAgent = viewing,
+            onPickAgent = { job ->
+                haptics.press()
+                if (job == null) engine.backToMain() else engine.viewAgent(job)
+            },
             onWithdraw = { q ->
                 haptics.press()
                 // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。

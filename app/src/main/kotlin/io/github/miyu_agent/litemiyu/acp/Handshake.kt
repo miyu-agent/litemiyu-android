@@ -80,6 +80,10 @@ data class AgentCapabilities(
      * 还没有核心带它；没有时设置里「在 Linux 环境里运行命令」照实写「需要新的核心」。
      */
     val linuxVersion: Int? = null,
+    /** `_meta.litemiyu.agents`：子代理的细状态、切进去看它的对话（`_litemiyu/session/agents/view`，docs/01 第十五节）。 */
+    val agentsVersion: Int? = null,
+    /** `_meta.litemiyu.peers`：会话之间的消息（叫醒的起因 `session`、`idle`，列表上的 `mail`，发话那一步的 `peer`；docs/01 第十七节）。 */
+    val peersVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -111,6 +115,8 @@ data class AgentCapabilities(
                 jobsVersion = lm?.int("jobs"),
                 replayMarksVersion = lm?.int("replayMarks"),
                 linuxVersion = lm?.int("linux"),
+                agentsVersion = lm?.int("agents"),
+                peersVersion = lm?.int("peers"),
             )
         }
     }
@@ -136,11 +142,13 @@ data class InitializeResult(
 }
 
 /** session/list 里的一个会话。核心给编号、工作目录、最后有动静的时刻（RFC 3339 UTC），有标题或第一句话的给 [title]。 */
-data class SessionInfo(val sessionId: String, val cwd: String, val title: String?, val updatedAt: String?) {
+/** [mail] 是它收件目录里留着几封别的会话发来的话（`_meta.litemiyu.mail`，docs/01 第十七节第三条；醒着的会话当场收了，一般是 0）。 */
+data class SessionInfo(val sessionId: String, val cwd: String, val title: String?, val updatedAt: String?, val mail: Int = 0) {
     companion object {
         fun parse(o: JSONObject): SessionInfo? {
             val id = o.str("sessionId") ?: return null
-            return SessionInfo(id, o.str("cwd").orEmpty(), o.str("title"), o.str("updatedAt"))
+            val mail = o.obj("_meta")?.obj("litemiyu")?.int("mail") ?: 0
+            return SessionInfo(id, o.str("cwd").orEmpty(), o.str("title"), o.str("updatedAt"), mail)
         }
     }
 }

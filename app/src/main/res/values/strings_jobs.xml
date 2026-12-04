@@ -37,4 +37,17 @@
     <string name="interrupted_jobs">Background tasks still running: %1$d</string>
     <!-- 旧的核心（没有 replayMarks）载入旧会话时，回报的原文不摆出来，叫醒那一行写这一句（docs/02 第十六节） -->
     <string name="woke_report">Background task report</string>
+    <!-- 子代理的状态行、切进去看（docs/02 第二十一节）：主会话、还有 N 个、上面还有 N 个照终端 jobs.main、more、more_above；
+         「子代理 · 名字」照终端 child_tag（核心给了 tag 时用核心的） -->
+    <string name="agents_main">Main session</string>
+    <string name="agents_more">%d more</string>
+    <string name="agents_more_above">%d more above</string>
+    <string name="agents_tag">Subagent · %s</string>
+    <string name="agents_to_main">Back to main</string>
+    <string name="agents_back">Back to main session</string>
+    <string name="agents_read_only">Subagent chats are view-only</string>
+    <!-- 别的会话发来的话（docs/02 第二十二节） -->
+    <string name="peer_open">Open that session</string>
+    <string name="peer_gone">That session no longer exists.</string>
+    <string name="peer_mail">Messages waiting</string>
 </resources>

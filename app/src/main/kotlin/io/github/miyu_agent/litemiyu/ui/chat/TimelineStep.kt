@@ -84,11 +84,16 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     // 命令和输出面板里都有；docs/02 第十六节）
     val jobs = LocalJobs.current
     val toJobs = jobs != null && step.background && step.status == StepStatus.DONE
-    val canOpen = toJobs || if (thought) step.text.isNotBlank() else hasDetail(step)
-    val opened = !toJobs && (place.bare || (open[key] ?: place.lead))
+    // 发话那一步核心说了发给了谁（docs/02 第二十二节）：点了切到那个会话（展开只有一句「Message sent to …」，给模型看的）
+    val peers = LocalPeers.current
+    val peer = step.peer?.takeIf { peers != null && step.status == StepStatus.DONE }
+    val canOpen = toJobs || peer != null || if (thought) step.text.isNotBlank() else hasDetail(step)
+    val opened = !toJobs && peer == null && (place.bare || (open[key] ?: place.lead))
     val pin = rememberPinTarget()
     val toggle: () -> Unit = {
-        if (toJobs) {
+        if (peer != null) {
+            peers?.open(peer)
+        } else if (toJobs) {
             jobs.open(null, step.id)
         } else if (place.bare) {
             foldSegment()
@@ -204,10 +209,12 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
                 Text(name, color = if (bad) c.error else tc.text, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
             }
             if (line.preparing) PrepareTime(step, tc.text) else StepTime(step, soft)
+            // 发话那一步的会话名照会话列表（同抽屉、同终端 `listed_title`、miyu-web `titleOf`）；列表里没有的照核心给的
+            val listed = step.peer?.session?.let { LocalPeers.current?.titleOf(it) }
             val subject = when (val s = line.subject) {
                 null -> null
                 Subject.WorkDir -> stringResource(R.string.work_dir) to false
-                is Subject.Text -> s.text to s.mono
+                is Subject.Text -> if (listed != null) listed to false else s.text to s.mono
             }
             if (subject != null) {
                 Sep(soft)

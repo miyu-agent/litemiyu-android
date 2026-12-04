@@ -87,7 +87,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
     val openFlow = remember(engine) {
-        engine.open.map { AppFacts(it.sessionId, it.running, it.cwd, !it.running && it.items.lastOrNull() is ChatItem.Footer, it.spoke) }.distinctUntilChanged()
+        // 在看子代理的对话时（docs/02 第二十一节）这一层照派它的那个会话：抽屉上标着它，横幅、小点照它算
+        engine.open.map { AppFacts(it.agent?.parent ?: it.sessionId, it.running && it.agent == null, it.cwd, it.agent == null && !it.running && it.items.lastOrNull() is ChatItem.Footer, it.spoke) }.distinctUntilChanged()
     }
     val open by openFlow.collectAsState(AppFacts(null, false, "", false, false))
     // 会话列表上的标记（在跑、在等你、做完了没看）；不在看的会话有事时的横幅

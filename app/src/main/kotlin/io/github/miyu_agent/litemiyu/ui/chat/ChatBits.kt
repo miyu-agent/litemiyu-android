@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.media.Pic
@@ -113,20 +115,29 @@ fun WokeLine(item: ChatItem.Woke, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("woke_${item.key}")) {
         // 旧的核心重放的回报没有字（[ChatItem.Woke.lines] 是空的）：写一句「后台任务的回报」，不能点
         val lines = item.lines.ifEmpty { listOf(stringResource(R.string.woke_report)) }
+        val peers = LocalPeers.current
+        val toSession = stringResource(R.string.peer_open)
         for ((k, line) in lines.withIndex()) {
             val job = item.jobs.getOrNull(k)
+            // 别的会话发来的话、它空了（docs/02 第二十二节）：点了切到那个会话，后面一个小箭头（miyu-web `said.js` 的 arrow-up-right）
+            val peer = item.sessions.getOrNull(k)
             // 长的一行（「后台命令已停止 · 名字 · 上次退出时已停止」、英文、大字体）折成两行时，圆点对着第一行（终端的记号在第一行）
             Row(
                 verticalAlignment = Alignment.Top,
                 // 一行字高：Compose 自己把能点的范围补到 48dp（最小触摸目标；实测中心上下 72 像素都点得中，帮手五十五 h55/logs/tp-before.out）
-                modifier = if (jobs != null && job != null) Modifier.clickable(onClickLabel = label) { jobs.open(job, null) } else Modifier,
+                modifier = when {
+                    peers != null && peer != null -> Modifier.clickable(onClickLabel = toSession) { peers.open(peer) }.testTag("woke_peer_$k")
+                    jobs != null && job != null -> Modifier.clickable(onClickLabel = label) { jobs.open(job, null) }
+                    else -> Modifier
+                },
             ) {
                 val lineDp = with(LocalDensity.current) { SmallStyle.lineHeight.toDp() }
                 Box(Modifier.width(18.dp).height(lineDp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(6.dp).background(c.dim, CircleShape))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text(line, color = c.dim, style = SmallStyle)
+                Text(line, color = c.dim, style = SmallStyle, modifier = Modifier.weight(1f, fill = false))
+                if (peer != null) Icon(LmIcons.ArrowUpRight, null, tint = c.dim, modifier = Modifier.padding(start = 4.dp, top = 2.dp).size(14.dp))
             }
         }
     }

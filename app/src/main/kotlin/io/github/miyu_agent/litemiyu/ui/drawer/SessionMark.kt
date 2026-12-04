@@ -38,11 +38,12 @@ import io.github.miyu_agent.litemiyu.ui.theme.Mono
  * 只在画的那一步读，不重组。
  */
 @Composable
-fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modifier) {
+fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modifier, mail: Boolean = false) {
     val c = LocalLm.current
     Box(modifier.size(18.dp), contentAlignment = Alignment.Center) {
         when {
-            a == null -> Unit
+            a == null && !mail -> Unit
+            a == null -> MailDot()
             a.waiting -> {
                 val label = stringResource(R.string.mark_waiting)
                 Icon(TlIcons.Help, label, tint = c.warn, modifier = Modifier.size(15.dp))
@@ -57,7 +58,21 @@ fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modif
                     drawCircle(color, radius = 3.5.dp.toPx())
                 }
             }
+            mail -> MailDot()
         }
+    }
+}
+
+/**
+ * 别的会话发来的话还留着、没处理（核心 `session/list` 的 `_meta.litemiyu.mail`，docs/02 第二十二节）：miyu-web 侧边栏没有对应的标记，
+ * 用「做完了还没看」的那个强调色小圆点（同一类：有新东西等你看），读屏写「有留着的消息」。点进去（载入）以后核心处理，标记跟着列表没了。
+ */
+@Composable
+private fun MailDot() {
+    val c = LocalLm.current
+    val label = stringResource(R.string.peer_mail)
+    Canvas(Modifier.size(11.dp).semantics { contentDescription = label }) {
+        drawCircle(c.accent, radius = 3.5.dp.toPx())
     }
 }
 

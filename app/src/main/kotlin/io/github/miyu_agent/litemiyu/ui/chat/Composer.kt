@@ -126,7 +126,7 @@ fun Composer(
 
 /** 圆形的按钮：圆 36dp，触摸目标 48dp。 */
 @Composable
-private fun RoundButton(
+internal fun RoundButton(
     onClick: () -> Unit,
     enabled: Boolean,
     container: Color,
@@ -152,4 +152,4 @@ private fun RoundButton(
 }
 
 /** 框的圆角（原来一行的输入框是 24dp 的胶囊；两行的框用同一个半径，看着是一家的）。 */
-private val FieldShape = RoundedCornerShape(24.dp)
+internal val FieldShape = RoundedCornerShape(24.dp)

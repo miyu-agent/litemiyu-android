@@ -37,6 +37,8 @@ import io.github.miyu_agent.litemiyu.acp.Job
 import io.github.miyu_agent.litemiyu.acp.JobKind
 import io.github.miyu_agent.litemiyu.acp.JobOutput
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.canViewAgent
+import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.engine.JobsView
 import io.github.miyu_agent.litemiyu.engine.jobOutput
 import io.github.miyu_agent.litemiyu.engine.refreshJobs
@@ -136,7 +138,15 @@ fun JobsSheet(engine: Engine, sessionId: String, turnRunning: Boolean, focus: St
                             r.job,
                             now,
                             open = open == r.job.job,
-                            onToggle = { open = if (open == r.job.job) null else r.job.job },
+                            // 子代理：点了切进去看它的对话（docs/02 第二十一节，核心带 agents 时）；后台命令照旧展开看输出
+                            onToggle = {
+                                if (engine.canViewAgent(r.job)) {
+                                    onDismiss()
+                                    engine.viewAgent(r.job.job)
+                                } else {
+                                    open = if (open == r.job.job) null else r.job.job
+                                }
+                            },
                             onStop = { asking = r.job },
                             output = outputs[r.job.job],
                         )

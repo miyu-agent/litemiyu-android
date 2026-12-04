@@ -80,7 +80,8 @@ sealed interface ChatItem {
      * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。[jobs] 是每一行说的是哪个任务（核心给的编号；点了打开后台面板、定位到它），没有的是 null。
      * 载入旧会话时重放的回报画成同一个样子（docs/01 第十二节）；旧的核心重放的只有原文，[lines] 是空的，界面写「后台任务的回报」。
      */
-    data class Woke(override val key: String, val lines: List<String>, val jobs: List<String?> = emptyList()) : ChatItem
+    /** [jobs] 是每一行说的任务（点了开后台面板），[sessions] 是别的会话发来的、空了的那几行说的会话（点了切过去）。 */
+    data class Woke(override val key: String, val lines: List<String>, val jobs: List<String?> = emptyList(), val sessions: List<String?> = emptyList()) : ChatItem
 
     /** 提问答完以后留下的记录（[AskRecords]），夹在这一轮里、跟在 ask_user 那一步后面。 */
     data class Asked(override val key: String, val record: AskRecord) : ChatItem
@@ -142,7 +143,12 @@ data class Step(
     val preparing: Boolean = false,
     /** 放到后台的命令（`run_in_background`）、派子代理：点了打开后台面板、定位到它派出的那个任务（docs/02 第十六节）。 */
     val background: Boolean = false,
+    /** 发话的那一步（`send_message`）发给了谁（核心 AD-54 起的 `_meta.litemiyu.peer`，做完那一条才带）：点了切过去（docs/02 第二十二节）。 */
+    val peer: StepPeer? = null,
 )
+
+/** 发给了别的会话 [session]（短编号 [short]、名字 [title]），或者自己派的子代理 [job]，或者派它的会话（[parent]，子代理才会这样发）。 */
+data class StepPeer(val session: String?, val short: String?, val title: String?, val job: String?, val parent: Boolean)
 
 /** 工具结果里的一张图：[data] 是 base64。 */
 data class ToolPicture(val data: String, val mimeType: String) {

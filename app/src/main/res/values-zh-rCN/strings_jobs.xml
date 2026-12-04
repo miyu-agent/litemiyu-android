@@ -27,4 +27,16 @@
     <string name="jobs_stop_all_effect">停止这个会话里所有正在进行的东西：当前这一轮、后台命令和子代理。停下的任务会在你下一次说话时一起告诉 AI。</string>
     <string name="interrupted_jobs">后台仍有 %1$d 个任务在运行</string>
     <string name="woke_report">后台任务的回报</string>
+    <!-- 子代理的状态行、切进去看（docs/02 第二十一节）：照终端 jobs.main、more、more_above、child_tag -->
+    <string name="agents_main">主会话</string>
+    <string name="agents_more">还有 %d 个</string>
+    <string name="agents_more_above">上面还有 %d 个</string>
+    <string name="agents_tag">子代理 · %s</string>
+    <string name="agents_to_main">回到主会话</string>
+    <string name="agents_back">回到主会话</string>
+    <string name="agents_read_only">子代理的对话只能查看</string>
+    <!-- 别的会话发来的话（docs/02 第二十二节） -->
+    <string name="peer_open">切到这个会话</string>
+    <string name="peer_gone">这个会话已经不在了。</string>
+    <string name="peer_mail">有留着的消息</string>
 </resources>

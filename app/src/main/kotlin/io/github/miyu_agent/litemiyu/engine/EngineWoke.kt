@@ -17,7 +17,7 @@ internal fun Engine.woke(event: AcpEvent.Woke) {
     if (note.started) {
         // 你说的那一句已经发出去、核心排着它（一次只排一句）时，叫醒的一轮的内容接在那一句后面画；不另开一轮
         if (chat.session.running) return
-        chat.transcript.wokeTurn(WokeLines.lines(note.causes), WokeLines.jobs(note.causes))
+        chat.transcript.wokeTurn(WokeLines.lines(note.causes), WokeLines.jobs(note.causes), sessions = WokeLines.sessions(note.causes))
         chat.wokeTurn = note.turn
         chat.spoke = true
         chat.turnOutput = false
@@ -52,7 +52,7 @@ internal fun Engine.retried(chat: Chat, note: RetryNote) {
     }
     if (next == chat.session.retry) return
     chat.session = chat.session.copy(retry = next)
-    if (chat === view) throttle.poke()
+    if (chat === shown()) throttle.poke()
 }
 
 /** 终端那一句「重试 3/8：HTTP 429: …」（英文「Retry 3/8: …」）去掉开头的「重试 3/8：」，剩下出错的原话；对不上这个样子的原样交回。 */

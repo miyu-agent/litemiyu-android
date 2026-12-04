@@ -94,7 +94,7 @@ internal fun RecentRows(rows: List<SideRecent.Row>, activity: Map<String, Sessio
                 if (r.current && a?.let { it.running || it.jobs > 0 || it.waiting } != true) {
                     Text("❱", color = c.accent, style = SmallStyle)
                 } else {
-                    SessionMark(a, moving)
+                    SessionMark(a, moving, mail = r.info.mail > 0)
                 }
             }
             Text(

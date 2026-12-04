@@ -30,8 +30,11 @@ data class UndoResult(val turns: List<Long>, val prompt: List<ContentBlock>, val
     }
 }
 
-/** 叫醒它的一条回报：[kind] 是 command、agent、message、lines；[line] 是终端正文里那一行的字（核心照界面语言写好）。 */
-data class WokeCause(val kind: String, val job: String?, val title: String, val line: String)
+/**
+ * 叫醒它的一条回报：[kind] 是 command、agent、message、lines，别的会话发来的话 `session`、它空了 `idle`（核心 AD-54 起，[session] 是
+ * 那个会话的完整编号）；[line] 是终端正文里那一行的字（核心照界面语言写好）。
+ */
+data class WokeCause(val kind: String, val job: String?, val title: String, val line: String, val session: String? = null)
 
 /**
  * `_litemiyu/session/woke`：核心自己开的一轮（后台命令做完、子代理交回报告……）开始了（[started] 为真，带 [causes]），或者结束了
@@ -64,7 +67,7 @@ data class WokeNote(
 
 /** `causes` 那一格（现场 `_litemiyu/session/woke` 的 started、重放的 `_meta.litemiyu.woke` 是同一个形状）。 */
 private fun causesOf(o: JSONObject): List<WokeCause> = o.arr("causes")?.objects().orEmpty().map {
-    WokeCause(it.str("kind").orEmpty(), it.str("job"), it.str("title").orEmpty(), it.str("line").orEmpty())
+    WokeCause(it.str("kind").orEmpty(), it.str("job")?.ifEmpty { null }, it.str("title").orEmpty(), it.str("line").orEmpty(), it.str("session"))
 }
 
 /**

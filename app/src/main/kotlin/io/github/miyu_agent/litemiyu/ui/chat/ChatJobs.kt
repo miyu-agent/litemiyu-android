@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,7 +18,9 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.JobNote
 import io.github.miyu_agent.litemiyu.engine.JobsView
 import io.github.miyu_agent.litemiyu.engine.OpenSession
+import io.github.miyu_agent.litemiyu.engine.canViewAgent
 import io.github.miyu_agent.litemiyu.engine.jobForStep
+import io.github.miyu_agent.litemiyu.engine.viewAgent
 import kotlinx.coroutines.launch
 
 /**
@@ -28,7 +31,10 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOpen: (String?) -> Unit): JobsAccess? {
     val on = (core as? CoreStatus.Ready)?.jobs == true
-    val list by engine.jobs.collectAsState()
+    // 列表每变一次（子代理的状态一轮里变好几次）不重组整个对话页：只读这里用的两样，变了才重组
+    val listState = engine.jobs.collectAsState()
+    val running by remember { derivedStateOf { listState.value.running } }
+    val badge by remember { derivedStateOf { JobsView.badge(listState.value) } }
     val scope = rememberCoroutineScope()
     val open by rememberUpdatedState(onOpen)
     val context = LocalContext.current
@@ -37,10 +43,14 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
     }
     if (!on) return null
     val lastFooter = s.items.lastOrNull { it is ChatItem.Footer }?.key
-    val badge = JobsView.badge(list)
-    return remember(list.running, lastFooter, badge, engine) {
-        JobsAccess(list.running, lastFooter, badge) { job, step ->
-            if (step != null) scope.launch { open(engine.jobForStep(step)) } else open(job)
+    return remember(running, lastFooter, badge, engine) {
+        // 叫醒那一行、派子代理那一步说的是子代理的：直接切进去看它的对话（docs/02 第二十一节）；后台命令照旧开面板定位
+        JobsAccess(running, lastFooter, badge) { job, step ->
+            scope.launch {
+                val j = job ?: step?.let { engine.jobForStep(it) }
+                val agent = j?.let { id -> engine.jobs.value.jobs.firstOrNull { it.job == id } }?.takeIf(engine::canViewAgent)
+                if (agent != null) engine.viewAgent(agent.job) else open(j)
+            }
         }
     }
 }

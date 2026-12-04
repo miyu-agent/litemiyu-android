@@ -22,7 +22,6 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +49,7 @@ import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.Engine
+import io.github.miyu_agent.litemiyu.engine.backToMain
 import io.github.miyu_agent.litemiyu.engine.AskTimer
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
@@ -59,9 +59,7 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.retryLoad
 import io.github.miyu_agent.litemiyu.engine.restore
 import io.github.miyu_agent.litemiyu.engine.undoLast
-import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
-import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
 import android.widget.Toast
@@ -89,7 +87,6 @@ import io.github.miyu_agent.litemiyu.ui.media.LocalPictureViewer
 import io.github.miyu_agent.litemiyu.ui.media.MdImages
 import io.github.miyu_agent.litemiyu.ui.media.rememberAttachActions
 import io.github.miyu_agent.litemiyu.ui.side.LocalSide
-import io.github.miyu_agent.litemiyu.ui.side.SideIcons
 import io.github.miyu_agent.litemiyu.ui.side.SidePanel
 import io.github.miyu_agent.litemiyu.ui.side.SideSection
 
@@ -203,6 +200,7 @@ fun ChatScreen(
     val restore = (core as? CoreStatus.Ready)?.restore == true
     TakeBackEffect(engine, s.sessionId, input, attacher, typeAgain, restoreRow = restore, onUndoFailed = follower::forget)
     RestoredEffect(engine, s.sessionId, input)
+    PeekLifecycle(engine, s.agent != null)
     val justOpened = rememberJustOpened(s.sessionId)
     // 后台命令和子代理（ChatJobs.kt，docs/02 第十六节）：状态行的入口、正文里的口子、面板；换了会话面板收起
     var jobFocus by rememberSaveable { mutableStateOf<String?>(null) }
@@ -210,7 +208,8 @@ fun ChatScreen(
     LaunchedEffect(s.sessionId) { if (sheet == SHEET_JOBS) sheet = SHEET_NONE }
     CompositionLocalProvider(
         LocalJobs provides jobs,
-        LocalTurnActions provides turnActions,
+        LocalPeers provides rememberPeers(engine),
+        LocalTurnActions provides (if (s.agent != null) ReadOnlyTurns else turnActions),
         LocalPictureViewer provides openViewer,
         LocalMdImages provides mdImages,
         LocalUriHandler provides uris,
@@ -232,28 +231,7 @@ fun ChatScreen(
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
-                    IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("menu")) {
-                        Icon(LmIcons.Menu, stringResource(R.string.open_drawer), tint = c.text)
-                        if (menuDot) MenuDot()
-                    }
-                    Text(
-                        s.title ?: stringResource(R.string.untitled),
-                        color = c.text,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(
-                        onClick = { side?.open() },
-                        enabled = s.sessionId != null && side != null,
-                        modifier = Modifier.testTag("side_open"),
-                    ) {
-                        Icon(SideIcons.PanelRight, stringResource(R.string.side_open), tint = c.text)
-                    }
-                }
+                ChatTopBar(s, menuDot, side, onOpenDrawer, onBack = engine::backToMain)
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
                 // 对话、提示、运行状态行、附件区叠在一格里：命令列表浮在它们上面、贴着输入框，不推正文（docs/02 第八节第 7 条）
                 Box(Modifier.weight(1f)) {
@@ -308,7 +286,8 @@ fun ChatScreen(
                 }
                 // 确认、提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
                 AskSlot(pending.firstOrNull(), composer = {
-                    Composer(
+                    // 在看子代理的对话：只读，输入框的位置写明、能回主会话、能停它（ChatAgents.kt）
+                    if (s.agent != null) AgentBar(engine, s) else Composer(
                         input = input,
                         running = s.running,
                         canSend = canSend,
@@ -367,13 +346,14 @@ fun ChatScreen(
                 // 输入框下面那一行用量（docs/02 第二十节）：点了开右侧边栏的「用量」；键盘弹出时被键盘盖住
                 val compact = remember(engine) { { engine.send("/compact"); Unit } }
                 UnderKeyboard {
-                    UsageLine(usage, onOpen = { side?.open(SideSection.USAGE) }, onCompact = compact,
+                    // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；右侧边栏是主会话的，点了不开
+                    UsageLine(usage, onOpen = { if (s.agent == null) side?.open(SideSection.USAGE) }, onCompact = compact.takeIf { s.agent == null },
                         jobs = jobs?.badge, onJobs = { jobFocus = null; sheet = SHEET_JOBS })
                 }
             }
         }
     }
-    if (sheet == SHEET_JOBS) s.sessionId?.let { JobsSheet(engine, it, s.running, jobFocus) { sheet = SHEET_NONE } }
+    if (sheet == SHEET_JOBS) (s.agent?.parent ?: s.sessionId)?.let { JobsSheet(engine, it, s.running, jobFocus) { sheet = SHEET_NONE } }
     viewing?.let { ImageViewer(it) { viewing = null } }
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)

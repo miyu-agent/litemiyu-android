@@ -94,7 +94,7 @@ internal fun SessionRow(
                 )
             }
         } else {
-            SessionMark(activity, moving)
+            SessionMark(activity, moving, mail = s.mail > 0)
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
