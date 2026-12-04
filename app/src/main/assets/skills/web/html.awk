@@ -118,7 +118,7 @@ function strip(s) {
     return squeeze(entities(s))
 }
 
-function text(    title, body, t, blocks, k, lines, n, i, line, out, blank) {
+function text(    title, body, t, blocks, k, lines, n, i, line, out) {
     title = strip(inner("title", 1))
     gsub(/<!--([^-]|-[^-]|--+[^->])*--+>/, " ", doc)
     split("script style noscript svg template iframe head nav header footer form aside select button", blocks, " ")
@@ -138,8 +138,10 @@ function text(    title, body, t, blocks, k, lines, n, i, line, out, blank) {
     for (i = 1; i <= n; i++) {
         line = lines[i]
         gsub(/ +/, " ", line); sub(/^ /, "", line); sub(/ $/, "", line)
-        if (line == "" || line == "-" || line == "|" || line == "##") { if (!blank) { out = out "\n"; blank = 1 } continue }
-        out = out line "\n"; blank = 0
+        # Empty lines are dropped; a heading gets one blank line before it.
+        if (line == "" || line == "-" || line == "|" || line == "##") continue
+        if (line ~ /^## / && out != "") out = out "\n"
+        out = out line "\n"
     }
     print "TITLE\t" title
     printf "%s", out

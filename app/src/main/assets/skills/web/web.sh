@@ -23,11 +23,23 @@ PROXY_MIN=200
 say() { printf '%s\n' "$*"; }
 fail() { printf 'web.sh: %s\n' "$*" >&2; exit 2; }
 
-command -v curl >/dev/null 2>&1 || {
-    say "web.sh: curl is not installed on this system, so web search and fetch cannot run here."
-    say "If the Linux environment is installed, install curl there and run this script inside it."
+# Stock Android images ship no curl (some vendors add one), and Android 10 has no awk. When either
+# is missing, run this whole script inside the Linux environment if the app says how
+# (LITEMIYU_LINUX_RUN: a script run with sh that runs a command there, with the app's folders bound
+# at the same paths).
+if ! command -v curl >/dev/null 2>&1 || ! command -v awk >/dev/null 2>&1; then
+    missing=$(for c in curl awk; do command -v $c >/dev/null 2>&1 || printf '%s ' $c; done)
+    if [ -z "${WEB_IN_LINUX:-}" ] && [ -n "${LITEMIYU_LINUX_RUN:-}" ] && [ -f "$LITEMIYU_LINUX_RUN" ]; then
+        WEB_IN_LINUX=1 exec sh "$LITEMIYU_LINUX_RUN" env WEB_IN_LINUX=1 sh "$here/web.sh" "$@"
+    fi
+    if [ -n "${WEB_IN_LINUX:-}" ]; then
+        say "web.sh: the Linux environment has no ${missing% }. Install it there first (apt-get install curl, or apk add curl) and try again."
+    else
+        say "web.sh: this phone has no ${missing% }, so web search and fetch cannot run here."
+        say "Installing the Linux environment (Settings) makes them work."
+    fi
     exit 3
-}
+fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/web.XXXXXX") || fail "cannot create a temporary directory"
 trap 'rm -rf "$tmp"' EXIT
@@ -65,7 +77,7 @@ mcp_post() { # <endpoint> <session> <json> <timeout> <body-out> <headers-out>
 # The JSON-RPC answer in a body that is plain JSON or SSE.
 rpc_answer() {
     if grep -q '^data:' "$1"; then
-        grep '^data:' "$1" | sed 's/^data: *//' | grep '"result"\|"error"' | tail -n 1
+        grep '^data:' "$1" | sed 's/^data: *//' | grep -E '"result"|"error"' | tail -n 1
     else
         cat "$1"
     fi
@@ -202,7 +214,8 @@ search() {
             *) fail "unknown search service in WEB_SOURCES: $src" ;;
         esac
         : > "$tmp/why"
-        if $fn > "$tmp/res" 2>/dev/null && show_results < "$tmp/res" > "$tmp/out"; then
+        # A subshell each: sh has no local variables, and the helpers share names.
+        if ( $fn ) > "$tmp/res" 2>/dev/null && show_results < "$tmp/res" > "$tmp/out"; then
             say "Search results from $src for: $query"
             say
             cat "$tmp/out"
@@ -332,7 +345,7 @@ fetch() {
                say "Download it with curl -o and open it as a file instead."; return 0 ;;
         esac
         if [ -z "$ctype" ]; then
-            if head -c 2000 "$tmp/b" | grep -qi '<html\|<!doctype html'; then kind=html
+            if head -c 2000 "$tmp/b" | grep -qiE '<html|<!doctype html'; then kind=html
             elif LC_ALL=C grep -q '[[:cntrl:]]' "$tmp/b" && tr -d '\t\n\r' < "$tmp/b" | LC_ALL=C grep -q '[\001-\010\016-\037]'; then
                 say "web.sh: $url has no content type and is not text ($size bytes)."; return 0
             fi
@@ -373,7 +386,7 @@ fetch() {
         clip "$most" "$skip" < "$tmp/text"
         return 0
     fi
-    if proxy_fetch "$url" > "$tmp/pp"; then
+    if ( proxy_fetch "$url" ) > "$tmp/pp"; then
         src=$(sed -n '1s/^SOURCE\t//p' "$tmp/pp"); title=$(sed -n '2s/^TITLE\t//p' "$tmp/pp")
         say "URL: $url"
         [ -n "$title" ] && say "Title: $title"
