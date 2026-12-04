@@ -140,7 +140,6 @@ class Follower(val state: LazyListState) {
 
     internal class Release(val from: Int, val start: Long)
 
-
     /** 修饰列表：上面多排 [extendPx]、往上挪回去，图层的位移是 [shown]；排完版对账。 */
     fun modifier(): Modifier = Modifier.layout { m, c ->
         val h = if (c.hasBoundedHeight) c.maxHeight else 0
@@ -331,7 +330,10 @@ class Follower(val state: LazyListState) {
             // 不越过 `base`）
             // 视口变高时 base 那一行（不满一屏时最老的那一行、清空的那一行）先跟着输入区往下落，落到顶在最上面为止，多的才垫（网页视口变高时
             // `floor` 跟着退、停在 `base`）。原来一律垫：不满一屏时键盘把内容顶上去了，收起时内容不落回来，最老的那一行停在上面 82 像素（h62）
-            val grow = if (basePad > 0 && dv > 0) min(dv - g.roundToInt() - back, basePad - pad).coerceAtLeast(0) else 0
+            // 只在没在跑、不是刚发出去、一轮不是刚结束时这样落，别的照旧全垫（h62 第一次不分，短内容一轮结束时最老的那一行先往下 6～22 像素再回去）
+            val idle = !running && !settling && System.nanoTime() >= sentUntil
+            val all = if (basePad > 0 && dv > 0) dv - g.roundToInt() - back else 0
+            val grow = if (idle) min(all, basePad - pad).coerceAtLeast(0) else all
             if (basePad > 0 && g > 0f) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
