@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.StepStatus
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.StepKind
 import io.github.miyu_agent.litemiyu.engine.SummaryLine
@@ -130,6 +131,9 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, gro
         if (grows) it + expandVertically(tween(if (still) 0 else Tl.FOLD_MS, easing = Tl.Ease), expandFrom = Alignment.Top) else it
     }
     val pin = rememberPinTarget()
+    // 这一段只有放到后台的那一步（命令、子代理）：点收起那一行直接打开后台面板、定位到它派出的任务（同点那一步，docs/02 第十六节）
+    val jobs = LocalJobs.current
+    val toJob = item.steps.singleOrNull()?.takeIf { jobs != null && it.background && it.status == StepStatus.DONE }
     AnimatedVisibility(shown, enter = enter) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -137,8 +141,12 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, fresh: Boolean, gro
                 .fillMaxWidth()
                 .heightIn(min = Tl.Row)
                 .clickable {
-                    pin.pin()
-                    onToggle()
+                    if (toJob != null && jobs != null) {
+                        jobs.open(null, toJob.id)
+                    } else {
+                        pin.pin()
+                        onToggle()
+                    }
                 }
                 .semantics { contentDescription = desc }
                 .testTag("steps_head_${item.key}")

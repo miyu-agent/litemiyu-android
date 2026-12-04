@@ -166,4 +166,21 @@ class EngineJobsTest {
         assertEquals(listOf("后台命令已停止 · 睡三十秒😴"), woke.lines)
         assertEquals(listOf("j1"), woke.jobs)
     }
+
+    @Test
+    fun aNewSessionShowsItsOwnEmptyListNotThePreviousOnes() = harness { _ ->
+        val peer = openWithJobs()
+        assertTrue(engine.send("放一条后台命令😴"))
+        peer.result(peer.expect("session/prompt").get("id"), json("""{"stopReason":"end_turn"}"""))
+        awaitOpen("done") { !it.running }
+        peer.jobs("j1", listOf(item("j1", "running", "（运行中 0s）")), 1, 0)
+        await("listed", read = { engine.jobs.value }) { it.running == 1 }
+        // 开新会话：入口、面板跟着正在看的会话（新会话没有后台任务）；原来那个会话的照旧记着、照旧在忙
+        engine.newSession()
+        val new = peer.expect("session/new")
+        peer.result(new.get("id"), JSONObject().put("sessionId", other).put("configOptions", EngineHarness.OPTIONS))
+        awaitOpen("new open") { it.sessionId == other }
+        await("new list", read = { engine.jobs.value }) { it.running == 0 && it.jobs.isEmpty() }
+        assertTrue(engine.activity.value[sid]!!.busy)
+    }
 }

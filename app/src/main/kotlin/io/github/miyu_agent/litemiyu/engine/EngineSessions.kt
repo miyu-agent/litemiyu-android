@@ -287,9 +287,10 @@ fun Engine.retryLoad() {
 internal const val LOAD_WAIT_MS = 5_000L
 internal const val LOAD_TRIES = 6
 
-/** 正在看的会话换了：消息列表、排队、提问、被冻住的提示都换成它的。 */
+/** 正在看的会话换了：消息列表、后台任务、排队、提问、被冻住的提示都换成它的。 */
 internal fun Engine.publishView() {
     throttle.flushNow()
+    showJobs()
     showQueue()
     showPending()
     showFreeze()

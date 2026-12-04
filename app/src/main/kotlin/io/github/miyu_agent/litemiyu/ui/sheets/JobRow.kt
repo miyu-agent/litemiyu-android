@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
@@ -63,7 +67,9 @@ internal fun JobRow(job: Job, now: Long, open: Boolean, onToggle: () -> Unit, on
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(9.dp)
-    Column(Modifier.fillMaxWidth().testTag("job_${job.job}")) {
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag("job_${job.job}")) {
+    val rowWidth = maxWidth
+    Column(Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -99,7 +105,16 @@ internal fun JobRow(job: Job, now: Long, open: Boolean, onToggle: () -> Unit, on
                 JobsView.Tone.WARN -> c.warn
                 JobsView.Tone.DIM -> c.dim
             }
-            Text(status, color = color, style = Tl.Pre, maxLines = 1, modifier = Modifier.testTag("job_state_${job.job}"))
+            // 状态最多占这一行的四成五（「上次退出时已停止」这种长的最多折成三行、靠右），名字至少留下一半多（帮手五十三：原来长状态把命令挤得只剩「echo…」）
+            Text(
+                status,
+                color = color,
+                style = Tl.Pre,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(max = rowWidth * 0.45f).testTag("job_state_${job.job}"),
+            )
             if (job.running) {
                 IconButton(onClick = onStop, modifier = Modifier.size(44.dp).testTag("job_stop_${job.job}")) {
                     // miyu-web 的停止键：一个 9×9 的小方块
@@ -108,6 +123,7 @@ internal fun JobRow(job: Job, now: Long, open: Boolean, onToggle: () -> Unit, on
             }
         }
         if (open) JobBody(job, output, Modifier.padding(start = 34.dp, end = 4.dp, top = 4.dp, bottom = 8.dp))
+    }
     }
 }
 
@@ -136,7 +152,11 @@ private fun JobBody(job: Job, output: JobOutput?, modifier: Modifier) {
     ) {
         if (job.kind == JobKind.COMMAND && job.command != null) {
             Label(stringResource(R.string.jobs_command))
-            SelectionContainer { Text(job.command, color = tc.text, style = Tl.Pre) }
+            // 很长的命令最多露 8 行（同时间线里命令的 command_rows），在里面滚，不把输出挤出一屏
+            val maxH = with(LocalDensity.current) { (Tl.Pre.lineHeight * StepLines.COMMAND_ROWS).toDp() }
+            Box(Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState())) {
+                SelectionContainer { Text(job.command, color = tc.text, style = Tl.Pre) }
+            }
             HorizontalDivider(Modifier.padding(vertical = 9.dp), thickness = 1.dp, color = tc.bodyLine)
         }
         val text = output?.let { JobsView.tail(it.text, it.truncated) }.orEmpty().trimEnd('\n')
@@ -154,19 +174,24 @@ private fun JobBody(job: Job, output: JobOutput?, modifier: Modifier) {
                 // 它说的话照 Markdown 画（同时间线里思考的全文：小一号；miyu-web 回报点开的报告也照 Markdown 画）
                 SelectionContainer { ThoughtBody(text, tc.text) }
             }
-            else -> OutputTail(text, output.size)
+            else -> OutputTail(text)
         }
     }
 }
 
 /** 输出的最后一截：等宽、不折行、横着能滚；最高约 220dp，里面竖着滚，在最底下时新来的输出跟着滚到底（miyu-web `preview.js`，人往上翻了不拽回去）。 */
 @Composable
-private fun OutputTail(text: String, size: Long?) {
+private fun OutputTail(text: String) {
     val tc = tlColors()
     val v = rememberScrollState()
+    // 跟不跟只在人拖完的那一刻定（拖到最底下接着跟，停在上面就不跟）；一开始跟着
     var stick by remember { mutableStateOf(true) }
-    LaunchedEffect(v.isScrollInProgress) { if (!v.isScrollInProgress) stick = v.value >= v.maxValue - 4 }
-    LaunchedEffect(size, v.maxValue) { if (stick) v.scrollTo(v.maxValue) }
+    var dragged by remember { mutableStateOf(false) }
+    LaunchedEffect(v.isScrollInProgress) {
+        if (v.isScrollInProgress) dragged = true
+        else if (dragged) stick = v.value >= v.maxValue - 4
+    }
+    LaunchedEffect(text, v.maxValue) { if (stick && v.maxValue < Int.MAX_VALUE) v.scrollTo(v.maxValue) }
     Box(Modifier.heightIn(max = 220.dp).verticalScroll(v).horizontalScroll(rememberScrollState()).testTag("job_output")) {
         SelectionContainer { Text(text, color = tc.text, style = Tl.Pre, softWrap = false) }
     }
