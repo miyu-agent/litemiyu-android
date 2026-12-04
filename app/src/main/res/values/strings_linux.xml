@@ -11,7 +11,7 @@
     <string name="linux_with_tools">Also install Python and git</string>
     <string name="linux_with_tools_note">python3, pip, venv, git and curl; about %1$s more space</string>
     <string name="linux_free">%1$s free on this phone</string>
-    <string name="linux_short">Not enough space: %1$s short (needs about %2$s, %3$s free). Free up some space, or pick a smaller distribution.</string>
+    <string name="linux_short">Not enough space: %1$s short (needs about %2$s, including %4$s of headroom for the package manager\'s downloads; %3$s free). Free up some space, or pick a smaller distribution.</string>
     <string name="linux_install">Install</string>
     <string name="linux_resume">Continue installing</string>
     <string name="linux_partial">Not finished last time: %1$s of %2$s downloaded; continuing picks up from there</string>

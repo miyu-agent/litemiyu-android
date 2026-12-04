@@ -83,15 +83,23 @@ class LinuxJobsStallTest {
     }
 
     @Test
-    fun anyOutputLineFromThePackageManagerCountsAsProgress() {
+    fun aNewLineFromThePackageManagerCountsAsProgressButBlankOrRepeatedLinesDoNot() {
         backend.onRun = { _, line, _ ->
             line(ToolsScript.MARK_INDEX)
             clock += 50_000
-            // 样子不变的一行（还在更新软件列表）也算有进展
+            // 新的一行（还在更新软件列表，百分比没有）算有进展
             line("Get:1 http://deb.debian.org/debian trixie InRelease [140 kB] 中文 ✅")
-            val t = jobs.tasks.value.single()
+            val at = clock
+            var t = jobs.tasks.value.single()
             assertNull(t.stalledFor(clock + LinuxTask.STALL_TOOLS_MS - 1))
             assertNotNull(t.stalledFor(clock + LinuxTask.STALL_TOOLS_MS))
+            // 空行、同一行再来一遍：不算（apk 连不上软件源时一直出空行）
+            clock += 40_000
+            line("")
+            line("   ")
+            line("Get:1 http://deb.debian.org/debian trixie InRelease [140 kB] 中文 ✅")
+            t = jobs.tasks.value.single()
+            assertNotNull(t.stalledFor(at + LinuxTask.STALL_TOOLS_MS))
             0
         }
         jobs.install("debian", withTools = true)

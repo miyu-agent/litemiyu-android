@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -95,39 +96,45 @@ fun InstallCard(
         if (task.active) Running(task, name, stalled) else Ended(task, name, onboarding)
         val actions = TaskActions.of(task, onboarding, stalled)
         if (actions.isNotEmpty()) {
+            // 「换一个发行版」「关闭」在前面单独一块；「跳过」「取消」和「重试」一组、永远并排（放不下时整组换到下一行，不拆开）
+            val (lead, main) = actions.partition { it == TaskAction.OTHER || it == TaskAction.DISMISS }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
             ) {
-                for (a in actions) {
-                    val primary = a == actions.last() && a in AGAIN
-                    val text = stringResource(label(a))
-                    val tag = "linux_" + a.name.lowercase()
-                    val click: () -> Unit = {
-                        when (a) {
-                            TaskAction.OTHER -> {
-                                hub.jobs.dismiss(task.id)
-                                onOther()
-                            }
-                            TaskAction.DISMISS -> hub.jobs.dismiss(task.id)
-                            TaskAction.CANCEL -> hub.cancel(task.id)
-                            TaskAction.SKIP -> {
-                                if (task.active) hub.cancel(task.id)
-                                onSkip()
-                            }
-                            TaskAction.RETRY -> if (task.active) hub.jobs.restart(task.id) else retry(hub, task)
-                            TaskAction.RESUME, TaskAction.SETUP_TOOLS -> retry(hub, task)
-                        }
-                    }
-                    val mod = Modifier.heightIn(min = 48.dp).testTag(tag)
-                    when {
-                        primary && !task.active -> Button(onClick = click, modifier = mod) { Text(text) }
-                        primary || a == TaskAction.CANCEL -> OutlinedButton(onClick = click, modifier = mod) { Text(text) }
-                        else -> TextButton(onClick = click, modifier = mod) { Text(text) }
-                    }
+                for (a in lead) ActionButton(hub, task, a, primary = false, onSkip, onOther)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (a in main) ActionButton(hub, task, a, primary = a == main.last() && a in AGAIN, onSkip, onOther)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActionButton(hub: LinuxHub, task: LinuxTask, a: TaskAction, primary: Boolean, onSkip: () -> Unit, onOther: () -> Unit) {
+    val text = stringResource(label(a))
+    val click: () -> Unit = {
+        when (a) {
+            TaskAction.OTHER -> {
+                hub.jobs.dismiss(task.id)
+                onOther()
+            }
+            TaskAction.DISMISS -> hub.jobs.dismiss(task.id)
+            TaskAction.CANCEL -> hub.cancel(task.id)
+            TaskAction.SKIP -> {
+                if (task.active) hub.cancel(task.id)
+                onSkip()
+            }
+            TaskAction.RETRY -> if (task.active) hub.jobs.restart(task.id) else retry(hub, task)
+            TaskAction.RESUME, TaskAction.SETUP_TOOLS -> retry(hub, task)
+        }
+    }
+    val mod = Modifier.heightIn(min = 48.dp).testTag("linux_" + a.name.lowercase())
+    when {
+        primary && !task.active -> Button(onClick = click, modifier = mod) { Text(text) }
+        primary || a == TaskAction.CANCEL -> OutlinedButton(onClick = click, modifier = mod) { Text(text) }
+        else -> TextButton(onClick = click, modifier = mod) { Text(text) }
     }
 }
 
@@ -195,6 +202,8 @@ private fun Running(task: LinuxTask, name: String, stalled: Boolean) {
 private fun Ended(task: LinuxTask, name: String, onboarding: Boolean) {
     val c = LocalLm.current
     val ok = task.failure == null || task.failure.tools == ToolsFailure.UNSUPPORTED
+    // 发行版没装成的那句话里没有名字（装好了、Python 和 git 没装上的句子里有）：上面照在做时一样写名字
+    if (task.phase == TaskPhase.FAILED) Text(name, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium)
     Text(
         resultText(task, name),
         color = if (ok) c.good else if (cancelled(task)) c.text else c.error,

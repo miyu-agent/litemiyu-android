@@ -11,7 +11,7 @@
     <string name="linux_with_tools">同时装好 Python 和 git</string>
     <string name="linux_with_tools_note">python3、pip、venv、git、curl，装好以后多占约 %1$s</string>
     <string name="linux_free">手机还剩 %1$s</string>
-    <string name="linux_short">空间不够：还差 %1$s（要约 %2$s，手机还剩 %3$s）。清理一些文件，或者选一个小一点的发行版。</string>
+    <string name="linux_short">空间不够：还差 %1$s（要约 %2$s，其中 %4$s 是给包管理器临时下载留的余量；手机还剩 %3$s）。清理一些文件，或者选一个小一点的发行版。</string>
     <string name="linux_install">安装</string>
     <string name="linux_resume">继续安装</string>
     <string name="linux_partial">上次没装完：已下载 %1$s / %2$s，继续安装时接着下</string>

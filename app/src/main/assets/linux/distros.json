@@ -6,7 +6,7 @@
     "recommended：是不是推荐的。packageManager：apk、apt、pacman、dnf。version：发行版的版本。",
     "mirror：镜像的基础地址（https，用户能换）；abis 里每个 ABI 的 path 接在它后面，sha256、size 是这个包的 SHA-256 和字节数。",
     "path、sha256、size 有一个是 null 的 ABI 算还没填好，装的时候报还没有。format：压缩格式，现在只支持 tar.gz。",
-    "unpackedBytes：解开以后大约多少字节（检查空间、定解包的上限用）。installedBytes：装好以后根文件系统实测占多少；toolsBytes：再装上 Python 和 git（linux/ToolsScript.kt）实测多占多少（界面给人看的数，没量的不写）；2026-12-04 x86_64 模拟器上量的文件大小之和（不是占的块，块会再多三成左右）。",
+    "unpackedBytes：解开以后大约多少字节（检查空间、定解包的上限用）。installedBytes：装好以后根文件系统实测占多少；toolsBytes：再装上 Python 和 git（linux/ToolsScript.kt）实测多占多少（界面给人看的数，没量的不写）；2026-12-04 x86_64 模拟器（Android 13）上量的实际占用（lstat 的块，硬链接只算一次，同 LinuxStore 的 diskBytes；帮手六十八）。unpackedBytes 照旧是文件大小之和（定解包的上限用）。",
     "summary 里不写大小：大小由界面照 abis 的 size 和上面几个数写，免得两处对不上。",
     "files：装好以后写进根文件系统的文件（path 相对根目录，mode 是八进制的权限位）；/etc/resolv.conf、/etc/hosts 由安装器写，不用列在这里。",
     "env：在 PRoot 里另加的环境变量。prootArgs：这一家另加的 PRoot 参数。",
@@ -29,8 +29,8 @@
       "mirror": "https://cdimage.ubuntu.com/ubuntu-base/releases",
       "format": "tar.gz",
       "unpackedBytes": 91000000,
-      "installedBytes": 90300000,
-      "toolsBytes": 187000000,
+      "installedBytes": 132055040,
+      "toolsBytes": 229646336,
       "abis": {
         "arm64-v8a": {
           "path": "/26.04.1/release/ubuntu-base-26.04.1-base-arm64.tar.gz",
@@ -79,8 +79,8 @@
       "mirror": "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts",
       "format": "tar.gz",
       "unpackedBytes": 101000000,
-      "installedBytes": 78800000,
-      "toolsBytes": 170700000,
+      "installedBytes": 101052416,
+      "toolsBytes": 209285120,
       "abis": {
         "arm64-v8a": {
           "path": "/657d5664bd8e7d6833fa48225b8110774cc17666/trixie/slim/oci/blobs/rootfs.tar.gz",
@@ -119,8 +119,8 @@
       "mirror": "https://dl-cdn.alpinelinux.org/alpine",
       "format": "tar.gz",
       "unpackedBytes": 11000000,
-      "installedBytes": 11000000,
-      "toolsBytes": 68000000,
+      "installedBytes": 11341824,
+      "toolsBytes": 90308608,
       "abis": {
         "arm64-v8a": {
           "path": "/v3.25/releases/aarch64/alpine-minirootfs-3.25.0-aarch64.tar.gz",

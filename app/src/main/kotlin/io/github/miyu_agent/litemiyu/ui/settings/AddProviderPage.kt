@@ -85,6 +85,7 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                         retrying = busy?.op == Op.REFRESH,
                         failed = (state.note as? Note.Failed)?.takeIf { it.op == Op.REFRESH && it.target == added.id && !it.cancelled }?.message,
                         onRetry = { hub.refreshModels(added.id) },
+                        onCancel = { hub.cancel() },
                     )
                     // 还没有默认的对话模型：问一句要不要把这一家的哪个模型设成默认（列表照重读以后的）。
                     val now = state.providers?.providers?.firstOrNull { it.id == added.id } ?: added
@@ -125,6 +126,7 @@ fun AddedResult(
     retrying: Boolean = false,
     failed: String? = null,
     onRetry: () -> Unit = {},
+    onCancel: () -> Unit = {},
 ) {
     SectionLabel(p.name)
     Outcome(stringResource(R.string.added_ok, p.name), ok = true)
@@ -132,8 +134,9 @@ fun AddedResult(
     if (err != null) {
         Outcome(stringResource(R.string.added_models_error, err), ok = false)
         // 模型列表没取到：在这里重取（原来只有「打开供应商」「完成」）
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BusyButton(stringResource(R.string.retry), busy = retrying, enabled = true, tag = "models_retry", onClick = onRetry)
+            if (retrying) CancelButton(onCancel)
         }
     } else {
         Hint(pluralText(R.plurals.models_fetched, p.models.count { it.selectable }))

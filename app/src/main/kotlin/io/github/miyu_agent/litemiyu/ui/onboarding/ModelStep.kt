@@ -128,7 +128,6 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                                 },
                                 onCancel = { hub.cancel() },
                             )
-                            if (state.busy?.op == Op.TEST) Working(stringResource(R.string.testing))
                             // 测试被人停下了：说一句，表照旧能再交
                             if ((note as? Note.Failed)?.cancelled == true) Hint(stringResource(R.string.test_cancelled))
                             TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -209,6 +208,8 @@ private fun Retry(note: Note.Tested, state: SettingsState, hub: SettingsHub, onO
     Column(Modifier.verticalScroll(rememberScrollState())) {
         StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_retry_sub))
         if (busy == null) Outcome(note.result.detail, ok = false) else Working(stringResource(R.string.testing))
+        // 再试的那一次被人停下了：原来的原因照旧写着，另说一句停下了
+        if (busy == null && (state.note as? Note.Failed)?.cancelled == true) Hint(stringResource(R.string.test_cancelled))
         KeyField(key, enabled = busy == null, saved = true)
         // 「重试」「跳过」并排；在连的时候「跳过」换成「取消」（停下这一次，留在这一步）
         Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

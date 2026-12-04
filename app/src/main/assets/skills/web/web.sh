@@ -35,7 +35,7 @@ if ! command -v curl >/dev/null 2>&1 || ! command -v awk >/dev/null 2>&1; then
         WEB_IN_LINUX=1 exec sh "$LITEMIYU_LINUX_RUN" env WEB_IN_LINUX=1 sh "$here/web.sh" "$@"
     fi
     if [ -n "${WEB_IN_LINUX:-}" ] || [ -n "${LITEMIYU_LINUX:-}" ]; then
-        say "web.sh: this Linux distribution (${LITEMIYU_LINUX:-the Linux environment}) has no ${missing% }. Install it with the package manager first (apt-get install -y curl, or apk add curl) and try again."
+        say "web.sh: the Linux environment${LITEMIYU_LINUX:+ ($LITEMIYU_LINUX)} has no ${missing% }. Install it with the package manager first (apt-get install -y curl, or apk add curl) and try again."
     else
         say "web.sh: this phone has no ${missing% }, so web search and fetch cannot run here."
         say "Installing the Linux environment (Settings) makes them work."

@@ -155,7 +155,7 @@ private fun SpaceLine(hub: LinuxHub, chosen: Distro?, states: List<DistroState>,
     } else {
         val need = short + free
         Hint(
-            stringResource(R.string.linux_short, bytesLabel(short), bytesLabel(need), bytesLabel(free)),
+            stringResource(R.string.linux_short, bytesLabel(short), bytesLabel(need), bytesLabel(free), bytesLabel(LinuxSpace.RESERVE)),
             color = LocalLm.current.error,
             modifier = Modifier.testTag("linux_short"),
         )

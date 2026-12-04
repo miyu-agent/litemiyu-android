@@ -83,8 +83,8 @@ data class LinuxTask(
         const val STALL_DOWNLOAD_MS = 15_000L
 
         /**
-         * 装 Python、git 多久没有新的输出算卡住：60 秒。apt 配包的几步本来就会安静一阵（模拟器上实测最长一段约 X 秒，h68 笔记），
-         * 门槛定得比它长；包管理器自己连软件源的超时在这以后（apt 默认 120 秒），所以卡在网络上的会先看到提示。
+         * 装 Python、git 多久没有新的进度算卡住：60 秒。apt、apk 配包、编译 Python 字节码时本来就会安静一阵，门槛定得宽一些；
+         * apt 连软件源的超时在这以后（默认 120 秒），所以卡在网络上的会先看到提示。
          */
         const val STALL_TOOLS_MS = 60_000L
     }
@@ -279,16 +279,10 @@ class LinuxJobs(
                     while (tail.size > TAIL) tail.removeFirst()
                 }
                 val step = ToolsScript.parse(task.tools!!, line)
+                // 读出来的样子变了（换了一段、百分比、给人看的那一行）才算有进展（卡住的提示看它）：空行、重复的同一行不算
+                // （模拟器上 apk 连不上软件源时一直出读出来是空的行，h68 实测）
+                if (step == task.tools) return@run
                 val t = now()
-                // 多了一行输出就算有进展（卡住的提示看它）；样子没变的不急着交
-                if (step == task.tools) {
-                    task = task.copy(moved = t)
-                    if (t - last >= THROTTLE_MS) {
-                        last = t
-                        publish(task)
-                    }
-                    return@run
-                }
                 val stageChanged = step.stage != task.tools?.stage
                 task = task.copy(tools = step, since = if (stageChanged) t else task.since, moved = t)
                 if (stageChanged || t - last >= THROTTLE_MS) {
