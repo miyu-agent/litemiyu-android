@@ -146,4 +146,28 @@ class OnboardingPlanTest {
     private fun textItem(key: String, kind: String, value: String?): SettingItem = checkNotNull(
         SettingItem.parse(JSONObject().put("key", key).put("kind", kind).put("label", key).put("value", value ?: JSONObject.NULL)),
     )
+
+    @Test
+    fun theLinuxStepComesBeforeDoneAndCountsAsDoneOnceInstalled() {
+        val withLinux = OnboardingPlan.steps(linux = true)
+        assertEquals(
+            listOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.FILES, OnbStep.LINUX, OnbStep.DONE),
+            withLinux,
+        )
+        // 这台设备没有能装的发行版：没有这一步
+        assertFalse(OnbStep.LINUX in OnboardingPlan.steps(linux = false))
+        // 文件已经允许、Linux 环境已经装了：两步都跳过，不算进总数
+        val p = OnboardingPlan.plan(withLinux, OnboardingPlan.done(emptySet(), modelReady = false, filesGranted = true, linuxReady = true))
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.DONE), p.shown)
+        // 上次走到 Linux 那一步、跳过了，这次只差模型：模型、完成两步
+        val back = OnboardingPlan.plan(
+            withLinux,
+            OnboardingPlan.done(setOf(OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.FILES, OnbStep.LINUX), modelReady = false, filesGranted = false),
+        )
+        assertEquals(listOf(OnbStep.MODEL, OnbStep.DONE), back.shown)
+        // 还没装：在文件后面、完成前面，第 6 步，共 7 步
+        val fresh = OnboardingPlan.plan(withLinux, OnboardingPlan.done(setOf(OnbStep.PROMPT, OnbStep.PROFILE, OnbStep.PRESET, OnbStep.FILES), true, false))
+        assertEquals(OnbStep.LINUX, fresh.shown[fresh.start])
+        assertEquals(6 to 7, OnboardingPlan.label(fresh.shown, fresh.start))
+    }
 }

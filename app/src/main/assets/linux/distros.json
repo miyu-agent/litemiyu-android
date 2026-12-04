@@ -6,9 +6,11 @@
     "recommended：是不是推荐的。packageManager：apk、apt、pacman、dnf。version：发行版的版本。",
     "mirror：镜像的基础地址（https，用户能换）；abis 里每个 ABI 的 path 接在它后面，sha256、size 是这个包的 SHA-256 和字节数。",
     "path、sha256、size 有一个是 null 的 ABI 算还没填好，装的时候报还没有。format：压缩格式，现在只支持 tar.gz。",
-    "unpackedBytes：解开以后大约多少字节（检查空间、定解包的上限用）。",
+    "unpackedBytes：解开以后大约多少字节（检查空间、定解包的上限用）。installedBytes：装好以后根文件系统实测占多少；toolsBytes：再装上 Python 和 git（linux/ToolsScript.kt）实测多占多少（界面给人看的数，没量的不写）；2026-12-04 x86_64 模拟器上量的文件大小之和（不是占的块，块会再多三成左右）。",
+    "summary 里不写大小：大小由界面照 abis 的 size 和上面几个数写，免得两处对不上。",
     "files：装好以后写进根文件系统的文件（path 相对根目录，mode 是八进制的权限位）；/etc/resolv.conf、/etc/hosts 由安装器写，不用列在这里。",
-    "env：在 PRoot 里另加的环境变量。prootArgs：这一家另加的 PRoot 参数。"
+    "env：在 PRoot 里另加的环境变量。prootArgs：这一家另加的 PRoot 参数。",
+    "Debian：Debian 自己不发最小的根文件系统包；用 Docker 官方镜像 debian:trixie-slim 的层（Debian 开发者用 debuerreotype 从官方仓库可复现地构建，放在 GitHub 的 debuerreotype/docker-debian-artifacts），地址固定提交号，校验值是 OCI 清单里的层摘要（2026-12-04 下载核对过）。"
   ],
   "distros": [
     {
@@ -18,8 +20,8 @@
         "zh": "Ubuntu"
       },
       "summary": {
-        "en": "The most common Linux; most guides and prebuilt Linux programs work as they are. About 35 MB to download; about 450 MB with Python and git.",
-        "zh": "最常见的 Linux，网上的教程和现成的 Linux 程序大多直接能用。下载约 35 MB，装好 Python 和 git 约 450 MB。"
+        "en": "The most common Linux; most guides and prebuilt Linux programs work as they are.",
+        "zh": "最常见的 Linux，网上的教程和现成的 Linux 程序大多直接能用。"
       },
       "recommended": true,
       "packageManager": "apt",
@@ -27,6 +29,8 @@
       "mirror": "https://cdimage.ubuntu.com/ubuntu-base/releases",
       "format": "tar.gz",
       "unpackedBytes": 91000000,
+      "installedBytes": 90300000,
+      "toolsBytes": 187000000,
       "abis": {
         "arm64-v8a": {
           "path": "/26.04.1/release/ubuntu-base-26.04.1-base-arm64.tar.gz",
@@ -60,14 +64,54 @@
       "prootArgs": []
     },
     {
+      "id": "debian",
+      "name": {
+        "en": "Debian",
+        "zh": "Debian"
+      },
+      "summary": {
+        "en": "Used the same way as Ubuntu, but leaner: updating the package list takes seconds.",
+        "zh": "和 Ubuntu 用法一样、更精简，更新软件列表只要几秒。"
+      },
+      "recommended": false,
+      "packageManager": "apt",
+      "version": "13.8",
+      "mirror": "https://raw.githubusercontent.com/debuerreotype/docker-debian-artifacts",
+      "format": "tar.gz",
+      "unpackedBytes": 101000000,
+      "installedBytes": 78800000,
+      "toolsBytes": 170700000,
+      "abis": {
+        "arm64-v8a": {
+          "path": "/657d5664bd8e7d6833fa48225b8110774cc17666/trixie/slim/oci/blobs/rootfs.tar.gz",
+          "sha256": "48fb00926fe468d83ca04ee6775f36350d17e0f328dfcb03aadb5de0c52ae3f6",
+          "size": 30198034
+        },
+        "x86_64": {
+          "path": "/865e49bb5782df1fa4b4c4d8d474e3583b67bfda/trixie/slim/oci/blobs/rootfs.tar.gz",
+          "sha256": "40748add9f4f6f944f334cbfc286590d6e93f60fb06f6ee7ffa1b894080ad861",
+          "size": 29842182
+        }
+      },
+      "files": [
+        {
+          "path": "etc/npmrc",
+          "mode": "644",
+          "text": "# LiteMiyu: npm 9 from the distribution crashes on install scripts under PRoot unless they run in the foreground.\nforeground-scripts=true\n"
+        }
+      ],
+      "env": {},
+      "prootArgs": []
+    },
+    {
       "id": "alpine",
       "name": {
         "en": "Alpine Linux",
         "zh": "Alpine Linux"
       },
       "summary": {
-        "en": "Very small and quick: about 4 MB to download, about 95 MB with Python and git. Some prebuilt programs made for other Linux systems do not run on it.",
-        "zh": "很小、装得快：下载约 4 MB，装好 Python 和 git 约 95 MB。有些为别的 Linux 编的现成程序在它上面跑不了。"
+        "en": "The smallest and quickest to install. Some prebuilt programs made for other Linux systems, such as deno, do not run on it.",
+        "zh": "最小、装得最快。有些为别的 Linux 编的现成程序（例如 deno）在它上面跑不了。"
       },
       "recommended": false,
       "packageManager": "apk",
@@ -75,6 +119,8 @@
       "mirror": "https://dl-cdn.alpinelinux.org/alpine",
       "format": "tar.gz",
       "unpackedBytes": 11000000,
+      "installedBytes": 11000000,
+      "toolsBytes": 68000000,
       "abis": {
         "arm64-v8a": {
           "path": "/v3.25/releases/aarch64/alpine-minirootfs-3.25.0-aarch64.tar.gz",

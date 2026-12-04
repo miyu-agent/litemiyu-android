@@ -39,6 +39,7 @@ import io.github.miyu_agent.litemiyu.engine.OnbStep
 import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
@@ -61,9 +62,15 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
     val progress = platform.onboarding
     val filesGranted by platform.files.granted.collectAsState()
     val modelReady = state.hasUsableModel && state.providers?.chat != null
+    val linux = platform.linux
     // 这一趟走哪几步：进来的那一刻定下（[OnboardingPlan.plan]，跳过的不算进总数、编号连续），存成名字，重建界面以后照旧
     val planned = rememberSaveable {
-        OnboardingPlan.plan(OnboardingPlan.steps(theme = false), OnboardingPlan.done(progress.seen, modelReady, filesGranted)).let { p ->
+        // Linux 环境装没装：进来的那一刻同步看一眼目录（几个小文件），不等后台量完
+        val linuxReady = linux.jobs.tasks.value.any { it.active } || linux.linux.table.distros.any { linux.linux.store.installed(it.id) != null }
+        OnboardingPlan.plan(
+            OnboardingPlan.steps(theme = false, linux = linux.available),
+            OnboardingPlan.done(progress.seen, modelReady, filesGranted, linuxReady),
+        ).let { p ->
             p.shown.joinToString(",") { it.name } + ";" + p.start
         }
     }
@@ -115,8 +122,9 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
                 // 文件权限还没给：主要的按钮是上面的「允许访问所有文件」，下面只是不太显眼的「以后再说」。
                 if (filesGranted) StepButtons(onSkip = null, onNext = next) else StepButtons(onSkip = next, skipLabel = R.string.later),
             ) { FileAccessPanel(platform) }
+            OnbStep.LINUX -> LinuxStep(linux, onNext = next)
             OnbStep.DONE -> StepScaffold(StepButtons(onSkip = null, onNext = next, nextLabel = R.string.start_using)) {
-                DoneStep(state, hub)
+                DoneStep(state, hub, linux)
             }
         }
     }
@@ -131,6 +139,7 @@ private fun stepName(step: OnbStep): String = stringResource(
         OnbStep.PROFILE -> R.string.step_profile
         OnbStep.PRESET -> R.string.step_preset
         OnbStep.FILES -> R.string.step_files
+        OnbStep.LINUX -> R.string.linux_title
         OnbStep.DONE -> R.string.step_done
     },
 )
@@ -191,12 +200,13 @@ fun StepTitle(title: String, sub: String) {
 
 /** 最后一步：完成。写出默认对话模型和预设（照终端「模型 … · 预设 …」，这里是两行的小卡片）；没接模型的说明可以在设置里接。 */
 @Composable
-private fun DoneStep(state: SettingsState, hub: SettingsHub) {
+private fun DoneStep(state: SettingsState, hub: SettingsHub, linux: LinuxHub) {
     LaunchedEffect(state.supported) { if (state.supported == true && state.items == null) hub.loadItems() }
     val chat = state.providers?.chat
     val ready = state.hasUsableModel && chat != null
     StepTitle(stringResource(R.string.done_title), stringResource(if (ready) R.string.done_sub_ready else R.string.done_sub_no_model))
-    if (!ready) return
+    val linuxLine = linuxSummary(linux)
+    if (!ready && linuxLine == null) return
     val preset = state.items?.firstOrNull { it.key == OnboardingPlan.PRESET_KEY }
     val presetName = preset?.choices?.firstOrNull { it.value == preset.value }?.label
     Column(
@@ -207,8 +217,10 @@ private fun DoneStep(state: SettingsState, hub: SettingsHub) {
             .padding(horizontal = 16.dp, vertical = 6.dp)
             .testTag("done_summary"),
     ) {
-        SummaryRow(stringResource(R.string.done_model), chat)
-        if (presetName != null) SummaryRow(stringResource(R.string.done_preset), presetName)
+        if (ready) SummaryRow(stringResource(R.string.done_model), chat)
+        if (ready && presetName != null) SummaryRow(stringResource(R.string.done_preset), presetName)
+        // 装了、在装、没装成的 Linux 环境（没碰过这一步的不写）
+        if (linuxLine != null) SummaryRow(stringResource(R.string.done_linux), linuxLine)
     }
 }
 

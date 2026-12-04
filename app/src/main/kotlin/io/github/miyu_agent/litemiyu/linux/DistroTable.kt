@@ -36,6 +36,10 @@ class Distro(
     val mirror: String,
     val format: String,
     val unpackedBytes: Long,
+    /** 装好以后根文件系统实测占多大（字节，给人看的「装好约多大」）；没量的是 null，用 [unpackedBytes]。 */
+    val installedBytes: Long? = null,
+    /** 再装上 Python 和 git（[ToolsScript]）实测多占多少；没量的是 null。 */
+    val toolsBytes: Long? = null,
     val downloads: Map<String, DistroDownload>,
     val pendingAbis: Set<String>,
     val files: List<DistroFile>,
@@ -115,6 +119,8 @@ class DistroTable(val distros: List<Distro>) {
                 mirror = mirror,
                 format = need(o.str("format"), field("format")),
                 unpackedBytes = unpacked,
+                installedBytes = o.long("installedBytes")?.also { require(it > 0) { "${field("installedBytes")} must be positive" } },
+                toolsBytes = o.long("toolsBytes")?.also { require(it > 0) { "${field("toolsBytes")} must be positive" } },
                 downloads = downloads,
                 pendingAbis = pending,
                 files = (o.arr("files")?.objects() ?: emptyList()).map { file(it, id) },

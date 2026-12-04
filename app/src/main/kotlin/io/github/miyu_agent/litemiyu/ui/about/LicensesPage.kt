@@ -48,6 +48,11 @@ private val docs = listOf(
     LicenseDoc(R.string.license_lucide, { stringResource(R.string.license_lucide_note) }, R.raw.license_lucide),
     LicenseDoc(R.string.license_deps, { stringResource(R.string.license_deps_note) }, R.raw.licenses_app_deps),
     LicenseDoc(R.string.license_apache, { stringResource(R.string.license_apache_note) }, R.raw.license_apache_2),
+    // Linux 环境（docs/03 第三节）：PRoot 和静态链接进去的 talloc，原文和源码的地址由 tools/fetch-proot.sh 拷进 res/raw
+    LicenseDoc(R.string.license_proot, { stringResource(R.string.license_proot_note) }, R.raw.license_proot),
+    LicenseDoc(R.string.license_talloc, { stringResource(R.string.license_talloc_note) }, R.raw.license_talloc),
+    LicenseDoc(R.string.license_proot_source, { stringResource(R.string.license_proot_source_note) }, R.raw.licenses_proot_source),
+    LicenseDoc(R.string.license_gpl3, { stringResource(R.string.license_gpl3_note) }, R.raw.license_gpl_3),
 )
 
 /** 「开源许可」：应用自己的、核心的第三方清单、webpki-roots 的、应用用的依赖的清单和 Apache-2.0 原文。 */
@@ -57,6 +62,8 @@ fun LicensesPage(nav: Navigator) {
         docs.forEachIndexed { k, d ->
             MenuRow(stringResource(d.title), d.note(), "license_$k", onClick = { nav.push(Page.LicenseText(k)) }) { Chevron() }
         }
+        // 发行版不随应用分发，没有原文可列：写一句从哪来
+        Hint(stringResource(R.string.license_distros_note), modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
     }
 }
 

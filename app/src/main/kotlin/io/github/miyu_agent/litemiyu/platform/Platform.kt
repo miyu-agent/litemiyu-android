@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.platform
 
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
+import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.media.Attacher
 
 /**
@@ -17,4 +18,6 @@ class Platform(
     /** 输入框上面的附件区（选了的图、文件）。 */
     val attacher: Attacher,
     val appearance: AppearanceStore,
+    /** Linux 环境：装了哪些、在装的、开关（docs/03）。 */
+    val linux: LinuxHub,
 )

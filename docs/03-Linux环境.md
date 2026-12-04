@@ -74,3 +74,50 @@ setgid；目录补上自己的写权限，不然 Fedora 这类目录 555 的包�
 
 压缩格式：Alpine、Ubuntu 是 tar.gz；Debian 的官方 Docker 根文件系统是 tar.gz；Arch 是 tar.zst、Fedora 是 OCI 的 tar.xz：应用现在只解 tar.gz，
 这两家要另写解压或者先不放。Arch 在 arm64 上没有官方的小包（Arch Linux ARM 最小 829 MB、只有 md5），建议这一版不放。
+
+## 八、界面（帮手六十四，2026-12-04）
+
+清单这一版是 **Ubuntu（默认、推荐）、Debian、Alpine**（照这个先后）。Debian 13.8 slim：Debian 自己不发最小根文件系统，用 Docker 官方镜像
+`debian:trixie-slim` 的层（debuerreotype/docker-debian-artifacts，地址固定提交号），校验值是 OCI 清单里的层摘要，arm64 下载核对过。
+Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，等项目主人定。表里每一项多两个实测的数：`installedBytes`（装好占多大）、
+`toolsBytes`（再装 Python 和 git 多占多少）；说明里不写大小，界面照数写，免得两处对不上。
+
+- **首次引导**「是否安装 Linux 环境」在「文件」之后、「完成」之前（`OnbStep.LINUX`）；已经装了、正在装的算做过，不算进总数；这台设备一个能装的都没有时没有这一步。
+  清单每项：名字和版本、「推荐」、一句说明、「下载 33 MB · 装好约 120 MB」（1024 进位，和附件区同一种写法）、上次没装完的写下了多少；
+  下面「同时装好 Python 和 git」（默认勾上，写多占多少）和「手机还剩 X」。空间不够时红字写还差多少、要多少、还剩多少，「安装」点不了。
+  点了安装，这一步换成进度卡片（走到哪、进度条、下了多少、「取消安装」），下面的按钮换成「在后台继续」；结束了写结果。
+- **设置 › Linux 环境**：在装的卡片；「已安装」（单选正在用的；「正在用 · 占多大 · 有没有 Python 和 git」；「删除」；没有 Python、git 的有「装 Python 和 git」）；
+  「安装别的发行版」（同引导的清单，下面「安装」或者「继续安装」，上次没装完的另有「删除已下载的」）；「在 Linux 环境里运行命令」的开关。
+- **装的过程**：`LinuxJobs`，一次做一件、后来的排着（同一个再点不另起）；进度最多每 250 毫秒交一次、换了一段马上交。进度条只在数变了时重画，
+  没有一直在走的动画；不知道百分比的一段（更新软件列表）只写「已用 12s」，每秒换一次字。
+  Python 和 git：apt 是 `dpkg --configure -a`（上次被打断时先收拾）、`apt-get update`、`apt-get install --no-install-recommends python3
+  python3-pip python3-venv git curl ca-certificates`（失败时再 `dpkg --configure -a`）、`apt-get clean`，进度读 `APT::Status-Fd` 的百分比；apk 是 `apk update`、`apk add
+  python3 py3-pip git curl ca-certificates`，进度数「(3/25) Installing」。加 curl 和根证书：git、pip 走 https 要根证书，随应用带的 web
+  技能在系统没有 curl 时进环境里用 curl。
+- **失败和取消**（结果卡片写原因，能重试）：没网（下了的接着下）、校验不对（已删，重试从头下）、空间不够、解包出错、取消（下了的留着，
+  「继续安装」接着下；解到一半的 `.staging` 马上删）；Python、git 没装上时发行版照样算装好，写原因（连不上软件源、空间不够、包管理器报错、取消了），
+  「装 Python 和 git」重试。应用被结束（强行停止、被系统杀）：下次起来时删掉解到一半的 `.staging`，清单里写「上次没装完：已下载 X / Y」。
+- **没解决的（实测，模拟器 API 37）**：应用在后台（有前台服务、没被冻住）时，Debian 的 `apt-get install` 配 ca-certificates 那一步
+  失败：配置脚本 `update-ca-certificates` 第 138 行 `echo` 写标准输出得到 `I/O error`，两次都这样；回到前台用 `dpkg --configure -a` 配好了。
+  同样在后台，Ubuntu 的 apt、Alpine 的 apk 都没出这个错。原因没查清；apt 那一段失败时再跑一次 `dpkg --configure -a`，装没完成
+  （dpkg 的状态文件里有 half-configured、unpacked 的包）时设置里照旧给「装 Python 和 git」。
+- **在后台**：并进一轮在跑时的那个前台服务（`WorkService`、`TurnGuard`）：在装的算「在忙」，和会话一样拿唤醒锁、起服务，装完、全闲了才停；
+  核心不在也留着。通知：只在装时标题「正在安装 Linux 环境」（只装 Python、git 时「正在装 Python 和 git」）、正文「Ubuntu · 正在下载 35%」、
+  进度条（不知道百分比的不画）、「取消安装」；会话也在跑时标题照旧，装的那一行写在通知头的小字里。百分比取整，通知最多换一百次。
+- **删**：先看有没有在装它（先取消）、里面有没有命令在跑（扫 `/proc` 找这个应用的、`-r` 是这个根的 PRoot 进程和它下面的整棵树，
+  `LinuxProcs`）：有就列出是哪几条、给「停止这些命令」（从下往上结束整棵树），停完了再问。问的时候写会删掉多少、不能恢复、删的是正在用的时
+  AI 的命令改在哪个里面跑（别的装好的里面照表的先后第一个，没有就是 Android 的 sh）。
+- **开关**「在 Linux 环境里运行命令」：存在应用自己的设置里，默认开。核心握手没有 `_meta.litemiyu.linux` 时，这一页上照实写「需要新的核心」。
+
+## 九、给核心的规格（核心那一头另一个帮手做；h58/core-plan.md 的方案甲）
+
+应用起核心时给两个环境变量（路径总是给，文件在不在由这一刻装没装决定），核心每条命令读一次：
+
+- `LITEMIYU_LINUX_SPEC=<files>/linux/spec`：第一行 `on` 或 `off`（开关关着、没有正在用的都是 `off`；文件不在、读不懂的当 `off`），后面一行一项、制表符分隔：
+  `id`、`name`（「Ubuntu 26.04.1」，工具说明里写）、`argv`（PRoot 和参数，不带 `-w` 和命令，`ProotCommand.prefix`）、`env`（名字、值；
+  `PROOT_LOADER`、`PROOT_TMP_DIR` 和里面的 `PATH`、`HOME`、`LANG`、`TMPDIR`、`TERM=dumb`、这一家另加的；核心 `env_clear` 以后照这些给）、
+  `shell`（有 bash 的是 `/bin/bash`，Alpine 是 `/bin/sh`：`--noprofile --norc` 只有 bash 认）。
+- `LITEMIYU_LINUX_RUN=<files>/linux/run.sh`：`sh run.sh <命令…>` 在正在用的发行版里、当前目录下跑一条命令（没给命令开 `/bin/sh`）；
+  没有正在用的时不存在。开关关着也在：随应用带的技能（web、linux-setup）和 AI 自己都能用它进去。
+- 应用在这几时重写两个文件：起来时（应用更新以后 nativeLibraryDir 会变）、装好、换正在用的、删、开关变了。
+- 核心接上以后在握手里报 `_meta.litemiyu.linux`（版本号），应用照它去掉「需要新的核心」。

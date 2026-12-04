@@ -57,9 +57,19 @@ class Cancel {
     @Volatile
     private var connection: HttpURLConnection? = null
 
+    @Volatile
+    private var hook: (() -> Unit)? = null
+
     fun cancel() {
         requested = true
         connection?.disconnect()
+        hook?.invoke()
+    }
+
+    /** 取消时还要做的（例如结束正在跑的包管理器）；已经取消了的马上做。一个对象只记一个。 */
+    fun onCancel(action: (() -> Unit)?) {
+        hook = action
+        if (action != null && requested) action()
     }
 
     internal fun attach(c: HttpURLConnection?) {

@@ -56,6 +56,23 @@ class ProotCommand(nativeLibraryDir: File, private val files: File, private val 
         return ProotLaunch(argv, environment)
     }
 
+    /**
+     * 给核心的规格（[LinuxSpec]）：PRoot 和它的参数，不带 `-w`、不带后面的命令（核心自己接 `-w <工作目录> <shell> -c …`）。
+     * 参数和 [build] 一样，只是 `-w` 拿掉了：PRoot 的选项不分先后。
+     */
+    fun prefix(rootfs: File, distro: Distro): List<String> {
+        val argv = ArrayList<String>()
+        argv += proot.path
+        argv += listOf("--kill-on-exit", "--link2symlink", "--sysvipc", "-L", "-0", "-r", rootfs.path)
+        for (bind in listOf("/dev", "/proc", "/sys", "/storage", files.path, cache.path)) argv += listOf("-b", bind)
+        argv += listOf("-b", File(rootfs, "tmp").path + ":/dev/shm")
+        argv += distro.prootArgs
+        return argv
+    }
+
+    /** PRoot 自己要的环境变量（loader、临时目录）。 */
+    fun outside(): Map<String, String> = linkedMapOf("PROOT_LOADER" to loader.path, "PROOT_TMP_DIR" to cache.path)
+
     /** 根文件系统里的环境变量：默认的几个，表里这一家写的盖在上面。 */
     fun inside(distro: Distro, term: String): Map<String, String> {
         val env = linkedMapOf(

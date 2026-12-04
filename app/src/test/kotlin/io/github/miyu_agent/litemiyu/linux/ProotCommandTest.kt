@@ -77,4 +77,14 @@ class ProotCommandTest {
         assertThrows(IllegalArgumentException::class.java) { command.build(rootfs, distro, listOf("A=B")) }
         assertThrows(IllegalArgumentException::class.java) { command.build(rootfs, distro, listOf("/bin/sh"), workDir = "root") }
     }
+
+    @Test
+    fun prefixForTheCoreIsBuildWithoutWorkDirAndCommand() {
+        val prefix = command.prefix(rootfs, distro)
+        val full = command.build(rootfs, distro, listOf("/bin/true"), workDir = "/root").argv
+        // 规格里的 argv：同样的参数，只是不带 -w 和后面的命令（核心自己接）
+        assertEquals(full.takeWhile { it != "/usr/bin/env" }.filterIndexed { k, _ -> k != full.indexOf("-w") && k != full.indexOf("-w") + 1 }, prefix)
+        assertTrue("-w" !in prefix && "/usr/bin/env" !in prefix)
+        assertEquals(mapOf("PROOT_LOADER" to "$native/libproot-loader.so", "PROOT_TMP_DIR" to cache.path), command.outside())
+    }
 }

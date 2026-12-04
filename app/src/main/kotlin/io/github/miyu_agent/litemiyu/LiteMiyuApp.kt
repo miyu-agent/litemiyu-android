@@ -10,6 +10,7 @@ import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
+import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Shared
@@ -83,8 +84,9 @@ class LiteMiyuApp : Application() {
         // 上次留下的图（没发的、发过的、相机的、网上的）清掉；在后台线程上，不拖慢启动。
         Thread({ attachStore.clearLeftovers() }, "attach-clean").start()
         val appearance = AppearanceStore(this)
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance)
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance, LinuxHub(this, main))
         appearance.start(main)
+        platform.linux.start()
         engine = Engine(
             launcher = AndroidCore(paths, AssetSkills(assets, paths.litemiyuHome, paths.files)::installOnce),
             workDir = { workDirs.defaultDir().path },
@@ -101,7 +103,7 @@ class LiteMiyuApp : Application() {
         main.launch { engine.open.map { it.sessionId }.distinctUntilChanged().collect { id -> if (id != null) last.write(id) } }
         followFileAccess(files, workDirs)
         Notices.createChannels(this)
-        keeper = WorkKeeper(this, engine, main) { Log.i(TAG, it) }
+        keeper = WorkKeeper(this, engine, platform.linux, main) { Log.i(TAG, it) }
         registerActivityLifecycleCallbacks(visibility)
         notifier = AttentionNotifier(this, engine, visibility, main) { Log.i(TAG, it) }
         // 人在系统设置里另选了应用语言：启动、回到前台时照应用的语言写回核心的 ui.language。
