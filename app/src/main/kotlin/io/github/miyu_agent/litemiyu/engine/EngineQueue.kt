@@ -21,10 +21,11 @@ fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Bool
         val chat = chatOf(s.sessionId) ?: return@launch
         val id = chat.id ?: return@launch
         if (chat.session.running || chat.session.reverting || !queues.of(id).isEmpty) {
+            val stopped = queues.of(id).held == Hold.STOPPED
             queues.add(id, text, attachments)
             showQueue()
-            // 空闲、队停着（上一轮出错、停下了）：再点发送就是接着发，从最前面那条起。
-            if (!chat.session.running && !chat.session.reverting) drain(chat)
+            // 空闲、队停着：核心退出过的再点发送就是接着发，从最前面那条起；全部停下以后的，排着的和这一句并成一句发（终端 `/stop`）。
+            if (!chat.session.running && !chat.session.reverting) if (stopped) drainAll(chat) else drain(chat)
         } else {
             startTurn(chat, text, attachments)
         }
@@ -32,13 +33,16 @@ fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Bool
     return true
 }
 
-/** 「立即发送」（正在看的会话，终端的 `Ctrl+Enter`）：有一轮在跑就停下它，结束以后排着的一起发；没在跑（队停着）就马上发最前面那条。 */
+/**
+ * 「立即发送」（正在看的会话，终端的 `Ctrl+Enter`）：有一轮在跑就停下它，结束以后排着的一起发；没在跑（队停着）就马上发最前面那条，
+ * 全部停下以后停着的一起发（[Hold.STOPPED]）。
+ */
 fun Engine.sendNow() {
     scope.launch {
         val chat = view
         val id = chat.id ?: return@launch
         if (queues.of(id).isEmpty) return@launch
-        if (!chat.session.running) return@launch drain(chat)
+        if (!chat.session.running) return@launch if (queues.of(id).held == Hold.STOPPED) drainAll(chat) else drain(chat)
         cancelTurn(id)
     }
 }
@@ -71,17 +75,30 @@ internal fun Engine.showQueue() {
  * - 被停下的（停止键、「立即发送」，终端的两下 `Esc`）、出错的：排着的接着发；终端里这时还没被听到的话一起进下一轮，这里也一样，
  *   排着的几条并成一句（中间空一行、附件接在一起）发出去。
  * - 核心退出了：留着、停着（[Hold.CORE_EXITED]），等人点发送或者撤回（核心不在，发不出去；终端里也是留着，下一轮跟着带上）。
+ * - 全部停下的（`/stop`、「全部停止」，[Chat.holdAfterStop]）：不管这一轮怎么结束的，排着的留着不发（[Hold.STOPPED]），同终端 `/stop`。
  */
 internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
     val id = chat.id ?: return
     // 这一轮跑着时人要改的名：先改（终端等到空当再改），再接着发排着的话
     val rename = chat.pendingRename.takeIf { outcome != TurnOutcome.CoreExited }?.also { chat.pendingRename = null }
+    val stopped = chat.holdAfterStop.also { chat.holdAfterStop = false }
+    when {
+        outcome == TurnOutcome.CoreExited -> queues.hold(id, Hold.CORE_EXITED)
+        stopped -> {
+            queues.hold(id, Hold.STOPPED)
+            rename?.let { scope.launch { renameNow(id, it) } }
+        }
+        else -> afterTurnGo(chat, id, outcome, rename)
+    }
+    showQueue()
+}
+
+private fun Engine.afterTurnGo(chat: Chat, id: String, outcome: TurnOutcome, rename: Retitle?) {
     when (outcome) {
         TurnOutcome.Done, TurnOutcome.StepLimit -> scope.launch { rename?.let { renameNow(id, it) }; drain(chat) }
         TurnOutcome.Cancelled, is TurnOutcome.Failed -> scope.launch { rename?.let { renameNow(id, it) }; drainAll(chat) }
-        TurnOutcome.CoreExited -> queues.hold(id, Hold.CORE_EXITED)
+        TurnOutcome.CoreExited -> Unit
     }
-    showQueue()
 }
 
 /** 排着的全部并成一句发出去（打断、出错以后，见 [afterTurn]）。 */

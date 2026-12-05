@@ -203,6 +203,9 @@ fun ChatScreen(
         val main = s.agent?.parent ?: s.sessionId
         if (focus != null && main != null) pages.output(main, focus) else side?.open(SideCard.TASKS)
     }
+    // 命令列表：核心报的和应用自己办的合在一张表里；点发送时先认命令（ChatCommands.kt，docs/02 第八节第 7 条）
+    val commands = rememberMenuCommands(s.commands)
+    val slash = rememberSlashRunner(engine, input, typeAgain)
     CompositionLocalProvider(
         LocalJobs provides jobs,
         LocalPeers provides rememberPeers(engine),
@@ -272,7 +275,7 @@ fun ChatScreen(
                     }
                     CommandOverlay(
                         input,
-                        s.commands,
+                        commands,
                         onPick = { cmd ->
                             input.setTextAndPlaceCursorAtEnd(CommandMenu.fill(cmd))
                             typeAgain()
@@ -293,6 +296,8 @@ fun ChatScreen(
                         focus = inputFocus,
                         onSend = {
                             haptics.press()
+                            // 命令先认（ChatCommands.kt）：应用自己办的当场办、不发；附件区不动。编辑一句时不认（照旧整句发）
+                            if (s.editing == null && slash.run(input.text.toString().trim(), commands, s, jobs?.running ?: 0)) return@Composer
                             val files = attacher?.take()
                             val editing = s.editing
                             if (files == null && attacher != null) {

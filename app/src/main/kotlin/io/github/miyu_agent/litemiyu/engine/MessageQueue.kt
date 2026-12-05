@@ -5,7 +5,7 @@ data class Queued(val id: Long, val text: String, val attachments: List<Attachme
 
 /**
  * 当前会话排着队的话（docs/02 第七节第 4 条）：AI 回答的时候发的话排在这里，这一轮结束后一次发一条。
- * [held] 不是 null：核心退出了，排着的没有发出去，等人点「发送」或者撤回。
+ * [held] 不是 null：核心退出了、或者全部停下了（[Hold]），排着的没有发出去，等人点「发送」、说下一句或者撤回。
  */
 data class MessageQueue(val items: List<Queued> = emptyList(), val held: Hold? = null) {
     val isEmpty: Boolean get() = items.isEmpty()
@@ -15,6 +15,12 @@ data class MessageQueue(val items: List<Queued> = emptyList(), val held: Hold? =
 enum class Hold {
     /** 核心退出了。 */
     CORE_EXITED,
+
+    /**
+     * 全部停下了（`/stop`、「全部停止」，同终端 `/stop`）：留着不发，你下次说话（或者点「发送」）时排着的和这一句一起并成一句发出去
+     * （[Engine.send]、[Engine.sendNow]）。
+     */
+    STOPPED,
 }
 
 /**

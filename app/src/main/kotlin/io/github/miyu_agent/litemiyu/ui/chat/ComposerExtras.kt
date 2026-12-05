@@ -17,7 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import io.github.miyu_agent.litemiyu.R
-import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+import io.github.miyu_agent.litemiyu.engine.MenuCommand
 import io.github.miyu_agent.litemiyu.engine.CommandMenu
 import io.github.miyu_agent.litemiyu.engine.Tip
 import io.github.miyu_agent.litemiyu.engine.TipPicker
@@ -50,10 +50,10 @@ private fun tipText(t: Tip): Int = when (t) {
  * 命令列表浮在输入框上面（[CommandList]）：输入框里的字以「/」开头时出来。读输入框的字只在这一小块里，打字时不带着对话页重组。
  */
 @Composable
-fun CommandOverlay(input: TextFieldState, commands: List<AvailableCommand>, onPick: (AvailableCommand) -> Unit, modifier: Modifier = Modifier) {
+fun CommandOverlay(input: TextFieldState, commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier) {
     val shown by remember(input, commands) { derivedStateOf { CommandMenu.match(input.text.toString(), commands) } }
     // 收起的那一下还画着最后一次的几条（往下沉、淡出）
-    var last by remember { mutableStateOf<List<AvailableCommand>>(emptyList()) }
+    var last by remember { mutableStateOf<List<MenuCommand>>(emptyList()) }
     shown?.let { SideEffect { last = it } }
     val ms = if (reducedMotion()) 0 else 160
     AnimatedVisibility(

@@ -1,14 +1,14 @@
 package io.github.miyu_agent.litemiyu.engine
 
-import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class CommandMenuTest {
-    private val compact = AvailableCommand("compact", "压缩上下文，只留下摘要 🗜️", "想留下的重点")
-    private val clear = AvailableCommand("clear", "清空上下文", null)
-    private val restore = AvailableCommand("restore", "恢复撤回的那一轮", null)
+    private val compact = MenuCommand("compact", "压缩上下文，只留下摘要 🗜️", "想留下的重点")
+    private val clear = MenuCommand("clear", "清空上下文", null)
+    private val restore = MenuCommand("restore", "恢复撤回的那一轮", null)
     private val all = listOf(compact, clear, restore)
 
     private fun names(text: String) = CommandMenu.match(text, all)?.map { it.name }

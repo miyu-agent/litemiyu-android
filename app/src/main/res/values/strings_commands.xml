@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用自己办的命令（docs/02 第八节第 7 条）。说明照终端的清单 resources/tui/commands.json 的 summary（核心 49f8d6d），
+         回执、出错的话照终端 resources/tui/text/en.json；出处写在每一条上。 -->
+    <!-- commands.json /stop 的 summary -->
+    <string name="cmd_stop">Stop everything running in this session</string>
+    <!-- commands.json /new 的 summary 的前半句（后半句「可以指定预设」手机上做不到：ACP 开会话指定不了预设，见 cmd_new_default_only） -->
+    <string name="cmd_new">Start a new session</string>
+    <!-- text refusal_hints.unknown_command -->
+    <string name="cmd_unknown">No such command</string>
+    <!-- text refusal_hints.nothing_to_stop -->
+    <string name="cmd_nothing_to_stop">Nothing is running</string>
+    <!-- text presets.unknown -->
+    <string name="cmd_no_preset">No preset %1$s</string>
+    <!-- 应用自己写的（终端没有这种情形）：/new 写了默认以外的预设 -->
+    <string name="cmd_new_default_only">New sessions here use the default preset. To use another preset, change the default preset in Settings.</string>
+</resources>

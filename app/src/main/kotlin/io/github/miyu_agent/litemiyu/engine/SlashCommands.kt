@@ -1,0 +1,143 @@
+package io.github.miyu_agent.litemiyu.engine
+
+import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+import io.github.miyu_agent.litemiyu.acp.SettingItem
+
+/**
+ * 应用自己办的命令（docs/02 第八节第 7 条）：终端里有、核心没经 ACP 报的那几条里，等于手机上已有的一个动作的。不发给核心、
+ * 不进时间线、不当成一句话。
+ */
+enum class AppRun { NEW, STOP }
+
+/**
+ * 命令列表里的一条：核心报的（[app] 是 null，照旧当一句话交给核心）或者应用自己办的（[app]）。[inputHint] 有的表示名字后面
+ * 可以空一格接字（终端清单的 `args`、核心报的 `input`）。
+ */
+data class MenuCommand(
+    val name: String,
+    val description: String,
+    val inputHint: String?,
+    val aliases: List<String> = emptyList(),
+    val app: AppRun? = null,
+    val takesWords: Boolean = inputHint != null,
+)
+
+/** 回车（点发送）时输入框里那一行是什么（终端 `lm2-ui/src/commands.rs` 的 `Line`）。 */
+sealed interface SlashLine {
+    /** 一条命令，[words] 是名字后面的字（没写的是 null）。 */
+    data class Command(val command: MenuCommand, val words: String?) : SlashLine
+
+    /** 像命令、又没有这个命令：说「命令不存在」，字留在框里（终端 `unknown_command`；字留着同 miyu-web 的 `'keep'`）。 */
+    data object Unknown : SlashLine
+
+    /** 一句话，照常发。 */
+    data object Talk : SlashLine
+}
+
+/**
+ * 终端的全部命令在手机上各是什么（h96 的盘点；次序照终端清单 `resources/tui/commands.json`，也就是终端命令列表、`/help` 的次序）。
+ * [core] 为真的是核心经 ACP 报的那几条：核心报了才列，字用核心给的；[app] 是应用自己办的；两样都不是的（手机上没有意义、要核心加东西
+ * 才能办的）不在这张表里，打出来照「命令不存在」。
+ */
+internal data class CatalogRow(val name: String, val core: Boolean = false, val app: AppRun? = null, val aliases: List<String> = emptyList(), val takesWords: Boolean = false)
+
+object SlashCommands {
+    internal val CATALOG = listOf(
+        CatalogRow("stop", app = AppRun.STOP),
+        CatalogRow("clear", core = true),
+        CatalogRow("compact", core = true),
+        CatalogRow("new", app = AppRun.NEW, takesWords = true),
+        CatalogRow("loop", core = true),
+    )
+
+    /**
+     * 列表里的全部（照 miyu-web `model/commands.js` 的 `mergeSpecs`，改成核心为准）：照 [CATALOG] 的次序；核心报的那几条核心报了才列；
+     * 应用自己办的，核心哪天也报了同名的一条，就照核心的（交给核心办、用核心的字），不出两条一样的；核心另报的、表里没有的接在最后，
+     * 照核心给的次序。[texts] 是应用自己办的那几条的说明和参数的提示（界面的资源，照终端的原文）。
+     */
+    fun merge(core: List<AvailableCommand>, texts: (AppRun) -> Pair<String, String?>): List<MenuCommand> {
+        val byName = core.associateBy { it.name }
+        val listed = CATALOG.mapNotNull { row ->
+            val c = byName[row.name]
+            when {
+                c != null -> c.toMenu()
+                row.app != null -> texts(row.app).let { (summary, hint) ->
+                    MenuCommand(row.name, summary, hint, row.aliases, row.app, takesWords = row.takesWords)
+                }
+                else -> null
+            }
+        }
+        val known = CATALOG.map { it.name }.toSet()
+        return listed + core.filter { it.name !in known }.map { it.toMenu() }
+    }
+
+    private fun AvailableCommand.toMenu() = MenuCommand(name, description, inputHint)
+
+    /**
+     * 输入框里的字要不要当命令、名字是什么（终端 `commands.rs` 的 `typed`）：「/」开头，名字紧挨着它，英文字母打头，只有英文字母、数字、
+     * `-`、`_`，中间最多一个 `:`；刚打一个「/」也算。`/你吃了吗`、路径（`/home/me/a.txt`）不算。
+     */
+    fun typed(text: String): String? {
+        if (!text.startsWith("/")) return null
+        val name = text.substring(1).takeWhile { !it.isWhitespace() }
+        val starts = name.isEmpty() || name[0].isAsciiLetter()
+        val rest = name.all { it.isAsciiLetter() || it in '0'..'9' || it == '-' || it == '_' || it == ':' }
+        return name.takeIf { starts && rest && name.count { it == ':' } <= 1 }
+    }
+
+    private fun Char.isAsciiLetter() = this in 'a'..'z' || this in 'A'..'Z'
+
+    /**
+     * 回车时这一行是什么（终端 `commands.rs` 的 `read`）：`/名字` 是命令；能带字的命令后面空一格接着的字是它的字；对不上任何一条、
+     * 后面也没跟字的是 [SlashLine.Unknown]；别的（不带字的命令后面跟了字、像路径、没有这条命令又跟了字）是一句话。
+     */
+    fun read(text: String, commands: List<MenuCommand>): SlashLine {
+        val t = text.trim()
+        val name = typed(t) ?: return SlashLine.Talk
+        val words = t.substring(1 + name.length).trim().ifEmpty { null }
+        val hit = find(name, commands)
+        return when {
+            hit != null && words == null -> SlashLine.Command(hit, null)
+            hit != null && hit.takesWords -> SlashLine.Command(hit, words)
+            hit == null && words == null -> SlashLine.Unknown
+            else -> SlashLine.Talk
+        }
+    }
+
+    /** 名字或者别名正好是 [name] 的那一条。 */
+    fun find(name: String, commands: List<MenuCommand>): MenuCommand? =
+        commands.firstOrNull { it.name == name || name in it.aliases }
+
+    /**
+     * `/stop` 这时有没有可停的：一轮在跑（含在撤回）、开着循环或者挂着定时触发、有在跑的后台命令或者子代理的有；都没有、会话也还没说过话的
+     * 照终端说「没有运行中的任务」（终端 `app/session.rs` 的 `nothing_yet`：还没开的会话）。说过话、闲着的照终端什么都不说，照样交核心。
+     */
+    fun nothingToStop(running: Boolean, looping: Boolean, jobsRunning: Int, untouched: Boolean): Boolean =
+        !running && !looping && jobsRunning == 0 && untouched
+
+    /**
+     * `/new` 后面写的预设名（终端 `app/presets.rs` 的 `new_session_with`）。[preset] 是核心给的设置项 `sessions.default`（选项是全部预设，
+     * 值是默认预设）；没取到的是 null。
+     */
+    fun newWith(words: String?, preset: SettingItem?): NewWith {
+        if (words == null) return NewWith.Open
+        val hit = preset?.choices?.firstOrNull { it.value == words || it.label == words }
+            ?: return if (preset == null) NewWith.OnlyDefault else NewWith.Unknown(words)
+        return if (hit.value == preset.value) NewWith.Open else NewWith.OnlyDefault
+    }
+}
+
+/** `/new` 怎么办。 */
+sealed interface NewWith {
+    /** 开新会话（没写预设名，或者写的就是默认预设）。 */
+    data object Open : NewWith
+
+    /** 没有这个预设：照终端说「没有预设「…」」，不开。 */
+    data class Unknown(val name: String) : NewWith
+
+    /**
+     * 写了别的预设：ACP 的 session/new 指定不了预设（docs/01 第十四节；要核心加），不开，说一句新会话用的是
+     * 默认预设、在哪里改。
+     */
+    data object OnlyDefault : NewWith
+}

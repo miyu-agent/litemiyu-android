@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用自己办的命令（docs/02 第八节第 7 条）。说明照终端的清单 resources/tui/commands.json 的 summary（核心 49f8d6d），
+         回执、出错的话照终端 resources/tui/text/zh.json；出处写在英文那一份上。 -->
+    <string name="cmd_stop">停止这个会话中所有正在运行的任务</string>
+    <string name="cmd_new">开一个新会话</string>
+    <string name="cmd_unknown">命令不存在</string>
+    <string name="cmd_nothing_to_stop">没有运行中的任务</string>
+    <string name="cmd_no_preset">没有预设「%1$s」</string>
+    <string name="cmd_new_default_only">手机上新开的会话使用默认预设。要用别的预设，请在设置里修改默认预设。</string>
+</resources>

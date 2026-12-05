@@ -95,8 +95,9 @@ fun Engine.stopJob(sessionId: String, job: String) {
 }
 
 /**
- * 全部停下会话 [sessionId] 的：这一轮、后台命令、子代理（界面先问过一句；docs/01 第十一节「全部停下」）。这一轮照 session/cancel 收尾
- * （在等人回答的提问照规范回「取消」），之后每停下一条有一条列表的通知。
+ * 全部停下会话 [sessionId] 的：这一轮、后台命令、子代理、循环和定时触发（右侧边栏的「全部停止」先问过一句，`/stop` 不问，同终端；
+ * docs/01 第十一节「全部停下」）。这一轮照 session/cancel 收尾（在等人回答的提问照规范回「取消」），之后每停下一条有一条列表的通知。
+ * 排着的话留着不发，下次说话时一起发（同终端 `/stop`，[Hold.STOPPED]）。
  */
 fun Engine.stopEverything(sessionId: String) {
     scope.launch {
@@ -104,7 +105,11 @@ fun Engine.stopEverything(sessionId: String) {
         val chat = chatOf(sessionId)
         if (chat != null && chat.session.running) {
             chat.takeBack = !chat.turnOutput && chat.wokeTurn == null && queues.of(sessionId).isEmpty
+            chat.holdAfterStop = true
             replies.cancelSession(sessionId)
+        } else if (chat != null) {
+            queues.hold(sessionId, Hold.STOPPED)
+            showQueue()
         }
         // 停了什么列表上看得见（每停下一条有一条通知），不另弹一句；没成的说核心的原话
         try {

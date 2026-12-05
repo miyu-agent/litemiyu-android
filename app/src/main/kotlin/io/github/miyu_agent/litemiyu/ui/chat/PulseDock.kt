@@ -139,12 +139,9 @@ private fun FirstRow(
         Box(Modifier.weight(1f)) {
             when {
                 face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
-                held != null -> Text(
-                    stringResource(
-                        when (held) {
-                            Hold.CORE_EXITED -> R.string.queue_held_exited
-                        },
-                    ),
+                // 全部停下以后停着的（[Hold.STOPPED]）不另写一句：这一轮上面已经写着停下了，排着的和「发送」照旧露着（帮手九十六）
+                held == Hold.CORE_EXITED -> Text(
+                    stringResource(R.string.queue_held_exited),
                     color = LocalLm.current.warn,
                     style = QueueStyle,
                     maxLines = 1,

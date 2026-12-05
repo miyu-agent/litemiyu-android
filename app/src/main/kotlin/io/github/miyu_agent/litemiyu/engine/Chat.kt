@@ -46,6 +46,12 @@ internal class Chat(wallClock: () -> Long) {
     /** 一轮在跑时人要改的名：这一轮完了、接着发排着的话以前改（终端「等到空当再改」，[Engine.afterTurn]）。 */
     var pendingRename: Retitle? = null
 
+    /**
+     * 这一轮是「全部停下」停的（`/stop`、右侧边栏的「全部停止」，[stopEverything]）：结束以后排着的话留着不发，下次说话时一起发（终端
+     * `/stop`：「排在输入框上方的话会留在对话里，不会马上发给 AI，你下次说话时它们一起发出」，[Hold.STOPPED]）。
+     */
+    var holdAfterStop = false
+
     /** 这个会话的后台命令和子代理（核心的整份列表，[Engine.jobsArrived]）。 */
     var jobs: io.github.miyu_agent.litemiyu.acp.JobList = io.github.miyu_agent.litemiyu.acp.JobList.EMPTY
 

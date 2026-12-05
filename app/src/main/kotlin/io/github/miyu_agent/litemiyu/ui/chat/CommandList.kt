@@ -26,7 +26,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
-import io.github.miyu_agent.litemiyu.acp.AvailableCommand
+import io.github.miyu_agent.litemiyu.engine.MenuCommand
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -36,7 +36,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 多的在里面滚。半透明的面板、一圈细线、浮起来的阴影。点一条交给 [onPick]（填进输入框，焦点留在输入框里）。
  */
 @Composable
-fun CommandList(commands: List<AvailableCommand>, onPick: (AvailableCommand) -> Unit, modifier: Modifier = Modifier) {
+fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(14.dp)

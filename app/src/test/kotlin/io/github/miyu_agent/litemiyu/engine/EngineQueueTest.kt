@@ -196,4 +196,83 @@ class EngineQueueTest {
             awaitOpen("not running") { !it.running }
         }
     }
+
+    /** 终端 `/stop`（h96）：全部停下以后排着的话留着不发，你下次说话时和那一句一起发出去。 */
+    @Test
+    fun afterStopEverythingTheQueueWaitsForYourNextMessage() = harness { h ->
+        run {
+            val peer = open()
+            val first = runningWithQueue(peer, "排着的一句🙂", "second")
+            engine.stopEverything(EngineHarness.SID)
+            val all = peer.expect("_litemiyu/session/stop_all")
+            peer.endTurn(first, "cancelled")
+            peer.result(all.get("id"), json("""{"turn":true,"commands":0,"agents":0,"loop":false}"""))
+            val q = awaitQueue("held") { it.held == Hold.STOPPED }
+            assertEquals(listOf("排着的一句🙂", "second"), q.items.map { it.text })
+            awaitOpen("idle") { !it.running }
+            // 停下以后不自己发
+            peer.expectNothing()
+            assertTrue(engine.send("下一句"))
+            assertEquals("排着的一句🙂\n\nsecond\n\n下一句", peer.expect("session/prompt").text())
+            awaitQueue("sent") { it.isEmpty && it.held == null }
+        }
+    }
+
+    @Test
+    fun afterStopEverythingSendNowSendsTheHeldOnesTogether() = harness { h ->
+        run {
+            val peer = open()
+            val first = runningWithQueue(peer, "一", "二🙂")
+            engine.stopEverything(EngineHarness.SID)
+            val all = peer.expect("_litemiyu/session/stop_all")
+            // 核心先回了 stop_all、这一轮晚一点才回 cancelled：照样留着
+            peer.result(all.get("id"), json("""{"turn":true,"commands":0,"agents":0}"""))
+            peer.endTurn(first, "cancelled")
+            awaitQueue("held") { it.held == Hold.STOPPED && it.items.size == 2 }
+            peer.expectNothing()
+            engine.sendNow()
+            assertEquals("一\n\n二🙂", peer.expect("session/prompt").text())
+        }
+    }
+
+    @Test
+    fun stopEverythingWhileIdleWithNothingQueuedHoldsNothing() = harness { h ->
+        run {
+            val peer = open()
+            // 闲着、队里没有话：只交核心，不记停着
+            val first = runningWithQueue(peer, "留着")
+            peer.endTurn(first)
+            val second = peer.expect("session/prompt")
+            assertEquals("留着", second.text())
+            peer.endTurn(second)
+            awaitOpen("idle") { !it.running }
+            engine.stopEverything(EngineHarness.SID)
+            peer.result(peer.expect("_litemiyu/session/stop_all").get("id"), json("""{"turn":false,"commands":0,"agents":0}"""))
+            assertTrue("空的队不记停着", engine.queue.value.held == null)
+            peer.expectNothing()
+        }
+    }
+
+    @Test
+    fun aPlainStopStillSendsTheQueueAfterAStopEverythingEarlier() = harness { h ->
+        run {
+            val peer = open()
+            val first = runningWithQueue(peer, "甲")
+            engine.stopEverything(EngineHarness.SID)
+            val all = peer.expect("_litemiyu/session/stop_all")
+            peer.endTurn(first, "cancelled")
+            peer.result(all.get("id"), json("""{"turn":true,"commands":0,"agents":0}"""))
+            awaitQueue("held") { it.held == Hold.STOPPED }
+            assertTrue(engine.send("乙"))
+            val next = peer.expect("session/prompt")
+            assertEquals("甲\n\n乙", next.text())
+            // 这一轮里又排了一句、按停止键（只停这一轮）：照旧接着发，不被上一次的全部停下留着
+            assertTrue(engine.send("丙"))
+            awaitQueue("queued") { it.items.size == 1 }
+            engine.cancel()
+            peer.expect("session/cancel")
+            peer.endTurn(next, "cancelled")
+            assertEquals("丙", peer.expect("session/prompt").text())
+        }
+    }
 }
