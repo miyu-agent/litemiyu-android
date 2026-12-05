@@ -1,7 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
@@ -28,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,12 +35,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.miyu_agent.litemiyu.LiteMiyuApp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.LoopState
 import io.github.miyu_agent.litemiyu.engine.JobsView
 import io.github.miyu_agent.litemiyu.engine.LoopView
-import io.github.miyu_agent.litemiyu.platform.NotifyAccess
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
@@ -108,11 +102,13 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
 /**
  * 点那一格开的详情（miyu-web `detail.js`：那句话、什么时候、下次，底下的操作；没有暂停，终端只有停）：底部面板，和后台面板一家。
  * 下次那一项每秒走一次（面板开着时才走）。「停止循环」不问（同终端 `/loop off`），核心能当场停的当场停；旧的核心一轮在跑时照排着的话
- * 等这一轮结束再办（核心的会话线程这时在跑这一轮），按钮下面写一句（[afterTurn]）。[background] 是应用在后台时会怎样的那一句（docs/02 第二十三节，照模拟器上实测的写）。
+ * 等这一轮结束再办（核心的会话线程这时在跑这一轮），按钮下面写一句（[afterTurn]）。
+ * 只写事实和停止（项目主人 2026-12-06：「输入框右上角表示 loop 的时间点击弹出的窗口不应该有非必要的提示信息」）：原来那一段「在后台时会怎样」、
+ * 没给通知权限时的那一段和「允许发通知」、「怎么设置」都拿掉了，在后台时会怎样写在「保持后台运行」那一页（docs/02 第二十三节）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun LoopSheet(loop: LoopState, afterTurn: Boolean, onStop: () -> Unit, onHelp: () -> Unit, onDismiss: () -> Unit) {
+internal fun LoopSheet(loop: LoopState, afterTurn: Boolean, onStop: () -> Unit, onDismiss: () -> Unit) {
     val c = LocalLm.current
     val tc = tlColors()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -141,37 +137,6 @@ internal fun LoopSheet(loop: LoopState, afterTurn: Boolean, onStop: () -> Unit, 
             LoopRow(stringResource(R.string.loop_when), paceText(loop))
             LoopRow(stringResource(R.string.loop_next), nextText(loop, now), Modifier.testTag("loop_next"))
             if (loop.count > 0) LoopRow(stringResource(R.string.loop_count), pluralStringResource(R.plurals.loop_times, loop.count, loop.count))
-            // 手机睡着、系统清掉应用时会怎样（照实说：核心的定时器不算睡眠的时间，错过的点醒来只补一次；应用被清掉循环就停了），
-            // 「怎么设置」去「保持后台运行」那一页（同被系统暂停的提示）
-            // 没有允许发通知（Android 13 起）：通知栏里没有那一条，照实说，并给一个去开的入口：先弹系统的权限对话框（同问通知的提示条
-            // [NotifyBanner]），系统不再弹（拒绝过两次）时开系统的通知设置（同「保持后台运行」页的「通知设置」）。权限的状态和
-            // 提示条、那一页同一个来源（[NotifyAccess]，回到前台时重查）
-            val platform = (LocalContext.current.applicationContext as LiteMiyuApp).platform
-            val notify by platform.notify.state.collectAsState()
-            val context = LocalContext.current
-            val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-                platform.notify.markAsked()
-                if (!ok) platform.battery.openNotificationSettings(context, platform.files)
-            }
-            val background = when {
-                notify.granted -> if (loop.once) R.string.once_background else R.string.loop_background
-                else -> if (loop.once) R.string.once_background_silent else R.string.loop_background_silent
-            }
-            Text(stringResource(background), color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 8.dp).testTag("loop_background"))
-            if (!notify.granted) {
-                Text(
-                    stringResource(R.string.loop_notify_allow),
-                    color = c.accent,
-                    style = SmallStyle,
-                    modifier = Modifier.clickable(role = Role.Button) { ask.launch(NotifyAccess.PERMISSION) }.padding(vertical = 8.dp).testTag("loop_notify"),
-                )
-            }
-            Text(
-                stringResource(R.string.freeze_help),
-                color = c.accent,
-                style = SmallStyle,
-                modifier = Modifier.clickable(role = Role.Button, onClick = onHelp).padding(vertical = 8.dp).testTag("loop_help"),
-            )
             Box(
                 Modifier
                     .fillMaxWidth()

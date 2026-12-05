@@ -58,6 +58,7 @@
     <string name="menu_bg_note">电池优化、系统的后台设置、通知</string>
     <string name="core_exited_why">如果当时 LiteMiyu 在后台，这多半是系统的后台限制结束了它。</string>
     <string name="bg_why">为了省电，Android 会限制不在屏幕上的应用。有的系统会把在后台的应用整个暂停，正在跑的任务要等你回到应用才接着跑；有的会结束它的进程。一轮回答进行时，LiteMiyu 会显示「LiteMiyu 正在工作」的通知，让系统知道它在做你交代的事；但在很多手机上，还需要在系统设置里允许它在后台运行。</string>
+    <string name="bg_loops">循环和定时触发在 LiteMiyu 后台运行时照常进行，允许发通知时通知栏会显示它们。手机睡着时到点会晚一些，这期间错过的时间点醒来以后只补一次。系统把 LiteMiyu 关掉时循环就停了，要重新发 /loop；定时触发也就取消了。</string>
     <string name="bg_battery">电池优化</string>
     <string name="bg_battery_ok">LiteMiyu 已经不受电池优化限制。</string>
     <string name="bg_battery_note">LiteMiyu 现在受电池优化限制，在后台时系统可能会让它停下。</string>

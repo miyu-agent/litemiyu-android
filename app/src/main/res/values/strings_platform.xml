@@ -61,6 +61,7 @@
     <string name="menu_bg_note">Battery optimization, background settings of the system, notifications</string>
     <string name="core_exited_why">If LiteMiyu was in the background at that time, this was most likely caused by the background restrictions of the system.</string>
     <string name="bg_why">To save battery, Android restricts apps that are not on the screen. Some systems pause an app in the background completely, so a running task stops until you come back, or end its process. While a reply is running, LiteMiyu shows a \"LiteMiyu is working\" notification so that the system knows it is doing work you started, but on many phones you also need to allow background activity in the system settings.</string>
+    <string name="bg_loops">Loops and scheduled runs keep going while LiteMiyu runs in the background, and the notification shows them when notifications are allowed. While the phone sleeps they come late, and times missed meanwhile run once when it wakes. If the system closes LiteMiyu, the loop stops and you need to send /loop again; a scheduled run is cancelled.</string>
     <string name="bg_battery">Battery optimization</string>
     <string name="bg_battery_ok">LiteMiyu is not restricted by battery optimization.</string>
     <string name="bg_battery_note">LiteMiyu is restricted by battery optimization, so the system may stop it while it is in the background.</string>

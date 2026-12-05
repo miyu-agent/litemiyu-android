@@ -68,7 +68,6 @@ internal fun ChatSide(
     noFileAccess: Boolean,
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
-    onBackgroundHelp: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
@@ -111,7 +110,6 @@ internal fun ChatSide(
                 // 「这一轮结束以后停止」：只有旧的核心（停循环要等这一轮结束）才写
                 s.agent == null && s.running && !engine.loopStopsNow,
                 onStop = { haptics.press(); pages.loop = null; main?.let { engine.stopLoop(it) } },
-                onHelp = { pages.loop = null; onBackgroundHelp() },
                 onDismiss = { pages.loop = null },
             )
         }

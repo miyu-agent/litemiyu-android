@@ -56,6 +56,8 @@ fun BackgroundPage(platform: Platform, nav: Navigator) {
     val button = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).heightIn(min = 48.dp)
     SettingsPage(stringResource(R.string.bg_title), onBack = { nav.pop() }) {
         Text(stringResource(R.string.bg_why), color = c.text, style = BodyStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        // 循环、定时触发在后台时会怎样（原来写在循环的详情里，项目主人 2026-12-06 定详情只写事实，挪到这里）
+        Text(stringResource(R.string.bg_loops), color = c.text, style = BodyStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("bg_loops"))
 
         val order = Vendors.order(mine)
         if (mine != Vendor.OTHER) {

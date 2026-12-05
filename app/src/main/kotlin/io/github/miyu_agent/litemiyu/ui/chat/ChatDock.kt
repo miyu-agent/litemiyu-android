@@ -47,7 +47,6 @@ fun ChatDock(
     editor: Editor,
     banner: @Composable () -> Unit,
     typeAgain: () -> Unit,
-    onBackgroundHelp: () -> Unit,
     onSendNow: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -65,7 +64,6 @@ fun ChatDock(
             // 「这一轮结束以后停止」：只有旧的核心（停循环要等这一轮结束）才写
             s.running && !engine.loopStopsNow,
             onStop = { haptics.press(); loopOpen = false; s.sessionId?.let { engine.stopLoop(it) } },
-            onHelp = { loopOpen = false; onBackgroundHelp() },
             onDismiss = { loopOpen = false },
         )
     }

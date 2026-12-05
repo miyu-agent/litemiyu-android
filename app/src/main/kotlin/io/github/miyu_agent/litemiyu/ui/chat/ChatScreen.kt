@@ -264,7 +264,7 @@ fun ChatScreen(
                                     .padding(horizontal = 16.dp, vertical = 8.dp),
                             )
                         }
-                        ChatDock(engine, s, queue, input, attacher, editor, banner, typeAgain, onBackgroundHelp, onSendNow = {
+                        ChatDock(engine, s, queue, input, attacher, editor, banner, typeAgain, onSendNow = {
                             focusManager.clearFocus()
                             keyboard?.hide()
                         })
@@ -354,7 +354,7 @@ fun ChatScreen(
     if (attacher != null) AttachNotices(attacher)
 
     ChatSheets(sheet, s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE })
-    ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles, onBackgroundHelp)
+    ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles)
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
