@@ -184,6 +184,31 @@ class EngineTurnNotesTest {
         assertTrue(engine.open.value.items.isEmpty())
     }
 
+    /**
+     * 一次回答超过 8 MiB（核心主线 CAP-1，到 a04aa01 起）：不是 stopReason，是一轮出错。形状照帮手七十八存下的真实收发
+     * （`h78/runs/cap-n1` 第 16 行：`-32603`、`data.class` 是 `other`、带 `turn`）。应用照已有的「一轮出错」显示：话原样给人看，
+     * 不当成附件的问题；停之前流出来的字留着。
+     */
+    @Test
+    fun replyOverTheSizeCapEndsAsAFailedTurnAndKeepsWhatCame() = harness { _ ->
+        val peer = open()
+        assertTrue(engine.send("说很多很多😀"))
+        val p = peer.expect("session/prompt")
+        peer.say("中aaaa很长的一段🍎")
+        peer.say("接着的一段📚")
+        await("output", read = { engine.live.value.toString() + engine.open.value.items }) { it.contains("接着的一段📚") }
+        val cap = "一次回复的内容超过 8 MiB，已停止读取"
+        peer.error(p.get("id"), -32603, cap, json("""{"_meta":{"litemiyu":{"turn":2}},"class":"other"}"""))
+        val s = awaitOpen("failed") { !it.running }
+        val footer = s.items.last() as ChatItem.Footer
+        assertEquals(TurnOutcome.Failed(cap, "other"), footer.outcome)
+        assertNull(AttachProblem.of(cap, "other"))
+        assertNull(AttachProblem.of("A reply's content is over 8 MiB; reading stopped", "other"))
+        assertEquals(2L, s.items.filterIsInstance<ChatItem.User>().single().turn)
+        val shown = s.items.filterIsInstance<ChatItem.Answer>().joinToString("") { it.block.toString() } + footer.answer
+        assertTrue(shown, shown.contains("中aaaa很长的一段🍎") && shown.contains("接着的一段📚"))
+    }
+
     @Test
     fun retryLineWithoutTheUsualHeadStaysWhole() {
         assertEquals("HTTP 500: boom 💥", retryMessage("重试 3/8：HTTP 500: boom 💥"))
