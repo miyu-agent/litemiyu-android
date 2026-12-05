@@ -8,7 +8,10 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -19,6 +22,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -134,18 +140,29 @@ fun Unfold(
         if (!visible) onGone?.invoke()
     }
     val drawn by remember { derivedStateOf { frac.value > 0f } }
-    if (!drawn && !visible) return
+    // 在收的这一块收完要让出来多少，记给跟随器（[DockMotion]）；外面那一层在收的不另记
+    val owner = remember { Any() }
+    val outerFolding = LocalFolding.current
+    DisposableEffect(owner) { onDispose { DockMotion.clear(owner) } }
+    if (!drawn && !visible) {
+        DockMotion.clear(owner)
+        return
+    }
     Box(
         modifier
+            // 在收的那一段只是收之前最后的样子：点不到、读屏不读（docs/02 第十一节第 20 条：一行没了留在原处收完才拿掉，但它已经不在了，
+            // 撤回了的排着的话、做完了的子代理、点掉了的提示条不能再点出动作）。在长出来的已经在了，照常点
+            .then(if (visible) Modifier else Modifier.inert())
             // 只在收、出来的那一段裁边（高比里面矮）；出来停稳了不裁：里面能点的小东西触摸的范围伸出这一块（[touchAtLeast]）时点得到
             .graphicsLayer { clip = keyboard.value != null || frac.value < 1f }
             .layout { m, c ->
                 val p = m.measure(c)
                 val f = keyboard.value?.at(ime) ?: frac.value
                 val h = (p.height * f).roundToInt()
+                DockMotion.set(owner, if (!visible && !outerFolding) h else 0)
                 layout(p.width, h) { p.placeWithLayer(0, h - p.height) { alpha = f } }
             },
-    ) { content() }
+    ) { CompositionLocalProvider(LocalFolding provides (outerFolding || !visible), content = content) }
 }
 
 /**
@@ -160,4 +177,14 @@ fun <T> lastShown(shown: Boolean, value: T): T {
 }
 
 private class Held<T>(var value: T)
+
+/** 外面有一层 [Unfold] 在收（里面的不另记 [DockMotion]）。 */
+private val LocalFolding = compositionLocalOf { false }
+
+/** 里面的东西点不到、读屏不读：按下去的在最先的那一趟就吃掉（里面的 clickable 只认没被吃掉的按下），语义整个清掉。 */
+private fun Modifier.inert(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+    }
+}.clearAndSetSemantics { }
 

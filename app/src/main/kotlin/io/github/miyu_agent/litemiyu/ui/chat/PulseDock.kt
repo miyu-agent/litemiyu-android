@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,7 +94,8 @@ fun PulseDock(
     // 收回去的那一段照收之前最后的样子画：不然里面的行先没了，整叠一下矮一截再收（h48 量到每一轮结束时输入区上沿一帧跳 72 像素）
     val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents, loop))
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
-    Unfold(shown, "dock", Modifier.testTag("pulse")) {
+    val traced = if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.pulseHeight = it.size.height } else Modifier
+    Unfold(shown, "dock", Modifier.testTag("pulse").then(traced)) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
             // 这一叠里的每一样（第一行、子代理那一块、每一条排着的话、编辑那一条）出来、收回去都是同一个过渡（[Unfold]），不一帧变完：
@@ -199,7 +201,11 @@ private fun EditingRow(onCancel: () -> Unit) {
     }
 }
 
-/** 排着的一条：「↳ 这句话」，换行压成空格，放不下截掉；带着附件的写几个；行末一个暗的撤回图标。点这一行撤回到输入框。 */
+/**
+ * 排着的一条：「↳ 这句话」，换行压成空格，放不下截掉；带着附件的写几个；行末一个暗的撤回图标。点这一行撤回到输入框。
+ * 一条 44dp 高、字一行竖着居中（docs/02 第四节：一叠里挨着摞的、能点的小东西触摸不小于 44dp；一条挨着一条，触摸的范围没地方往外伸，
+ * 只能把行排高），撤回的图标在这一行里，点它就是点这一行。
+ */
 @Composable
 private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
     val c = LocalLm.current
@@ -209,7 +215,7 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 32.dp)
+            .heightIn(min = TOUCH_MIN)
             .clickable(onClickLabel = stringResource(R.string.withdraw), role = Role.Button, onClick = onWithdraw),
     ) {
         Text("↳ ", color = c.faint, style = QueueStyle)

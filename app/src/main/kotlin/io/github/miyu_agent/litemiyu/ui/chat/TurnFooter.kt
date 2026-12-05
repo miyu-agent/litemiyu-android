@@ -1,9 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -77,6 +73,8 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val redo = redoHere(item)
     // 复制、重做那一排（[ActionsBeside] 先量它实际多宽、多高，字照它留地方）
     val actions: @Composable () -> Unit = { FooterActions(item, redo) }
+    // 字照这一排最多会有的按钮留宽：复制（有回答的）加重做（只有最新一轮有，别的轮也照它留，见 [ActionsBeside]）
+    val widest = ACTION_W * ((if (item.answer.isNotEmpty()) 1 else 0) + 1)
     val density = LocalDensity.current
     Column(modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 6.dp)) {
         // 出错的一轮没有脚注那一行（照终端）：复制、重做接在原因那一行后面（miyu-web 出错的一轮收尾那一行同样带按钮）
@@ -95,7 +93,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     null -> stringResource(R.string.failed, o.message)
                 }
                 if (parts.isEmpty()) {
-                    ActionsBeside(actions, small, OUTCOME_PAD + small / 2, Modifier.fillMaxWidth()) { reserve, _ ->
+                    ActionsBeside(actions, small, OUTCOME_PAD + small / 2, Modifier.fillMaxWidth(), widest) { reserve, _ ->
                         Outcome(why, c.error, with(density) { reserve.toDp() })
                     }
                 } else {
@@ -107,7 +105,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
         val lineHeight = with(density) { FooterStyle.lineHeight.toDp() }
         val details = stringResource(R.string.turn_details)
         val model = (item.usage?.model ?: item.model)?.let { parts.indexOf(it) } ?: -1
-        ActionsBeside(actions, lineHeight, FOOTER_PAD + lineHeight / 2, Modifier.fillMaxWidth()) { reserve, beside ->
+        ActionsBeside(actions, lineHeight, FOOTER_PAD + lineHeight / 2, Modifier.fillMaxWidth(), widest) { reserve, beside ->
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -184,23 +182,13 @@ private fun FooterLines(cells: FooterCells, model: Int, buttonPx: Int, beside: I
         Column {
             for (l in lines) {
                 val text = dotted(l, dot)
-                val at = link?.let { l.indexOf(it.first) } ?: -1
-                Text(
-                    if (link == null || at < 0) {
-                        text
-                    } else {
-                        buildAnnotatedString {
-                            append(text)
-                            val style = TextLinkStyles(SpanStyle(color = LocalLm.current.accent))
-                            addLink(LinkAnnotation.Clickable("jobs", style) { link.second() }, at, at + link.first.length)
-                        }
-                    },
-                    color = LocalLm.current.faint,
-                    style = FooterStyle,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // 能点的那一段（「后台仍有 N 个任务在运行」）照它在画出来的字里的位置找（「 · 」换成了画的点，不照原来的字数）
+                val at = link?.let { text.text.indexOf(it.first) } ?: -1
+                if (link != null && at >= 0) {
+                    LinkedLine(text, at, link.first.length, LocalLm.current.accent, LocalLm.current.faint, FooterStyle, link.second)
+                } else {
+                    Text(text, color = LocalLm.current.faint, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

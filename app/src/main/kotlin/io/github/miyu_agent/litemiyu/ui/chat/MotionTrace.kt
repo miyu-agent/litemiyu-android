@@ -26,6 +26,13 @@ object MotionTrace {
     @Volatile
     var dockTop: Float = Float.NaN
 
+    /** 输入框上面那一叠的高（像素）：提示条那一层 + 运行状态行那一叠。和 [dockTop] 一起看，键盘自己动的那一份不算在里面。 */
+    @Volatile
+    var bannerHeight: Int = 0
+
+    @Volatile
+    var pulseHeight: Int = 0
+
     fun refresh() {
         on = BuildConfig.DEBUG && Log.isLoggable(TAG, Log.DEBUG)
     }

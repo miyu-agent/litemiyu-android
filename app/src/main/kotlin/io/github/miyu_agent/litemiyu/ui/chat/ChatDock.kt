@@ -70,7 +70,10 @@ fun ChatDock(
     LaunchedEffect(loop == null) { if (loop == null) loopOpen = false }
     key(s.sessionId) {
         // 提示条每一条自己出来、收回去（[DockBanners]），这一层只排它们
-        Column(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier) { banner() }
+        Column(if (MotionTrace.on) Modifier.onGloballyPositioned {
+            MotionTrace.dockTop = it.positionInRoot().y
+            MotionTrace.bannerHeight = it.size.height
+        } else Modifier) { banner() }
         PulseDock(
             running = s.running,
             items = s.items,

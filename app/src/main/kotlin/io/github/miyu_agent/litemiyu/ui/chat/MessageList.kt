@@ -224,7 +224,7 @@ private fun TraceFrames(follower: Follower) {
             withFrameNanos { t ->
                 val info = follower.state.layoutInfo
                 val rows = info.visibleItemsInfo.joinToString(" ") { "${it.key.toString().takeLast(10)}@${it.offset}+${it.size}" }
-                MotionTrace.frame { "F t=${t / 1_000_000} ${follower.describe()} vp=${info.viewportEndOffset - info.viewportStartOffset} dock=${MotionTrace.dockTop.toInt()} act=${MotionTrace.active()} | $rows" }
+                MotionTrace.frame { "F t=${t / 1_000_000} ${follower.describe()} stack=${MotionTrace.bannerHeight + MotionTrace.pulseHeight} vp=${info.viewportEndOffset - info.viewportStartOffset} dock=${MotionTrace.dockTop.toInt()} act=${MotionTrace.active()} | $rows" }
                 if (ThinkTrace.any()) MotionTrace.frame { ThinkTrace.line() }
             }
         }

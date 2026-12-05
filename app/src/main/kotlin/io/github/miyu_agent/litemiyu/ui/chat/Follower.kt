@@ -263,7 +263,7 @@ class Follower(val state: LazyListState) {
         imeLeft = l
         // 视口在变高（键盘在收、输入框上面那一叠在收）：这一帧之后的一帧还没滑上来的不自己滑（[frame]），只由视口多出来的露出来
         if (Reveal.growing(dv, l, imeClosing)) growing = true
-        MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()}" }
+        MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()} kb=$kb ak=$ateKb ad=$ateDock" }
         if (System.nanoTime() < pinUntil && !state.isScrollInProgress) {
             // 点开、收起（[pinFor]，网页 `toggled` 的 `hold`）：被点的那一行不动，就是它上面的都不动，照最上面那一行钉住。跟着、在底下的
             // 先拿垫的空白（变高的吃掉、变矮的垫上，同网页 hold 时 spacer 照 `padFor` 变）：不满一屏的往下长、往上收，上面一个像素不动；
@@ -302,12 +302,14 @@ class Follower(val state: LazyListState) {
                 val use = min(padGoal, -dv)
                 padGoal -= use
                 bridge += use
-                // 吃掉的记下来：它收回去时一轮在跑的只垫回这么多，顶上去的那一截正文落回去（补充一）
-                if (kb) ateKb += use else ateDock += use
+                // 吃掉的记下来：它收回去时一轮在跑的只垫回这么多，顶上去的那一截正文落回去（补充一）。键盘在收的时候视口变矮的不是键盘
+                // （是跟着键盘长出来的运行状态行、输入框上面那一叠），记在那一叠的账上：原来记在键盘上，下一次键盘收起时多垫回这么多，
+                // 正文停在比原来高的地方、下面多空一截（帮手六十二那张表「一轮在跑、键盘」消失后差 -19～-27，帮手八十二逐帧查到）
+                if (Reveal.keyboardAte(kb, imeClosing)) ateKb += use else ateDock += use
                 // 键盘在收（视口在变高）的时候输入框上面那一叠跟着键盘的进度长出来（发出去那一下运行状态行出来）：吃不掉的不往上推正文，
                 // 藏到下沿外面（还没滑上来的），由接着变高的视口露出来。同一帧里先排一遍那一叠长了、视口矮了几像素，再排一遍键盘下去了、
                 // 视口高了一截；原来矮的那几像素每帧把正文往上推一点、高的那截只抵还没滑上来的，键盘收完时正文被顶上去 50 多像素，之后再落回（h77）
-                val rest = Reveal.hide(-dv, use, l, imeClosing)
+                val rest = Reveal.hide(-dv, use, l, imeClosing, DockMotion.shrinking())
                 if (rest > 0) {
                     glide += rest
                     MotionTrace.frame { "G hide=$rest" }
@@ -337,7 +339,10 @@ class Follower(val state: LazyListState) {
                 var rest = if (running || settling) dv - g.roundToInt() - back else 0
                 // 视口变高以后内容不满一屏了（键盘弹着时多出一屏、收起后放得下）：只垫到最老的那一行顶在最上面为止，多的那一截跟着键盘
                 // 往下落到靠上的位置（网页视口变高时 `floor` 跟着退、停在 `base`），和键盘同时停；不然垫着的一轮结束才收，字那时才往下走
-                fitPad?.let { f -> rest = min(rest, max(0f, f - padGoal + glide).roundToInt()) }
+                // 一轮刚结束（settling）不这样落：这时收尾行在长、回答可能一次给完，照现在的内容判「放得下」，先落下去、等收尾行长出来
+                // 又滑上去（帮手八十二：真机上内容比一屏长一点、一轮结束时正文先往下 26 像素、停 0.33 秒再往上 40）。都垫上，
+                // 收起走完以后照最后的样子一起收（第 2 条的 release），放得下的那时再落到靠上的位置
+                rest = Reveal.fitRest(rest, fitPad, padGoal, glide, settling)
                 if (rest > 0) {
                     padGoal += rest
                     bridge -= rest

@@ -1,5 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import kotlin.math.roundToInt
+
 /**
  * 视口变高的那几帧只露、不推（docs/02 第十一节第 19 条，[Follower] 用；纯函数，JVM 测试守着）。
  *
@@ -20,11 +22,30 @@ object Reveal {
     }
 
     /**
-     * 视口这一次矮了 [shrink]（输入框上面那一叠长出来），垫的空白吃掉了 [ate]：剩下的要藏到下沿外面多少（加进还没滑上来的）。只在键盘
-     * 在收（[keyboardLeft] 大于 0 且 [closing]）时藏，别的时候照第 18 条把正文顶上去。
+     * 视口这一次矮了 [shrink]（输入框上面那一叠长出来、输入框多了一行），垫的空白吃掉了 [ate]：剩下的要藏到下沿外面多少（加进还没滑上来的）。
+     * 放不放得下照变完以后的视口判：键盘在收（[keyboardLeft] 大于 0 且 [closing]）时全藏；那一叠里同时有在收的（[dockShrinking]：
+     * 收完还要让出来的像素）时藏到它为止，它收的时候视口变高、藏着的露出来；都没有的照第 18 条把正文顶上去。原来只认键盘：撤回排着的话时
+     * 字回到输入框、输入框当场多一行，正文被一帧顶上去 69 像素，那一条接着收、正文又落回来（帮手八十二量到连着撤三条先上 138 再下）。
      */
-    fun hide(shrink: Int, ate: Int, keyboardLeft: Int, closing: Boolean): Int =
-        if (keyboardLeft > 0 && closing) (shrink - ate).coerceAtLeast(0) else 0
+    fun hide(shrink: Int, ate: Int, keyboardLeft: Int, closing: Boolean, dockShrinking: Int = 0): Int {
+        val rest = (shrink - ate).coerceAtLeast(0)
+        return if (keyboardLeft > 0 && closing) rest else minOf(rest, dockShrinking.coerceAtLeast(0))
+    }
+
+    /**
+     * 视口变矮、吃掉的垫的空白记在谁的账上：键盘在弹出（[kb] 且不在收）的是键盘吃的，收起时垫回；键盘在收的时候视口还变矮，是跟着键盘长出来的
+     * 那一叠（运行状态行、排着的话），记在那一叠的账上，等它收回去时垫回。
+     */
+    fun keyboardAte(kb: Boolean, closing: Boolean): Boolean = kb && !closing
+
+    /**
+     * 视口变高、要垫成空白的 [rest] 里，内容放得下了（[fitPad]：最老的那一行顶在最上面要垫多高）的只垫到那里，多的跟着输入区落到靠上的位置；
+     * 一轮刚结束（[settling]）不这样落：收尾行在长、回答可能一次给完，照现在的内容判「放得下」会先落、再被长出来的顶回去，都垫上等 release 一起收。
+     */
+    fun fitRest(rest: Int, fitPad: Float?, padGoal: Int, glide: Float, settling: Boolean): Int {
+        if (settling || fitPad == null) return rest
+        return minOf(rest, kotlin.math.max(0f, fitPad - padGoal + glide).roundToInt())
+    }
 
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)

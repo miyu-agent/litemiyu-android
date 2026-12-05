@@ -1,0 +1,22 @@
+package io.github.miyu_agent.litemiyu.ui.chat
+
+/**
+ * 输入框上面那一叠里在收的还要让出来多少（像素）：每个在收的 [Unfold] 排版时记下自己现在的高（收完就是这么多让出来），跟随器在视口变矮的那一帧
+ * 读总数（[Reveal.hide]：同时有在收的，长出来的那截只藏不推，等它收的时候露出来）。外面那一层在收的，里面的不另记（那截已经算在外面那一层里）。
+ * 只在主线程上读写（排版、跟随器的对账都在主线程）。
+ */
+object DockMotion {
+    private val left = HashMap<Any, Int>()
+
+    /** [owner] 这一块收完还要让出来 [px]（不在收的记 0）。 */
+    fun set(owner: Any, px: Int) {
+        if (px > 0) left[owner] = px else left.remove(owner)
+    }
+
+    fun clear(owner: Any) {
+        left.remove(owner)
+    }
+
+    /** 这一叠里在收的加起来还要让出来多少。 */
+    fun shrinking(): Int = left.values.sum()
+}

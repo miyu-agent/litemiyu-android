@@ -149,7 +149,7 @@ private fun Hint(text: String, onClick: () -> Unit) {
     )
 }
 
-/** 一行的高：同排着的话（[PulseDock] 的 `QueuedRow`）。 */
+/** 一行的高（排着的话一条 44dp，这里没跟：见 docs/02 第四节，子代理那一块最多六行，排到 44dp 要占三分之一屏，等定）。 */
 private val ROW_HEIGHT = 28.dp
 private val NAME_MAX = 140.dp
 

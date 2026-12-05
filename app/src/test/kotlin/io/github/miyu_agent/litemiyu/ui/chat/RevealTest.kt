@@ -51,6 +51,38 @@ class RevealTest {
     }
 
     @Test
+    fun `那一叠里同时有在收的：长出来的那截藏到它收完要让出来的为止，多的照第 18 条顶上去`() {
+        // 键盘开着连着撤三条排着的话：字回到输入框、输入框多一行（69），三条各 132 像素在收：全藏，收的时候露出来
+        assertEquals(69, Reveal.hide(shrink = 69, ate = 0, keyboardLeft = 0, closing = false, dockShrinking = 396))
+        // 垫的空白先吃掉，剩下的才藏
+        assertEquals(29, Reveal.hide(shrink = 69, ate = 40, keyboardLeft = 0, closing = false, dockShrinking = 396))
+        // 撤回一条三行的话：输入框多两行（138），那一条只让出 132：藏 132，多的 6 顶上去
+        assertEquals(132, Reveal.hide(shrink = 138, ate = 0, keyboardLeft = 0, closing = false, dockShrinking = 132))
+        // 没有在收的：不藏
+        assertEquals(0, Reveal.hide(shrink = 138, ate = 0, keyboardLeft = 0, closing = false, dockShrinking = 0))
+        // 键盘在收的照旧全藏
+        assertEquals(138, Reveal.hide(shrink = 138, ate = 0, keyboardLeft = 500, closing = true, dockShrinking = 10))
+    }
+
+    @Test
+    fun `键盘在收时运行状态行跟着长出来吃掉的空白记在那一叠上，不记在键盘上`() {
+        assertTrue(Reveal.keyboardAte(kb = true, closing = false))
+        // 发出去那一下：键盘在收、运行状态行跟着长出来，吃掉 26 像素；原来记在键盘上，下次键盘收起时多垫回 26，正文停高了一截
+        assertFalse(Reveal.keyboardAte(kb = true, closing = true))
+        assertFalse(Reveal.keyboardAte(kb = false, closing = false))
+    }
+
+    @Test
+    fun `放得下了只垫到最老的那一行顶在最上面，一轮刚结束时都垫`() {
+        // 键盘收起、内容放得下了：只垫 30，多的落下去
+        assertEquals(30, Reveal.fitRest(rest = 108, fitPad = 30f, padGoal = 0, glide = 0f, settling = false))
+        // 一轮刚结束、运行状态行收回去（收尾行同时在长、「ok」一次给完）：都垫，不先落（真机上先往下 26 再往上 40）
+        assertEquals(108, Reveal.fitRest(rest = 108, fitPad = -64f, padGoal = 0, glide = 0f, settling = true))
+        assertEquals(0, Reveal.fitRest(rest = 108, fitPad = -64f, padGoal = 0, glide = 0f, settling = false))
+        assertEquals(108, Reveal.fitRest(rest = 108, fitPad = null, padGoal = 0, glide = 0f, settling = false))
+    }
+
+    @Test
     fun `视口在变高：dv 大于 0，或者键盘在收`() {
         assertTrue(Reveal.growing(dv = 37, keyboardLeft = 0, closing = false))
         assertTrue(Reveal.growing(dv = 0, keyboardLeft = 873, closing = true))
