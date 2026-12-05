@@ -23,14 +23,21 @@ object ImageCodec {
     /** 编好的一张：落在 [file]，[mimeType] 是 image/jpeg 或 image/png。 */
     data class Prepared(val file: File, val mimeType: String, val width: Int, val height: Int)
 
-    /** 不是能解的图片（格式不认、文件坏了）。 */
+    /** 不是能解的图片（格式不认、头就坏了）。 */
     class NotImage(what: String) : IOException("not an image: $what")
 
-    /** 把 [open] 打开的图编好写进 [out]（扩展名由这里定：out 加 .jpg 或 .png）。 */
-    fun prepare(open: () -> InputStream, out: File, what: String, bytes: Long = -1): Prepared {
+    /** 认得出是图，但读不全、解不开（截短了、中间坏了，[ImageCheck]）。 */
+    class Unreadable(what: String) : IOException("unreadable image: $what")
+
+    /**
+     * 把 [open] 打开的图编好写进 [out]（扩展名由这里定：out 加 .jpg 或 .png）。认得出是图以后先问 [complete]（[ImageCheck.complete]，
+     * 交回假的抛 [Unreadable]）：原样交的应用不解码，截短的图原来要走到核心那头才被拒。
+     */
+    fun prepare(open: () -> InputStream, out: File, what: String, bytes: Long = -1, complete: (mime: String?) -> Boolean = { true }): Prepared {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         open().use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw NotImage(what)
+        if (!complete(bounds.outMimeType)) throw Unreadable(what)
         val orientation = orientation(open)
         if (AttachRules.passThrough(bounds.outMimeType, bytes.coerceAtLeast(0), bounds.outWidth, bounds.outHeight)) {
             passThrough(open, out, bounds, orientation)?.let { return it }
