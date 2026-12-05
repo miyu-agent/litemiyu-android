@@ -1,12 +1,11 @@
 package io.github.miyu_agent.litemiyu.ui.onboarding
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
@@ -15,11 +14,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -34,8 +35,8 @@ import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.OnboardingPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
-import io.github.miyu_agent.litemiyu.ui.settings.BusyButton
 import io.github.miyu_agent.litemiyu.ui.settings.CancelButton
+import io.github.miyu_agent.litemiyu.ui.settings.FormSubmit
 import io.github.miyu_agent.litemiyu.ui.settings.Hint
 import io.github.miyu_agent.litemiyu.ui.settings.KeyField
 import io.github.miyu_agent.litemiyu.ui.settings.ModelChoiceList
@@ -87,6 +88,28 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
     }
     // 在填某一家的表、或者测试没通过停在「再试」上：系统的返回键回到供应商的清单（和「换一家」一样），不退出这一步。
     BackHandler(enabled = pending == null && (choice != null || failed != null)) { toOther() }
+    // 填密钥、再试、目录没取到这几页主要的按钮（测试连接、重试）在页底那一排的右端，「跳过」在最左（docs/02 第四节；项目主人
+    // 2026-12-05：原来「测试连接」在密钥框下面，右下角是「跳过」，习惯去点右下角就跳过了）
+    val form = remember { FormSubmit() }
+    val retry = remember { FormSubmit() }
+    val canEdit = state.supported == true && state.broken == null
+    val bar = when {
+        failed != null -> StepButtons(onSkip = onNext, onNext = { retry.action?.invoke() }, nextLabel = R.string.retry, busy = state.busy != null)
+        choice != null -> StepButtons(
+            onSkip = onNext,
+            onNext = { form.action?.invoke() },
+            nextLabel = R.string.test_and_use,
+            nextEnabled = canEdit,
+            busy = state.busy != null,
+        )
+        state.catalog is CatalogLoad.Failed -> StepButtons(
+            onSkip = onNext,
+            onNext = { hub.loadCatalog(refresh = true) },
+            nextLabel = R.string.retry,
+            busy = state.busy?.op == Op.CATALOG,
+        )
+        else -> StepButtons(onSkip = onNext)
+    }
     when {
         pending != null -> PickModel(pending, connected?.tested, state, hub, onNext, onOther = toOther)
         modelReady && !another -> StepScaffold(StepButtons(onSkip = null, onNext = onNext)) {
@@ -96,13 +119,12 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                 Text(stringResource(R.string.choose_another))
             }
         }
-        // 取目录没成、测试没通过时「跳过」和「重试」并排写在那一块里，页底不再重复一个「跳过」
-        else -> StepScaffold(StepButtons(onSkip = if (failed != null || state.catalog is CatalogLoad.Failed && choice == null) null else onNext), scroll = false) {
+        else -> StepScaffold(bar, scroll = false) {
             Column(Modifier.fillMaxSize()) {
                 SettingsGate(state) { readOnly ->
                     val c = choice
                     when {
-                        failed != null -> Retry(failed!!, state, hub, onOther = toOther, onSkip = onNext)
+                        failed != null -> Retry(failed!!, state, hub, onOther = toOther, bar = retry)
                         c == null -> ProviderPicker(
                             state,
                             configured = state.providers?.providers.orEmpty().mapNotNull { it.catalog }.toSet(),
@@ -113,6 +135,7 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                             },
                             modifier = Modifier.fillMaxSize(),
                             onSkip = onNext,
+                            inlineActions = false,
                             header = { item { StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_model_sub)) } },
                         )
                         else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -127,10 +150,11 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
                                     hub.add(it, connect = true)
                                 },
                                 onCancel = { hub.cancel() },
+                                bar = form,
                             )
                             // 测试被人停下了：说一句，表照旧能再交
                             if ((note as? Note.Failed)?.cancelled == true) Hint(stringResource(R.string.test_cancelled))
-                            TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            TextButton(onClick = toOther, modifier = Modifier.padding(horizontal = 8.dp).testTag("choose_another")) {
                                 Text(stringResource(R.string.choose_another))
                             }
                         }
@@ -200,28 +224,32 @@ private fun ColumnScope.PickModel(
     }
 }
 
-/** 测试没通过：核心的话；换一个密钥（不填就用原来的）再试；或者换一家。 */
+/**
+ * 测试没通过：核心的话；换一个密钥（不填就用原来的）再试；或者换一家。「重试」「跳过」在页底那一排（[bar] 交「重试」的动作）；
+ * 在连的时候这里写「正在连接…」和「取消」（停下这一次，留在这一步）。
+ */
 @Composable
-private fun Retry(note: Note.Tested, state: SettingsState, hub: SettingsHub, onOther: () -> Unit, onSkip: () -> Unit) {
+private fun Retry(note: Note.Tested, state: SettingsState, hub: SettingsHub, onOther: () -> Unit, bar: FormSubmit) {
     val key = rememberKeyState()
     val busy = state.busy
     Column(Modifier.verticalScroll(rememberScrollState())) {
         StepTitle(stringResource(R.string.onb_model_title), stringResource(R.string.onb_retry_sub))
-        if (busy == null) Outcome(note.result.detail, ok = false) else Working(stringResource(R.string.testing))
+        if (busy == null) {
+            Outcome(note.result.detail, ok = false)
+        } else {
+            Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Working(stringResource(R.string.testing), Modifier.weight(1f))
+                CancelButton { hub.cancel() }
+            }
+        }
         // 再试的那一次被人停下了：原来的原因照旧写着，另说一句停下了
         if (busy == null && (state.note as? Note.Failed)?.cancelled == true) Hint(stringResource(R.string.test_cancelled))
         KeyField(key, enabled = busy == null, saved = true)
-        // 「重试」「跳过」并排；在连的时候「跳过」换成「取消」（停下这一次，留在这一步）
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BusyButton(stringResource(R.string.retry), busy = busy != null, enabled = true, tag = "retry_connect") {
+        SideEffect {
+            bar.action = {
                 val secret = key.secretOrNull()
                 key.clearText()
                 hub.connect(note.id, secret)
-            }
-            if (busy != null) {
-                CancelButton { hub.cancel() }
-            } else {
-                TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp).testTag("retry_skip")) { Text(stringResource(R.string.skip)) }
             }
         }
         TextButton(onClick = onOther, enabled = busy == null, modifier = Modifier.padding(horizontal = 8.dp).testTag("choose_another")) {

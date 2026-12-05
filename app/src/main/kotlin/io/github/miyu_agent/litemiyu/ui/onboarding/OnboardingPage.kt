@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -145,7 +146,9 @@ private fun stepName(step: OnbStep): String = stringResource(
 )
 
 /**
- * 下面一排按钮：左边不太显眼的「跳过」（[onSkip] 是 null 时没有），右边主要的「下一步」（[onNext] 是 null 时没有；[busy] 时转圈）。
+ * 下面一排按钮（docs/02 第四节「按钮的位置」）：主要的「下一步」（或这一页主要要做的事，[nextLabel]）在最右（[onNext] 是 null 时
+ * 没有；[busy] 时原地转圈、变灰，不换字、不挪位置），次要的「跳过」「以后再说」在最左、轻一档（[onSkip] 是 null 时没有）。
+ * 只有「跳过」的页它照旧在左边，右下角空着：右下角从来不是「跳过」（照 Android 设置向导的页脚：主要的在右、次要的在左）。
  */
 data class StepButtons(
     val onSkip: (() -> Unit)?,
@@ -164,13 +167,14 @@ fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, conte
     // 两个按钮都没有的（这一步的按钮在内容里，例如 Linux 环境没装成的卡片上的「跳过」「重试」）：不画空着的一排
     if (buttons.onSkip == null && buttons.onNext == null) return
     Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         buttons.onSkip?.let { skip ->
             TextButton(onClick = skip, modifier = Modifier.heightIn(min = 48.dp).testTag("skip")) { Text(stringResource(buttons.skipLabel)) }
         }
+        Spacer(Modifier.weight(1f))
         buttons.onNext?.let { go ->
             Button(
                 onClick = go,

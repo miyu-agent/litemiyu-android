@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +47,8 @@ fun ProviderPicker(
     modifier: Modifier = Modifier,
     onSkip: (() -> Unit)? = null,
     header: LazyListScope.() -> Unit = {},
+    /** 目录没取到时「重试」「跳过」画在这里；首次引导传 false，它们在页底那一排。 */
+    inlineActions: Boolean = true,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf("") }
@@ -58,9 +61,15 @@ fun ProviderPicker(
             is CatalogLoad.Failed -> item {
                 Banner(catalog.message.ifEmpty { stringResource(R.string.catalog_failed) }, warn = true)
                 // 首次引导里（[onSkip]）「跳过」和「重试」并排（项目主人：失败了要有重试和跳过）；「自定义…」照样在下面
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BusyButton(stringResource(R.string.retry), busy = busy, enabled = true, tag = "catalog_retry", onClick = onRetry)
-                    if (onSkip != null) TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_skip")) { Text(stringResource(R.string.skip)) }
+                if (inlineActions) {
+                    // 主要的「重试」在右，「跳过」在它左边（docs/02 第四节）
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
+                        if (onSkip != null) TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_skip")) { Text(stringResource(R.string.skip)) }
+                        BusyButton(stringResource(R.string.retry), busy = busy, enabled = true, tag = "catalog_retry", onClick = onRetry)
+                    }
                 }
             }
             is CatalogLoad.Loaded -> {
