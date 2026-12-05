@@ -65,7 +65,15 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
     glide = g.coerceIn(-view.toFloat(), extendPx.toFloat())
     // 滑不下的（超过上面多排的那一截）直接到
     bridge = layoutTop - target + (g - glide)
+    // 没在跑的时候底下变矮了（原地重放接回来的内容短一截：换语言重起核心、恢复撤回以后）：没有接下来的字来填，垫上的空白当场照
+    // `release` 收掉（第十一节第 2 条）；不然它一直垫到下一轮，正文停在比底高一截的地方（协调者真机上换语言后空约 730 像素）。
+    // 一轮刚结束在收的、重做和编辑记着位置的（[keep]）、刚发出去的不在这里管
+    val idleShrink = goal > padGoal && !running && release == null && releaseAt < 0 && kept == null && System.nanoTime() >= sentUntil
     padGoal = goal
+    if (idleShrink) {
+        releaseAt = System.nanoTime()
+        MotionTrace.frame { "D idle release pad=$goal" }
+    }
     if (away > 0f) scrollAsk += away
     if (pinNow && r != null) {
         follow = false
