@@ -1,24 +1,18 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -40,6 +35,7 @@ import io.github.miyu_agent.litemiyu.acp.ModelFacts
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
+import io.github.miyu_agent.litemiyu.ui.sheets.effortName
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 // 模型资料页（[ModelPage]）、添加模型页（[AddModelPage]）共用的几样：一项一行（名字、值、来源、恢复），输入类型的一排勾选，
@@ -62,26 +58,34 @@ fun FacetRow(
     onEdit: (() -> Unit)?,
     onReset: (() -> Unit)?,
     mono: Boolean = false,
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalLm.current
     Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .then(if (onEdit != null) Modifier.clickable(enabled = enabled, onClick = onEdit) else Modifier)
+            .then(if (onEdit != null) Modifier.clickable(enabled = enabled, role = if (menu != null) Role.DropdownList else null, onClick = onEdit) else Modifier)
             .testTag("facet_$tag")
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Text(
-                value,
-                color = if (own) c.text else c.dim,
-                style = if (mono) MonoStyle else BodyStyle,
-                fontWeight = if (own) FontWeight.Medium else null,
-                textAlign = TextAlign.End,
-                modifier = Modifier.padding(start = 12.dp).widthIn(max = 200.dp),
-            )
+            // 点开是菜单的（思考程度）：值后面一个朝下的箭头，菜单贴着值弹出来（docs/02 第四节「从几样里选」）
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        value,
+                        color = if (own) c.text else c.dim,
+                        style = if (mono) MonoStyle else BodyStyle,
+                        fontWeight = if (own) FontWeight.Medium else null,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.padding(start = 12.dp).widthIn(max = 200.dp),
+                    )
+                    if (menu != null) DropArrow(enabled && onEdit != null)
+                }
+                menu?.invoke()
+            }
         }
         SourceAndReset(own, source, tag, enabled, onReset.takeIf { own })
         if (error != null) Text(error, color = c.error, style = SmallStyle, modifier = Modifier.padding(top = 2.dp).testTag("facet_error_$tag"))
@@ -122,27 +126,20 @@ private fun SourceLine(own: Boolean, source: String?) {
 }
 
 /**
- * 输入类型：五个能勾的小块（终端编辑窗里一排 `[x] 文字`）。[on] 是现在勾着的（没写的照继承的、暗着画：[own] 为假），点一个
- * 交回点完以后勾着的（先后照 [ModelFacts.INPUTS]）。
+ * 输入类型：一列五行，每行一个勾选框（终端编辑窗里一排 `[x] 文字`；docs/02 第四节「从几样里选」：几样里选几样用一列带勾的行）。
+ * [on] 是现在勾着的（没写的照继承的、暗着画：[own] 为假），点一行交回点完以后勾着的（先后照 [ModelFacts.INPUTS]）。
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InputChips(on: List<String>, own: Boolean, enabled: Boolean, onChange: (List<String>) -> Unit) {
-    val c = LocalLm.current
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-        for (kind in ModelFacts.INPUTS) {
-            val ticked = kind in on
-            FilterChip(
-                selected = ticked,
-                onClick = {
-                    val next = if (ticked) on - kind else on + kind
-                    onChange(ModelFacts.INPUTS.filter { it in next })
-                },
-                enabled = enabled,
-                label = { Text(inputName(kind), color = if (own || !ticked) c.text else c.dim) },
-                modifier = Modifier.testTag("input_$kind"),
-            )
-        }
+    CheckRows(
+        options = ModelFacts.INPUTS.map { Pick(it, inputName(it)) },
+        on = on.toSet(),
+        enabled = enabled,
+        tag = "input",
+        dim = !own,
+    ) { kind, tick ->
+        val next = if (tick) on + kind else on - kind
+        onChange(ModelFacts.INPUTS.filter { it in next })
     }
 }
 
@@ -188,35 +185,10 @@ fun NumberDialog(title: String, initial: String, placeholder: String?, decimal: 
     )
 }
 
-/** 思考程度：「继承默认设置」（交 null）和这个模型的几档（终端编辑窗的选项）。 */
+/** 思考程度的几样：「继承默认设置」（交 null）和这个模型的几档（终端编辑窗的选项），名字同换模型面板的（[effortName]）。 */
 @Composable
-fun EffortDialog(levels: List<String>, current: String?, onDone: (String?) -> Unit, onDismiss: () -> Unit) {
-    val c = LocalLm.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = DialogTags,
-        title = { Text(stringResource(R.string.field_effort)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                for (level in listOf<String?>(null) + levels) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { onDone(level) }
-                            .testTag("effort_${level ?: "inherit"}"),
-                    ) {
-                        RadioButton(selected = level == current, onClick = { onDone(level) })
-                        Text(level ?: stringResource(R.string.effort_inherit), color = c.text, style = BodyStyle)
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
+fun effortPicks(levels: List<String>): List<Pick<String?>> =
+    listOf(Pick<String?>(null, stringResource(R.string.effort_inherit))) + levels.map { Pick<String?>(it, effortName(it, it)) }
 
 /** 温度的数怎么写：整数不带小数点，别的照原样（0.7）。 */
 fun temperatureText(t: Double): String = if (t == Math.rint(t) && kotlin.math.abs(t) < 1e9) t.toLong().toString() else t.toString()

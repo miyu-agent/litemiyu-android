@@ -2,14 +2,10 @@ package io.github.miyu_agent.litemiyu.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,7 +72,6 @@ fun ProviderForm(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CustomFields(
     key: androidx.compose.foundation.text.input.TextFieldState,
@@ -96,18 +91,14 @@ private fun CustomFields(
     SectionLabel(stringResource(R.string.custom_title))
     Hint(stringResource(R.string.custom_sub))
     Field(url, { url = it }, R.string.field_url, "custom_url", can, hint = "https://…", keyboard = KeyboardType.Uri, mono = true)
-    Hint(stringResource(R.string.field_driver))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-        for ((wire, label) in Drivers) {
-            FilterChip(
-                selected = driver == wire,
-                onClick = { driver = wire },
-                enabled = can,
-                label = { Text(stringResource(label)) },
-                modifier = Modifier.heightIn(min = 48.dp).testTag("driver_$wire"),
-            )
-        }
-    }
+    // 接口：下拉的框，和上下的文字框一样（docs/02 第四节「从几样里选」；miyu-web 供应商表单的 `select()`）
+    DropdownField(
+        label = stringResource(R.string.field_driver),
+        options = Drivers.map { (wire, label) -> Pick(wire, stringResource(label)) },
+        selected = driver,
+        enabled = can,
+        tag = "driver",
+    ) { driver = it }
     KeyField(key, enabled = can, saved = false)
     Field(name, { name = it }, R.string.field_name, "custom_name", can, hint = stringResource(R.string.field_name_hint))
     Field(id, { id = it }, R.string.field_id, "custom_id", can, hint = stringResource(R.string.field_id_hint), mono = true)

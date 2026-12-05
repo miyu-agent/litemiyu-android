@@ -23,6 +23,7 @@ import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.ui.sheets.effortName
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.chat.Format
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -85,7 +86,7 @@ fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: Se
             val effort = facts.effort
             FacetRow(
                 label = stringResource(R.string.field_effort),
-                value = effort.own ?: stringResource(if (m.efforts.isEmpty()) R.string.effort_none else R.string.effort_inherit),
+                value = effort.own?.let { effortName(it, it) } ?: stringResource(if (m.efforts.isEmpty()) R.string.effort_none else R.string.effort_inherit),
                 own = effort.isOwn,
                 source = effort.sourceLabel,
                 tag = "effort",
@@ -94,6 +95,19 @@ fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: Se
                 // 目录里没有这个模型的思考档位：改不了（同终端）
                 onEdit = if (m.efforts.isEmpty()) null else ({ editing = "effort" }),
                 onReset = { resetting = "effort" },
+                // 几档里选一档：贴着值弹出的菜单（docs/02 第四节「从几样里选」），不再是一个对话框
+                menu = if (m.efforts.isEmpty()) null else ({
+                    ChoiceMenu(
+                        expanded = editing == "effort",
+                        options = effortPicks(m.efforts),
+                        selected = effort.own,
+                        tag = "effort",
+                        onDismiss = { editing = null },
+                    ) { level ->
+                        editing = null
+                        save(base.copy(effort = level?.let { Patch.Set(it) } ?: Patch.Clear))
+                    }
+                }),
             )
             val t = facts.temperature
             FacetRow(
@@ -193,9 +207,6 @@ private fun ModelDialogs(
             facts.maxOutput.inherited?.let(Format::tokens), decimal = false, onDone = { save(base.copy(maxOutput = text(it))) }, onDismiss = close)
         "temperature" -> NumberDialog(stringResource(R.string.field_temperature), facts.temperature.own?.let(::temperatureText).orEmpty(),
             stringResource(R.string.temperature_unset), decimal = true, onDone = { save(base.copy(temperature = text(it))) }, onDismiss = close)
-        "effort" -> EffortDialog(m.efforts, facts.effort.own, onDone = { level ->
-            save(base.copy(effort = level?.let { Patch.Set(it) } ?: Patch.Clear))
-        }, onDismiss = close)
     }
     if (resetting != null) {
         val (name, source) = when (resetting) {

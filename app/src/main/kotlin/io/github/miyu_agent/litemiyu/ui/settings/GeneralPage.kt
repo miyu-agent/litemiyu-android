@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.settings
 
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,11 +72,14 @@ fun GeneralPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                         enabled = enabled,
                         onEdit = { editing = item.key },
                         onSet = { set(item.key, it) },
+                        menuOpen = editing == item.key,
+                        onMenuDismiss = { editing = null },
                     )
                 }
             }
             val item = items.firstOrNull { it.key == editing }
-            if (item != null) {
+            // 单选的在那一行贴着值弹菜单（[SettingRow]），别的弹改的框
+            if (item != null && item.kind != SettingKind.CHOICE) {
                 SettingEditor(item, onDone = { value ->
                     editing = null
                     set(item.key, value)
@@ -93,14 +98,17 @@ private fun SettingRow(
     enabled: Boolean,
     onEdit: () -> Unit,
     onSet: (Any?) -> Unit,
+    menuOpen: Boolean,
+    onMenuDismiss: () -> Unit,
 ) {
     val c = LocalLm.current
     val bool = item.kind == SettingKind.BOOL
+    val choice = item.kind == SettingKind.CHOICE
     Column(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(enabled = enabled) { if (bool) onSet(item.value != true) else onEdit() }
+            .clickable(enabled = enabled, role = if (choice) Role.DropdownList else null) { if (bool) onSet(item.value != true) else onEdit() }
             .testTag("setting_${item.key}")
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
@@ -115,15 +123,30 @@ private fun SettingRow(
                     modifier = Modifier.testTag("switch_${item.key}"),
                 )
             } else {
-                Text(
-                    valueText(item),
-                    color = if (item.value == null) c.dim else c.text,
-                    style = if (item.kind == SettingKind.INT || item.kind == SettingKind.DURATION) MonoStyle else BodyStyle,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp),
-                )
+                // 单选的：值后面朝下的箭头，点了贴着值弹菜单、现在的那一项打勾（docs/02 第四节「从几样里选」；miyu-web 设置的 `select()`）
+                Box {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            valueText(item),
+                            color = if (item.value == null) c.dim else c.text,
+                            style = if (item.kind == SettingKind.INT || item.kind == SettingKind.DURATION) MonoStyle else BodyStyle,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 12.dp).widthIn(max = 180.dp),
+                        )
+                        if (choice) DropArrow(enabled)
+                    }
+                    if (choice) {
+                        ChoiceMenu(
+                            expanded = menuOpen,
+                            options = item.choices.map { Pick(it.value, it.label) },
+                            selected = item.value?.toString(),
+                            tag = "choice_${item.key}",
+                            onDismiss = onMenuDismiss,
+                        ) { onMenuDismiss(); onSet(it) }
+                    }
+                }
             }
         }
         item.help?.let { Text(it, color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 2.dp)) }

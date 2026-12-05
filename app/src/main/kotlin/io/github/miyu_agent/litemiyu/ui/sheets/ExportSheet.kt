@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
@@ -38,6 +38,8 @@ import io.github.miyu_agent.litemiyu.engine.Export
 import io.github.miyu_agent.litemiyu.engine.exportMarkdown
 import io.github.miyu_agent.litemiyu.media.ExportFiles
 import io.github.miyu_agent.litemiyu.media.Shares
+import io.github.miyu_agent.litemiyu.ui.settings.Pick
+import io.github.miyu_agent.litemiyu.ui.settings.Segments
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
@@ -91,12 +93,14 @@ fun ExportSheet(engine: Engine, sessionId: String, onDismiss: () -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.export_tools), color = c.text, style = BodyStyle, modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !fullTools, onClick = { fullTools = false }, label = { Text(stringResource(R.string.export_tools_line)) },
-                        modifier = Modifier.testTag("export_tools_line"))
-                    FilterChip(selected = fullTools, onClick = { fullTools = true }, label = { Text(stringResource(R.string.export_tools_full)) },
-                        modifier = Modifier.testTag("export_tools_full"))
-                }
+                // 两样互斥、每样一两个字：分段按钮（docs/02 第四节「从几样里选」）
+                Segments(
+                    options = listOf(Pick(false, stringResource(R.string.export_tools_line)), Pick(true, stringResource(R.string.export_tools_full))),
+                    selected = fullTools,
+                    enabled = true,
+                    tag = "export_tools",
+                    modifier = Modifier.widthIn(max = 220.dp),
+                ) { fullTools = it }
             }
             Spacer(Modifier.size(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {

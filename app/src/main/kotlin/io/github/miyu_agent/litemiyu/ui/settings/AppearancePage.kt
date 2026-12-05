@@ -6,14 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -49,11 +47,10 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Looks
 import io.github.miyu_agent.litemiyu.ui.theme.Schemes
 import io.github.miyu_agent.litemiyu.ui.theme.SimpleAccent
-import io.github.miyu_agent.litemiyu.ui.theme.selectChipColors
 
 /**
  * 设置 › 外观（docs/02 第十五节）：三项，一屏放得下——
- * - 明暗：跟随系统、浅色、深色（叫法照终端的「明暗」）；
+ * - 明暗：跟随系统、浅色、深色（叫法照终端的「明暗」），分段按钮；
  * - 配色方案：壁纸的颜色、简洁。壁纸给不出颜色时「壁纸的颜色」点不了，下面写明原因，用的是「简洁」；
  * - 强调色：「简洁」的几个预设色块，只在用「简洁」时能点。
  * 选了当场生效。是应用自己的偏好，核心不支持设置扩展时也能进。
@@ -73,24 +70,18 @@ private fun LookOptions(store: AppearanceStore) {
     val ready = Looks.wallpaperReady(look, sdk)
     val simple = look.source == ColorSource.SIMPLE || !ready
     SectionLabel(stringResource(R.string.look_mode))
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    // 三样互斥、每样一两个字：分段按钮（docs/02 第四节「从几样里选」）
+    Segments(
+        options = listOf(
+            Pick(DarkMode.SYSTEM, stringResource(R.string.look_mode_system)),
+            Pick(DarkMode.LIGHT, stringResource(R.string.look_mode_light)),
+            Pick(DarkMode.DARK, stringResource(R.string.look_mode_dark)),
+        ),
+        selected = look.mode,
+        enabled = true,
+        tag = "look_mode",
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    ) {
-        for ((mode, label) in listOf(
-            DarkMode.SYSTEM to R.string.look_mode_system,
-            DarkMode.LIGHT to R.string.look_mode_light,
-            DarkMode.DARK to R.string.look_mode_dark,
-        )) {
-            FilterChip(
-                selected = look.mode == mode,
-                onClick = { haptics.tick(); store.setMode(mode) },
-                label = { Text(stringResource(label)) },
-                colors = selectChipColors(),
-                modifier = Modifier.heightIn(min = 48.dp).testTag("look_mode_${mode.name.lowercase()}"),
-            )
-        }
-    }
+    ) { haptics.tick(); store.setMode(it) }
     SectionLabel(stringResource(R.string.look_scheme))
     SchemeRow(
         title = stringResource(R.string.look_wallpaper),

@@ -1,24 +1,17 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -36,16 +29,12 @@ import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 改一项的框：`choice` 是单选的列表（点了就定），`int` 是数字（写出范围），`duration` 是文字加格式提示（写出范围），`text`、
+ * 改一项的框（单选的不在这里：设置那一行贴着值弹菜单，[ChoiceMenu]）：`int` 是数字（写出范围），`duration` 是文字加格式提示（写出范围），`text`、
  * `multiline` 是一行、多行的字（写出最长多少字）。填的对不对由核心判断：`int` 填的不是数字时照原样交给核心，由核心说哪里不对。
  * [onDone] 拿到要交给 `settings/set` 的值；文字清空了交 null（恢复默认，同终端里清空一项）。
  */
 @Composable
 fun SettingEditor(item: SettingItem, onDone: (Any?) -> Unit, onDismiss: () -> Unit) {
-    if (item.kind == SettingKind.CHOICE) {
-        ChoiceEditor(item, onDone, onDismiss)
-        return
-    }
     val c = LocalLm.current
     val initial = item.value?.toString().orEmpty()
     // 光标放在末尾：改数字、改时长时直接删改。
@@ -94,36 +83,6 @@ fun SettingEditor(item: SettingItem, onDone: (Any?) -> Unit, onDismiss: () -> Un
                 )
             }, modifier = Modifier.testTag("edit_ok")) { Text(stringResource(R.string.ok)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun ChoiceEditor(item: SettingItem, onDone: (Any?) -> Unit, onDismiss: () -> Unit) {
-    val c = LocalLm.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        modifier = DialogTags,
-        title = { Text(item.label) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                item.help?.let { Text(it, color = c.dim, style = SmallStyle) }
-                for (choice in item.choices) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clickable { onDone(choice.value) }
-                            .testTag("choice_${choice.value}"),
-                    ) {
-                        RadioButton(selected = choice.value == item.value, onClick = { onDone(choice.value) })
-                        Text(choice.label, color = c.text, style = BodyStyle)
-                    }
-                }
-            }
-        },
-        confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
