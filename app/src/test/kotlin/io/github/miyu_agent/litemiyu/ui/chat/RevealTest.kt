@@ -58,4 +58,15 @@ class RevealTest {
         assertFalse(Reveal.growing(dv = 0, keyboardLeft = 0, closing = true))
         assertFalse(Reveal.growing(dv = -40, keyboardLeft = 300, closing = false))
     }
+
+    @Test
+    fun `一轮在跑、那一叠收回去：顶上去的那一截落回，最老的那一行在视口里时不落过它`() {
+        // 子代理状态行整块没了（168），最老的那一行要垫 172 才顶在最上面：一像素都不落，全垫（原来落 168、下面空出一截）
+        assertEquals(0, Reveal.fall(room = 168, ate = 0, basePad = 172, padGoal = 0))
+        // 只差 40 就顶到最上面：落 128、垫 40
+        assertEquals(128, Reveal.fall(room = 168, ate = 0, basePad = 40, padGoal = 0))
+        // 内容长过一屏（最老的那一行不在视口里）：照第 18 条，只垫回吃掉的
+        assertEquals(68, Reveal.fall(room = 168, ate = 100, basePad = 0, padGoal = 0))
+        assertEquals(0, Reveal.fall(room = 50, ate = 100, basePad = 0, padGoal = 0))
+    }
 }

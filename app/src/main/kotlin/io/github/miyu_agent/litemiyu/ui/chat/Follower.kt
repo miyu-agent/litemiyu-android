@@ -323,7 +323,7 @@ class Follower(val state: LazyListState) {
                 val room = dv - g.roundToInt()
                 val ate = if (kb) ateKb else ateDock
                 val sending = System.nanoTime() < sentUntil
-                back = if (sending || settling || !running) 0 else (room - ate).coerceAtLeast(0)
+                back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, basePad, padGoal)
                 if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - room).coerceAtLeast(0)
                 if (back > 0) MotionTrace.frame { "G back=$back kb=$kb ate=$ate" }
             }

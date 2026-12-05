@@ -28,4 +28,16 @@ object Reveal {
 
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
+
+    /**
+     * 一轮在跑、视口变高了 [room]（输入框上面那一叠收回去：子代理状态行没了、提示条点掉）时正文跟着输入区落回多少（第 18 条：只垫回它出来时
+     * 吃掉的 [ate]，顶上去的那一截落回）。最老的那一行在视口里（[basePad] 大于 0：底下至少垫到它顶在最上面）时落回不越过它：落到它顶在最上面为止，
+     * 多的垫上（[padGoal] 是现在要垫的）。原来不管它，子代理状态行整块没了的那一帧正文跟着往下掉 168 像素、掉到最老的那一行下面空出 172 像素，
+     * 下一轮来了新内容又一帧跳回去（帮手七十七逐帧量到）。
+     */
+    fun fall(room: Int, ate: Int, basePad: Int, padGoal: Int): Int {
+        val back = (room - ate).coerceAtLeast(0)
+        if (basePad <= 0) return back
+        return minOf(back, (room - (basePad - padGoal)).coerceAtLeast(0))
+    }
 }
