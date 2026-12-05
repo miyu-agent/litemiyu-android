@@ -205,7 +205,11 @@ fun ChatScreen(
     }
     // 命令列表：核心报的和应用自己办的合在一张表里；点发送时先认命令（ChatCommands.kt，docs/02 第八节第 7 条）
     val commands = rememberMenuCommands(s.commands)
-    val slash = rememberSlashRunner(engine, input, typeAgain)
+    val copier = io.github.miyu_agent.litemiyu.ui.rememberCopier()
+    val slashUi = remember(side, onOpenDrawer, onOpenSettings, copier) {
+        SlashUi(onOpenDrawer, onOpenSettings, openSheet = { sheet = it }, openFiles = { side?.open(SideCard.FILES) }, copy = copier)
+    }
+    val slash = rememberSlashRunner(engine, input, typeAgain, slashUi)
     CompositionLocalProvider(
         LocalJobs provides jobs,
         LocalPeers provides rememberPeers(engine),

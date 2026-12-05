@@ -14,4 +14,21 @@
     <string name="cmd_no_preset">No preset %1$s</string>
     <!-- 应用自己写的（终端没有这种情形）：/new 写了默认以外的预设 -->
     <string name="cmd_new_default_only">New sessions here use the default preset. To use another preset, change the default preset in Settings.</string>
+    <!-- commands.json 的 summary（/rename、/sessions、/jump、/files、/config、/status、/copy 原文照抄） -->
+    <string name="cmd_rename">Rename the session; /rename alone asks the AI for a new title, /rename - removes it</string>
+    <string name="cmd_sessions">List sessions and switch to one</string>
+    <string name="cmd_jump">List your messages in this session and jump to one</string>
+    <string name="cmd_files">See the files this session changed and their diffs</string>
+    <!-- /model、/effort：终端写「回车同时设为默认」，手机上没有回车。/model 在面板里点了、直接写名字都同时设为默认（Engine.setOption），只去掉「Enter」；
+         /effort 手机上不改这个模型的默认（面板里也不改），只写前半句 -->
+    <string name="cmd_model">Change the model; this also makes it the default</string>
+    <string name="cmd_model_arg">[&lt;model&gt;]</string>
+    <string name="cmd_effort">Change the thinking effort</string>
+    <string name="cmd_effort_arg">[&lt;level&gt;]</string>
+    <string name="cmd_config">Open settings: providers, models</string>
+    <string name="cmd_status">Show this session\'s status: model, context, usage</string>
+    <string name="cmd_copy">Copy the last reply</string>
+    <!-- text copied、nothing_to_copy -->
+    <string name="cmd_copied">Copied %1$d character(s)</string>
+    <string name="cmd_nothing_to_copy">No reply to copy yet</string>
 </resources>

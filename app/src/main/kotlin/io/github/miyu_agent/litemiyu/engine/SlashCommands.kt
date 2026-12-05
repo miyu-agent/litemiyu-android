@@ -7,7 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.SettingItem
  * 应用自己办的命令（docs/02 第八节第 7 条）：终端里有、核心没经 ACP 报的那几条里，等于手机上已有的一个动作的。不发给核心、
  * 不进时间线、不当成一句话。
  */
-enum class AppRun { NEW, STOP }
+enum class AppRun { STOP, RENAME, NEW, SESSIONS, JUMP, FILES, MODEL, EFFORT, CONFIG, STATUS, COPY }
 
 /**
  * 命令列表里的一条：核心报的（[app] 是 null，照旧当一句话交给核心）或者应用自己办的（[app]）。[inputHint] 有的表示名字后面
@@ -46,7 +46,16 @@ object SlashCommands {
         CatalogRow("stop", app = AppRun.STOP),
         CatalogRow("clear", core = true),
         CatalogRow("compact", core = true),
+        CatalogRow("rename", app = AppRun.RENAME, takesWords = true),
         CatalogRow("new", app = AppRun.NEW, takesWords = true),
+        CatalogRow("sessions", app = AppRun.SESSIONS, aliases = listOf("resume")),
+        CatalogRow("jump", app = AppRun.JUMP),
+        CatalogRow("files", app = AppRun.FILES),
+        CatalogRow("model", app = AppRun.MODEL, takesWords = true),
+        CatalogRow("effort", app = AppRun.EFFORT, takesWords = true),
+        CatalogRow("config", app = AppRun.CONFIG, aliases = listOf("settings")),
+        CatalogRow("status", app = AppRun.STATUS),
+        CatalogRow("copy", app = AppRun.COPY),
         CatalogRow("loop", core = true),
     )
 
@@ -140,4 +149,40 @@ sealed interface NewWith {
      * 默认预设、在哪里改。
      */
     data object OnlyDefault : NewWith
+}
+
+/** `/model <名字>`、`/effort <档位>` 后面写的字对上了哪一项（终端 `app/models.rs`、`app/effort.rs` 的直接换）。 */
+object OptionPick {
+    /** 比较时只看字母、数字（不分大小写，标点、空格、表情不算；终端「比较的方法和列表里的搜索一样」）。 */
+    fun norm(s: String): String = s.lowercase().filter { it.isLetterOrDigit() }
+
+    /**
+     * 模型：写全名（`供应商/模型`，就是选项的值）或者只写模型名（值里第一个 `/` 后面的、或者选项的名字）。正好对上一个的交回它的值；
+     * 几个都对得上、一个都对不上的交回 null（终端这时开列表）。
+     */
+    fun model(words: String, options: List<io.github.miyu_agent.litemiyu.acp.SelectOption>): String? {
+        val w = norm(words)
+        if (w.isEmpty()) return null
+        options.firstOrNull { norm(it.value) == w }?.let { return it.value }
+        val hits = options.filter { norm(it.value.substringAfter('/')) == w || norm(it.name) == w }.map { it.value }.distinct()
+        return hits.singleOrNull()
+    }
+
+    /** 思考程度：档位的值或者名字（不分大小写）；对不上的交回 null（终端这时开列表）。 */
+    fun effort(words: String, options: List<io.github.miyu_agent.litemiyu.acp.SelectOption>): String? {
+        val w = norm(words)
+        if (w.isEmpty()) return null
+        return options.filter { norm(it.value) == w || norm(it.name) == w }.map { it.value }.distinct().singleOrNull()
+    }
+
+    /** `/rename` 后面的字（终端 `app/rename.rs`）：不写的让 AI 起，`-` 去掉标题，别的改成它。 */
+    fun retitle(words: String?): Retitle = when (words) {
+        null -> Retitle.Ai
+        "-" -> Retitle.Clear
+        else -> Retitle.To(words)
+    }
+
+    /** `/copy` 复制的：最近一轮有回答的那一段（同收尾行上的「复制」）；没有的是 null。 */
+    fun lastAnswer(items: List<ChatItem>): String? =
+        items.asReversed().firstNotNullOfOrNull { (it as? ChatItem.Footer)?.answer?.takeIf(String::isNotEmpty) }
 }

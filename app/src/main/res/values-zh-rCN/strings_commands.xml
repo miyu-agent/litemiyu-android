@@ -8,4 +8,17 @@
     <string name="cmd_nothing_to_stop">没有运行中的任务</string>
     <string name="cmd_no_preset">没有预设「%1$s」</string>
     <string name="cmd_new_default_only">手机上新开的会话使用默认预设。要用别的预设，请在设置里修改默认预设。</string>
+    <string name="cmd_rename">重命名会话；只输入 /rename 时由 AI 重新生成标题，/rename - 清除标题</string>
+    <string name="cmd_sessions">列出会话并切换</string>
+    <string name="cmd_jump">列出你在这个会话里发过的消息并跳转</string>
+    <string name="cmd_files">查看这个会话修改过的文件和差异</string>
+    <string name="cmd_model">更换模型，同时设为默认</string>
+    <string name="cmd_model_arg">[&lt;模型名&gt;]</string>
+    <string name="cmd_effort">更改思考程度</string>
+    <string name="cmd_effort_arg">[&lt;档位&gt;]</string>
+    <string name="cmd_config">打开配置：供应商、模型</string>
+    <string name="cmd_status">查看这个会话的状态：模型、上下文、用量</string>
+    <string name="cmd_copy">复制上一轮的回答</string>
+    <string name="cmd_copied">已复制 %1$d 个字符</string>
+    <string name="cmd_nothing_to_copy">没有可复制的回答</string>
 </resources>

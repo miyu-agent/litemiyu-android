@@ -21,18 +21,25 @@ class SlashCommandsTest {
         when (it) {
             AppRun.STOP -> "停止这个会话中所有正在运行的任务" to null
             AppRun.NEW -> "开一个新会话" to null
+            AppRun.MODEL -> "更换模型，同时设为默认" to "[<模型名>]"
+            AppRun.EFFORT -> "更改思考程度" to "[<档位>]"
+            else -> it.name.lowercase() + " 的说明🙂" to null
         }
     }
+    private val order = listOf("stop", "clear", "compact", "rename", "new", "sessions", "jump", "files", "model", "effort", "config", "status", "copy", "loop")
+    private fun cmd(name: String) = all.first { it.name == name }
     private val all = SlashCommands.merge(listOf(compact, clear, loop), texts)
 
     @Test
     fun theListFollowsTheTerminalOrderWithTheAppsOwnMixedIn() {
-        assertEquals(listOf("stop", "clear", "compact", "new", "loop"), all.map { it.name })
+        assertEquals("终端清单的次序", order, all.map { it.name })
         assertEquals(AppRun.STOP, all[0].app)
         assertNull("核心的交给核心", all[1].app)
         assertEquals("核心给的字照用", compact.description, all[2].description)
         // 「无功能」的会话核心不报 loop：不列
-        assertEquals(listOf("stop", "clear", "compact", "new"), SlashCommands.merge(listOf(compact, clear), texts).map { it.name })
+        assertEquals(order - "loop", SlashCommands.merge(listOf(compact, clear), texts).map { it.name })
+        assertEquals(listOf("resume"), cmd("sessions").aliases)
+        assertEquals(listOf("settings"), cmd("config").aliases)
     }
 
     @Test
@@ -40,7 +47,7 @@ class SlashCommandsTest {
         val coreStop = AvailableCommand("stop", "Stop it all ⏹", null)
         val extra = AvailableCommand("zzz-新命令", "核心以后加的", null)
         val merged = SlashCommands.merge(listOf(compact, coreStop, extra), texts)
-        assertEquals(listOf("stop", "compact", "new", "zzz-新命令"), merged.map { it.name })
+        assertEquals(order - "clear" - "loop" + "zzz-新命令", merged.map { it.name })
         assertNull("核心报了：交给核心办", merged[0].app)
         assertEquals("Stop it all ⏹", merged[0].description)
     }
@@ -51,6 +58,10 @@ class SlashCommandsTest {
         assertEquals(SlashLine.Command(all[0], null), SlashCommands.read("  /stop  ", all))
         assertEquals("不带字的命令后面跟了字：一句话", SlashLine.Talk, SlashCommands.read("/stop 了吗？🙂", all))
         assertEquals("换行后面的也算字", SlashLine.Talk, SlashCommands.read("/stop\n第二行", all))
+        assertEquals("别名", SlashLine.Command(cmd("sessions"), null), SlashCommands.read("/resume", all))
+        assertEquals(SlashLine.Command(cmd("rename"), "回文 改名📝"), SlashCommands.read("/rename 回文 改名📝", all))
+        assertEquals(SlashLine.Command(cmd("model"), "deepseek-v4.1-flash"), SlashCommands.read("/model deepseek-v4.1-flash", all))
+        assertEquals("不带字的命令", SlashLine.Talk, SlashCommands.read("/status 怎么样", all))
         val newWith = SlashCommands.read("/new full", all) as SlashLine.Command
         assertEquals(AppRun.NEW, newWith.command.app)
         assertEquals("full", newWith.words)
@@ -78,10 +89,13 @@ class SlashCommandsTest {
 
     @Test
     fun theMenuListsTheAppsOwnToo() {
-        assertEquals(listOf("stop", "clear", "compact", "new", "loop"), CommandMenu.match("/", all)?.map { it.name })
-        assertEquals(listOf("new"), CommandMenu.match("/n", all)?.map { it.name })
+        assertEquals(order, CommandMenu.match("/", all)?.map { it.name })
+        assertEquals(listOf("new", "rename", "sessions", "config"), CommandMenu.match("/n", all)?.map { it.name })
+        assertEquals("照表里的次序", listOf("clear", "compact", "config", "copy"), CommandMenu.match("/c", all)?.map { it.name })
+        assertEquals("名字开头的在前、含着的在后", listOf("effort", "clear", "rename", "new", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
+        assertEquals("/model ", CommandMenu.fill(cmd("model")))
         assertNull("打全了：可以直接发", CommandMenu.match("/stop", all))
-        assertEquals("不带参数的提示：填进去就能发", "/new", CommandMenu.fill(all[3]))
+        assertEquals("不带参数的提示：填进去就能发", "/new", CommandMenu.fill(cmd("new")))
         assertEquals("/stop", CommandMenu.fill(all[0]))
         val reset = MenuCommand("clear", "清空上下文", null, aliases = listOf("reset"))
         assertEquals("别名也筛（终端 filter）", listOf("clear"), CommandMenu.match("/res", listOf(reset))?.map { it.name })
@@ -111,5 +125,39 @@ class SlashCommandsTest {
         assertEquals(NewWith.OnlyDefault, SlashCommands.newWith("bare", presets("full")))
         assertEquals(NewWith.Unknown("没有这个"), SlashCommands.newWith("没有这个", presets("full")))
         assertEquals("预设的设置项没取到：不乱开", NewWith.OnlyDefault, SlashCommands.newWith("bare", null))
+    }
+
+    private val models = listOf(
+        io.github.miyu_agent.litemiyu.acp.SelectOption("magpie/opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash", null, "magpie"),
+        io.github.miyu_agent.litemiyu.acp.SelectOption("demo/deepseek-chat", "deepseek-chat", null, "demo"),
+        io.github.miyu_agent.litemiyu.acp.SelectOption("other/deepseek-chat", "deepseek-chat", null, "other"),
+        io.github.miyu_agent.litemiyu.acp.SelectOption("中转🚀/gpt-5", "gpt-5", null, "中转🚀"),
+    )
+
+    @Test
+    fun modelNamesMatchLikeTheTerminal() {
+        assertEquals("全名", "demo/deepseek-chat", OptionPick.model("demo/deepseek-chat", models))
+        assertEquals("全名，不分大小写、标点", "demo/deepseek-chat", OptionPick.model("Demo / DeepSeek Chat", models))
+        assertEquals("只写模型名", "magpie/opencode-go/deepseek-v4.1-flash", OptionPick.model("opencode-go/deepseek-v4.1-flash", models))
+        assertEquals("带表情的供应商", "中转🚀/gpt-5", OptionPick.model("gpt-5", models))
+        assertNull("两家都有：开列表", OptionPick.model("deepseek-chat", models))
+        assertNull("对不上：开列表", OptionPick.model("没有这个", models))
+        val levels = listOf(
+            io.github.miyu_agent.litemiyu.acp.SelectOption("default", "继承默认设置", null, null),
+            io.github.miyu_agent.litemiyu.acp.SelectOption("high", "高", null, null),
+        )
+        assertEquals("high", OptionPick.effort("HIGH", levels))
+        assertEquals("high", OptionPick.effort("高", levels))
+        assertNull(OptionPick.effort("max", levels))
+    }
+
+    @Test
+    fun renameAndCopyLikeTheTerminal() {
+        assertEquals(Retitle.Ai, OptionPick.retitle(null))
+        assertEquals(Retitle.Clear, OptionPick.retitle("-"))
+        assertEquals(Retitle.To("回文 改名📝"), OptionPick.retitle("回文 改名📝"))
+        fun footer(key: String, answer: String) = ChatItem.Footer(key, null, null, null, TurnOutcome.Done, answer = answer)
+        assertEquals("第二轮的回答🙂", OptionPick.lastAnswer(listOf(footer("a", "第一轮"), footer("b", "第二轮的回答🙂"), footer("c", ""))))
+        assertNull(OptionPick.lastAnswer(emptyList()))
     }
 }
