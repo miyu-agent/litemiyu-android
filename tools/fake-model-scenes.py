@@ -34,6 +34,7 @@
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
+    SCENE-TOKTHINK   照真模型的节奏想约 50 秒（每 10 毫秒来一小段、每段 2 个字，约每秒 200 个字，同真机上 deepseek 的思考），再说一句：量在想时的开销用
     SCENE-ROLL50  量在想的窗口闪不闪、点开上面一段抽不抽（帮手五十六）：先想一下、读工作目录、跑一条命令，说一句（上面那一段收起），
                   再跑一条命令、接着想约 20 秒（每 50 毫秒来一段，行长短不一），再跑一条命令，最后说一句
     SCENE-ROLL50L 同 SCENE-ROLL50，但第一段是三十条很快的命令（点开一段很长的时间线）
@@ -453,6 +454,13 @@ def hold_scene(scene, step):
                   "核对日志里的报错", "想想要改哪几处，先改最小的那一处，再看看别的地方会不会受影响"]
         think = "".join(f"第 {n} 步：{topics[n % len(topics)]}。\n" for n in range(1, 160))
         return text("想好了。", think, thought_gap=0.1)
+    if scene == "SCENE-TOKTHINK":
+        topics = ["先读一下 `build.gradle.kts` 里的配置", "看看 src/main 下面的目录结构，找出入口和几个主要的模块都在哪里", "跑一遍测试🧪，看哪几条没过",
+                  "核对日志里的报错：**NullPointerException** at App.kt:42", "想想要改哪几处，先改最小的那一处，再看看别的地方会不会受影响",
+                  "The user wants the timeline to stay light, so I should check the render path first"]
+        think = "".join(f"第 {n} 步：{topics[n % len(topics)]}。\n\n" if n % 4 == 0 else f"第 {n} 步：{topics[n % len(topics)]}。"
+                        for n in range(1, 400))
+        return stream_text(think[:10000], "reasoning_content", piece=2, gap=0.01) + stream_text("想好了。") + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-HOLDQ":
         return stream_text("我先看看现在的情况，再决定下一步怎么做。\n", gap=0.05) + \
             [(delta({"role": "assistant", "content": ""}), 40.0)] + text("好了，看完了。")
@@ -738,7 +746,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -815,7 +823,7 @@ def script(req):
         return text("`date` 的输出：\n\n```\nThu Dec  3 18:17:24 JST 2026\n```\n\n第一行很长的一段：\n\n```\n"
                     "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/io/github/example/App.kt:42: warning: unused variable 🙂\n"
                     "second line\n```\n\n写了语言的：\n\n```kotlin\nfun main() = println(\"hi\")\n```\n")
-    if scene in ("SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK"):
+    if scene in ("SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK"):
         return hold_scene(scene, step)
     if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):
         return roll50_scene(scene, msgs, step)
