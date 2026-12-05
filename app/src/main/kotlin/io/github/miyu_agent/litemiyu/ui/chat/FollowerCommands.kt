@@ -77,6 +77,7 @@ private const val KEEP_FOR_NS = 15_000_000_000L
  */
 fun Follower.pinFor(ms: Long) {
     pinUntil = System.nanoTime() + (ms * scale).toLong() * 1_000_000L
+    MotionTrace.frame { "PIN ms=$ms scale=$scale" }
     pinning = true
     bridge += glide
     if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
@@ -144,6 +145,7 @@ fun Follower.detach() {
     // 不在跟的：记下最上面看得见的那一行离视口上沿多远（[measured] 回来的第一帧照它放）
     val top = state.layoutInfo.visibleItemsInfo.maxByOrNull { it.index }
     keepTop = if (!follow && top != null && lastView > 0) top.key to (lastView - top.edge() + shown.floatValue) else null
+    keepIndex = if (keepTop != null) top?.index ?: -1 else -1
     stopMotion()
     if (padGoal < 0) padGoal = 0
     pad = padGoal

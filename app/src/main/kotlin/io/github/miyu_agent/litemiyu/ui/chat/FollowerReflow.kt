@@ -28,6 +28,17 @@ internal class Reflow {
     var topKey: Any? = null
     var topEdge = 0f
     var topSize = 0
+    var topIndex = -1
+
+    /**
+     * 一次配置变化里连着几次重排（转屏时宽先变成横屏的、再变一个中间的、最后变成竖屏的，日志里 w=2160、936、1080）：头一次重排时记下的
+     * 那一行（变以前最后一个稳定的排版里的）留到重排停了（[heldUntil]），后面几次照它放，中间那几次排版里的「最上面那一行」不覆盖它
+     * （帮手九十二：中间那次把它换成了中间排版里的一行，最后照它放，往上翻着的位置丢了）。
+     */
+    var held: Held? = null
+    var heldUntil = 0L
+
+    class Held(val key: Any?, val was: Float, val size: Int, val index: Int)
 
     /** 这一帧的宽是 [w]：比上一次对账，宽或者配置变了没有（第一次排不算），并记下这一次的。 */
     fun changed(w: Int): Boolean {
@@ -64,11 +75,16 @@ private data class ReflowKey(val widthDp: Int, val fontScale: Float, val dpi: In
 internal fun Follower.reflowed(items: List<LazyListItemInfo>, width: Int): Boolean {
     val r = reflow
     if (!r.changed(width) || lastView <= 0) return false
-    val k = r.topKey
+    val t = System.nanoTime()
+    // 变以前它的上沿离视口上沿多远（看着的，算上位移）；这一次配置变化里已经重排过的，照头一次记下的
+    val h = r.held?.takeIf { t < r.heldUntil } ?: Reflow.Held(r.topKey, lastView - r.topEdge + shown.floatValue, r.topSize, r.topIndex)
+    r.held = h
+    r.heldUntil = t + REFLOW_HOLD_NS
+    val k = h.key
     val now = k?.let { key -> items.firstOrNull { it.key == key } }
-    // 变以前它的上沿离视口上沿多远（看着的，算上位移）
-    val was = lastView - r.topEdge + shown.floatValue
-    keepTop = if (!follow && k != null) k to Reflow.keepAt(was, r.topSize, now?.size) else null
+    val was = h.was
+    keepTop = if (!follow && k != null) k to Reflow.keepAt(was, h.size, now?.size) else null
+    keepIndex = if (keepTop != null) h.index else -1
     MotionTrace.frame { "R reflow w=$width follow=$follow key=${k.toString().takeLast(6)} was=${was.roundToInt()} keep=${keepTop?.second?.roundToInt()}" }
     stopMotion()
     // 跟着在底的：垫着的空白是照变以前的视口算的（不满一屏靠上的那一截、一轮在跑时垫的），作废，这一帧照新的视口重算（「第一次排版」那一支
@@ -89,8 +105,14 @@ internal fun Follower.reflowed(items: List<LazyListItemInfo>, width: Int): Boole
 /** 记下这一帧最上面看得见的那一行（它的下沿在视口上沿以下：offset 是从视口下沿量到它的下沿）。 */
 internal fun Follower.noteTop(items: List<LazyListItemInfo>, view: Int) {
     val r = reflow
+    // 一次配置变化的几次重排还没停：变以前记下的那一行留着（[Reflow.held]）
+    if (System.nanoTime() < r.heldUntil) return
     val top = items.filter { it.key != Follower.PAD_KEY && it.offset < view }.maxByOrNull { it.index }
     r.topKey = top?.key
     r.topEdge = top?.edge() ?: 0f
     r.topSize = top?.size ?: 0
+    r.topIndex = top?.index ?: -1
 }
+
+/** 一次配置变化里连着几次重排算一次：头一次以后这么久之内的重排照头一次记下的那一行放。 */
+private const val REFLOW_HOLD_NS = 1_000_000_000L

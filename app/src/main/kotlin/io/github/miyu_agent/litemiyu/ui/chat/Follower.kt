@@ -131,6 +131,8 @@ class Follower(val state: LazyListState) {
     internal var growing = false
     internal var dispatching = false
     internal var keepTop: Pair<Any, Float>? = null
+    /** [keepTop] 那一行在列表里的序号（它在新的排版里不在视口里时先滚到它）；不知道是 -1。 */
+    internal var keepIndex = -1
     internal var remeasured = false
     internal var dispTop = 0f
     internal var dispLow = 0f
@@ -236,7 +238,19 @@ class Follower(val state: LazyListState) {
             val k = keepTop
             keepTop = null
             if (k != null && !follow && view > 0) {
-                items.firstOrNull { it.key == k.first }?.let { hold(k.second - view + it.edge()) }
+                val row = items.firstOrNull { it.key == k.first }
+                if (row != null) {
+                    hold(k.second - view + row.edge())
+                } else if (keepIndex >= 0) {
+                    // 那一行在新的排版里不在视口里（转横屏以后视口矮了，倒着排的列表照最底下那一行留位置，原来最上面那一行离它一屏多）：
+                    // 先滚到它，下一帧（参照清掉，还走这一支）照它放。只试一次（行的序号对不上就算了）。原来找不到就不管，转横屏以后
+                    // 往上翻着的位置丢了，停在原来最底下那一行附近（帮手九十二：最上面是第 6 节的引用，转横、回竖以后成了第 1 节）
+                    state.requestScrollToItem(keepIndex)
+                    keepTop = k
+                    lastEdges.clear()
+                    MotionTrace.frame { "R seek index=$keepIndex" }
+                }
+                keepIndex = -1
                 if (busy()) wake.trySend(Unit)
             }
             land(items, view)
@@ -287,6 +301,7 @@ class Follower(val state: LazyListState) {
             return
         }
         if (state.isScrollInProgress) {
+            MotionTrace.frame { "SC scrolling mt=${movedTop.roundToInt()} pin=${System.nanoTime() < pinUntil}" }
             write()
             return
         }
