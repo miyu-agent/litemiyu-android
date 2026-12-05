@@ -8,7 +8,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -37,12 +36,12 @@ fun buildInlines(inlines: List<Inline>, c: LmColors): AnnotatedString = buildAnn
         for (i in list) {
             when (i) {
                 is Inline.Text -> append(i.text)
-                is Inline.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { add(i.children) }
+                is Inline.Bold -> withStyle(SpanStyle(fontWeight = MdType.current.bold)) { add(i.children) }
                 is Inline.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { add(i.children) }
                 is Inline.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { add(i.children) }
                 // 行内代码：和正文同色、底色很淡、字小一点（一段里好几处时不花）；span 里的 em 乘的是这一段的字号，不受最外层
                 // em 的那个缺陷影响（见 MdStyles.headingStyle）。
-                is Inline.Code -> withStyle(SpanStyle(fontFamily = Mono, fontSize = 0.9.em, background = c.panel)) {
+                is Inline.Code -> withStyle(SpanStyle(fontFamily = Mono, fontSize = MdType.current.inlineCodeEm.em, background = c.panel)) {
                     // 写的是一个本机文件的绝对路径（回答里提到的文件）：能点，点了由对话页的 UriHandler 出「用别的应用打开」「分享」
                     // （ui/media/FileActions.kt）。样子还是行内代码，不画成链接色；下面那条细虚线由 LinkText 画（[FILE_LINK]）。
                     // 只认真有这个文件的（看一眼文件在不在，同一块只拼一次）。

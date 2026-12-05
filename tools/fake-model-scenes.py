@@ -49,6 +49,7 @@
     SCENE-JOBS2   同时起两条后台命令：一条睡 30 秒，一条很快以退出码 3 出错，就结束这一轮
     SCENE-JOBAGENT  派一个子代理（「查测试🧪」）：它先慢慢说约 8 秒，再跑一条 sleep 8 的命令，最后交回报告，约 20 秒
     SCENE-AGENTS2 同时派两个子代理（帮手七十三）：「查甲🅰️」很快做完（约 4 秒）；名字很长的那个慢（想、跑两条命令、慢慢说，约 30 秒）
+    SCENE-AGENTSG 两个慢的子代理，名字开头一样（Abc测试），一个后面带回退字体的字（帮手九十一量状态行）
     SCENE-AGENTS7 同时派七个子代理（看状态行「还有 N 个」）：各自慢慢说约 25 秒
     SCENE-AGENTS3 派三个子代理（约 6、12、18 秒做完），这一轮还在跑、40 秒不出字（状态行的行数单独变）
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）
@@ -181,6 +182,12 @@ def agents_scene(scene, step):
     """帮手七十三：同时派两个 / 七个子代理。参数照真模型（subagent 的 description、prompt）。
     帮手七十四：SCENE-AGENTS3 派三个（约 6、12、18 秒做完），派完以后这一轮还在跑、40 秒不出字（量状态行的行数单独变、正文没有新内容）；
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）。"""
+    if scene == "SCENE-AGENTSG":
+        # 帮手九十一：两个子代理名字开头一样（Abc测试），一个后面带要换字体的字；都慢（量状态行的一行动不动）
+        if step == 0:
+            return calls([("subagent", {"description": "Abc测试 平常的名字", "prompt": "照描述做。\nSCENE-SUBSLOW"}),
+                          ("subagent", {"description": "Abc测试 λ⁴ ∝ 🙂 ａｂ မြန်", "prompt": "照描述做。\nSCENE-SUBSLOW"})])
+        return text("两个子代理都做完了。")
     if step > 0:
         if scene == "SCENE-AGENTS3":
             return [(delta({"role": "assistant"}), 40)] + text("三个子代理都做完了✅")
@@ -931,7 +938,7 @@ def scene_and_step(msgs):
         return "SCENE-SUBT", steps, words
     if "SCENE-STOPALL" in last_line:
         return "SCENE-STOPALL", steps, words
-    for key in ("SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+    for key in ("SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
     for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
@@ -974,7 +981,7 @@ def script(req):
         return stopall_scene(step)
     if scene == "SCENE-JOBSUB":
         return jobsub_scene(step)
-    if scene in ("SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
+    if scene in ("SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
     if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
         return sub_scene(scene, step, words)

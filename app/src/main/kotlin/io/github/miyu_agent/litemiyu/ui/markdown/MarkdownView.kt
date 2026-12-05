@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,7 +48,7 @@ fun MarkdownBlock(
             if (block.inlines.hasImage()) {
                 ParagraphWithImages(block, modifier, color)
             } else {
-                LinkText(rememberInlines(block.inlines), color, BodyStyle, modifier, onTextLayout)
+                LinkText(rememberInlines(block.inlines), color, ReadStyle, modifier, onTextLayout)
             }
         // 字号见 headingStyle（一律 sp）；颜色和正文一样，靠字号、粗细分层次。
         is MdBlock.Heading -> Text(
@@ -62,11 +63,11 @@ fun MarkdownBlock(
         is MdBlock.Quote -> Row(modifier.height(IntrinsicSize.Min)) {
             Box(
                 Modifier
-                    .width(3.dp)
+                    .width(MdType.current.quoteBar.dp)
                     .fillMaxHeight()
                     .background(c.faint),
             )
-            Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(start = MdType.current.quotePad.dp), verticalArrangement = Arrangement.spacedBy(MdType.current.quoteGap.dp)) {
                 for (b in block.blocks) MarkdownBlock(b, muted = true)
             }
         }
@@ -84,9 +85,9 @@ private fun ParagraphWithImages(block: MdBlock.Paragraph, modifier: Modifier, co
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (p in pieces) {
             when (p) {
-                is ParagraphPiece.Inlines -> LinkText(rememberInlines(p.inlines), color, BodyStyle)
+                is ParagraphPiece.Inlines -> LinkText(rememberInlines(p.inlines), color, ReadStyle)
                 is ParagraphPiece.Image -> if (!MdImage(p.url, p.alt.takeIf { it != p.url }.orEmpty())) {
-                    LinkText(rememberInlines(listOf(Inline.Link(listOf(Inline.Text(p.alt.ifEmpty { p.url })), p.url, image = true))), color, BodyStyle)
+                    LinkText(rememberInlines(listOf(Inline.Link(listOf(Inline.Text(p.alt.ifEmpty { p.url })), p.url, image = true))), color, ReadStyle)
                 }
             }
         }
@@ -96,7 +97,8 @@ private fun ParagraphWithImages(block: MdBlock.Paragraph, modifier: Modifier, co
 @Composable
 private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, muted: Boolean) {
     val c = LocalLm.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val gap = MdType.current.listGap.dp
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
         for ((k, item) in list.items.withIndex()) {
             // 圆点、编号和这一项第一行的字对齐基线（不是顶对齐：第一块是标题、代码时也对得上）；圆点画大一号，不然看着像个句点。
             Row {
@@ -110,10 +112,10 @@ private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, 
                 Text(
                     mark,
                     color = if (bullet) c.accent else color,
-                    style = if (bullet) BulletStyle else BodyStyle,
-                    modifier = Modifier.alignByBaseline().widthIn(min = 22.dp).padding(end = 6.dp),
+                    style = if (bullet) BulletStyle else ReadStyle,
+                    modifier = Modifier.alignByBaseline().widthIn(min = MdType.current.markWidth.dp).padding(end = 6.dp),
                 )
-                Column(Modifier.alignByBaseline(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.alignByBaseline(), verticalArrangement = Arrangement.spacedBy(gap)) {
                     for (b in item.blocks) MarkdownBlock(b, muted = muted)
                 }
             }
@@ -122,4 +124,4 @@ private fun ListView(list: MdBlock.ListBlock, modifier: Modifier, color: Color, 
 }
 
 /** 无序列表的圆点：比正文大一号、加粗（行高和正文一样，不把这一行撑高）。 */
-private val BulletStyle = BodyStyle.copy(fontSize = (BODY_SP * 1.35f).sp, fontWeight = FontWeight.Bold)
+private val BulletStyle: TextStyle by lazy { ReadStyle.copy(fontSize = (MdType.current.bodySp * 1.35f).sp, fontWeight = FontWeight.Bold) }

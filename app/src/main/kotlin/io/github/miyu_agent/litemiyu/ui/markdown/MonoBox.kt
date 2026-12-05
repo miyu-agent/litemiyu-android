@@ -23,11 +23,11 @@ val MonoStyle = TextStyle(fontFamily = Mono, fontSize = 13.sp, lineHeight = 18.s
  * 不把几千行一次排出来；短的照原样排。
  */
 @Composable
-fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280) {
+fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle) {
     val lines = remember(text) { text.removeSuffix("\n").split('\n') }
     if (lines.size <= LAZY_LINES) {
         Box(modifier.horizontalScroll(rememberScrollState())) {
-            Text(text.removeSuffix("\n"), style = MonoStyle, color = color, softWrap = false)
+            Text(text.removeSuffix("\n"), style = style, color = color, softWrap = false)
         }
     } else {
         LazyColumn(
@@ -35,7 +35,7 @@ fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight
                 .heightIn(max = maxHeight.dp)
                 .horizontalScroll(rememberScrollState()),
         ) {
-            items(lines.size) { k -> Text(lines[k], style = MonoStyle, color = color, softWrap = false) }
+            items(lines.size) { k -> Text(lines[k], style = style, color = color, softWrap = false) }
         }
     }
 }

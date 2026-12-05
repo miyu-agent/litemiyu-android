@@ -37,7 +37,8 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
     val language = code.language
     if (language == null) {
         Box(modifier.fillMaxWidth().background(c.panel, shape)) {
-            MonoBox(code.text, c.text, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp))
+            val t = MdType.current
+            MonoBox(code.text, c.text, Modifier.padding(horizontal = t.codePadH.dp, vertical = t.codePadV.dp), style = CodeStyle)
             // 垫底色的那一块就是 40dp 的这一格（按钮的触摸范围照规矩不小于 48dp，往外多出来的不画）
             Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(c.panel, shape)) {
                 IconButton(onClick = { copy(code.text) }, modifier = Modifier.fillMaxSize()) {
@@ -48,13 +49,13 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
         return
     }
     Column(modifier.fillMaxWidth().background(c.panel, shape)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = MdType.current.codePadH.dp)) {
             Text(language, color = c.dim, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { copy(code.text) }) {
                 Icon(LmIcons.Copy, stringResource(R.string.copy), tint = c.dim, modifier = Modifier.size(18.dp))
             }
         }
-        MonoBox(code.text, c.text, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 10.dp))
+        MonoBox(code.text, c.text, Modifier.padding(start = MdType.current.codePadH.dp, end = MdType.current.codePadH.dp, bottom = MdType.current.codePadV.dp), style = CodeStyle)
     }
 }
