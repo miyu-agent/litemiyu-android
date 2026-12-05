@@ -49,9 +49,9 @@ object Reveal {
      * 视口变高、要垫成空白的 [rest] 里，内容放得下了（[fitPad]：最老的那一行顶在最上面要垫多高）的只垫到那里，多的跟着输入区落到靠上的位置；
      * 一轮刚结束（[settling]）不这样落：收尾行在长、回答可能一次给完，照现在的内容判「放得下」会先落、再被长出来的顶回去，都垫上等 release 一起收。
      */
-    fun fitRest(rest: Int, fitPad: Float?, padGoal: Int, glide: Float, settling: Boolean): Int {
+    fun fitRest(rest: Int, fitPad: Float?, padGoal: Int, glide: Float, settling: Boolean, growing: Int = 0): Int {
         if (settling || fitPad == null) return rest
-        return minOf(rest, kotlin.math.max(0f, fitPad - padGoal + glide).roundToInt())
+        return minOf(rest, maxOf(kotlin.math.max(0f, fitPad - padGoal + glide).roundToInt(), growing))
     }
 
     /**
@@ -61,8 +61,11 @@ object Reveal {
      */
     fun before(raw: Float?, own: Float): Int = raw?.let { kotlin.math.max(0f, it + own).roundToInt() } ?: 0
 
-    /** 最老的那一行在视口里（[base] 大于 0）、视口变高了 [all]：垫多少（到它顶在最上面为止，[pad] 是现在垫的），多的跟着输入区落。 */
-    fun baseGrow(all: Int, base: Int, pad: Int): Int = minOf(all, (base - pad).coerceAtLeast(0))
+    /**
+     * 最老的那一行在视口里（[base] 大于 0）、视口变高了 [all]：垫多少（到它顶在最上面为止，[pad] 是现在垫的），多的跟着输入区落；
+     * 同时有在长的（[growing]，见 [fall]）至少垫它那么多。
+     */
+    fun baseGrow(all: Int, base: Int, pad: Int, growing: Int = 0): Int = minOf(all, maxOf((base - pad).coerceAtLeast(0), growing))
 
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
@@ -72,9 +75,12 @@ object Reveal {
      * 吃掉的 [ate]，顶上去的那一截落回）。最老的那一行在视口里（[basePad] 大于 0：底下至少垫到它顶在最上面）时落回不越过它：落到它顶在最上面为止，
      * 多的垫上（[padGoal] 是现在要垫的）。原来不管它，子代理状态行整块没了的那一帧正文跟着往下掉 168 像素、掉到最老的那一行下面空出 172 像素，
      * 下一轮来了新内容又一帧跳回去（帮手七十七逐帧量到）。
+     * 同时有在长、还没长完的（[growing]：输入框上面那一叠里在出来的一样、在换上来的提问的抽屉，[DockMotion.growing]）：落回的不超过视口变完以后
+     * 真空出来的，它长完还要吃掉的那么多先垫着、等它长的时候吃掉（第 19 条「放不放得下照变完以后的视口判」的另一半）。原来照这一帧落、它接着长
+     * 又把正文顶回去（帮手九十二、九十七：键盘开着时提问的抽屉出来，键盘收的那几帧正文往下 29、抽屉接着长又往上 28）。
      */
-    fun fall(room: Int, ate: Int, basePad: Int, padGoal: Int): Int {
-        val back = (room - ate).coerceAtLeast(0)
+    fun fall(room: Int, ate: Int, basePad: Int, padGoal: Int, growing: Int = 0): Int {
+        val back = (room - ate - growing).coerceAtLeast(0)
         if (basePad <= 0) return back
         return minOf(back, (room - (basePad - padGoal)).coerceAtLeast(0))
     }

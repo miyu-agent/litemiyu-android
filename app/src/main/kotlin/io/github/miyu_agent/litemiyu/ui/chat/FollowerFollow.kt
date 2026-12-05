@@ -19,6 +19,8 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     // 短内容一轮很快结束，键盘最后一截（视口 +97）和回答长出来（+101）在同一帧，你的那句话一帧往下 97 再约 1 秒滑回来
     val bp = Reveal.before(baseRaw, own)
     val fit = fitPad?.plus(own)
+    // 同时在长、还没长完的（输入框上面那一叠里在出来的、提问的抽屉）：视口这一帧多出来的不让正文落过它长完以后会顶回来的（第 19 条）
+    val more = DockMotion.growing()
     // 键盘弹出（视口变矮）：先吃掉垫的空白（内容不动），剩下的跟着输入框走；收起（变高）跟着走
     if (dv < 0 && motion) {
         val use = min(padGoal, -dv)
@@ -54,9 +56,9 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         val mine = Reveal.keyboardGave(kb, imeClosing)
         val ate = if (mine) ateKb else ateDock + DockMotion.ledger.owed(dd)
         val sending = System.nanoTime() < sentUntil
-        back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal)
+        back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal, more)
         if (mine) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
-        if (back > 0) MotionTrace.frame { "G back=$back kb=$mine ate=$ate" }
+        if (back > 0 || more > 0) MotionTrace.frame { "G back=$back kb=$mine ate=$ate more=$more" }
     }
     if (dv > 0 && motion && bp == 0) {
         // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下
@@ -66,7 +68,7 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         // 一轮刚结束（settling）不这样落：这时收尾行在长、回答可能一次给完，照现在的内容判「放得下」，先落下去、等收尾行长出来
         // 又滑上去（帮手八十二：真机上内容比一屏长一点、一轮结束时正文先往下 26 像素、停 0.33 秒再往上 40）。都垫上，
         // 收起走完以后照最后的样子一起收（第 2 条的 release），放得下的那时再落到靠上的位置
-        rest = Reveal.fitRest(rest, fit, padGoal, glide, settling)
+        rest = Reveal.fitRest(rest, fit, padGoal, glide, settling, more)
         if (rest > 0) {
             padGoal += rest
             bridge -= rest
@@ -85,8 +87,8 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     val idle = !running && !settling && System.nanoTime() >= sentUntil
     val all = if (bp > 0 && dv > 0) dv - g.roundToInt() - back else 0
     // 在跑、刚结束时被顶上去的最老的那一行也只垫到顶上、多的落回（h74：原来全垫，停在上面 5～26 像素 1.5 秒）；照 padGoal 算（同一帧收尾行长高吃掉的不算两次）
-    val grow = Reveal.baseGrow(all, bp, if (idle) pad else padGoal)
-    if (bp > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad bp=$bp own=${own.roundToInt()} p=$pad pg=$padGoal all=$all grow=$grow" }
+    val grow = Reveal.baseGrow(all, bp, if (idle) pad else padGoal, more)
+    if (bp > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad bp=$bp own=${own.roundToInt()} p=$pad pg=$padGoal all=$all grow=$grow more=$more" }
     val ext = own - grow
     // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
     if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)

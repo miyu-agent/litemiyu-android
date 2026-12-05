@@ -103,6 +103,26 @@ class RevealTest {
     }
 
     @Test
+    fun `视口变高的同时有在长的：落回的不超过它长完以后会顶回来的`() {
+        // 帮手九十二的日志（h92/logs/trace-askkb3-b1-1，t=7429739 那一帧）：键盘开着时提问的抽屉出来，键盘最后一截视口 +29，
+        // 键盘没吃过垫的空白（ate 0），抽屉还要再长 221+169+28+5 = 423：原来落 29、抽屉接着长又顶回 28；现在一像素都不落，垫着等抽屉吃掉
+        assertEquals(29, Reveal.fall(room = 29, ate = 0, basePad = 0, padGoal = 0))
+        assertEquals(0, Reveal.fall(room = 29, ate = 0, basePad = 0, padGoal = 0, growing = 423))
+        // 视口多出来的比它还要长的多：多的那一截照旧落（变完以后真空出来的）
+        assertEquals(68, Reveal.fall(room = 168, ate = 0, basePad = 0, padGoal = 0, growing = 100))
+        // 先垫回吃掉的，再留它要吃的
+        assertEquals(18, Reveal.fall(room = 168, ate = 50, basePad = 0, padGoal = 0, growing = 100))
+        // 不满一屏、最老的那一行在视口里：至少垫它那么多，再照旧只垫到最老的那一行顶在最上面
+        assertEquals(97, Reveal.baseGrow(all = 97, base = 0, pad = 0, growing = 120))
+        assertEquals(40, Reveal.baseGrow(all = 97, base = 0, pad = 0, growing = 40))
+        assertEquals(60, Reveal.baseGrow(all = 97, base = 80, pad = 20, growing = 40))
+        // 放得下了只垫到顶在最上面为止，同时有在长的至少垫它那么多
+        assertEquals(30, Reveal.fitRest(rest = 120, fitPad = 30f, padGoal = 0, glide = 0f, settling = false))
+        assertEquals(90, Reveal.fitRest(rest = 120, fitPad = 30f, padGoal = 0, glide = 0f, settling = false, growing = 90))
+        assertEquals(120, Reveal.fitRest(rest = 120, fitPad = 30f, padGoal = 0, glide = 0f, settling = false, growing = 500))
+    }
+
+    @Test
     fun `同一帧视口变高、底下长出东西：视口那一截照长以前的 base 判，长出来的交给对账`() {
         // 帮手八十五的日志（trace-short-b1-cmd1-2，t=5116498 那一帧）：键盘最后一截视口 +97，同一帧回答和时间线长出来 101，
         // 照排完的算 base 只要垫 764（比现在的 768 少：最老的那一行被顶上去 4）。原来照它判「全落」，长出来的又藏着再滑上来：你的那句话往下 97
