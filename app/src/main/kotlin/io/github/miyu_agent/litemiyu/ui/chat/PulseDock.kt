@@ -86,6 +86,7 @@ fun PulseDock(
     agents: List<AgentRows.Row> = emptyList(),
     viewingAgent: String? = null,
     onPickAgent: (String?) -> Unit = {},
+    onMoreAgents: () -> Unit = {},
     loop: io.github.miyu_agent.litemiyu.acp.LoopState? = null,
     onLoop: () -> Unit = {},
 ) {
@@ -107,14 +108,14 @@ fun PulseDock(
             // zIndex：这一行里能点的那几格（循环那一格、「立即发送」）触摸的范围往下伸进下一行时它们先接到（[touchAtLeast]）
             Unfold(first, "dock-first", Modifier.zIndex(1f)) { FirstRow(top, items, live, asking, onLoop, onSendNow) }
             val agentRows = lastShown(face.agents.isNotEmpty(), face.agents)
-            Unfold(face.agents.isNotEmpty(), "dock-agents") { AgentBlock(agentRows, viewingAgent, onPickAgent) }
+            Unfold(face.agents.isNotEmpty(), "dock-agents") { AgentBlock(agentRows, viewingAgent, onPickAgent, onMoreAgents) }
             val queued = rememberDockRows<Queued>()
             val listed = face.queue.items
             for (r in queued.update(listed) { it.id }) {
                 key(r.key) {
                     val k = listed.indexOfFirst { it.id == r.key }
                     Unfold(r.visible, "dock-queued-${r.key}", grow = r.enter, onGone = { queued.gone(r.key) }) {
-                        QueuedRow(r.item, if (k >= 0) Modifier.testTag("queued_$k") else Modifier) { if (r.visible) onWithdraw(r.item) }
+                        QueuedRow(r.item, if (k >= 0) Modifier.testTag("queued_$k") else Modifier) { MotionTrace.tap("withdraw #$k visible=${r.visible}"); if (r.visible) onWithdraw(r.item) }
                     }
                 }
             }
@@ -161,7 +162,7 @@ private fun FirstRow(
                 modifier = Modifier
                     // 触摸的范围不小于 44dp、这一行看着的高不变（同循环那一格）；字在那 44dp 里居中
                     .touchAtLeast(up = DOCK_TOUCH_UP)
-                    .clickable(role = Role.Button, onClick = onSendNow)
+                    .clickable(role = Role.Button) { MotionTrace.tap("send-now"); onSendNow() }
                     .touchContent(DOCK_TOUCH_UP)
                     .padding(start = 12.dp)
                     .testTag("send_now"),
@@ -196,7 +197,7 @@ private fun EditingRow(onCancel: () -> Unit) {
             modifier = Modifier
                 // 触摸的范围不小于 44dp、看着不变（它是这一叠最下面一行，往下伸进这一叠下沿的 6dp，往上伸进上一行：它后画，先接到）
                 .touchAtLeast()
-                .clickable(role = Role.Button, onClick = onCancel)
+                .clickable(role = Role.Button) { MotionTrace.tap("edit-cancel"); onCancel() }
                 .touchContent()
                 .padding(start = 12.dp, top = 6.dp, bottom = 6.dp)
                 .testTag("edit_cancel"),

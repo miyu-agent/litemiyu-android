@@ -137,7 +137,7 @@ fun UsageLine(
                 if (shownJobs != null && form != JobsForm.NONE) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.graphicsLayer { alpha = entryIn.value }) {
                         if (text.isNotEmpty()) Text(entrySep(dot), color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false)
-                        JobsEntry(shownJobs, shownFull.orEmpty(), form == JobsForm.SHORT, entryOn, onJobs)
+                        JobsEntry(shownJobs, shownFull.orEmpty(), form == JobsForm.SHORT, entryOn) { MotionTrace.tap("usage jobs"); onJobs() }
                     }
                 }
             },

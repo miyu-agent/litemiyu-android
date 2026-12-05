@@ -51,6 +51,11 @@ object MotionTrace {
     /** 这一帧在走的过渡：「名字[属性]」用逗号接起来。 */
     fun active(): String = synchronized(running) { running.entries.joinToString(",") { "${it.key}[${it.value}]" } }
 
+    /** 点到了一样东西、它的动作要做了（[what] 是哪一样）：量各个小东西点得到的范围时看这一行，不靠读界面（帮手九十七）。 */
+    fun tap(what: String) {
+        if (on) Log.d(TAG, "TAP $what t=${System.nanoTime() / 1_000_000}")
+    }
+
     /** 一行日志：字只在开着时才拼（关着时一帧都不白分配，release 包里也是这些调用）。 */
     inline fun frame(line: () -> String) {
         if (on) log(line())

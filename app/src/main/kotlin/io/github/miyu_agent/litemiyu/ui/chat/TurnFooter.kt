@@ -115,7 +115,7 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                     Icon(StepIcons.TurnEnd, null, tint = c.faint, modifier = Modifier.size(icon))
                 }
                 Spacer(Modifier.width(6.dp))
-                FooterLines(parts, model, reserve, beside, Modifier.weight(1f), link = stillText?.let { t -> t to { still.open(null, null) } })
+                FooterLines(parts, model, reserve, beside, Modifier.weight(1f), link = stillText?.let { t -> t to { MotionTrace.tap("footer jobs"); still.open(null, null) } })
             }
         }
         val u = item.usage

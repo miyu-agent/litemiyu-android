@@ -28,6 +28,8 @@ import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.ui.Haptics
+import io.github.miyu_agent.litemiyu.ui.side.LocalSide
+import io.github.miyu_agent.litemiyu.ui.side.SideCard
 import kotlinx.coroutines.launch
 
 /**
@@ -50,6 +52,7 @@ fun ChatDock(
 ) {
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
+    val side = LocalSide.current
     // 子代理的状态行（docs/02 第二十一节）：主会话的列表（在看子代理时也是派它的那个会话的），只在列着的那几行变了时重组这一叠
     val viewing = s.agent?.job
     val jobs = engine.jobs.collectAsState()
@@ -86,6 +89,11 @@ fun ChatDock(
             onPickAgent = { job ->
                 haptics.press()
                 if (job == null) engine.backToMain() else engine.viewAgent(job)
+            },
+            // 「还有 N 个」：开右侧边栏、滚到「后台任务」卡（同输入框下面那一行里后台任务的入口，项目主人 2026-12-06）
+            onMoreAgents = {
+                haptics.press()
+                side?.open(SideCard.TASKS)
             },
             onWithdraw = { q ->
                 haptics.press()
