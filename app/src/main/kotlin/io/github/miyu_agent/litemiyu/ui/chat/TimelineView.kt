@@ -181,15 +181,15 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, modifier: Modifier,
     }
 }
 
-/** 摘要那一行的字：短标题和后面各格同一种字、同一条基线（排的时候照两段各自的基线对齐），一行；宽度照 [SummaryFit] 分。 */
+/** 摘要那一行的字：短标题和后面各格同一条基线（排的时候照两段各自的基线对齐），一行；宽度照 [SummaryFit] 分。 */
 @Composable
 private fun SummaryText(title: String?, rest: AnnotatedString, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
-    val style = Tl.Name
-    val twoChars = with(LocalDensity.current) { (style.fontSize * 2.6f).toPx() }
+    // 短标题照名字的字（乙是中等粗细），后面几段照对象的字（甲两样一样）
+    val twoChars = with(LocalDensity.current) { (Tl.Soft.fontSize * 2.6f).toPx() }
     Layout(
         content = {
-            if (title != null) Text(title, color = color, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            Text(rest, color = color, style = style, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (title != null) Text(title, color = color, style = Tl.Name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            Text(rest, color = color, style = Tl.Soft, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         },
         modifier = modifier,
     ) { ms, c ->
@@ -252,7 +252,12 @@ private fun restOf(words: List<String>, line: SummaryLine, c: LmColors, skipFirs
         if (k == 0 && skipFirst) continue
         if (k > 0) append(" · ")
         val word = words[k]
-        if (cell.kind == Kind.ERRORS) withStyle(SpanStyle(color = c.error)) { append(word) } else append(word)
+        when {
+            cell.kind == Kind.ERRORS -> withStyle(SpanStyle(color = c.error)) { append(word) }
+            // 打头那一格照名字的字（乙中等粗细，[TlLook]）
+            k == 0 -> withStyle(SpanStyle(fontWeight = Tl.Name.fontWeight)) { append(word) }
+            else -> append(word)
+        }
         if ((cell.kind == Kind.MADE || cell.kind == Kind.EDITS) && line.added + line.removed > 0) {
             append(' ')
             withStyle(SpanStyle(color = c.added)) { append("+${line.added}") }
