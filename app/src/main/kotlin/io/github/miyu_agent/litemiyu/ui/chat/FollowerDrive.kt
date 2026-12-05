@@ -30,7 +30,6 @@ suspend fun Follower.drive() = coroutineScope {
                 vel = 0f
                 release = null
                 releaseAt = -1L
-                fold = null
                 write()
                 wake.trySend(Unit)
             }
@@ -152,9 +151,9 @@ private fun Follower.frame(t: Long) {
     growing = false
     // 输入框上面那一叠里还有在收的（[DockMotion]）也算视口要变高：撤回排着的话时输入框多出来的那一行藏着的，等那一条收的时候露出来，
     // 不在它开始收以前的那一两帧自己滑上去（帮手八十二：动画系数 1 时连着撤三条，藏着的 104 像素先滑上去、再跟着收落回）
-    if ((ime?.left() ?: 0) > 0 || grew || DockMotion.shrinking() > 0 || fold?.let { System.nanoTime() < it.end } == true) {
-        // 键盘在动、视口在变高、一段在收：还没滑的先不走（键盘弹出的照键盘的进度缩；视口变高的由多出来的露出来，不往上推，变完了
-        // 还藏着的才滑上来：放不放得下照变完以后的视口判；收着的收完再走）
+    if ((ime?.left() ?: 0) > 0 || grew || DockMotion.shrinking() > 0) {
+        // 键盘在动、视口在变高：还没滑的先不走（键盘弹出的照键盘的进度缩；视口变高的由多出来的露出来，不往上推，变完了
+        // 还藏着的才滑上来：放不放得下照变完以后的视口判）
         vel = 0f
     } else if (glide != 0f || vel != 0f) {
         val at = Spring.step(glide, vel, 0f, dt, if (scale <= 0f || !motion) 0f else Follower.GLIDE_TAU_MS * scale)

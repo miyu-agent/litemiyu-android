@@ -82,7 +82,6 @@ internal fun Follower.reflowed(items: List<LazyListItemInfo>, width: Int): Boole
     lastEdges.clear()
     lastView = 0
     pinUntil = 0L
-    fold = null
     dragFrom = null
     return true
 }

@@ -3,10 +3,9 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
 
-// [Follower] 对账时放位置的几样（文件超过 400 行拆出来的）：跟着最新的时停在哪、「base」的那一行、重发的那一句落回原位、一段收起时每一帧放到哪。
+// [Follower] 对账时放位置的几样（文件超过 400 行拆出来的）：跟着最新的时停在哪、「base」的那一行、重发的那一句落回原位。
 
 /**
  * 跟着最新的时底下变了 [ext]（正的是变高）：换成网页的坐标（内容的上沿是 0，往下为正）问 [Anchor.anchorAt]、[Anchor.pinAt]。
@@ -31,11 +30,6 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
     val base = baseTop?.let { natural - it } ?: 0f
     val at = Anchor.anchorAt(floor, view.toFloat(), natural, view * (1 - Follower.KEEP), base)
     var target = at.top
-    // 一段在收（[folding]）：看着的照算好的曲线走（foldShown）；底下同时新来的字比垫的多，排版照旧贴着底（不离开底），多出来的
-    // 那一截先藏在视口下面（还没滑的，收完才滑上来，miyu-web「收的时候新来的字接在下面，不管它，收完照常跟」）
-    val foldShown = foldTarget(floor, at.top, view, ext, base)
-    val folding = foldShown != null
-    if (foldShown != null) target = max(foldShown, natural - view)
     var pinNow = false
     val r = reply
     if (r != null && r.second && r.first !in pinned) {
@@ -57,11 +51,9 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
         goal = 0
     }
     // 现在的排版视口上沿在 layoutTop，看着的要在 floor（上面的内容不动）：差的这一帧补（bridge 等排版换过去以后归零），
-    // target - floor 是要慢慢走的（往上退的一段在收起时不滑，随收起的每一帧走）
+    // target - floor 是要慢慢走的
     val layoutTop = natural + pad - view
-    val move = target - floor
-    // 收着的时候照算好的曲线直接放（[foldTarget]），不滑；藏在下面的那一截记成还没滑的，收完才走（[frame]）
-    val g = if (foldShown != null) target - foldShown else move
+    val g = target - floor
     glide = g.coerceIn(-view.toFloat(), extendPx.toFloat())
     // 滑不下的（超过上面多排的那一截）直接到
     bridge = layoutTop - target + (g - glide)
@@ -82,7 +74,7 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
         pinned += r.first
         MotionTrace.frame { "P pin reply=${r.first} away=${away.roundToInt()}" }
     }
-    MotionTrace.frame { "D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} base=${(base - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()} fold=$folding" }
+    MotionTrace.frame { "D ext=${ext.roundToInt()} floor=${(floor - natural).roundToInt()} top=${(target - natural).roundToInt()} base=${(base - natural).roundToInt()} pad=$goal glide=${glide.roundToInt()}" }
 }
 
 /**
@@ -136,24 +128,3 @@ internal fun Follower.land(items: List<LazyListItemInfo>, view: Int) {
     bridge -= grow
     MotionTrace.frame { "K land key=$key top=${top.roundToInt()} want=${want.roundToInt()} grow=${grow.roundToInt()}" }
 }
-
-/**
- * 收着的这一帧视口该在哪（网页的坐标，[absorb] 里跟着最新的时）：[floor] 是上面的内容不动时的位置，[keep] 是 [Anchor.anchorAt] 照
- * 「最新的底边最多退到四成」给的。收完了、没在收的交回 null。往下走的只照曲线走，收的时候底下新来的字不追（收完照常跟）；
- * 不把垫的空白走成负的（底下同时长出来的比估的多）。
- */
-internal fun Follower.foldTarget(floor: Float, keep: Float, view: Int, ext: Float, base: Float = 0f): Float? {
-    val f = fold ?: return null
-    // 上面的内容不动时底下要垫多少（负的是最新的内容还有这么多藏在视口下面、没滑上来）
-    val step = f.step(System.nanoTime(), floor + view - Follower.LARGE, view, ext, Follower.KEEP)
-    if (step == null) {
-        fold = null
-        return null
-    }
-    // 不越过 base（清空的那一行、不满一屏时最老的那一行顶在最上面）：上面的不往下走
-    val target = max(base, min(keep, floor - step))
-    f.done += floor - target
-    MotionTrace.frame { "FOLD move=${f.move.roundToInt()} done=${f.done.roundToInt()}" }
-    return target
-}
-

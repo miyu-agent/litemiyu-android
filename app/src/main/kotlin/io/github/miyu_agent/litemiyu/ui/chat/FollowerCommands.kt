@@ -158,7 +158,6 @@ fun Follower.detach() {
     imeClosing = false
     ime = null
     pinUntil = 0L
-    fold = null
     dragFrom = null
 }
 
@@ -193,24 +192,11 @@ suspend fun Follower.jumpTo(items: List<io.github.miyu_agent.litemiyu.engine.Cha
     jump(items.size - at + (if (state.layoutInfo.visibleItemsInfo.any { it.key in TAIL_ROWS }) 1 else 0), key)
 }
 
-/** 一轮开始、结束：结束以后等收起走完，垫的空白收掉（`release`）。 */
+/** 一轮开始、结束：结束以后过一段收起的时长（收尾行长出来、运行状态行收回），垫的空白收掉（`release`）。 */
 fun Follower.turn(running: Boolean) {
     if (this.running == running) return
     this.running = running
     MotionTrace.frame { "T run=$running" }
     releaseAt = if (running) -1L else System.nanoTime() + (Follower.FOLD_SETTLE_MS * scale).toLong() * 1_000_000L
     wake.trySend(Unit)
-}
-
-/**
- * 一段时间线自己收起来了（开口、一轮结束），这一段净变矮 [gonePx]（收掉的步骤减去长出来的摘要那一行）：照收完以后的样子一开始就
- * 算好上面的内容要往下走多少（垫的空白最多垫到最新的底边在视口四成处，多出来的才往下走），和收起的动画同时开始、同样长、同一条曲线
- * 走过去（miyu-web `folding`、`foldTop`），不先垫满了再突然追着收起走。收到一半又收一段的从当时走到的地方接着算。
- */
-fun Follower.folding(gonePx: Float) {
-    if (!follow || !motion) return
-    val now = System.nanoTime()
-    val prev = fold
-    val left = prev?.left() ?: 0f
-    fold = FoldPlan(now, now + (Tl.FOLD_MS * scale).toLong() * 1_000_000L, gonePx, left)
 }
