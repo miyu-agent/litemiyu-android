@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- tools/fetch-licenses.sh 写的，不要手改：许可证原文从哪儿拷的。 -->
 <resources>
-    <string name="licenses_core_commit" translatable="false">a04aa0194a41a652e08bdd7cea34548626c0f7e3</string>
+    <string name="licenses_core_commit" translatable="false">9197947649b165e58864674f747d57bfcae8ae37</string>
     <string name="licenses_webpki_version" translatable="false">1.0.12</string>
 </resources>
