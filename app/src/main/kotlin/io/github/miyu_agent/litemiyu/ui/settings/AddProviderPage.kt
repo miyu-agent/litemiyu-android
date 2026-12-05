@@ -78,20 +78,20 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             val c = choice
             when {
                 added != null -> {
+                    // 还没有默认的对话模型：问一句要不要把这一家的哪个模型设成默认（列表照重读以后的）。问的时候「设为默认」是这一页
+                    // 右下角主要的那个，「完成」是它左边只有字的（不设、走了）；不问的时候「完成」在右下角（docs/02 第四节「按钮的位置」）
+                    val now = state.providers?.providers?.firstOrNull { it.id == added.id } ?: added
+                    val asking = !readOnly && ask && now.models.any { it.selectable }
                     AddedResult(
                         added,
                         onOpen = { nav.replace(Page.Provider(added.id)) },
-                        onDone = { nav.pop() },
+                        onDone = if (asking) null else ({ nav.pop() }),
                         retrying = busy?.op == Op.REFRESH,
                         failed = (state.note as? Note.Failed)?.takeIf { it.op == Op.REFRESH && it.target == added.id && !it.cancelled }?.message,
                         onRetry = { hub.refreshModels(added.id) },
                         onCancel = { hub.cancel() },
                     )
-                    // 还没有默认的对话模型：问一句要不要把这一家的哪个模型设成默认（列表照重读以后的）。
-                    val now = state.providers?.providers?.firstOrNull { it.id == added.id } ?: added
-                    if (!readOnly && ask && now.models.any { it.selectable }) {
-                        AskDefaultModel(now, state, hub)
-                    }
+                    if (asking) AskDefaultModel(now, state, hub, onDone = { nav.pop() })
                 }
                 c == null -> ProviderPicker(
                     state,
@@ -117,12 +117,16 @@ fun AddProviderPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
     }
 }
 
-/** 加上了：名字、几个模型；模型列表没取到（`modelsError`）时说明「加上了，但是模型列表没取到」和原因。 */
+/**
+ * 加上了：名字、几个模型；模型列表没取到（`modelsError`）时说明「加上了，但是模型列表没取到」和原因。「查看这家供应商」只有字、
+ * 跟在这一段下面靠左（去另一页看，不是这一页要做完的事）；[onDone] 不是 null 时最后一排右边是「完成」（后面还问默认模型的，
+ * 「完成」放在那一段的最后一排，[AskDefaultModel]）。
+ */
 @Composable
 fun AddedResult(
     p: Provider,
     onOpen: () -> Unit,
-    onDone: () -> Unit,
+    onDone: (() -> Unit)?,
     retrying: Boolean = false,
     failed: String? = null,
     onRetry: () -> Unit = {},
@@ -142,9 +146,12 @@ fun AddedResult(
         Hint(pluralText(R.plurals.models_fetched, p.models.count { it.selectable }))
     }
     if (!p.usable) Hint(p.reason ?: stringResource(R.string.provider_unusable), color = LocalLm.current.warn)
-    // 「完成」是这一页主要的事，在右；「查看这家供应商」只有字、在它左边（docs/02 第四节「按钮的位置」）
-    ActionRow(Modifier.padding(vertical = 8.dp)) {
-        TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp).testTag("open_added")) { Text(stringResource(R.string.open_provider)) }
-        OutlinedButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp).testTag("done")) { Text(stringResource(R.string.done)) }
+    TextButton(onClick = onOpen, modifier = Modifier.padding(horizontal = 4.dp).heightIn(min = 48.dp).testTag("open_added")) {
+        Text(stringResource(R.string.open_provider))
+    }
+    if (onDone != null) {
+        ActionRow(Modifier.padding(vertical = 8.dp)) {
+            OutlinedButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp).testTag("done")) { Text(stringResource(R.string.done)) }
+        }
     }
 }

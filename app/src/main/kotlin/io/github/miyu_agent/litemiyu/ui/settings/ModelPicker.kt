@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -136,11 +138,15 @@ fun ModelChoiceList(
  * 设好了写一行结果。
  */
 @Composable
-fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub) {
+fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub, onDone: () -> Unit) {
     var picked by rememberSaveable(p.id) { mutableStateOf<String?>(null) }
     val chat = state.providers?.chat
     if (chat != null) {
         Outcome(stringResource(R.string.onb_pick_saved, chat), ok = true)
+        // 设好了：这一页剩下的事只有「完成」，在右下角
+        ActionRow(Modifier.padding(vertical = 4.dp)) {
+            OutlinedButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp).testTag("done")) { Text(stringResource(R.string.done)) }
+        }
         return
     }
     val busy = state.busy
@@ -166,7 +172,9 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub) {
         }
     }
     (state.note as? Note.Failed)?.takeIf { it.op == Op.DEFAULTS }?.let { Outcome(it.message, ok = false) }
+    // 这一页一个右下角：「设为默认」在右；「完成」（不设、走了）只有字、在它左边
     ActionRow(Modifier.padding(vertical = 4.dp)) {
+        TextButton(onClick = onDone, enabled = busy == null, modifier = Modifier.heightIn(min = 48.dp).testTag("done")) { Text(stringResource(R.string.done)) }
         BusyButton(
             stringResource(R.string.set_default),
             busy = busy?.op == Op.DEFAULTS,
