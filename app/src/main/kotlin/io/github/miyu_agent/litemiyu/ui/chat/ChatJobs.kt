@@ -25,8 +25,8 @@ import kotlinx.coroutines.launch
 
 /**
  * 对话页通到后台任务的那几样（docs/02 第十六节，从 ChatScreen 拆出来的）：正在看的会话的后台任务列表、正文里的口子（[LocalJobs]）、
- * 停一个和全部停下没成时弹核心的原话。核心不报后台任务（旧的核心）的交回 null：入口、面板、口子都没有。
- * [onOpen] 打开面板，定位到那个任务（时间线上那一步先照 [jobForStep] 找它派出的任务）。
+ * 停一个和全部停下没成时弹核心的原话。核心不报后台任务（旧的核心）的交回 null：入口、右侧边栏的卡、口子都没有。
+ * [onOpen] 开那个任务的输出页（时间线上那一步先照 [jobForStep] 找它派出的任务；找不到的是 null，开右侧边栏）。
  */
 @Composable
 internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOpen: (String?) -> Unit): JobsAccess? {
@@ -49,7 +49,7 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
     if (!on) return null
     val lastFooter = s.items.lastOrNull { it is ChatItem.Footer }?.key
     return remember(running, lastFooter, badge, engine) {
-        // 叫醒那一行、派子代理那一步说的是子代理的：直接切进去看它的对话（docs/02 第二十一节）；后台命令照旧开面板定位
+        // 叫醒那一行、派子代理那一步说的是子代理的：直接切进去看它的对话（docs/02 第二十一节）；后台命令开它的输出页
         JobsAccess(running, lastFooter, badge) { job, step ->
             scope.launch {
                 val j = job ?: step?.let { engine.jobForStep(it) }

@@ -10,8 +10,8 @@ import androidx.compose.ui.unit.dp
 
 /**
  * 右侧边栏的图标：照 miyu-web 用的 lucide 图标（ISC 许可证，原文在「开源许可」里），路径从 miyu-web 的 `resources/lucide.json` 搬过来
- * （矩形换成了 path 的写法，每一段用大写的 `M` 开头）。顶栏开右栏的按钮 `panel-right`（miyu-web 顶栏上开右边那一栏的按钮
- * `artifacts.js`）；侧边栏顶上收起的按钮 `x` 用抽屉那一份（`DrawerIcons.X`）。24×24、线宽 2、圆头，颜色由 Icon 的 tint 给。
+ * （矩形、圆换成了 path 的写法，每一段用大写的 `M` 开头）。顶栏开右栏的按钮 `panel-right`（miyu-web 顶栏上开右边那一栏的按钮
+ * `artifacts.js`）；侧边栏顶上收起的按钮 `x` 用抽屉那一份（`DrawerIcons.X`）；卡片里状态、种类的几个照仪表盘。24×24、线宽 2、圆头，颜色由 Icon 的 tint 给。
  */
 object SideIcons {
     private fun lucide(name: String, d: String): ImageVector =
@@ -22,6 +22,16 @@ object SideIcons {
             strokeLineCap = StrokeCap.Round,
             strokeLineJoin = StrokeJoin.Round,
         ).build()
+
+    // 仪表盘卡片里的（miyu-web `packages/dashboard/view.js`）：完成的勾、失败的叉、文件、分叉出来的子代理
+    val Check: ImageVector by lazy { lucide("check", "M20 6 9 17l-5-5") }
+    val CircleX: ImageVector by lazy { lucide("circle-x", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M15 9l-6 6 M9 9l6 6") }
+    val File: ImageVector by lazy { lucide("file", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4") }
+    val FilePlus: ImageVector by lazy { lucide("file-plus", "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M9 15h6 M12 18v-6") }
+    val GitFork: ImageVector by lazy {
+        lucide("git-fork", "M9 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M3 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M18 9v2c0 .6-.4 1-1 1H7c-.6 0-1-.4-1-1V9 M12 12v3")
+    }
+    val ChevronUp: ImageVector by lazy { lucide("chevron-up", "m18 15-6-6-6 6") }
 
     val PanelRight: ImageVector by lazy {
         lucide("panel-right", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M15 3v18")

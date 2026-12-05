@@ -5,24 +5,12 @@
     <string name="jobs_button_commands">Background: %1$d</string>
     <string name="jobs_button_tasks">Background tasks: %1$d</string>
     <string name="jobs_open">View background tasks</string>
-    <!-- 面板（miyu-web 的浮层：标题、数目） -->
+    <!-- 右侧边栏「后台任务」那张卡的标题、数目（miyu-web packages/dashboard 的 tasks、running） -->
     <string name="jobs_title">Background tasks</string>
     <string name="jobs_count_running">%1$d running</string>
-    <string name="jobs_count_finished">%1$d finished</string>
-    <string name="jobs_group_commands">Background commands</string>
-    <string name="jobs_group_agents">Subagents</string>
-    <string name="jobs_empty">No background tasks in this session</string>
-    <!-- 一行的状态：在跑的（终端 jobs.running 去掉括号） -->
-    <string name="jobs_running">running %1$s</string>
-    <!-- 结束的多于一个时（终端 jobs.more_ended、less_ended） -->
-    <string name="jobs_more_ended">%1$d collapsed</string>
-    <string name="jobs_less_ended">Collapse finished ones</string>
-    <!-- 展开一行（miyu-web 预览的两段） -->
-    <string name="jobs_command">Command</string>
-    <string name="jobs_output">Output</string>
+    <!-- 输出页：子代理（旧的核心不能切进去看时）最近说的话、还没取到 -->
     <string name="jobs_said">Latest reply</string>
     <string name="jobs_loading">Loading…</string>
-    <string name="jobs_show_output">View command and output</string>
     <!-- 停一个：先问一句，后果照约定（docs/01 第十一节「停一个」） -->
     <string name="jobs_stop">Stop</string>
     <string name="jobs_stop_command_title">Stop this background command?</string>

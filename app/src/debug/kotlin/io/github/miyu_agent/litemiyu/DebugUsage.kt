@@ -26,14 +26,17 @@ import io.github.miyu_agent.litemiyu.ui.chat.UsageFacts
 import io.github.miyu_agent.litemiyu.ui.chat.UsageLine
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooter
 import io.github.miyu_agent.litemiyu.ui.side.SideActions
-import io.github.miyu_agent.litemiyu.ui.side.SideContent
+import io.github.miyu_agent.litemiyu.ui.side.ContextPart
+import io.github.miyu_agent.litemiyu.ui.side.SessionPart
+import io.github.miyu_agent.litemiyu.ui.side.UsagePart
+import io.github.miyu_agent.litemiyu.ui.side.WorkspacePart
 import io.github.miyu_agent.litemiyu.ui.side.SideFacts
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import org.json.JSONObject
 
 /**
  * 用量明细的几种样子（只在 debug 包里）：数据照 docs/01「用量明细」的例子造。核心带上这个扩展以前，带扩展的那条路在这里看。
- * [sheet] 为真时摆右侧边栏里的几段（[SideContent]，不带开合）。
+ * [sheet] 为真时摆状态面板里的几段（`StatusSheet` 的会话、工作区、上下文、用量，不带面板）。
  */
 @Composable
 fun DebugUsage(sheet: Boolean) {
@@ -52,9 +55,13 @@ fun DebugUsage(sheet: Boolean) {
     )
     if (sheet) {
         val none: (String) -> Unit = {}
-        val on = SideActions({}, null, none, none, {}, {}, none, none, {})
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            SideContent(SideFacts.of(ext(51_000)), emptyList(), emptyMap(), false, null, null, 0, false, false, on)
+        val on = SideActions(null, none, none, {}, {}, none)
+        val f = SideFacts.of(ext(51_000))
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
+            SessionPart(f, on)
+            WorkspacePart(f, canChangeDir = false, noFileAccess = false, on = on)
+            ContextPart(f)
+            UsagePart(f)
         }
         return
     }

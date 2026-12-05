@@ -38,17 +38,18 @@ import io.github.miyu_agent.litemiyu.engine.stopJob
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.MenuDot
 import io.github.miyu_agent.litemiyu.ui.settings.AskDialog
-import io.github.miyu_agent.litemiyu.ui.side.SideIcons
+import io.github.miyu_agent.litemiyu.ui.side.SideToggle
 import io.github.miyu_agent.litemiyu.ui.side.SideState
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 顶栏（从 [ChatScreen] 拆出来的）：左边打开会话列表，中间会话的名字，右边打开右侧边栏。在看子代理的对话时（docs/02 第二十一节）左边换成
  * 返回（回到主会话），中间写核心给的那一句「子代理 · 名字」（终端切进去以后输入框右上角写的，miyu-web 是顶上的路径加「← 返回」）；
- * 右侧边栏是主会话的（名字、文件修改、用量），这时点不了。
+ * 右侧边栏照旧能开，画的是主会话的（正在看的那个子代理那一行高亮，miyu-web 仪表盘）。[running] 是主会话里在跑的后台任务几个：右边的按钮上
+ * 转圈的小环照它（[SideToggle]）。
  */
 @Composable
-internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, onOpenDrawer: () -> Unit, onBack: () -> Unit) {
+internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, running: Int, onOpenDrawer: () -> Unit, onBack: () -> Unit) {
     val c = LocalLm.current
     val agent = s.agent
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
@@ -71,19 +72,13 @@ internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, onOp
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).testTag("title"),
         )
-        IconButton(
-            onClick = { side?.open() },
-            enabled = s.sessionId != null && side != null && agent == null,
-            modifier = Modifier.testTag("side_open"),
-        ) {
-            Icon(SideIcons.PanelRight, stringResource(R.string.side_open), tint = if (agent == null) c.text else c.faint)
-        }
+        SideToggle(side, enabled = s.sessionId != null, running = running)
     }
 }
 
 /**
  * 在看子代理的对话时输入框的位置（docs/02 第二十一节）：子代理的对话只能看（这一版核心不开往里发话，docs/01 第十五节「只读」），框里
- * 写明这一点和「回到主会话」；它这一轮在跑时右边是停止键：停这个子代理（核心 `jobs/stop`，先问一句，同后台面板），不是停主会话。
+ * 写明这一点和「回到主会话」；它这一轮在跑时右边是停止键：停这个子代理（核心 `jobs/stop`，先问一句，同右侧边栏「后台任务」卡里的停止），不是停主会话。
  * 系统的返回键同样回到主会话。
  */
 @Composable

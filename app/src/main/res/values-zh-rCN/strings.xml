@@ -58,7 +58,6 @@
     <string name="usage">用量</string>
     <string name="spent">花费 %1$s</string>
     <string name="changed_files">文件修改</string>
-    <string name="no_changed_files">这个会话还没有修改过文件</string>
     <string name="jump_to">跳转消息</string>
     <string name="no_messages">这个会话里还没有你发过的消息</string>
 

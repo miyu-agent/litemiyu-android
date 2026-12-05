@@ -128,3 +128,9 @@ suspend fun Engine.jobForStep(stepId: String): String? = withContext(dispatcher)
     val steps = view.transcript.snapshot().filterIsInstance<ChatItem.Steps>().flatMap { it.steps }
     JobLink.jobOf(stepId, steps, view.jobs.jobs)
 }
+
+/**
+ * 正在看的主会话这一刻的状态连它的消息（看着子代理的对话时页面上画的是子代理的那一份，右侧边栏要画的是主会话的：文件修改、循环，
+ * docs/02 第十八节）。在 Engine 的线程上取。
+ */
+suspend fun Engine.mainSession(): OpenSession = withContext(dispatcher) { view.session.copy(items = view.transcript.snapshot()) }

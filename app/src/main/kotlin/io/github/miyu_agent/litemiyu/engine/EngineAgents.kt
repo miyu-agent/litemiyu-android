@@ -35,7 +35,7 @@ internal fun Engine.target(sid: String): Chat? {
 fun Engine.canViewAgent(job: io.github.miyu_agent.litemiyu.acp.Job): Boolean = agentsOn && job.kind == JobKind.AGENT && job.session != null
 
 /**
- * 切进去看正在看的会话里的子代理 [job]（点状态行上那一行、后台面板里那一行）。先换成它的对话（正在载入），核心把到现在为止的发完、
+ * 切进去看正在看的会话里的子代理 [job]（点状态行上那一行、右侧边栏「后台任务」卡里那一行）。先换成它的对话（正在载入），核心把到现在为止的发完、
  * 回答以后照它画；读不了的写核心的原话，留在那一页上，能回主会话。再点同一个不重来。
  */
 fun Engine.viewAgent(job: String) {

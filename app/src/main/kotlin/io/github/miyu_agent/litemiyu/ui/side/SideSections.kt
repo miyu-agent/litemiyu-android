@@ -4,12 +4,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,7 +14,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -26,18 +22,18 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.chat.Format
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
-import io.github.miyu_agent.litemiyu.ui.drawer.DrawerIcons
 import io.github.miyu_agent.litemiyu.ui.drawer.RenameDialog
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
 import io.github.miyu_agent.litemiyu.ui.sheets.ContextBar
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-// 侧边栏的前四段（终端 `sidebar.rs` 的 session_lines、cwd_lines、context_lines、usage_lines + spent_lines）：一段一个小标题（强调色、
-// 不加粗），内容一律暗色；数照终端侧边栏的写法（`side.*` 的字），都读 [SideFacts]，同状态行一个来源。
+// 状态面板（[StatusSheet]）的前四段，12-04 那一版放在右侧边栏里、照终端的侧边栏做的（`sidebar.rs` 的 session_lines、cwd_lines、
+// context_lines、usage_lines + spent_lines）：一段一个小标题（强调色、不加粗），内容一律暗色；数照终端侧边栏的写法（`side.*` 的字），
+// 都读 [SideFacts]，同用量那一行一个来源。
 
 /**
- * 会话：名字当小标题（没起名字的写「未命名会话」，最多三行），右边收起的按钮（miyu-web 盖在上面时顶上的 `side-close`）；下面短编号
+ * 会话：名字当小标题（没起名字的写「未命名会话」，最多三行）；下面短编号
  * （点了复制完整的编号）、这个会话用的预设（「预设 全部功能」），再下面能对这个会话做的事：重命名、导出…（同抽屉里会话的菜单）。
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -45,19 +41,14 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 internal fun SessionPart(f: SideFacts, on: SideActions) {
     val c = LocalLm.current
     var renaming by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.Top, modifier = Modifier.fillMaxWidth()) {
-        Text(
-            f.title ?: stringResource(R.string.untitled),
-            color = c.accent,
-            style = BodyStyle,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(top = 12.dp).testTag("side_title"),
-        )
-        IconButton(onClick = on.close, modifier = Modifier.testTag("side_close")) {
-            Icon(DrawerIcons.X, stringResource(R.string.side_close), tint = c.dim)
-        }
-    }
+    Text(
+        f.title ?: stringResource(R.string.untitled),
+        color = c.accent,
+        style = BodyStyle,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp).testTag("side_title"),
+    )
     val id = f.sessionId ?: return
     Text(
         stringResource(R.string.side_id, SideNumbers.shortId(id)),
@@ -163,15 +154,12 @@ internal fun Line(text: String, modifier: Modifier = Modifier, color: androidx.c
     Text(text, color = color, style = SmallStyle, modifier = modifier.heightIn(min = 20.dp).padding(vertical = 1.dp))
 }
 
-/** 侧边栏里能做的事（[SidePanel] 照 App、对话页给的接上）。 */
+/** 状态面板里能做的事（[StatusSheet] 照 App、对话页给的接上）。 */
 class SideActions(
-    val close: () -> Unit,
     val rename: ((sessionId: String, how: io.github.miyu_agent.litemiyu.engine.Retitle) -> Unit)?,
     val export: (sessionId: String) -> Unit,
     val copyId: (sessionId: String) -> Unit,
     val pickDir: () -> Unit,
     val grantFiles: () -> Unit,
     val jump: (key: String) -> Unit,
-    val file: (path: String) -> Unit,
-    val session: (io.github.miyu_agent.litemiyu.acp.SessionInfo) -> Unit,
 )

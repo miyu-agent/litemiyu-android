@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 
-/** 对话页的底部面板：换模型（ChatScreen 超过 400 行拆出来的）。「这个会话」、跳转消息、文件修改在右侧边栏里（ui/side，docs/02 第十八节）。 */
+/**
+ * 对话页的底部面板：换模型（ChatScreen 超过 400 行拆出来的）。这个会话的状态（点用量那一行，[SHEET_STATUS]；加号菜单「跳转消息」开的
+ * [SHEET_STATUS_JUMPS] 滚到那一段）由 ChatScreen 画（`ui/side/StatusSheet.kt`，docs/02 第二十节）。
+ */
 @Composable
 internal fun ChatSheets(
     sheet: Int,
@@ -19,4 +22,5 @@ internal fun ChatSheets(
 
 internal const val SHEET_NONE = 0
 internal const val SHEET_MODEL = 1
-internal const val SHEET_JOBS = 5
+internal const val SHEET_STATUS = 6
+internal const val SHEET_STATUS_JUMPS = 7

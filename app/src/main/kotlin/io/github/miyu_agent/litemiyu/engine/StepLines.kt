@@ -85,8 +85,6 @@ object StepLines {
         "schedule_wakeup" to Face(StepName.SCHEDULE, StepIcon.SCHEDULE, "reason"),
     )
 
-    /** 工具 [tool] 的叫法（后台面板写子代理在调什么工具）；认不得的是 null。 */
-    fun nameOf(tool: String?): StepName? = faces[tool]?.name
 
     /** 次要的信息要取 rawInput 里的哪一格（[Steps] 做 [Step] 时照它取 [Step.arg]）。 */
     fun argOf(tool: String?): String? = faces[tool]?.arg

@@ -65,7 +65,6 @@ import kotlinx.coroutines.launch
 import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import io.github.miyu_agent.litemiyu.ui.sheets.JobsSheet
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
@@ -87,12 +86,11 @@ import io.github.miyu_agent.litemiyu.ui.media.LocalPictureViewer
 import io.github.miyu_agent.litemiyu.ui.media.MdImages
 import io.github.miyu_agent.litemiyu.ui.media.rememberAttachActions
 import io.github.miyu_agent.litemiyu.ui.side.LocalSide
-import io.github.miyu_agent.litemiyu.ui.side.SidePanel
-import io.github.miyu_agent.litemiyu.ui.side.SideSection
+import io.github.miyu_agent.litemiyu.ui.side.SideCard
 
 /**
- * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框（两行，docs/02 第二十节）、输入框下面那一行用量；换模型的底部面板，
- * 右侧边栏（docs/02 第十八节）。
+ * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框（两行，docs/02 第二十节）、输入框下面那一行用量；换模型、
+ * 这个会话的状态（点用量那一行）两个底部面板，右侧边栏（后台任务、文件修改，docs/02 第十八节）和从它点进去的后台命令输出页。
  * 内容限宽 720dp 居中（横屏、平板）。
  */
 @Composable
@@ -202,10 +200,13 @@ fun ChatScreen(
     RestoredEffect(engine, s.sessionId, input)
     PeekLifecycle(engine, s.agent != null)
     val justOpened = rememberJustOpened(s.sessionId)
-    // 后台命令和子代理（ChatJobs.kt，docs/02 第十六节）：状态行的入口、正文里的口子、面板；换了会话面板收起
-    var jobFocus by rememberSaveable { mutableStateOf<String?>(null) }
-    val jobs = rememberJobs(engine, s, core) { focus -> jobFocus = focus; sheet = SHEET_JOBS }
-    LaunchedEffect(s.sessionId) { if (sheet == SHEET_JOBS) sheet = SHEET_NONE }
+    // 后台命令和子代理（ChatJobs.kt，docs/02 第十六节）：用量那一行的入口、正文里的口子。点到一条后台命令开它的输出页（[JobOutputPage]，
+    // 原来是后台面板里展开那一行），没指名的开右侧边栏、滚到「后台任务」那张卡。都是主会话的（看着子代理时是派它的那个会话）
+    val pages = rememberSidePages()
+    val jobs = rememberJobs(engine, s, core) { focus ->
+        val main = s.agent?.parent ?: s.sessionId
+        if (focus != null && main != null) pages.output(main, focus) else side?.open(SideCard.TASKS)
+    }
     CompositionLocalProvider(
         LocalJobs provides jobs,
         LocalPeers provides rememberPeers(engine),
@@ -231,7 +232,7 @@ fun ChatScreen(
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
             ) {
-                ChatTopBar(s, menuDot, side, onOpenDrawer, onBack = engine::backToMain)
+                ChatTopBar(s, menuDot, side, jobs?.running ?: 0, onOpenDrawer, onBack = engine::backToMain)
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
                 // 对话、提示、运行状态行、附件区叠在一格里：命令列表浮在它们上面、贴着输入框，不推正文（docs/02 第八节第 7 条）
                 Box(Modifier.weight(1f)) {
@@ -323,8 +324,8 @@ fun ChatScreen(
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
                                     onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty() && s.editing == null) engine::undoLast else null,
-                                    onJump = { side?.open(SideSection.JUMPS) },
-                                    onEdits = { side?.open(SideSection.FILES) },
+                                    onJump = { sheet = SHEET_STATUS_JUMPS },
+                                    onEdits = { side?.open(SideCard.FILES) },
                                 )
                             }
                         },
@@ -343,27 +344,23 @@ fun ChatScreen(
                         onStop = { haptics.press(); engine.cancel() },
                     )
                 })
-                // 输入框下面那一行用量（docs/02 第二十节）：点了开右侧边栏的「用量」；键盘弹出时被键盘盖住
+                // 输入框下面那一行用量（docs/02 第二十节）：点了开这个会话的状态面板；右端后台任务的入口开右侧边栏、滚到「后台任务」；
+                // 键盘弹出时被键盘盖住
                 val compact = remember(engine) { { engine.send("/compact"); Unit } }
                 UnderKeyboard {
-                    // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；右侧边栏是主会话的，点了不开
-                    UsageLine(usage, onOpen = { if (s.agent == null) side?.open(SideSection.USAGE) }, onCompact = compact.takeIf { s.agent == null },
-                        jobs = jobs?.badge, onJobs = { jobFocus = null; sheet = SHEET_JOBS })
+                    // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；状态面板写的是主会话的名字、工作区，点了不开
+                    UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
+                        jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
                 }
             }
         }
     }
-    if (sheet == SHEET_JOBS) (s.agent?.parent ?: s.sessionId)?.let { JobsSheet(engine, it, s.running, jobFocus, looping = s.loop != null) { sheet = SHEET_NONE } }
     viewing?.let { ImageViewer(it) { viewing = null } }
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
 
     ChatSheets(sheet, s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE })
-    if (side != null) {
-        SidePanel(side, engine, follower, canChangeDir, noFileAccess, onJump = remember(follower) {
-            { key -> scope.launch { follower.jumpTo(engine.open.value.items, key) } }
-        }, onPickDir = onPickDir, onGrantFiles = onGrantFiles)
-    }
+    ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles, onBackgroundHelp)
 }
 
 private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)

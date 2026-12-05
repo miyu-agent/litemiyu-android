@@ -9,8 +9,8 @@ import io.github.miyu_agent.litemiyu.engine.Usage
 import io.github.miyu_agent.litemiyu.engine.UsageCell
 
 /**
- * 右侧边栏要的（docs/02 第十八节）：都从正在看的会话（`Engine.open`）的那一份取，和状态行、时间线同一个来源，不另要、不另算。
- * 侧边栏开着时 Engine 每交出一次会话的状态就照它重算一份，和上一份一样的（出字时多半是）侧边栏不重组。
+ * 状态面板要的（docs/02 第二十节，[StatusSheet]）：都从正在看的会话（`Engine.open`）的那一份取，和用量那一行、时间线同一个来源，不另要、
+ * 不另算。面板开着时 Engine 每交出一次会话的状态就照它重算一份，和上一份一样的（出字时多半是）面板不重组。
  */
 data class SideFacts(
     val sessionId: String?,
@@ -18,22 +18,21 @@ data class SideFacts(
     /** 这个会话用的预设的名字（核心给的，改了、删了的已经带上说明）；核心没给的是 null，不写。 */
     val preset: String?,
     val cwd: String,
-    /** 开过一轮（会话列表照它列不列这个会话，同左边的抽屉）。 */
-    val spoke: Boolean,
     val usage: Usage?,
     val sessionUsage: SessionUsage?,
     /** 上下文卡住了（超过窗口、压缩失败）：上下文那一段的数和进度条画错误色（同状态行）。 */
     val stuck: Boolean,
     /** 你说过的话，旧的在前（同正文）。 */
     val said: List<Said>,
-    /** 改过的文件，先改的在前。 */
-    val files: List<Changed>,
 ) {
     /** 你说过的一句：[at] 是它在会话的消息里第几项（算「当前这一句」用），[line] 是第一行不空的字。 */
     data class Said(val key: String, val line: String, val at: Int)
 
-    /** 改过的一个文件：一共加、删了几行（做成了的写、改才算）。 */
-    data class Changed(val path: String, val added: Int, val removed: Int)
+    /**
+     * 改过的一个文件：一共加、删了几行（做成了的写、改才算）；[created] 是头一次碰它就是新建的（同时间线差异卡片「新建」的认法：
+     * 写入、没有删的行；核心的写入一律给 `oldText: null`，分不出更准的）。
+     */
+    data class Changed(val path: String, val added: Int, val removed: Int, val created: Boolean = false)
 
     companion object {
         fun of(s: OpenSession): SideFacts = SideFacts(
@@ -41,12 +40,10 @@ data class SideFacts(
             title = s.title,
             preset = s.preset?.name,
             cwd = s.cwd,
-            spoke = s.spoke,
             usage = s.usage,
             sessionUsage = s.sessionUsage,
             stuck = UsageCell.of(s).state.let { it == ContextState.OVER || it == ContextState.FAILED || it == ContextState.OTHER },
             said = said(s.items),
-            files = changed(s.items),
         )
 
         fun said(items: List<ChatItem>): List<Said> = items.mapIndexedNotNull { i, item ->
@@ -56,6 +53,7 @@ data class SideFacts(
         /** 第一行不空的字（终端侧边栏「跳转消息」：只写第一行）。 */
         fun firstLine(text: String): String = text.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
 
+        /** 改过的文件（右侧边栏「文件修改」那张卡）：做成了的写、改按文件归在一起，先改的在前（miyu-web 仪表盘 `fileChanges`）。 */
         fun changed(items: List<ChatItem>): List<Changed> {
             val out = LinkedHashMap<String, Changed>()
             for (item in items) {
@@ -64,7 +62,8 @@ data class SideFacts(
                     if (step.status != StepStatus.DONE) continue
                     for (d in step.diffs) {
                         val was = out[d.path]
-                        out[d.path] = Changed(d.path, (was?.added ?: 0) + d.added, (was?.removed ?: 0) + d.removed)
+                        val created = was?.created ?: (step.tool == "write" && d.removed == 0)
+                        out[d.path] = Changed(d.path, (was?.added ?: 0) + d.added, (was?.removed ?: 0) + d.removed, created)
                     }
                 }
             }
@@ -108,7 +107,7 @@ object SideNumbers {
     }
 }
 
-/** 跳转消息、文件修改两段列几条（终端 `layout.json` 的 `sidebar_jumps`、`sidebar_files`、`sidebar_sessions` 都是 8）。 */
+/** 跳转消息列几条（终端 `layout.json` 的 `sidebar_jumps` 是 8）；路径的写法。 */
 object SideLists {
     const val ROWS = 8
 
@@ -133,10 +132,6 @@ object SideLists {
     /** 列哪几条：[all] 为假时最近的 [ROWS] 条（旧的在上，同正文），交回列的和没列的条数。 */
     fun <T> tail(list: List<T>, all: Boolean): Pair<List<T>, Int> =
         if (all || list.size <= ROWS) list to 0 else list.takeLast(ROWS) to list.size - ROWS
-
-    /** 文件：先改的 [ROWS] 个（终端 `files.rs` 取前面的），交回没列的个数。 */
-    fun <T> head(list: List<T>, all: Boolean): Pair<List<T>, Int> =
-        if (all || list.size <= ROWS) list to 0 else list.take(ROWS) to list.size - ROWS
 
     /**
      * 路径照斜杠折行（终端 `wrap_path`）：每个 `/` 后面加一个零宽空格（能断），一级目录里的字和字之间加连字符（U+2060，不断；

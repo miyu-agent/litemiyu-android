@@ -55,17 +55,11 @@ object AgentRows {
     }
 
     /**
-     * 右边那一格：token（0 的不写，终端）和用时。在跑的照开始的时刻走到 [now]，结束的照核心算好的一共多久。
+     * 右边那一格：token（0 的不写，终端）和用时（[JobsView.elapsedMs]，右侧边栏「后台任务」卡里那一行的用时也照它）。
      * [short] 是 token 的短写法（1.2k），[clock] 是用时的写法（12s、3m 05s）。
      */
     fun stats(job: Job, now: Long, short: (Long) -> String, clock: (Long) -> String): String {
-        val ms = when {
-            job.running && job.startedAt != null -> now - job.startedAt
-            job.tookMs != null -> job.tookMs
-            job.startedAt != null && job.endedAt != null -> job.endedAt - job.startedAt
-            else -> 0
-        }
-        val t = clock(ms)
+        val t = clock(JobsView.elapsedMs(job, now))
         return if (job.tokens > 0) "${short(job.tokens)} · $t" else t
     }
 }

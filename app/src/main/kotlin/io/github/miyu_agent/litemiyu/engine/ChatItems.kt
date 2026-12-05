@@ -77,10 +77,10 @@ sealed interface ChatItem {
 
     /**
      * 核心自己开的一轮打头的那一行（后台命令做完、子代理交回报告……）：[lines] 是核心写好的终端那一行的字（一轮可能一起带上几条），
-     * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。[jobs] 是每一行说的是哪个任务（核心给的编号；点了打开后台面板、定位到它），没有的是 null。
+     * 界面照终端画成「● 后台命令完成 · 名字 · 用时」。[jobs] 是每一行说的是哪个任务（核心给的编号；点了开它的输出页，子代理切进去看），没有的是 null。
      * 载入旧会话时重放的回报画成同一个样子（docs/01 第十二节）；旧的核心重放的只有原文，[lines] 是空的，界面写「后台任务的回报」。
      */
-    /** [jobs] 是每一行说的任务（点了开后台面板），[sessions] 是别的会话发来的、空了的那几行说的会话（点了切过去）。 */
+    /** [jobs] 是每一行说的任务（点了开它的输出页），[sessions] 是别的会话发来的、空了的那几行说的会话（点了切过去）。 */
     data class Woke(
         override val key: String,
         val lines: List<String>,
@@ -148,7 +148,7 @@ data class Step(
      * 和等确认的 `pending` 不是一回事（那个不带这个记号）。
      */
     val preparing: Boolean = false,
-    /** 放到后台的命令（`run_in_background`）、派子代理：点了打开后台面板、定位到它派出的那个任务（docs/02 第十六节）。 */
+    /** 放到后台的命令（`run_in_background`）、派子代理：点了开它派出的那个任务的输出页、子代理切进去看（docs/02 第十六节）。 */
     val background: Boolean = false,
     /** 发话的那一步（`send_message`）发给了谁（核心 AD-54 起的 `_meta.litemiyu.peer`，做完那一条才带）：点了切过去（docs/02 第二十二节）。 */
     val peer: StepPeer? = null,

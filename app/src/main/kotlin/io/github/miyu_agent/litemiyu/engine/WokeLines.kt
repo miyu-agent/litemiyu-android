@@ -11,7 +11,7 @@ internal object WokeLines {
     /** 每一条回报一行：核心写好的 `line`（没有的照标题）。 */
     fun lines(causes: List<WokeCause>): List<String> = causes.map { it.line.ifEmpty { it.title } }
 
-    /** 每一行说的是哪个任务（点了打开后台面板、定位到它）。别的会话来的那几行、到点的那一行（循环不在后台面板里）没有。 */
+    /** 每一行说的是哪个任务（点了开它的输出页、子代理切进去看）。别的会话来的那几行、到点的那一行没有。 */
     fun jobs(causes: List<WokeCause>): List<String?> = causes.map { if (it.kind in PEER_KINDS || it.kind == TIMER) null else it.job }
 
     /**

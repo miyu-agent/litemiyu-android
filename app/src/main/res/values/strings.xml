@@ -66,7 +66,6 @@
     <string name="usage">Usage</string>
     <string name="spent">Spent %1$s</string>
     <string name="changed_files">Changed files</string>
-    <string name="no_changed_files">No files changed in this session yet</string>
     <string name="jump_to">Jump to</string>
     <string name="no_messages">You haven\'t sent a message in this session yet</string>
 

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 右侧边栏（docs/02 第十八节）：段落的小标题和每一行的写法照终端的侧边栏（lm2 resources/tui/text/en.json 的 side.*、
-     sessions.side_recent、presets.side、files.more）；打开、收起照 miyu-web 的 side_close。 -->
+<!-- 状态面板（docs/02 第二十节）：几段的小标题和每一行的写法照终端的侧边栏（lm2 resources/tui/text/en.json 的 side.*、presets.side）；
+     右侧边栏（docs/02 第十八节）打开、收起照 miyu-web 仪表盘的 toggle_open、toggle_close。 -->
 <resources>
-    <string name="side_open">Open side panel</string>
-    <string name="side_close">Close side panel</string>
+    <string name="side_open">Expand right sidebar</string>
+    <string name="side_close">Collapse right sidebar</string>
     <string name="side_id">#%1$s</string>
     <string name="side_preset">Preset %1$s</string>
     <string name="side_cwd">Workspace</string>
@@ -13,7 +13,22 @@
     <string name="side_split">In %1$s · Out %2$s</string>
     <string name="side_hit">Cache hits %1$s%%</string>
     <string name="side_breaks">Cache breaks: %1$d</string>
-    <string name="side_recent">Recent sessions</string>
-    <string name="side_more">%1$d more</string>
     <string name="side_more_said">%1$d earlier</string>
+    <!-- 右侧边栏的卡（miyu-web packages/dashboard/manifest.json 的 files、files_count、done_tasks、stopping_all、collapse、expand、empty、
+         enter、open_output、follow、no_output；empty 去掉了 LiteMiyu 没有的待办、展示文件） -->
+    <string name="side_files">File changes</string>
+    <string name="side_files_count">%1$d files</string>
+    <string name="side_files_empty">No file changes in this session yet</string>
+    <string name="side_done_tasks">Done (%1$d)</string>
+    <string name="side_stopping_all">Stopping…</string>
+    <string name="side_collapse">Collapse</string>
+    <string name="side_expand">Expand</string>
+    <string name="side_empty">No background tasks or file changes in this session yet</string>
+    <string name="side_enter_agent">Open this subagent\'s session</string>
+    <string name="side_open_output">View output</string>
+    <string name="side_follow">Following the latest</string>
+    <string name="side_no_output">(No output yet)</string>
+    <!-- 读屏读的在跑的状态（miyu-web states.running）；循环那一行的「下次 14:57」（miyu-web schedules 的 detail.next） -->
+    <string name="side_running">Running</string>
+    <string name="side_loop_next">next %1$s</string>
 </resources>

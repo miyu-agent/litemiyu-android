@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.side
 
-import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.DiffKind
 import io.github.miyu_agent.litemiyu.engine.DiffLine
@@ -14,7 +13,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** 右侧边栏的几样纯逻辑（docs/02 第十八节）：数的写法照终端 meter.rs，几段的取法照终端 sidebar 目录下的几个文件和 recent.rs。 */
+/**
+ * 状态面板、右侧边栏的几样纯逻辑（docs/02 第十八、二十节）：数的写法照终端 meter.rs，状态面板几段的取法照终端 sidebar 目录下的几个文件，
+ * 文件修改那张卡露几个照 miyu-web 仪表盘。后台任务那张卡在 [SideTasksTest]。
+ */
 class SideTest {
     @Test
     fun percentTenthsLikeTheTerminal() {
@@ -68,6 +70,21 @@ class SideTest {
     }
 
     @Test
+    fun aFileFirstWrittenWithNothingRemovedCountsAsCreated() {
+        // 同时间线差异卡片「新建」的认法：头一次碰它是写入、没有删的行；之后再改照旧算新建的
+        fun write(id: String, path: String, add: Int, del: Int) = edit(id, path, add, del).copy(tool = "write")
+        val items = listOf(
+            ChatItem.Steps("a", listOf(write("1", "/w/新文件✨.md", 5, 0), edit("2", "/w/旧.kt", 1, 1), write("3", "/w/盖掉.kt", 4, 2)), live = false),
+            ChatItem.Steps("b", listOf(edit("4", "/w/新文件✨.md", 1, 1)), live = false),
+        )
+        val got = SideFacts.changed(items).associateBy { it.path }
+        assertTrue(got.getValue("/w/新文件✨.md").created)
+        assertEquals(6 to 1, got.getValue("/w/新文件✨.md").let { it.added to it.removed })
+        assertFalse(got.getValue("/w/旧.kt").created)
+        assertFalse(got.getValue("/w/盖掉.kt").created)
+    }
+
+    @Test
     fun currentSaidIsTheLastAtTheBottomOrTheOneAboveTheTop() {
         val said = listOf(SideFacts.Said("a", "一", 0), SideFacts.Said("b", "二", 5), SideFacts.Said("c", "三", 9))
         assertEquals("c", SideLists.current(said, null))
@@ -78,12 +95,21 @@ class SideTest {
     }
 
     @Test
-    fun jumpsKeepTheLatestEightFilesTheFirstEight() {
+    fun jumpsKeepTheLatestEight() {
         val n = (1..30).toList()
         assertEquals((23..30).toList() to 22, SideLists.tail(n, all = false))
         assertEquals(n to 0, SideLists.tail(n, all = true))
-        assertEquals((1..8).toList() to 22, SideLists.head(n, all = false))
-        assertEquals((1..5).toList() to 0, SideLists.head((1..5).toList(), all = false))
+    }
+
+    @Test
+    fun filesShowRowsMinusOneThenFoldLikeTheDashboard() {
+        // miyu-web 仪表盘：出厂 10 行露 9 个，多的收成「(N)」；展开了全露、最后一行「收起」
+        val n = (1..30).toList()
+        assertEquals(Triple((1..9).toList(), 21, false), shownFiles(n, open = false))
+        assertEquals(Triple(n, 0, true), shownFiles(n, open = true))
+        assertEquals(Triple((1..9).toList(), 0, false), shownFiles((1..9).toList(), open = false))
+        assertEquals(Triple((1..9).toList(), 0, false), shownFiles((1..9).toList(), open = true))
+        assertEquals(Triple((1..9).toList(), 1, false), shownFiles((1..10).toList(), open = false))
     }
 
     @Test
@@ -94,24 +120,6 @@ class SideTest {
         assertEquals("a\u2060👍🏽", SideLists.breakable("a👍🏽"))
         assertEquals("src/ui/" to "侧边栏.kt", SideLists.split("src/ui/侧边栏.kt"))
         assertEquals("" to "a.kt", SideLists.split("a.kt"))
-    }
-
-    private fun info(id: String, title: String? = "会话 $id") = SessionInfo(id, "/w", title, null)
-
-    @Test
-    fun recentKeepsTheCurrentInPlaceAndAtTheEndWhenPastTheLimit() {
-        val all = (1..12).map { info("s$it") }
-        val inPlace = SideRecent.rows(all, "s3", "新标题 ✨", "/w")
-        assertEquals((1..8).map { "s$it" }, inPlace.map { it.info.sessionId })
-        assertEquals("新标题 ✨", inPlace[2].info.title)
-        assertTrue(inPlace[2].current)
-        val far = SideRecent.rows(all, "s11", null, "/w")
-        assertEquals((1..7).map { "s$it" } + "s11", far.map { it.info.sessionId })
-        // 还没进列表（刚开的）：排第一行
-        val fresh = SideRecent.rows(all, "new", null, "/w/新")
-        assertEquals("new", fresh.first().info.sessionId)
-        assertEquals(8, fresh.size)
-        assertTrue(SideRecent.rows(all, null, null, "").none { it.current })
     }
 
     @Test
