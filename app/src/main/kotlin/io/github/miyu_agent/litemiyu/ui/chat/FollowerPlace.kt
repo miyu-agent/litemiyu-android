@@ -91,9 +91,12 @@ internal fun Follower.absorb(ext: Float, view: Int, items: List<LazyListItemInfo
  */
 internal fun Follower.topRows(info: LazyListLayoutInfo, view: Int) {
     var need = 0f
+    var raw: Float? = null
     var top: Float? = null
     fun take(it: LazyListItemInfo, margin: Float) {
         val p = Anchor.topPad(view.toFloat(), margin, it.edge(), pad.toFloat())
+        val r = view - margin - it.edge() + pad
+        raw = raw?.let { max(it, r) } ?: r
         // 离内容的底（垫着的空白上沿）多高，再加上要留的边：网页坐标里视口上沿最浅停到 natural - 这个数
         val h = it.edge() - pad + margin
         if (p >= need) need = p
@@ -108,6 +111,7 @@ internal fun Follower.topRows(info: LazyListLayoutInfo, view: Int) {
     first?.let { take(it, margin) }
     fitPad = first?.let { view - margin - it.edge() + pad }
     basePad = need.roundToInt()
+    baseRaw = raw
     baseTop = top
 }
 

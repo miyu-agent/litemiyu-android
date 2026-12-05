@@ -47,6 +47,16 @@ object Reveal {
         return minOf(rest, kotlin.math.max(0f, fitPad - padGoal + glide).roundToInt())
     }
 
+    /**
+     * 视口变高的那一截照这一帧内容自己变以前判：base 那一行（最老的、清空的）顶在最上面底下要垫多高（[raw]，照这一帧排完的算、不夹到 0；
+     * 没有在视口里的是 null）加回这一帧底下自己变了的 [own]（长出来的把它顶上去了 [own] 那么多），夹到 0。同一帧的内容变化交给
+     * [Follower.absorb] 照规矩分（它自己也不越过 base），不在这里再算一次。
+     */
+    fun before(raw: Float?, own: Float): Int = raw?.let { kotlin.math.max(0f, it + own).roundToInt() } ?: 0
+
+    /** 最老的那一行在视口里（[base] 大于 0）、视口变高了 [all]：垫多少（到它顶在最上面为止，[pad] 是现在垫的），多的跟着输入区落。 */
+    fun baseGrow(all: Int, base: Int, pad: Int): Int = minOf(all, (base - pad).coerceAtLeast(0))
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

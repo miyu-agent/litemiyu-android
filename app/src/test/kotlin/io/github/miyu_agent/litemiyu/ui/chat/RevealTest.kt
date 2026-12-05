@@ -101,4 +101,24 @@ class RevealTest {
         assertEquals(68, Reveal.fall(room = 168, ate = 100, basePad = 0, padGoal = 0))
         assertEquals(0, Reveal.fall(room = 50, ate = 100, basePad = 0, padGoal = 0))
     }
+
+    @Test
+    fun `同一帧视口变高、底下长出东西：视口那一截照长以前的 base 判，长出来的交给对账`() {
+        // 帮手八十五的日志（trace-short-b1-cmd1-2，t=5116498 那一帧）：键盘最后一截视口 +97，同一帧回答和时间线长出来 101，
+        // 照排完的算 base 只要垫 764（比现在的 768 少：最老的那一行被顶上去 4）。原来照它判「全落」，长出来的又藏着再滑上来：你的那句话往下 97
+        val bp = Reveal.before(raw = 764f, own = 101f)
+        assertEquals(865, bp)
+        assertEquals(97, Reveal.baseGrow(all = 97, base = bp, pad = 768))
+        // 改前的判法：一个像素都不垫
+        assertEquals(0, Reveal.baseGrow(all = 97, base = 764, pad = 768))
+    }
+
+    @Test
+    fun `base 那一行不在视口里时是 0，顶过了视口上沿的夹到 0`() {
+        assertEquals(0, Reveal.before(raw = null, own = 50f))
+        assertEquals(0, Reveal.before(raw = -300f, own = 101f))
+        assertEquals(30, Reveal.before(raw = 80f, own = -50f))
+        // 这一帧内容没变：同照排完的
+        assertEquals(172, Reveal.before(raw = 172f, own = 0f))
+    }
 }

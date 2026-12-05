@@ -98,6 +98,8 @@ class Follower(val state: LazyListState) {
     internal val lastEdges = HashMap<Any, Float>()
     internal var lowKey: Any? = null
     internal var basePad = 0
+    /** 同 [basePad]，不夹到 0（base 那一行已经顶过了视口上沿是负的）；没有 base 那一行在视口里是 null（[Reveal.before] 用）。 */
+    internal var baseRaw: Float? = null
     internal var baseFresh = false
     internal var lastView = 0
     internal var release: Release? = null
@@ -298,6 +300,12 @@ class Follower(val state: LazyListState) {
         }
         // 输入框上面那一叠里各样这一次变了多少（谁吃的空白记在谁的账上，[DockLedger]）
         val dd = DockMotion.ledger.step()
+        // 视口变高的那一截怎么分（垫、跟着输入区落）照这一帧内容自己变以前的样子判：basePad、fitPad 是照这一帧排完的算的，同一帧底下
+        // 长出来的已经把最老的那一行顶上去了，再拿它判，长出来的那截就算了两次（判成落、又交给 absorb 藏着再滑上来）。帮手八十五、九十二：
+        // 短内容一轮很快结束，键盘最后一截（视口 +97）和回答长出来（+101）在同一帧，你的那句话一帧往下 97 再约 1 秒滑回来
+        val own = movedTop - hidden - seen
+        val bp = Reveal.before(baseRaw, own)
+        val fit = fitPad?.plus(own)
         if (follow && atBottom()) {
             // 键盘弹出（视口变矮）：先吃掉垫的空白（内容不动），剩下的跟着输入框走；收起（变高）跟着走
             if (dv < 0 && motion) {
@@ -333,11 +341,11 @@ class Follower(val state: LazyListState) {
                 val room = dv - g.roundToInt()
                 val ate = if (kb) ateKb else ateDock + DockMotion.ledger.owed(dd)
                 val sending = System.nanoTime() < sentUntil
-                back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, basePad, padGoal)
+                back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal)
                 if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
                 if (back > 0) MotionTrace.frame { "G back=$back kb=$kb ate=$ate" }
             }
-            if (dv > 0 && motion && basePad == 0) {
+            if (dv > 0 && motion && bp == 0) {
                 // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下
                 var rest = if (running || settling) dv - g.roundToInt() - back else 0
                 // 视口变高以后内容不满一屏了（键盘弹着时多出一屏、收起后放得下）：只垫到最老的那一行顶在最上面为止，多的那一截跟着键盘
@@ -345,7 +353,7 @@ class Follower(val state: LazyListState) {
                 // 一轮刚结束（settling）不这样落：这时收尾行在长、回答可能一次给完，照现在的内容判「放得下」，先落下去、等收尾行长出来
                 // 又滑上去（帮手八十二：真机上内容比一屏长一点、一轮结束时正文先往下 26 像素、停 0.33 秒再往上 40）。都垫上，
                 // 收起走完以后照最后的样子一起收（第 2 条的 release），放得下的那时再落到靠上的位置
-                rest = Reveal.fitRest(rest, fitPad, padGoal, glide, settling)
+                rest = Reveal.fitRest(rest, fit, padGoal, glide, settling)
                 if (rest > 0) {
                     padGoal += rest
                     bridge -= rest
@@ -362,10 +370,10 @@ class Follower(val state: LazyListState) {
             // `floor` 跟着退、停在 `base`）。原来一律垫：不满一屏时键盘把内容顶上去了，收起时内容不落回来，最老的那一行停在上面 82 像素（h62）
             // 只在没在跑、不是刚发出去、一轮不是刚结束时这样落，别的照旧全垫（h62 第一次不分，短内容一轮结束时最老的那一行先往下 6～22 像素再回去）
             val idle = !running && !settling && System.nanoTime() >= sentUntil
-            val all = if (basePad > 0 && dv > 0) dv - g.roundToInt() - back else 0
+            val all = if (bp > 0 && dv > 0) dv - g.roundToInt() - back else 0
             // 在跑、刚结束时被顶上去的最老的那一行也只垫到顶上、多的落回（h74：原来全垫，停在上面 5～26 像素 1.5 秒）；照 padGoal 算（同一帧收尾行长高吃掉的不算两次）
-            val grow = if (idle) min(all, basePad - pad).coerceAtLeast(0) else min(all, (basePad - padGoal).coerceAtLeast(0))
-            if (basePad > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad p=$pad pg=$padGoal all=$all grow=$grow" }
+            val grow = Reveal.baseGrow(all, bp, if (idle) pad else padGoal)
+            if (bp > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad bp=$bp own=${own.roundToInt()} p=$pad pg=$padGoal all=$all grow=$grow" }
             val ext = movedTop - hidden - seen - grow
             // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
             if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)
