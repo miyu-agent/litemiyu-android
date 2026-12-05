@@ -55,12 +55,9 @@ internal fun usageRow(texts: UsageTexts, hasJobs: Boolean, room: Int, width: (ce
 }
 
 /**
- * 圆环和那串字这一组在这一行里从哪儿起（docs/02 第二十节，项目主人 2026-12-05：「footer 应该居中对齐」）：照整行的宽 [room] 居中，
- * 不照去掉右端入口以后剩下的宽居中（后台任务的入口出现、消失时这一组不挪）。居中了会和右端的入口（宽 [entry]，没有是 0）叠上时才往左
- * 让，让到和入口之间留 [end] 为止，最多让到左边距 [start]；让到头还放不下的，前面 [usageRow] 已经照先后缩短过了。
+ * 圆环、那串字、后台任务的入口这一个整体（宽 [width]）在这一行里从哪儿起（docs/02 第二十节，项目主人 2026-12-05：「后台命令的那个组件
+ * 显示也应该是和前面的东西算作一个整体，居中对齐」）：照整行的宽 [room] 居中；放不下时左边不小于 [start]、右边不越过 [room] - [end]，
+ * 前面 [usageRow] 已经照先后缩短过了。入口出现、消失时 [width] 跟着它一帧一帧地变，整体跟着平滑地重新居中。
  */
-internal fun usageGroupX(room: Int, group: Int, entry: Int, start: Int, end: Int): Int {
-    val centered = (room - group) / 2
-    val limit = room - entry - end - group
-    return maxOf(start, minOf(centered, limit))
-}
+internal fun usageRowX(room: Int, width: Int, start: Int, end: Int): Int =
+    maxOf(start, minOf((room - width) / 2, room - end - width))

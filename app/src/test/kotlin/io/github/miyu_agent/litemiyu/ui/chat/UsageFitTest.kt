@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.fake
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -96,18 +97,22 @@ class UsageFitTest {
     }
 
     @Test
-    fun theGroupIsCenteredOnTheWholeRowAndOnlyMovesLeftWhenItWouldHitTheEntry() {
+    fun theRingTextAndEntryAreOneWholeCenteredOnTheRow() {
         val room = 1080
-        // 没有入口、有入口而叠不上：一样的位置（入口出现、消失时这一组不挪）
-        assertEquals(390, usageGroupX(room, group = 300, entry = 0, start = 90, end = 24))
-        assertEquals(390, usageGroupX(room, group = 300, entry = 300, start = 90, end = 24))
-        // 居中了会叠上：往左让到离入口 24 为止
-        assertEquals(1080 - 400 - 24 - 500, usageGroupX(room, group = 500, entry = 400, start = 90, end = 24))
-        // 最多让到左边距
-        assertEquals(90, usageGroupX(room, group = 700, entry = 400, start = 90, end = 24))
+        // 一个整体照整行居中：带入口的宽了，整体一样居中（中线不动）
+        assertEquals(390, usageRowX(room, width = 300, start = 90, end = 24))
+        assertEquals(240, usageRowX(room, width = 600, start = 90, end = 24))
+        assertEquals(room / 2, usageRowX(room, width = 600, start = 90, end = 24) + 600 / 2)
+        // 只有入口：入口自己居中
+        assertEquals(480, usageRowX(room, width = 120, start = 90, end = 24))
+        // 入口长到一半时整体在两者之间（出现时一帧一帧地挪，不跳）
+        val a = usageRowX(room, width = 300, start = 90, end = 24)
+        val half = usageRowX(room, width = 300 + 150, start = 90, end = 24)
+        val b = usageRowX(room, width = 600, start = 90, end = 24)
+        assertTrue(half in b..a)
+        // 放不下：左边不小于左边距
+        assertEquals(90, usageRowX(room, width = 1000, start = 90, end = 24))
         // 数字变宽两边各伸一半：中线不动
-        val a = usageGroupX(room, group = 300, entry = 0, start = 90, end = 24)
-        val b = usageGroupX(room, group = 340, entry = 0, start = 90, end = 24)
-        assertEquals(a + 300 / 2, b + 340 / 2)
+        assertEquals(usageRowX(room, 300, 90, 24) + 300 / 2, usageRowX(room, 340, 90, 24) + 340 / 2)
     }
 }
