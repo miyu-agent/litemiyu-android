@@ -132,12 +132,14 @@ fun Engine.restore() {
  * 恢复撤回以后照编号重新载入（核心不另发通知，[restore]）：历史重放进另一份（`chats` 里先指着它，重放的东西都进它），放完了原地换上：
  * 旧的内容一直留在屏幕上，不出「正在载入」，列表的位置照会话编号留着（每个会话一份）。重放的时候这个会话里发的话排着（[OpenSession.reverting]）。
  * 载入不成的照平常的载入走（[load]：留在这个会话上、写核心的话）。交回现在的那一份。
+ * [keep] 为真时（不出声地重起核心，[relaunched]）正在编辑的那一句、「已撤回 · 恢复」那一行照留（恢复以后这两样本来就没了）。
  */
-private suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String): Chat {
+internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, keep: Boolean = false): Chat {
     val cwd = chat.session.cwd
     chat.session = chat.session.copy(reverting = true)
     val fresh = Chat(wallClock)
-    fresh.session = chat.session.copy(replaying = true, reverting = false, restorable = null, editing = null)
+    fresh.session = if (keep) chat.session.copy(replaying = true, reverting = false)
+    else chat.session.copy(replaying = true, reverting = false, restorable = null, editing = null)
     fresh.spoke = chat.spoke
     fresh.used = chat.used
     fresh.pendingRename = chat.pendingRename

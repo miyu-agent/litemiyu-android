@@ -42,10 +42,10 @@ import kotlinx.coroutines.launch
  * @param discard 不再显示的图片文件（发出去的话里的图；一个会话的状态收掉、删会话时）交给它删掉。
  */
 class Engine(
-    private val launcher: CoreLauncher,
+    internal val launcher: CoreLauncher,
     internal val workDir: () -> String,
     internal val resolveDir: (String) -> String = { it },
-    private val clientInfo: Implementation,
+    internal val clientInfo: Implementation,
     internal val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
     internal val wallClock: () -> Long = System::currentTimeMillis,
     internal val monoClock: () -> Long = { System.nanoTime() / 1_000_000 },
@@ -75,6 +75,10 @@ class Engine(
     internal val _live = MutableStateFlow<ChatItem?>(null)
 
     val core: StateFlow<CoreStatus> = _core.asStateFlow()
+
+    /** 握完手的次数（每起一次核心都加一，不出声地重起也算；那时 [core] 照旧是同一个「已连接」）。 */
+    internal val _connections = MutableStateFlow(0)
+    val connections: StateFlow<Int> = _connections.asStateFlow()
 
     /** 正在看的会话。 */
     val open: StateFlow<OpenSession> = _open.asStateFlow()
@@ -119,7 +123,7 @@ class Engine(
     internal var agentsOn = false; internal var peersOn = false; internal var loopVersion = 0
 
     /** 核心重放时给回报打标记（`_meta.litemiyu.replayMarks`）；旧的核心没有，回报的原文另认（[Updates.apply]）。 */
-    private var replayMarks = false
+    internal var replayMarks = false
 
     // 撤回（EngineUndo.kt）：放回输入框的话、要说一句的（撤不成、重新生成时图没带上）。
     internal val _takenBack = MutableSharedFlow<TakenBack>(extraBufferCapacity = 8)
@@ -166,8 +170,11 @@ class Engine(
     internal var onboardingOffered = false
 
     /** 每起一次核心加一；旧连接晚到的事（退出、事件）对不上就丢掉。 */
-    private var generation = 0
-    private var exit: Pair<Int, List<String>>? = null
+    internal var generation = 0
+    internal var exit: Pair<Int, List<String>>? = null
+
+    /** 正在跑的这个核心退出了（[relaunchQuietly] 等旧的退出再起新的）。 */
+    internal var gone: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     internal var disconnected = false
 
     /** 正在看的会话的状态（[publish] 时连同消息列表一起交出去）。 */
@@ -255,44 +262,7 @@ class Engine(
         scope.cancel()
     }
 
-    private suspend fun connect(resume: String?, last: String? = null) {
-        generation++
-        val gen = generation
-        client?.close()
-        client = null
-        exit = null
-        disconnected = false
-        replies.clear()
-        _core.value = CoreStatus.Starting
-        val transport = try {
-            launcher.launch { code, tail -> scope.launch { if (gen == generation) onExit(code, tail) } }
-        } catch (e: Exception) {
-            _core.value = CoreStatus.Failed(e.message ?: e.toString())
-            return
-        }
-        val c = AcpClient(transport, log)
-        client = c
-        scope.launch { c.events.collect { if (gen == generation) handle(it) } }
-        val init = try {
-            c.initialize(clientInfo)
-        } catch (e: Exception) {
-            if (!disconnected) _core.value = CoreStatus.Failed(e.message ?: e.toString())
-            return
-        }
-        val settingsVersion = init.agentCapabilities.settingsVersion
-        val caps = init.agentCapabilities
-        jobsOn = caps.jobsVersion != null
-        agentsOn = caps.agentsVersion != null
-        peersOn = caps.peersVersion != null
-        loopVersion = caps.loopVersion ?: 0
-        replayMarks = caps.replayMarksVersion != null
-        _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null, caps.skillsVersion != null)
-        settings.connected(settingsVersion, caps.modelsVersion)
-        val cwd = view.session.cwd.ifEmpty { workDir() }
-        if (resume != null) load(c, chatFor(resume), resume, cwd) else openFirst(c, cwd, last)
-    }
-
-    private fun handle(event: AcpEvent) {
+    internal fun handle(event: AcpEvent) {
         when (event) {
             is AcpEvent.Update -> {
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
@@ -337,36 +307,6 @@ class Engine(
         turnEnded(chat, outcome)
         client?.let { c -> scope.launch { refreshTitle(c) } }
         afterTurn(chat, outcome)
-    }
-
-    private fun onDisconnected() {
-        disconnected = true
-        peek = null
-        settings.disconnected()
-        replies.clear()
-        for (chat in all()) {
-            if (chat.session.running) {
-                chat.transcript.abandonRunning()
-                chat.transcript.finishTurn(TurnOutcome.CoreExited, chat.turnModel)
-            }
-            chat.session = chat.session.copy(running = false, replaying = false, compacting = null, retry = null, reverting = false, loop = null, notices = emptyList())
-            chat.wokeTurn = null
-            jobsGone(chat)
-            chat.id?.let { queues.hold(it, Hold.CORE_EXITED) }
-            // 新起的核心里这些会话都还没打开：用到时照编号载入。
-            chat.reload = true
-        }
-        stopHeartbeat()
-        showQueue()
-        markChanged()
-        val e = exit
-        _core.value = CoreStatus.Exited(e?.first, e?.second.orEmpty())
-        throttle.flushNow()
-    }
-
-    private fun onExit(code: Int, tail: List<String>) {
-        exit = code to tail
-        if (_core.value is CoreStatus.Exited || disconnected) _core.value = CoreStatus.Exited(code, tail)
     }
 
     /** 内存里的每一份（正在看的那一份还没拿到编号时也算）。 */
