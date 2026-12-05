@@ -114,41 +114,36 @@ class AcpTurnTest {
         assertEquals("内容✅", r.getJSONObject("resource").getString("text"))
     }
 
+    /**
+     * 核心 2026-12-05 起（主线 RM-1）不再发 session/request_permission。万一来了（旧核心、别的 agent）照认不得的交上去，
+     * 上层回「不支持的方法」；工具那一步照核心报的状态画，不另等人。
+     */
     @Test
-    fun permissionRequestIsTypedAndAnsweredWithTheChosenOption() = acpTest {
+    fun aPermissionRequestIsNoLongerTypedAndCanBeRefused() = acpTest {
         h.collect()
         h.sendUpdate(json("""{"sessionUpdate":"tool_call","toolCallId":"6/call_1","title":"删掉临时文件🗑","kind":"execute","status":"pending"}"""))
         h.peer.request(1, "session/request_permission", json(PERMISSION))
         val pending = h.update<SessionUpdate.ToolCall>()
         assertEquals(ToolCallStatus.PENDING, pending.status)
-        assertNull(pending.name)
-        val ask = h.next<PermissionRequest>()
-        assertEquals(SID, ask.sessionId)
-        assertEquals("6/call_1", ask.toolCall.toolCallId)
-        assertEquals("rm -rf /data/local/tmp/x", (ask.toolCall.rawInput as JSONObject).getString("command"))
-        assertEquals(listOf("allow_once", "reject"), ask.options.map { it.optionId })
-        assertEquals(PermissionOptionKind.REJECT_ONCE, ask.options[1].kind)
-        assertEquals("允许这一次✅", ask.options[0].name)
-        assertTrue(ask.select("allow_once"))
-        assertFalse(ask.select("reject"))
+        val ask = h.next<UnknownRequest>()
+        assertEquals("session/request_permission", ask.method)
+        assertEquals(SID, (ask.params as JSONObject).getString("sessionId"))
+        assertTrue(ask.fail(RpcException.METHOD_NOT_FOUND, "method not supported: session/request_permission"))
         val back = h.peer.next()
         assertEquals(1, back.getInt("id"))
-        assertEquals(json("""{"outcome":"selected","optionId":"allow_once"}""").toString(), back.getJSONObject("result").getJSONObject("outcome").toString())
-
-        h.peer.request(2, "session/request_permission", json(PERMISSION))
-        assertTrue(h.next<PermissionRequest>().cancelled())
-        assertEquals("cancelled", h.peer.next().getJSONObject("result").getJSONObject("outcome").getString("outcome"))
+        assertEquals(-32601, back.getJSONObject("error").getInt("code"))
+        assertFalse("只回一次", ask.fail(RpcException.METHOD_NOT_FOUND, "again"))
     }
 
     @Test
-    fun aWithdrawnPermissionIsMarkedAndNotAnswered() = acpTest {
+    fun aWithdrawnQuestionIsMarkedAndNotAnswered() = acpTest {
         h.collect()
-        h.peer.request(5, "session/request_permission", json(PERMISSION))
-        val ask = h.next<PermissionRequest>()
+        h.peer.request(5, "elicitation/create", json(FORM))
+        val ask = h.next<ElicitationRequest>()
         h.peer.notification("\$/cancel_request", JSONObject().put("requestId", 5))
         assertEquals(5L, (h.next<AcpEvent.RequestWithdrawn>().requestId as Number).toLong())
         assertTrue(ask.withdrawn)
-        assertFalse(ask.select("allow_once"))
+        assertFalse(ask.decline())
         assertNull(h.peer.poll())
     }
 

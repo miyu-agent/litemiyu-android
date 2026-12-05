@@ -190,25 +190,8 @@ class EngineTest {
     }
 
     @Test
-    fun permissionAndQuestionsAreAnsweredThroughTheEngine() {
+    fun questionsAreAnsweredThroughTheEngine() {
         val peer = open()
-        peer.request(7, "session/request_permission", json("""{"sessionId":"$SID",
-            "toolCall":{"toolCallId":"agent/1","status":"pending","rawInput":{"command":"git push --force origin main",
-            "title":"强制推送","hazard":"高危命令"}},
-            "options":[{"optionId":"allow_once","name":"允许本次","kind":"allow_once"},
-                       {"optionId":"reject","name":"不允许","kind":"reject_once"}]}"""))
-        val p = awaitPending() as Pending.Permission
-        assertEquals("强制推送", p.title)
-        assertEquals("git push --force origin main", p.command)
-        assertEquals("高危命令", p.hazard)
-        assertEquals(listOf(true, false), p.options.map { it.allow })
-        // 返回键：等于拒绝。
-        engine.answerPermission(p.id, null)
-        val answer = peer.next()
-        assertEquals(7, answer.getInt("id"))
-        assertEquals("reject", answer.getJSONObject("result").getJSONObject("outcome").getString("optionId"))
-        awaitNoPending()
-
         peer.request(8, "elicitation/create", json("""{"sessionId":"$SID","mode":"form","message":"请回答",
             "requestedSchema":{"type":"object","properties":{
               "q1":{"type":"string","title":"颜色","description":"选哪个颜色？","enum":["红","绿"]},
@@ -227,11 +210,43 @@ class EngineTest {
         awaitNoPending()
 
         // 核心收回了：面板消失。
-        peer.request(9, "session/request_permission", json("""{"sessionId":"$SID","toolCall":{"toolCallId":"x","status":"pending"},
-            "options":[{"optionId":"allow_once","name":"允许本次","kind":"allow_once"}]}"""))
+        peer.request(9, "elicitation/create", json("""{"sessionId":"$SID","mode":"form","message":"还有一个问题🙂",
+            "requestedSchema":{"type":"object","properties":{"q1":{"type":"string","title":"名字"}}}}"""))
         awaitPending()
         peer.notification("\$/cancel_request", json("""{"requestId":9}"""))
         awaitNoPending()
+    }
+
+    /**
+     * 核心 2026-12-05 起不再发 session/request_permission。万一来了（旧核心）：回「不支持的方法」（-32601），不摆抽屉、
+     * 这一轮不停在那里，后面的回答照常画、照常收尾。
+     */
+    @Test
+    fun aPermissionRequestIsRefusedAsUnsupportedAndTheTurnGoesOn() {
+        val peer = open()
+        assertTrue(engine.send("推一下代码🚀"))
+        val prompt = peer.expect("session/prompt")
+        await("running") { it.running }
+        peer.update("""{"sessionUpdate":"tool_call","toolCallId":"agent/1","title":"强制推送","kind":"execute","status":"pending"}""")
+        peer.request(7, "session/request_permission", json("""{"sessionId":"$SID",
+            "toolCall":{"toolCallId":"agent/1","status":"pending","rawInput":{"command":"git push --force origin main",
+            "title":"强制推送","hazard":"agent"}},
+            "options":[{"optionId":"allow_once","name":"允许本次","kind":"allow_once"},
+                       {"optionId":"reject","name":"不允许","kind":"reject_once"}]}"""))
+        // 应用在这一轮里还可能问核心别的（照方法认）：跳过那几条，找回答 7 的那一条
+        var answer = peer.next()
+        while (answer.has("method")) answer = peer.next()
+        assertEquals(7, answer.getInt("id"))
+        assertEquals(-32601, answer.getJSONObject("error").getInt("code"))
+        assertFalse(answer.has("result"))
+        assertTrue(engine.pending.value.isEmpty())
+        peer.update("""{"sessionUpdate":"tool_call_update","toolCallId":"agent/1","status":"failed",
+            "content":[{"type":"content","content":{"type":"text","text":"Not run: 不支持确认"}}]}""")
+        peer.update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"没推上去，换个办法✅"}}""")
+        peer.result(prompt.get("id"), json("""{"stopReason":"end_turn"}"""))
+        val s = await("turn ended") { !it.running && it.items.any { i -> i is ChatItem.Footer } }
+        assertEquals(TurnOutcome.Done, s.items.filterIsInstance<ChatItem.Footer>().single().outcome)
+        assertTrue(engine.pending.value.isEmpty())
     }
 
     @Test

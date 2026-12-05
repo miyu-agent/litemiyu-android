@@ -82,7 +82,7 @@
     <string name="effort_max">Max</string>
     <string name="effort_on">On</string>
 
-    <!-- 确认和提问 -->
+    <!-- 跳过（首次引导、目录、Linux 环境的任务） -->
     <string name="skip">Skip</string>
 
     <!-- 会话抽屉 -->
@@ -112,7 +112,7 @@
     <string name="no_model_why">LiteMiyu needs a model provider to answer. Add a provider and choose a default chat model in Settings to get started.</string>
     <string name="details">Details</string>
     <string name="hide_details">Hide details</string>
-    <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
+    <!-- 运行状态行：在等人回答时（miyu-web pulse 包的 waiting_ask） -->
     <string name="pulse_waiting">Waiting for your answer</string>
     <!-- 长按链接的菜单 -->
     <string name="copy_link">Copy link</string>

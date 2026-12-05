@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 确认和提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 en（键盘的按键提示手机上不用）。 -->
+<!-- 提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 en（键盘的按键提示手机上不用）。 -->
 <resources>
     <string name="ask_other">Type another answer</string>
     <string name="ask_custom">Custom: %1$s</string>
@@ -19,11 +19,8 @@
     <string name="ask_next_page">Next question</string>
     <string name="ask_answer_sep">", "</string>
     <string name="ask_label_sep">": "</string>
-    <string name="ask_auto_deny">Auto-deny in %1$s</string>
-    <string name="ask_exec_untitled">Run command</string>
     <string name="ask_stop_title">Stop this turn?</string>
     <string name="ask_stop_question">The AI will not get an answer, and this turn stops.</string>
-    <string name="ask_stop_approval">This step will not run, and this turn stops.</string>
     <string name="ask_stop">Stop</string>
     <string name="ask_keep">Keep answering</string>
     <string name="ask_cancelled_question">Question cancelled</string>

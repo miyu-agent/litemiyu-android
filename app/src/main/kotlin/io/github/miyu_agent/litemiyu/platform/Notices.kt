@@ -20,14 +20,14 @@ object Notices {
     const val CH_ATTENTION = "attention"
     const val ID_WORKING = 1
 
-    /** 要人确认、提问（同一时刻只有一件，后来的换掉前面的）。 */
+    /** 模型向人提问（同一时刻只有一件，后来的换掉前面的）。 */
     const val ID_ASK = 2
 
     /** 一轮结束（成功或者出错）。 */
     const val ID_ENDED = 3
 
     fun idFor(kind: Attention.Kind): Int =
-        if (kind == Attention.Kind.PERMISSION || kind == Attention.Kind.QUESTION) ID_ASK else ID_ENDED
+        if (kind == Attention.Kind.QUESTION) ID_ASK else ID_ENDED
 
     /** 会话编号放在点通知的 Intent 里。 */
     const val EXTRA_SESSION = "io.github.miyu_agent.litemiyu.SESSION"
@@ -115,11 +115,10 @@ object Notices {
             .build()
     }
 
-    /** 「需要你回应、任务完成」渠道的一条：标题说是什么事，正文是命令、问题、会话标题或者出错的原因。点了回到那个会话。 */
+    /** 「需要你回应、任务完成」渠道的一条：标题说是什么事，正文是问题、会话标题或者出错的原因。点了回到那个会话。 */
     fun attention(context: Context, e: Attention.Event, quiet: Boolean = false): Notification {
         val title = context.getString(
             when (e.kind) {
-                Attention.Kind.PERMISSION -> R.string.notice_permission
                 Attention.Kind.QUESTION -> R.string.notice_question
                 Attention.Kind.DONE -> R.string.notice_done
                 Attention.Kind.FAILED -> R.string.notice_failed

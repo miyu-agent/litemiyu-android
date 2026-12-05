@@ -145,7 +145,6 @@ data class Step(
     val asked: List<AskedQuestion>? = null,
     /**
      * 模型还在写这一步的参数（核心的「准备……」，`_meta.litemiyu.preparing`）：时间线上写「准备写入」，写完原地变成正式的那一步。
-     * 和等确认的 `pending` 不是一回事（那个不带这个记号）。
      */
     val preparing: Boolean = false,
     /** 放到后台的命令（`run_in_background`）、派子代理：点了开它派出的那个任务的输出页、子代理切进去看（docs/02 第十六节）。 */

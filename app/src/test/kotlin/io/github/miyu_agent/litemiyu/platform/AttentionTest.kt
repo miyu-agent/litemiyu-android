@@ -12,26 +12,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 应用不在前台时该不该发通知：确认、提问、一轮结束（成功、出错），哪个会话的都发、点了回到那个会话；在前台时不发；自己停的不发。
+ * 应用不在前台时该不该发通知：提问、一轮结束（成功、出错），哪个会话的都发、点了回到那个会话；在前台时不发；自己停的不发。
  * 还有「正在工作」的通知上写什么（[WorkNote.of]）。
  */
 class AttentionTest {
     private val sid = "s1"
     private val other = "s2"
-    private val permission = Pending.Permission(7, "运行命令", "rm -r build", null, emptyList(), sessionId = sid)
+    private val first = Pending.Question(7, "用哪种数据库？🗄", emptyList(), sessionId = sid)
     private val question = Pending.Question(8L, "选哪个颜色？🎨", emptyList(), sessionId = other)
 
     @Test
     fun inTheBackgroundEachNewRequestIsOneNotificationOfItsOwnSession() {
         val a = Attention()
         assertTrue(a.pending(emptyList(), foreground = false).isEmpty())
-        assertEquals(listOf(Event(Kind.PERMISSION, sid, "rm -r build")), a.pending(listOf(permission), false))
+        assertEquals(listOf(Event(Kind.QUESTION, sid, "用哪种数据库？🗄")), a.pending(listOf(first), false))
         // 同一个请求再交一次：不再发。
-        assertTrue(a.pending(listOf(permission), false).isEmpty())
+        assertTrue(a.pending(listOf(first), false).isEmpty())
         // 编号一头是 Int 一头是 Long 也认得出是同一个。
-        assertTrue(a.pending(listOf(permission.copy(id = 7L)), false).isEmpty())
+        assertTrue(a.pending(listOf(first.copy(id = 7L)), false).isEmpty())
         // 别的会话的提问：通知带的是那个会话。
-        assertEquals(listOf(Event(Kind.QUESTION, other, "选哪个颜色？🎨")), a.pending(listOf(permission, question), false))
+        assertEquals(listOf(Event(Kind.QUESTION, other, "选哪个颜色？🎨")), a.pending(listOf(first, question), false))
     }
 
     @Test
@@ -47,18 +47,18 @@ class AttentionTest {
     @Test
     fun nothingIsSentWhileTheAppIsInTheForegroundAndNothingIsMadeUpLater() {
         val a = Attention()
-        assertTrue(a.pending(listOf(permission), foreground = true).isEmpty())
+        assertTrue(a.pending(listOf(first), foreground = true).isEmpty())
         assertNull(a.ended(TurnEnd(sid, TurnOutcome.Done, "t"), foreground = true))
         // 回到后台以后：前台时已经出现过的事不补发。
-        assertTrue(a.pending(listOf(permission), foreground = false).isEmpty())
+        assertTrue(a.pending(listOf(first), foreground = false).isEmpty())
     }
 
     @Test
     fun anAnsweredRequestIsForgottenSoAReusedIdNotifiesAgain() {
         val a = Attention()
-        a.pending(listOf(permission), false)
+        a.pending(listOf(first), false)
         a.pending(emptyList(), false)
-        assertEquals(1, a.pending(listOf(permission), false).size)
+        assertEquals(1, a.pending(listOf(first), false).size)
     }
 
     @Test

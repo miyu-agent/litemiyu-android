@@ -105,17 +105,4 @@ class EngineAskTest {
         assertEquals(listOf(AskRow("数据库", "PostgreSQL", null), AskRow("给项目起个名字", null, null)), record.rows)
         assertTrue(engine.pending.value.isEmpty())
     }
-
-    @Test
-    fun aPermissionRemembersWhenItArrived() = harness {
-        val peer = open()
-        val before = System.currentTimeMillis()
-        peer.request(7, "session/request_permission", json("""{"sessionId":"${EngineHarness.SID}",
-            "toolCall":{"toolCallId":"agent/1","status":"pending","rawInput":{"command":"git push --force origin main","title":"强制推送","hazard":"agent"}},
-            "options":[{"optionId":"allow_once","name":"允许本次","kind":"allow_once"},{"optionId":"reject","name":"不允许","kind":"reject_once"}]}"""))
-        val p = await("permission", read = { engine.pending.value.firstOrNull() }) { it is Pending.Permission } as Pending.Permission
-        assertTrue(p.arrivedAt >= before)
-        engine.answerPermission(p.id, "allow_once")
-        assertEquals("allow_once", peer.next().getJSONObject("result").getJSONObject("outcome").getString("optionId"))
-    }
 }

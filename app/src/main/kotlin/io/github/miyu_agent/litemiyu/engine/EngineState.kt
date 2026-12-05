@@ -149,27 +149,12 @@ data class Compacting(val manual: Boolean)
  */
 data class RetryState(val attempt: Int, val limit: Int, val message: String, val due: Long, val line: String)
 
-/** 等人回答的确认和提问。[id] 是核心起的请求编号。 */
+/** 等人回答的提问。[id] 是核心起的请求编号。（核心 2026-12-05 起不再问人确认，确认的那一种去掉了。） */
 sealed interface Pending {
     val id: Any
 
     /** 哪个会话的（核心的请求里带的；提问可能不带，见 [Engine] 怎么归）。 */
     val sessionId: String?
-
-    /**
-     * 一步操作要人确认。[title] 是这一步要做什么，[command] 是完整的命令（有的话），[hazard] 是核心给的危险的种类（核心现在只写
-     * `agent`，是代码、不给人看），[options] 是核心给的选项（文字用核心给的）。[arrivedAt] 是请求到的时刻（墙上时间，毫秒）：
-     * ACP 的请求里没有期限，抽屉照它加配置的 `permission.confirm.timeout` 算倒计时。
-     */
-    data class Permission(
-        override val id: Any,
-        val title: String,
-        val command: String?,
-        val hazard: String?,
-        val options: List<Choice>,
-        val arrivedAt: Long = 0L,
-        override val sessionId: String? = null,
-    ) : Pending
 
     /** 模型问人：[message] 是说明，[questions] 是题，[toolCallId] 是 ask_user 那一步的编号。 */
     data class Question(
@@ -179,8 +164,6 @@ sealed interface Pending {
         val toolCallId: String? = null,
         override val sessionId: String? = null,
     ) : Pending
-
-    data class Choice(val id: String, val name: String, val allow: Boolean)
 }
 
 /** 正在看的子代理：派它的会话 [parent]、任务编号 [job]、名字 [title]、核心给的那一句 [tag]（「子代理 · 名字」）。 */

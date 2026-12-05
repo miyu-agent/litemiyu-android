@@ -100,7 +100,7 @@
     <string name="no_model_why">LiteMiyu 要接上一家模型供应商才能回答。在设置里添加供应商、选好默认的对话模型就可以开始了。</string>
     <string name="details">详情</string>
     <string name="hide_details">收起详情</string>
-    <!-- 运行状态行：在等人回答、确认时（miyu-web pulse 包的 waiting_ask） -->
+    <!-- 运行状态行：在等人回答时（miyu-web pulse 包的 waiting_ask） -->
     <string name="pulse_waiting">等待回答</string>
     <!-- 长按链接的菜单 -->
     <string name="copy_link">复制链接</string>

@@ -68,7 +68,7 @@ class Pulse(seed: Long) {
     private var seed = seed or 1L
 
     /**
-     * [turn] 认是不是新的一轮（这一轮开始的时刻），[ranMs] 是这一轮跑了多久（等人确认、回答的不算，照它分档），[beat] 是这一轮
+     * [turn] 认是不是新的一轮（这一轮开始的时刻），[ranMs] 是这一轮跑了多久（等人回答的不算，照它分档），[beat] 是这一轮
      * 到现在出过几件事（只比变没变），[now] 是现在。
      */
     fun wordAfter(turn: Long, ranMs: Long, beat: Int, now: Long, words: PulseWords): String {

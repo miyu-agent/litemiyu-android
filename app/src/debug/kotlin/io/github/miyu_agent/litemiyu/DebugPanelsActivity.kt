@@ -24,9 +24,8 @@ import org.json.JSONObject
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 
 /**
- * 只在 debug 包里的入口：照核心真实会发的形状在对话页的输入区摆一个确认的抽屉（`--es panel permission`）或者提问的抽屉（`question`），
- * 摆好就关掉自己、回到对话页；答了、点了只收起，不发给核心。核心只在对方 agent 要确认时才发 session/request_permission，
- * 假模型触发不了，所以确认在这里看（倒计时照真核心给的 permission.confirm.timeout 走）。
+ * 只在 debug 包里的入口：照核心真实会发的形状在对话页的输入区摆一个提问的抽屉（`--es panel question`），
+ * 摆好就关掉自己、回到对话页；答了、点了只收起，不发给核心。（核心 2026-12-05 起不再问人确认，确认的那一种去掉了。）
  * `usage`、`usage_sheet`：照约定「用量明细」的例子摆一轮下面那一行、输入框下面那一行的几种样子和「这个会话」面板
  * （现在装着的核心还不带这个扩展，见 [DebugUsage]）。
  * `vendor`（`--es vendor VIVO|HONOR|HUAWEI|XIAOMI|OPPO|OTHER|real`）：把这台手机临时当成某个品牌，截帮助页「保持后台运行」的各家样子。
@@ -37,7 +36,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 class DebugPanelsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val panel = intent.getStringExtra("panel") ?: "permission"
+        val panel = intent.getStringExtra("panel") ?: "question"
         val app = application as LiteMiyuApp
         when (panel) {
             "vendor" -> {
@@ -61,12 +60,11 @@ class DebugPanelsActivity : ComponentActivity() {
                 finish()
                 return
             }
-            "permission", "question" -> {
+            "question" -> {
                 val engine = app.engine
                 // 摆在正在看的会话上（「session」给了编号的摆在那个会话上）
                 val sid = intent.getStringExtra("session") ?: engine.open.value.sessionId
-                val p = if (panel == "question") QUESTION.copy(sessionId = sid) else PERMISSION.copy(arrivedAt = System.currentTimeMillis(), sessionId = sid)
-                engine.scope.launch { engine.replies.show(p) }
+                engine.scope.launch { engine.replies.show(QUESTION.copy(sessionId = sid)) }
                 finish()
                 return
             }
@@ -90,16 +88,6 @@ class DebugPanelsActivity : ComponentActivity() {
     }
 
     private companion object {
-        val PERMISSION = Pending.Permission(
-            id = "debug-permission",
-            title = "强制推送当前分支到远端，覆盖远端 main 上别人的提交",
-            command = "git push --force origin main && git log --oneline -n 20 --graph --decorate --all -- /storage/emulated/0/LiteMiyu/projects/很长的路径/src/main/kotlin/Example.kt",
-            hazard = "agent",
-            options = listOf(
-                Pending.Choice("allow_once", "允许本次", allow = true),
-                Pending.Choice("reject", "不允许", allow = false),
-            ),
-        )
         val QUESTION = Pending.Question(
             id = "debug-question",
             message = "Please answer the following questions",

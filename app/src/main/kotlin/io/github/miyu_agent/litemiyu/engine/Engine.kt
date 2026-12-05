@@ -90,7 +90,7 @@ class Engine(
      */
     val live: StateFlow<ChatItem?> = _live.asStateFlow()
 
-    /** 正在看的会话在等人回答的确认和提问。 */
+    /** 正在看的会话在等人回答的提问。 */
     internal val _pending = MutableStateFlow<List<Pending>>(emptyList())
     val pending: StateFlow<List<Pending>> = _pending.asStateFlow()
 
@@ -198,7 +198,7 @@ class Engine(
     /** 会话 [sid] 在内存里的那一份。 */
     internal fun chatOf(sid: String?): Chat? = sid?.let { chats[it] } ?: view.takeIf { sid != null && it.id == sid }
 
-    /** 停下正在看的会话的这一轮：发 session/cancel；它还开着的确认、提问照规范回「取消」。 */
+    /** 停下正在看的会话的这一轮：发 session/cancel；它还开着的提问照规范回「取消」。 */
     fun cancel() {
         scope.launch { view.id?.let { cancelTurn(it) } }
     }
@@ -241,9 +241,6 @@ class Engine(
 
     /** 在途的 session/set_config_option 有几个（[refreshModelFacts] 看它，免得把人刚换的模型换回去）。 */
     internal var optionCalls = 0
-
-    /** 回答确认：[optionId] 是核心给的选项；null 是拒绝（返回键）。 */
-    fun answerPermission(id: Any, optionId: String?) = replies.answerPermission(id, optionId)
 
     /** 回答提问：[content] 是填好的表单（qN → 字或者字的列表）；null 是跳过。 */
     fun answerQuestion(id: Any, content: Map<String, Any>?) = replies.answerQuestion(id, content)

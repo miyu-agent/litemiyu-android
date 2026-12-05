@@ -70,7 +70,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * 应用的根：会话抽屉（从左边滑出）、当前页（对话页，或者 [OtherPage] 里的设置、关于、首次引导）、盖在上面的确认和提问面板。
+ * 应用的根：会话抽屉（从左边滑出）、当前页（对话页，或者 [OtherPage] 里的设置、关于、首次引导）、盖在上面的提问面板。
  * testTagsAsResourceId：测试脚本照 uiautomator dump 里的 resource-id 找按钮，不受界面语言影响。
  *
  * 首次引导：核心说没有一家能用的供应商时（[offerOnboarding]，一个进程里只提一次）在对话页上面打开。

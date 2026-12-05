@@ -16,7 +16,7 @@ import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.ui.Motion
 
 /**
- * 输入区那一格（miyu-web `composer.js` 的 `takeover`）：有在等人回答的确认、提问时换成抽屉 [drawer]，没有时是输入区 [composer]。
+ * 输入区那一格（miyu-web `composer.js` 的 `takeover`）：有在等人回答的提问时换成抽屉 [drawer]，没有时是输入区 [composer]。
  * 换的时候这一格的高度从原来的缓到新的（220 ms，曲线 `cubic-bezier(0.2, 0, 0, 1)`），里面的东西贴着下沿：打开时上沿往上长、
  * 把抽屉从上面露出来，抽屉的字淡入（`--motion-in` 160 ms）；收的时候抽屉留着、框收到一半多才淡掉（miyu-web 的 ghost：
  * 2026-10-20 主人说收起会弹）。系统「移除动画」时直接换。

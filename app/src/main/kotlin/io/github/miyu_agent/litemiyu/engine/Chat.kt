@@ -65,7 +65,7 @@ internal class Chat(wallClock: () -> Long) {
 data class SessionActivity(
     /** 有一轮在跑。 */
     val running: Boolean = false,
-    /** 在等你回答提问、确认一步操作。 */
+    /** 在等你回答提问。 */
     val waiting: Boolean = false,
     /** 做完了还没看（不在看的时候结束的）。 */
     val unseen: Unseen? = null,

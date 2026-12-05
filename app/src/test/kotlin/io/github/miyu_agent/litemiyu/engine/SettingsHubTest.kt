@@ -254,8 +254,8 @@ class SettingsHubTest {
             hub(h).loadItems()
             peer.answer(peer.expect("_litemiyu/settings/list"), Walk.record("walk", "settings_list"))
             val s = awaitSettings("items") { it.items != null }
-            assertEquals(9, s.items!!.size)
-            assertEquals(listOf("compaction", "sessions", "permission", "display", "new_session", "profile"), s.items.map { it.group }.distinct())
+            assertEquals(8, s.items!!.size)
+            assertEquals(listOf("compaction", "sessions", "display", "new_session", "profile"), s.items.map { it.group }.distinct())
 
             hub(h).set("compaction.line", 200L)
             val bad = peer.expect("_litemiyu/settings/set")

@@ -85,16 +85,4 @@ class AskRecordsTest {
         assertEquals(listOf("PostgreSQL", "日志, 通知", null), (done as AskRecord.Answered).rows.map { it.answer })
         assertNull("别的工具不留", AskRecords.of(step(StepStatus.DONE, "").copy(tool = "shell")))
     }
-
-    @Test
-    fun countdownUsesTheConfiguredTimeout() {
-        assertEquals("5:00", AskTimer.left(1_000, 300, 1_000))
-        assertEquals("4:56", AskTimer.left(1_000, 300, 5_000))
-        assertEquals("不足一秒的照一秒算", "4:57", AskTimer.left(1_000, 300, 4_500))
-        assertEquals("0:00", AskTimer.left(1_000, 300, 999_000))
-        assertEquals("1:00:00", AskTimer.left(1_000, 3600, 1_000))
-        assertNull("0 是一直等", AskTimer.left(1_000, 0, 1_000))
-        assertNull("没取到配置", AskTimer.left(1_000, null, 1_000))
-        assertNull("debug 以外没有到达时刻的", AskTimer.left(0, 300, 1_000))
-    }
 }

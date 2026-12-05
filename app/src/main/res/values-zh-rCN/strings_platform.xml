@@ -47,7 +47,6 @@
     <string name="notify_allow">允许</string>
     <string name="notify_no">不用了</string>
     <!-- 应用不在前台时的通知 -->
-    <string name="notice_permission">LiteMiyu 需要你确认</string>
     <string name="notice_question">LiteMiyu 有问题要问你</string>
     <string name="notice_done">任务完成</string>
     <string name="notice_failed">任务没有完成</string>

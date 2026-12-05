@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 确认和提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 zh（键盘的按键提示手机上不用）。 -->
+<!-- 提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 zh（键盘的按键提示手机上不用）。 -->
 <resources>
     <string name="ask_other">输入其他答案</string>
     <string name="ask_custom">自定义：%1$s</string>
@@ -19,11 +19,8 @@
     <string name="ask_next_page">下一题</string>
     <string name="ask_answer_sep">、</string>
     <string name="ask_label_sep">：</string>
-    <string name="ask_auto_deny">%1$s 后自动拒绝</string>
-    <string name="ask_exec_untitled">运行命令</string>
     <string name="ask_stop_title">停止这一轮？</string>
     <string name="ask_stop_question">AI 收不到回答，这一轮会停止。</string>
-    <string name="ask_stop_approval">这一步不会执行，这一轮会停止。</string>
     <string name="ask_stop">停止</string>
     <string name="ask_keep">继续回答</string>
     <string name="ask_cancelled_question">提问已取消</string>

@@ -40,7 +40,7 @@ internal fun Engine.turnEnded(chat: Chat, outcome: TurnOutcome) {
     markChanged()
 }
 
-/** 确认、提问来了、答了：正在看的会话的交给页面；不在看的会话在等你了给一条横幅；标记跟着换。 */
+/** 提问来了、答了：正在看的会话的交给页面；不在看的会话在等你了给一条横幅；标记跟着换。 */
 internal fun Engine.pendingChanged() {
     showPending()
     val waiting = replies.pending.value.mapNotNull { it.sessionId }.toSet()
@@ -53,7 +53,7 @@ internal fun Engine.pendingChanged() {
     markChanged()
 }
 
-/** 正在看的会话的确认和提问交给页面。 */
+/** 正在看的会话的提问交给页面。 */
 internal fun Engine.showPending() {
     val id = view.id
     val mine = replies.pending.value.filter { it.sessionId == id }

@@ -28,7 +28,7 @@ sealed interface SessionUpdate {
         SessionUpdate
 
     /**
-     * 一个工具调用开始了。核心的编号是 `<日志行>/<模型起的编号>`（子代理要的确认是 `agent/<编号>`），在会话里不重。
+     * 一个工具调用开始了。核心的编号是 `<日志行>/<模型起的编号>`，在会话里不重。
      * [name] 是工具名（shell、read、write、edit……），[rawInput] 是模型写的参数原样。
      */
     data class ToolCall(
@@ -172,7 +172,7 @@ sealed interface SessionUpdate {
     }
 }
 
-/** 读 `tool_call_update`，也用来读权限确认里的 `toolCall`（规范里两处是同一个形状）。 */
+/** 读 `tool_call_update`。 */
 internal fun parseToolCallUpdate(o: JSONObject): SessionUpdate.ToolCallUpdate = SessionUpdate.ToolCallUpdate(
     toolCallId = need(o.str("toolCallId"), "toolCallId"),
     title = o.str("title"),

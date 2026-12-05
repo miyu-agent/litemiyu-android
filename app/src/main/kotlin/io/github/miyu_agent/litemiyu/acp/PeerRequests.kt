@@ -4,13 +4,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 核心发来、等应用回答的请求。三种都是 [AcpEvent]，照到达的先后出现在事件流里。
+ * 核心发来、等应用回答的请求。两种（提问、认不得的）都是 [AcpEvent]，照到达的先后出现在事件流里。核心 2026-12-05 起（主线 RM-1）
+ * 不再发 session/request_permission（不问人确认），万一来了照认不得的回「不支持的方法」。
  *
- * 每个只能回一次；回答的函数交回 true 表示发出去了。核心用 `$/cancel_request` 收回了的（取消、关会话、确认到点没人答），
+ * 每个只能回一次；回答的函数交回 true 表示发出去了。核心用 `$/cancel_request` 收回了的（取消、关会话），
  * [withdrawn] 变真、事件流里另有一条 [AcpEvent.RequestWithdrawn]，这时再回什么都不发（交回 false）。
  *
- * 上层必须回答：核心在会话线程上等着，不回答这一轮就停在那里（权限确认等到配置的 permission.confirm.timeout，默认 300 秒，
- * 到点替人拒；提问不限时）。
+ * 上层必须回答：核心在会话线程上等着，不回答这一轮就停在那里（提问不限时）。
  */
 sealed class PeerRequest(internal val incoming: IncomingRequest) : AcpEvent {
     /** 核心起的编号，和 [AcpEvent.RequestWithdrawn.requestId] 对得上。 */
@@ -18,37 +18,9 @@ sealed class PeerRequest(internal val incoming: IncomingRequest) : AcpEvent {
     val method: String get() = incoming.method
     val withdrawn: Boolean get() = incoming.withdrawn
 
-    /** 回一个 JSON-RPC 错误（不想回答、读不懂时）。核心对权限确认、提问回的错误都照「拒绝」「没答」办。 */
+    /** 回一个 JSON-RPC 错误（不想回答、读不懂时）。核心对提问回的错误照「没答」办。 */
     suspend fun fail(code: Int, message: String): Boolean = incoming.fail(code, message)
 }
-
-/**
- * session/request_permission：一步操作要人确认。[toolCall] 说的是哪一步（核心给 toolCallId、status pending、
- * rawInput `{command, title, hazard}`）；[options] 核心给两个：allow_once「允许这一次」、reject（种类 reject_once）「拒绝」。
- * 核心只认 optionId 是 `allow_once` 的选择为允许，别的一律算拒绝。
- */
-class PermissionRequest internal constructor(
-    incoming: IncomingRequest,
-    val sessionId: String,
-    val toolCall: SessionUpdate.ToolCallUpdate,
-    val options: List<PermissionOption>,
-    val raw: JSONObject,
-) : PeerRequest(incoming) {
-    /** 选了 [optionId]。 */
-    suspend fun select(optionId: String): Boolean = incoming.respond(
-        JSONObject().put("outcome", JSONObject().put("outcome", "selected").put("optionId", optionId)),
-    )
-
-    /** 这一轮已经取消了，不选（规范：应用发了 session/cancel 以后，对还开着的确认回 cancelled）。 */
-    suspend fun cancelled(): Boolean = incoming.respond(
-        JSONObject().put("outcome", JSONObject().put("outcome", "cancelled")),
-    )
-
-    override fun toString(): String =
-        "PermissionRequest(id=$requestId, sessionId=$sessionId, toolCallId=${toolCall.toolCallId}, options=$options)"
-}
-
-data class PermissionOption(val optionId: String, val name: String, val kind: PermissionOptionKind)
 
 /**
  * elicitation/create（form 一种）：模型用 ask_user 问人，核心把题目转成一张平的表单。第 N 道题是 `qN`；有选项的题另有
@@ -96,7 +68,7 @@ data class FormField(
     val raw: JSONObject,
 )
 
-/** 认不得的请求（核心现在只发上面两种）。上层要回答，一般回 [RpcException.METHOD_NOT_FOUND]。 */
+/** 认不得的请求（核心现在只发上面一种）。上层要回答，一般回 [RpcException.METHOD_NOT_FOUND]。 */
 class UnknownRequest internal constructor(incoming: IncomingRequest, val params: Any?) : PeerRequest(incoming) {
     suspend fun respond(result: Any?): Boolean = incoming.respond(result)
 
@@ -108,16 +80,6 @@ internal fun typedRequest(r: IncomingRequest): PeerRequest {
     val params = r.params as? JSONObject ?: return UnknownRequest(r, r.params)
     return try {
         when (r.method) {
-            "session/request_permission" -> PermissionRequest(
-                r,
-                need(params.str("sessionId"), "sessionId"),
-                parseToolCallUpdate(need(params.obj("toolCall"), "toolCall")),
-                need(params.arr("options"), "options").objects().mapNotNull { o ->
-                    val id = o.str("optionId") ?: return@mapNotNull null
-                    PermissionOption(id, o.str("name") ?: id, PermissionOptionKind(o.str("kind") ?: ""))
-                },
-                params,
-            )
             "elicitation/create" -> elicitation(r, params) ?: UnknownRequest(r, params)
             else -> UnknownRequest(r, params)
         }

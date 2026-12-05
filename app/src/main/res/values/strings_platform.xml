@@ -50,7 +50,6 @@
     <string name="notify_allow">Allow</string>
     <string name="notify_no">No, thanks</string>
     <!-- 应用不在前台时的通知 -->
-    <string name="notice_permission">LiteMiyu needs your confirmation</string>
     <string name="notice_question">LiteMiyu has a question for you</string>
     <string name="notice_done">Task finished</string>
     <string name="notice_failed">Task did not finish</string>

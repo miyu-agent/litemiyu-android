@@ -20,7 +20,7 @@ value class ToolKind(val wire: String) {
     }
 }
 
-/** 工具调用的状态。核心四种都发：先 in_progress（要确认的先 pending），做完 completed，出错、被拒、打断 failed。 */
+/** 工具调用的状态。核心四种都发：先 in_progress（在准备的先 pending），做完 completed，出错、被拒、打断 failed。 */
 @JvmInline
 value class ToolCallStatus(val wire: String) {
     companion object {
@@ -40,17 +40,6 @@ value class StopReason(val wire: String) {
         val MAX_TURN_REQUESTS = StopReason("max_turn_requests")
         val REFUSAL = StopReason("refusal")
         val CANCELLED = StopReason("cancelled")
-    }
-}
-
-/** 权限确认的选项种类。核心只给 allow_once、reject_once。 */
-@JvmInline
-value class PermissionOptionKind(val wire: String) {
-    companion object {
-        val ALLOW_ONCE = PermissionOptionKind("allow_once")
-        val ALLOW_ALWAYS = PermissionOptionKind("allow_always")
-        val REJECT_ONCE = PermissionOptionKind("reject_once")
-        val REJECT_ALWAYS = PermissionOptionKind("reject_always")
     }
 }
 

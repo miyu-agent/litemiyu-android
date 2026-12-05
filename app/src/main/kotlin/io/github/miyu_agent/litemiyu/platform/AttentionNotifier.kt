@@ -17,7 +17,7 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
     private val attention = Attention()
 
     init {
-        // 所有会话的确认、提问（不只正在看的）
+        // 所有会话的提问（不只正在看的）
         scope.launch {
             combine(engine.allPending, visibility.foreground) { pending, fg -> pending to fg }
                 .collect { (pending, fg) ->

@@ -96,7 +96,7 @@ fun Engine.stopJob(sessionId: String, job: String) {
 
 /**
  * 全部停下会话 [sessionId] 的：这一轮、后台命令、子代理（界面先问过一句；docs/01 第十一节「全部停下」）。这一轮照 session/cancel 收尾
- * （在等人回答的确认、提问照规范回「取消」），之后每停下一条有一条列表的通知。
+ * （在等人回答的提问照规范回「取消」），之后每停下一条有一条列表的通知。
  */
 fun Engine.stopEverything(sessionId: String) {
     scope.launch {

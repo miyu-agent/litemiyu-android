@@ -66,7 +66,7 @@ fun activeStep(steps: List<Step>): Int {
     return steps.indexOfFirst { it.status == StepStatus.RUNNING || it.status == StepStatus.PENDING }
 }
 
-/** 这一步还没做完：在写的思考、在跑的、排着等确认的、模型还在写参数的。 */
+/** 这一步还没做完：在写的思考、在跑的、模型还在写参数的。 */
 fun Step.unfinished(): Boolean =
     if (kind == StepKind.THOUGHT) endedAt == null else preparing || status == StepStatus.RUNNING || status == StepStatus.PENDING
 

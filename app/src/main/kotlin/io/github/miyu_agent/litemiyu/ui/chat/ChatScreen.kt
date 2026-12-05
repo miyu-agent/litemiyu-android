@@ -50,7 +50,6 @@ import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToMain
-import io.github.miyu_agent.litemiyu.engine.AskTimer
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
 import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
@@ -153,9 +152,6 @@ fun ChatScreen(
     val openViewer: (Pic) -> Unit = remember { { viewing = it } }
     val settings by engine.settings.state.collectAsState()
     val pending by engine.pending.collectAsState()
-    // 确认的倒计时要核心配置的等多久（litemiyu/settings 里的 permission.confirm.timeout）：有确认在等、还没取过就取一次
-    val confirming = pending.any { it is Pending.Permission }
-    LaunchedEffect(confirming) { if (confirming && settings.items == null) engine.settings.loadItems() }
     val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
     // 带着图时要知道这个会话当前的模型看不看得了图（providers/list 的 images、vision，核心给的；docs/02 第十四节第 8 条）：每次带上图、
     // 换了模型都让核心刷新这一家的资料再重读（原来只在第一次带图时取一次，之后一直用那一份：目录后来取到了、换了模型都不跟）
@@ -285,7 +281,7 @@ fun ChatScreen(
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
                     )
                 }
-                // 确认、提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
+                // 提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
                 AskSlot(pending.firstOrNull(), composer = {
                     // 在看子代理的对话：只读，输入框的位置写明、能回主会话、能停它（ChatAgents.kt）
                     if (s.agent != null) AgentBar(engine, s) else Composer(
@@ -336,11 +332,9 @@ fun ChatScreen(
                 }, drawer = { p ->
                     AskingDrawer(
                         p,
-                        timeoutSec = AskTimer.timeoutOf(settings.items),
                         // 会话列表开着时返回键是收起它（App 的），不是取消
                         backEnabled = !sessionsOpen && side?.target != true,
                         onQuestion = { id, content -> haptics.press(); engine.answerQuestion(id, content) },
-                        onPermission = { id, option -> haptics.press(); engine.answerPermission(id, option) },
                         onStop = { haptics.press(); engine.cancel() },
                     )
                 })
