@@ -150,7 +150,9 @@ private fun Follower.frame(t: Long) {
     // 键盘在动：还没滑完的在排版那一步照键盘的进度缩（[measured]），这里不走
     val grew = growing
     growing = false
-    if ((ime?.left() ?: 0) > 0 || grew || fold?.let { System.nanoTime() < it.end } == true) {
+    // 输入框上面那一叠里还有在收的（[DockMotion]）也算视口要变高：撤回排着的话时输入框多出来的那一行藏着的，等那一条收的时候露出来，
+    // 不在它开始收以前的那一两帧自己滑上去（帮手八十二：动画系数 1 时连着撤三条，藏着的 104 像素先滑上去、再跟着收落回）
+    if ((ime?.left() ?: 0) > 0 || grew || DockMotion.shrinking() > 0 || fold?.let { System.nanoTime() < it.end } == true) {
         // 键盘在动、视口在变高、一段在收：还没滑的先不走（键盘弹出的照键盘的进度缩；视口变高的由多出来的露出来，不往上推，变完了
         // 还藏着的才滑上来：放不放得下照变完以后的视口判；收着的收完再走）
         vel = 0f

@@ -13,11 +13,12 @@ import java.io.InputStream
  * 重新编码的那条路上 BitmapFactory 对截短的图也照样交回一张（缺的地方是灰的），截短的、坏了的图原来一直走到核心那头才被拒，
  * 话还不准（核心对截短的 PNG 是宽容的，缩小以后报成「太大」）。认出来的照附件读不了说（[Attacher.Why.UNREADABLE]）。
  *
- * - API 28 起：[ImageDecoder] 降采样解一遍（长边不小于 [CHECK_SIDE] 的最小一档、软件位图），解码器报读不全、数据坏了
- *   （`OnPartialImageListener` 交回假，`decodeBitmap` 抛 `DecodeException`）或者读的时候出错的，算读不了。内存只是那张小图
- *   （36 MB 的 4000×3000 PNG 解成 250×188），不把整张大图解进内存。
- * - API 24～27 没有这个回调：PNG 照块一块一块往后跳到 IEND（只读、不解码，[pngComplete]），跳不到的算截短；别的格式这几版不认，
- *   照核心回的说。
+ * - PNG（各版本）：照块一块一块往后跳到 IEND（只读、不解码，[pngComplete]），跳不到的算截短。不用 ImageDecoder：帮手八十二量到
+ *   附上 36 MB 的 PNG 时用它解一遍，应用的 PSS 峰值 97.9 → 130.1 MB、Java 堆 16.8 → 47.6 MB（降采样了也一样），跳块的不多占。
+ *   中间坏了、截短得正好在块的边上又补了 IEND 的认不出，照核心回的说。
+ * - 别的格式 API 28 起：[ImageDecoder] 降采样解一遍（长边不小于 [CHECK_SIDE] 的最小一档、软件位图），解码器报读不全、数据坏了
+ *   （`OnPartialImageListener` 交回假，`decodeBitmap` 抛 `DecodeException`）或者读的时候出错的，算读不了。
+ * - 别的格式 API 24～27 没有这个回调，这几版不认，照核心回的说。
  */
 object ImageCheck {
     /** 解一遍看完整不完整时，长边解到不小于它（[AttachRules.sampleSize]）。 */
@@ -25,8 +26,8 @@ object ImageCheck {
 
     /** [uri] 这张图读得全、解得开（认不了的格式、这一版认不了的交回真，交给后面的路照旧走）。在后台线程上调。 */
     fun complete(resolver: ContentResolver, uri: Uri, open: () -> InputStream, mime: String?): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodes(resolver, uri)
-        else if (mime == "image/png") open().use { pngComplete(it) }
+        if (mime == "image/png") open().use { pngComplete(it) }
+        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) decodes(resolver, uri)
         else true
 
     @RequiresApi(Build.VERSION_CODES.P)
