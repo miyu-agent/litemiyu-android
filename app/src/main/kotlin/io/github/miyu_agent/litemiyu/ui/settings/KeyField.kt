@@ -1,7 +1,11 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
@@ -11,11 +15,14 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,6 +49,12 @@ fun TextFieldState.secretOrNull(): Secret? = text.toString().trim().takeIf { it.
 @Composable
 fun KeyField(state: TextFieldState, enabled: Boolean, saved: Boolean, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }
+    // 键盘弹出来、能放内容的地方变矮以后，这个框整个露出来（同提问的抽屉里写字的框 [io.github.miyu_agent.litemiyu.ui.asking.EditBox]：
+    // 有焦点时、键盘的高变了时滚到它那里；帮手九十四量到横屏键盘开着时首次引导这一页只露出框的一条边）
+    val bring = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, ime) { if (focused) bring.bringIntoView() }
     OutlinedSecureTextField(
         state = state,
         enabled = enabled,
@@ -57,6 +70,11 @@ fun KeyField(state: TextFieldState, enabled: Boolean, saved: Boolean, modifier: 
                 )
             }
         },
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("key_input"),
+        modifier = modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(bring)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .testTag("key_input"),
     )
 }

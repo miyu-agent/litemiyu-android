@@ -166,11 +166,12 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub) {
         }
     }
     (state.note as? Note.Failed)?.takeIf { it.op == Op.DEFAULTS }?.let { Outcome(it.message, ok = false) }
-    BusyButton(
-        stringResource(R.string.set_default),
-        busy = busy?.op == Op.DEFAULTS,
-        enabled = picked != null && busy == null,
-        tag = "set_default",
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-    ) { picked?.let { hub.setDefaults(chat = Patch.Set("${p.id}/$it")) } }
+    ActionRow(Modifier.padding(vertical = 4.dp)) {
+        BusyButton(
+            stringResource(R.string.set_default),
+            busy = busy?.op == Op.DEFAULTS,
+            enabled = picked != null && busy == null,
+            tag = "set_default",
+        ) { picked?.let { hub.setDefaults(chat = Patch.Set("${p.id}/$it")) } }
+    }
 }

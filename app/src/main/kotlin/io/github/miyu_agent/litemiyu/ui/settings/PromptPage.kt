@@ -1,7 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -66,16 +67,19 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
                 is Note.Failed -> if (n.op == Op.PROMPT) Outcome(n.message, ok = false)
                 else -> Unit
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                BusyButton(stringResource(R.string.save), busy = busy?.op == Op.PROMPT && dirty, enabled = !readOnly && dirty, tag = "save_prompt") {
-                    hub.savePrompt(text.orEmpty())
-                }
+            // 「保存」是这一页主要的事，在右；「恢复内置」会扔掉改过的提示词（点了先问一句），只有字、贴在左边（docs/02 第四节「按钮的位置」）
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
                 BusyButton(
                     stringResource(R.string.reset_builtin),
                     busy = busy?.op == Op.PROMPT && !dirty,
                     enabled = !readOnly && !prompt.builtin,
                     tag = "reset_prompt",
+                    light = true,
                 ) { resetting = true }
+                Spacer(Modifier.weight(1f))
+                BusyButton(stringResource(R.string.save), busy = busy?.op == Op.PROMPT && dirty, enabled = !readOnly && dirty, tag = "save_prompt") {
+                    hub.savePrompt(text.orEmpty())
+                }
             }
         }
     }
@@ -84,6 +88,7 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             stringResource(R.string.unsaved_title),
             stringResource(R.string.unsaved_text),
             confirm = stringResource(R.string.discard),
+            danger = true,
             onConfirm = {
                 leaving = false
                 nav.pop()
@@ -97,6 +102,7 @@ fun PromptPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             stringResource(R.string.prompt_reset_ask),
             stringResource(R.string.prompt_reset_ask_note),
             confirm = stringResource(R.string.reset_builtin),
+            danger = true,
             onConfirm = {
                 resetting = false
                 hub.resetPrompt()

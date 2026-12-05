@@ -172,6 +172,7 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
                 title = stringResource(R.string.linux_delete_ask, distroTitle(d)),
                 text = listOfNotNull(stringResource(R.string.linux_delete_text, bytesLabel(bytes)), after).joinToString("\n\n"),
                 confirm = stringResource(R.string.remove),
+                danger = true,
                 onConfirm = {
                     asking = null
                     hub.delete(d.id)
@@ -183,6 +184,7 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
             title = stringResource(R.string.linux_delete_download_ask, distroTitle(a.state.distro)),
             text = stringResource(R.string.linux_delete_download_text),
             confirm = stringResource(R.string.remove),
+            danger = true,
             onConfirm = {
                 asking = null
                 hub.delete(a.state.distro.id)
@@ -193,6 +195,7 @@ fun LinuxPage(hub: LinuxHub, core: CoreStatus, nav: Navigator) {
             title = stringResource(R.string.linux_busy_title, distroTitle(a.state.distro)),
             text = stringResource(R.string.linux_busy_installing),
             confirm = stringResource(R.string.linux_cancel_install),
+            danger = true,
             onConfirm = {
                 asking = null
                 hub.cancel(a.state.distro.id)

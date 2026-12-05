@@ -138,6 +138,7 @@ fun JobOutputPage(engine: Engine, sessionId: String, jobId: String, onDismiss: (
             title = stringResource(if (job.kind == JobKind.AGENT) R.string.jobs_stop_agent_title else R.string.jobs_stop_command_title),
             text = JobsView.short(JobsView.headline(job)) + "\n\n" + stringResource(R.string.jobs_stop_effect),
             confirm = stringResource(R.string.jobs_stop),
+            danger = true,
             dismiss = stringResource(R.string.jobs_keep),
             onConfirm = {
                 asking = false

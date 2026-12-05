@@ -8,6 +8,7 @@
     <string name="files_not_granted">Not allowed yet. New sessions can only work in LiteMiyu\'s own folder, and other apps can\'t see the files there.</string>
     <string name="files_grant_all">Allow access to all files</string>
     <string name="files_grant_storage">Allow access to storage</string>
+    <string name="files_grant_short">Allow access</string>
     <string name="files_view_in_settings">View in system settings</string>
     <string name="files_denied">The permission was not granted. You can also turn on the Storage permission on the app info page in the system settings.</string>
     <string name="files_no_page">This device has no settings page for this permission.</string>

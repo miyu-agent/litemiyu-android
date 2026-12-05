@@ -3,10 +3,12 @@ package io.github.miyu_agent.litemiyu.ui.settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,20 +180,49 @@ fun Banner(text: String, warn: Boolean = false, modifier: Modifier = Modifier, c
     )
 }
 
-/** 忙的时候的按钮：转圈，点不了。 */
+/**
+ * 忙的时候的按钮：转圈，点不了。[light] 为真时是只有字的按钮（一排里次要的那个，docs/02 第四节「按钮的位置」第 2 条）；
+ * [danger] 为真时字用错误色（删除这一家、删除模型这类收不回来的事，点了先问一句）。
+ */
 @Composable
-fun BusyButton(text: String, busy: Boolean, enabled: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled && !busy,
-        modifier = modifier.heightIn(min = 48.dp).testTag(tag),
-    ) {
+fun BusyButton(
+    text: String,
+    busy: Boolean,
+    enabled: Boolean,
+    tag: String,
+    modifier: Modifier = Modifier,
+    light: Boolean = false,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val m = modifier.heightIn(min = 48.dp).testTag(tag)
+    val color = if (danger) ButtonDefaults.outlinedButtonColors(contentColor = LocalLm.current.error) else null
+    val inside: @Composable RowScope.() -> Unit = {
         if (busy) {
             CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(8.dp))
         }
         Text(text)
     }
+    if (light) {
+        TextButton(onClick = onClick, enabled = enabled && !busy, modifier = m, content = inside)
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled && !busy, modifier = m, colors = color ?: ButtonDefaults.outlinedButtonColors(), content = inside)
+    }
+}
+
+/**
+ * 设置里跟在一段表单、一段内容后面的一排按钮：靠右，主要的放在最后（最右），次要的（取消、跳过）在它左边（docs/02 第四节「按钮的
+ * 位置」第 2 条）。删除这类危险的不放进这一排，单独一排靠左。
+ */
+@Composable
+fun ActionRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        content = content,
+    )
 }
 
 /** 联网的操作在等时的「取消」：停下这一次（核心回「已取消」，已经写进配置的不撤回，列表重读一次）。 */

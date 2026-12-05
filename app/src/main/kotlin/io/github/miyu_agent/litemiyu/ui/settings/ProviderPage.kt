@@ -81,15 +81,18 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
             if (p.catalog == null) UrlSection(p, state, hub, idle, showOutcome = edited == "url") { edited = "url" }
 
             SectionLabel(stringResource(R.string.connection_header))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp)) {
-                BusyButton(stringResource(R.string.test_connection), busy = busy?.op == Op.TEST, enabled = idle, tag = "test") {
-                    hub.test(p.id)
-                }
+            // 靠右（docs/02 第四节「按钮的位置」）；在连的时候能停下，不用等核心的超时：「取消」在它们左边
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            ) {
+                if ((busy?.op == Op.TEST || busy?.op == Op.REFRESH) && busy.target == p.id) CancelButton { hub.cancel() }
                 BusyButton(stringResource(R.string.refresh_models), busy = busy?.op == Op.REFRESH, enabled = idle, tag = "refresh") {
                     hub.refreshModels(p.id)
                 }
-                // 在连的时候能停下，不用等核心的超时
-                if ((busy?.op == Op.TEST || busy?.op == Op.REFRESH) && busy.target == p.id) CancelButton { hub.cancel() }
+                BusyButton(stringResource(R.string.test_connection), busy = busy?.op == Op.TEST, enabled = idle, tag = "test") {
+                    hub.test(p.id)
+                }
             }
             when (val n = state.note) {
                 is Note.Tested -> if (n.id == p.id) Outcome(n.result.detail, ok = n.result.ok)
@@ -102,7 +105,7 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
 
             SectionLabel(stringResource(R.string.remove_header))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                BusyButton(stringResource(R.string.remove_provider), busy = busy?.op == Op.REMOVE, enabled = idle, tag = "remove") {
+                BusyButton(stringResource(R.string.remove_provider), busy = busy?.op == Op.REMOVE, enabled = idle, tag = "remove", danger = true) {
                     asking = true
                 }
             }
@@ -149,7 +152,7 @@ private fun KeySection(p: Provider, state: SettingsState, hub: SettingsHub, idle
     val key = rememberKeyState()
     SectionLabel(stringResource(R.string.change_key_header))
     KeyField(key, enabled = idle, saved = p.key == KeyState.SECRET)
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+    ActionRow {
         BusyButton(
             stringResource(R.string.save_key),
             busy = showOutcome && state.busy?.op == Op.UPDATE,
@@ -172,7 +175,7 @@ private fun UrlSection(p: Provider, state: SettingsState, hub: SettingsHub, idle
     SectionLabel(stringResource(R.string.change_url_header))
     Field(url, { url = it }, R.string.field_url, "url_input", idle, mono = true,
         keyboard = KeyboardType.Uri)
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+    ActionRow {
         BusyButton(
             stringResource(R.string.save_url),
             busy = showOutcome && state.busy?.op == Op.UPDATE,
@@ -231,7 +234,7 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, custo
         }
     }
     if (editable) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+        ActionRow {
             BusyButton(stringResource(R.string.model_add), busy = false, enabled = enabled, tag = "add_model", onClick = onAdd)
         }
     }

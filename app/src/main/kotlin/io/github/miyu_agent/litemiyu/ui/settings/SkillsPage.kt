@@ -64,13 +64,9 @@ fun SkillsPage(engine: Engine, nav: Navigator) {
                         Working(stringResource(R.string.loading))
                     } else {
                         // 取不成（配置读不懂、和核心之间断了）：同供应商目录取不成时的「重试」
-                        BusyButton(
-                            stringResource(R.string.retry),
-                            busy = false,
-                            enabled = true,
-                            tag = "skills_retry",
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        ) { hub.load() }
+                        ActionRow {
+                            BusyButton(stringResource(R.string.retry), busy = false, enabled = true, tag = "skills_retry") { hub.load() }
+                        }
                     }
                 }
                 return@LazyColumn

@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -43,9 +47,10 @@ import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
-import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
-import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
+import io.github.miyu_agent.litemiyu.ui.files.rememberFileRequest
+import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -111,7 +116,9 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             }
             return@SettingsPage
         }
-        StepHeader(names, at)
+        // 横屏这类矮的窗口里键盘开着时，步骤条先让出地方（帮手九十五：填密钥那一页原来只露出密钥框的一条边）；键盘收了就回来
+        val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        if (!(imeOpen && LocalConfiguration.current.screenHeightDp < SHORT_WINDOW_DP)) StepHeader(names, at)
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
             // 配色一步不显示了（steps(theme = false)）；万一走到也直接往下。
@@ -119,10 +126,17 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             OnbStep.PROMPT -> PromptStep(state, hub, onNext = next)
             OnbStep.PROFILE -> ProfileStep(state, hub, onNext = next)
             OnbStep.PRESET -> PresetStep(state, hub, onNext = next)
-            OnbStep.FILES -> StepScaffold(
-                // 文件权限还没给：主要的按钮是上面的「允许访问所有文件」，下面只是不太显眼的「以后再说」。
-                if (filesGranted) StepButtons(onSkip = null, onNext = next) else StepButtons(onSkip = next, skipLabel = R.string.later),
-            ) { FileAccessPanel(platform) }
+            OnbStep.FILES -> {
+                // 文件权限还没给：这一页主要的事是「允许访问」，在页底右端（docs/02 第四节「按钮的位置」）；「以后再说」在左下。
+                val request = rememberFileRequest(platform.files)
+                StepScaffold(
+                    if (filesGranted) {
+                        StepButtons(onSkip = null, onNext = next)
+                    } else {
+                        StepButtons(onSkip = next, skipLabel = R.string.later, onNext = request.launch, nextLabel = R.string.files_grant_short)
+                    },
+                ) { FileAccessPanel(platform, request = request, grantInContent = false) }
+            }
             OnbStep.LINUX -> LinuxStep(linux, onNext = next)
             OnbStep.DONE -> StepScaffold(StepButtons(onSkip = null, onNext = next, nextLabel = R.string.start_using)) {
                 DoneStep(state, hub, linux)
@@ -130,6 +144,9 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
         }
     }
 }
+
+/** 比这个矮（dp）的窗口算「矮」：手机横屏是 360 上下，竖屏、平板都比它高得多。 */
+private const val SHORT_WINDOW_DP = 480
 
 @Composable
 private fun stepName(step: OnbStep): String = stringResource(

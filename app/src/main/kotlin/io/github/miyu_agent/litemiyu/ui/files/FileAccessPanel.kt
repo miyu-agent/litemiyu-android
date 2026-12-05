@@ -62,12 +62,17 @@ fun rememberFileRequest(files: FileAccess): FileRequest {
 /**
  * 文件权限的说明、现在有没有、去授权的按钮（首次引导的第三步、设置里的「文件访问」都用它）。
  * 有了以后按钮变成「在系统设置里查看」（收回权限也在那里）。[title] 为假时不写大标题（设置里那一页顶栏已经写了「文件访问」）。
+ * [grantInContent] 为假时没给权限的那个「允许访问」不画在这里：首次引导把它放在页底右端（用同一个 [request]）。
  */
 @Composable
-fun FileAccessPanel(platform: Platform, title: Boolean = true) {
+fun FileAccessPanel(
+    platform: Platform,
+    title: Boolean = true,
+    request: FileRequest = rememberFileRequest(platform.files),
+    grantInContent: Boolean = true,
+) {
     val files = platform.files
     val granted by files.granted.collectAsState()
-    val request = rememberFileRequest(files)
     if (title) {
         StepTitle(stringResource(R.string.files_title), stringResource(R.string.files_why))
     } else {
@@ -87,7 +92,7 @@ fun FileAccessPanel(platform: Platform, title: Boolean = true) {
     } else {
         Hint(stringResource(R.string.files_not_granted))
     }
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+    if (granted || grantInContent) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (granted) {
             OutlinedButton(
                 onClick = { if (files.mode == StorageGrant.ALL_FILES) request.launch() else request.openDetails() },

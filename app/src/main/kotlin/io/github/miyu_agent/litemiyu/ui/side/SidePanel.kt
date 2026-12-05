@@ -252,6 +252,7 @@ private fun SideBody(side: SideState, engine: Engine, onOutput: (String, String)
             title = stringResource(if (job.kind == JobKind.AGENT) R.string.jobs_stop_agent_title else R.string.jobs_stop_command_title),
             text = JobsView.short(JobsView.headline(job)) + "\n\n" + stringResource(R.string.jobs_stop_effect),
             confirm = stringResource(R.string.jobs_stop),
+            danger = true,
             dismiss = stringResource(R.string.jobs_keep),
             onConfirm = {
                 asking = null
@@ -266,6 +267,7 @@ private fun SideBody(side: SideState, engine: Engine, onOutput: (String, String)
             title = stringResource(R.string.jobs_stop_all_title),
             text = stringResource(if (v.loop != null) R.string.jobs_stop_all_effect_loop else R.string.jobs_stop_all_effect),
             confirm = stringResource(R.string.jobs_stop_all),
+            danger = true,
             dismiss = stringResource(R.string.jobs_keep),
             onConfirm = {
                 askingAll = false

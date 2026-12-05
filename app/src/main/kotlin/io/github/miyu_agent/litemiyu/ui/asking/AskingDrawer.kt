@@ -51,6 +51,7 @@ fun AskingDrawer(
             title = stringResource(R.string.ask_stop_title),
             text = stringResource(R.string.ask_stop_question),
             confirm = stringResource(R.string.ask_stop),
+            danger = true,
             dismiss = stringResource(R.string.ask_keep),
             onConfirm = {
                 asking = false

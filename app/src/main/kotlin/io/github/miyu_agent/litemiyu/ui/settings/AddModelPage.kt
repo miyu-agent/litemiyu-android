@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -75,7 +74,7 @@ fun AddModelPage(providerId: String, state: SettingsState, hub: SettingsHub, nav
             Field(temperature, { temperature = it }, R.string.field_temperature, "model_temperature", enabled, hint = stringResource(R.string.temperature_unset), keyboard = KeyboardType.Decimal, mono = true)
             errorOf("temperature")?.let { Outcome(it, ok = false) }
 
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            ActionRow(Modifier.padding(vertical = 4.dp)) {
                 BusyButton(
                     stringResource(R.string.save),
                     busy = state.busy?.op == Op.MODEL && state.busy.target == target,

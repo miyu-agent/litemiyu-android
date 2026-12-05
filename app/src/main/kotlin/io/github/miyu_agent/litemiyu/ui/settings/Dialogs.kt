@@ -55,15 +55,31 @@ fun RemoveDialog(name: String, onConfirm: (forgetKey: Boolean) -> Unit, onDismis
     )
 }
 
-/** 一个要人点头的问题（恢复内置的提示词、放弃没保存的改动）。 */
+/**
+ * 一个要人点头的问题（恢复内置的提示词、放弃没保存的改动）。按钮照 Material 3：都靠右，「取消」在左、确认在右（docs/02 第四节
+ * 「按钮的位置」第 5 条）；[danger] 为真（确认的是删除、停止、放弃这类收不回来的事）时确认的字用错误色。
+ */
 @Composable
-fun AskDialog(title: String, text: String?, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, dismiss: String? = null) {
+fun AskDialog(
+    title: String,
+    text: String?,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismiss: String? = null,
+    danger: Boolean = false,
+) {
+    val c = LocalLm.current
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = DialogTags,
         title = { Text(title) },
         text = text?.let { { Text(it) } },
-        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) { Text(confirm) } },
+        confirmButton = {
+            TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {
+                if (danger) Text(confirm, color = c.error) else Text(confirm)
+            }
+        },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("dismiss")) { Text(dismiss ?: stringResource(R.string.cancel)) }
         },

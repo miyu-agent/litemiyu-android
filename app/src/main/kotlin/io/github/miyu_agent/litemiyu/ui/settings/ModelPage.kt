@@ -119,7 +119,7 @@ fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: Se
             if (m.custom) {
                 SectionLabel(stringResource(R.string.remove_header))
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    BusyButton(stringResource(R.string.model_remove), busy = busy && removing, enabled = enabled, tag = "remove_model") { removing = true }
+                    BusyButton(stringResource(R.string.model_remove), busy = busy && removing, enabled = enabled, tag = "remove_model", danger = true) { removing = true }
                 }
             }
 
@@ -228,6 +228,7 @@ private fun ModelDialogs(
             title = stringResource(R.string.model_remove_ask, m.id),
             text = usedBy.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.model_remove_used, it.joinToString(stringResource(R.string.list_sep))) },
             confirm = stringResource(R.string.remove),
+            danger = true,
             onConfirm = remove,
             onDismiss = close,
         )

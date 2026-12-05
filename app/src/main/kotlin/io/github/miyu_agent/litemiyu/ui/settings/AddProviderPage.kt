@@ -1,11 +1,11 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -134,16 +134,17 @@ fun AddedResult(
     if (err != null) {
         Outcome(stringResource(R.string.added_models_error, err), ok = false)
         // 模型列表没取到：在这里重取（原来只有「打开供应商」「完成」）
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BusyButton(stringResource(R.string.retry), busy = retrying, enabled = true, tag = "models_retry", onClick = onRetry)
+        ActionRow {
             if (retrying) CancelButton(onCancel)
+            BusyButton(stringResource(R.string.retry), busy = retrying, enabled = true, tag = "models_retry", onClick = onRetry)
         }
     } else {
         Hint(pluralText(R.plurals.models_fetched, p.models.count { it.selectable }))
     }
     if (!p.usable) Hint(p.reason ?: stringResource(R.string.provider_unusable), color = LocalLm.current.warn)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-        OutlinedButton(onClick = onOpen, modifier = Modifier.testTag("open_added")) { Text(stringResource(R.string.open_provider)) }
-        OutlinedButton(onClick = onDone, modifier = Modifier.testTag("done")) { Text(stringResource(R.string.done)) }
+    // 「完成」是这一页主要的事，在右；「查看这家供应商」只有字、在它左边（docs/02 第四节「按钮的位置」）
+    ActionRow(Modifier.padding(vertical = 8.dp)) {
+        TextButton(onClick = onOpen, modifier = Modifier.heightIn(min = 48.dp).testTag("open_added")) { Text(stringResource(R.string.open_provider)) }
+        OutlinedButton(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp).testTag("done")) { Text(stringResource(R.string.done)) }
     }
 }

@@ -134,6 +134,7 @@ internal fun AgentBar(engine: Engine, s: OpenSession) {
             title = stringResource(R.string.jobs_stop_agent_title),
             text = agent.title + "\n\n" + stringResource(R.string.jobs_stop_effect),
             confirm = stringResource(R.string.jobs_stop),
+            danger = true,
             dismiss = stringResource(R.string.jobs_keep),
             onConfirm = {
                 asking = false
