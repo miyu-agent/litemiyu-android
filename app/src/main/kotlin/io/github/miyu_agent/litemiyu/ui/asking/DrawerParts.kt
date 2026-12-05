@@ -79,7 +79,7 @@ internal fun accentSoft(): Color = LocalLm.current.accent.copy(alpha = 0.14f)
 /**
  * 抽屉的框：和输入框同一个容器色、大圆角；[top] 钉在上面（几道题时的「第几题」），[head] 接着钉在下面（问题：终端放不下时钉着问题），
  * [foot] 钉在下面（取消、提交），中间的 [body] 自己滚。
- * 最高约屏幕的一半；键盘弹出来时照剩下的高度的六成，正在打字的那一行和抽屉都看得见。
+ * 最高约屏幕的一半；键盘弹出来时照剩下的高度的六成，正在打字的那一行和抽屉都看得见；不超过没有键盘时的（[DrawerHeight]）。
  */
 @Composable
 internal fun DrawerFrame(
@@ -93,7 +93,7 @@ internal fun DrawerFrame(
     val keyboard = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp().value }
     // 矮窗口（横屏、分屏）里抽屉最高六成：选项至少露出一项半，上面的正文还留两行左右（docs/02 第二十八节第 2 条）
     val share = if (WindowFit.short()) AskLook.MAX_SHARE_SHORT else AskLook.MAX_SHARE
-    val max = if (keyboard > 0f) (screen - keyboard) * AskLook.MAX_SHARE_WITH_KEYBOARD else screen * share
+    val max = DrawerHeight.max(screen.toFloat(), keyboard, share, AskLook.MAX_SHARE_WITH_KEYBOARD)
     // 钉在上面的问题不超过抽屉的 [AskLook.HEAD_SHARE]：长的问题（横屏、分屏里抽屉矮）跟着选项一起滚，选项不被挤没（docs/02 第二十八节第 2 条）。
     // 问题在哪一处排都是同样的宽，量到的高不会因为挪了地方变，不来回跳
     var headPx by remember { mutableIntStateOf(0) }
