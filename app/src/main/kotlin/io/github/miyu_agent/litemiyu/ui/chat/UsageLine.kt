@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.ContextState
@@ -51,7 +53,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 输入框下面那一行（docs/02 第二十节，项目主人 2026-12-04 定）：只写用量、带文字。圆环（上下文占用；不写「上下文 12%」这几个字，
  * 项目主人：「有环足够了」）、「累计 8.9k」「缓存命中 61%」「$0.0008」；卡住的（超出窗口、压缩失败）红字跟在圆环后面并带一个能点的
- * 「压缩」，正在压缩、正在载入是暗字。有后台任务时右边是入口（「1 个后台命令」，强调色，点了开后台任务的面板，docs/02 第十六节）。
+ * 「压缩」，正在压缩、正在载入是暗字。圆环和字一组照整行的宽居中（项目主人 2026-12-05，[usageGroupX]）。有后台任务时右端是入口（「1 个后台命令」，强调色，点了开后台任务的面板，docs/02 第十六节）。
  * 点这一行别处开右侧边栏的「用量」一段。放不下时照 [usageRow]：先省花费，再把「缓存命中」缩成「缓存」，再省缓存，再省累计，
  * 最后入口缩成图标加个数；圆环一直留着。
  *
@@ -100,26 +102,37 @@ fun UsageLine(
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clickable(enabled = u.hasSession, onClickLabel = stringResource(R.string.session_usage_open), onClick = onOpen)
-                    .testTag("usage")
-                    .padding(start = LINE_START, end = LINE_END),
-            ) {
-                cell.ring?.let {
-                    UsageRing(it, Modifier.size(RING).semantics { contentDescription = ringSays.orEmpty() })
-                    Spacer(Modifier.width(RING_GAP))
+        // 圆环和字一组，照整行居中（[usageGroupX]）；后台任务的入口在右端。点这一行别处（入口以外）开右侧边栏
+        Layout(
+            content = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    cell.ring?.let {
+                        UsageRing(it, Modifier.size(RING).semantics { contentDescription = ringSays.orEmpty() })
+                        Spacer(Modifier.width(RING_GAP))
+                    }
+                    val text = leftText(state, row.cells, c, dot)
+                    if (text.isNotEmpty()) {
+                        Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                val text = leftText(state, row.cells, c, dot)
-                if (text.isNotEmpty()) {
-                    Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
+                if (jobs != null && row.jobs != JobsForm.NONE) JobsEntry(jobs, jobsFull.orEmpty(), row.jobs == JobsForm.SHORT, onJobs)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .clickable(enabled = u.hasSession, onClickLabel = stringResource(R.string.session_usage_open), onClick = onOpen)
+                .testTag("usage"),
+        ) { parts, box ->
+            val start = LINE_START.roundToPx()
+            // 和入口之间不另留：入口自己左右各有 12dp 的内边距（JOBS_PAD），字和字之间已经隔开了
+            val end = if (parts.size > 1) 0 else LINE_END.roundToPx()
+            val entry = parts.getOrNull(1)?.measure(Constraints(maxHeight = box.maxHeight))
+            val ew = entry?.width ?: 0
+            val group = parts[0].measure(Constraints(maxWidth = (box.maxWidth - start - end - ew).coerceAtLeast(0), maxHeight = box.maxHeight))
+            layout(box.maxWidth, box.maxHeight) {
+                group.place(usageGroupX(box.maxWidth, group.width, ew, start, end), (box.maxHeight - group.height) / 2)
+                entry?.place(box.maxWidth - ew, (box.maxHeight - entry.height) / 2)
             }
-            if (jobs != null && row.jobs != JobsForm.NONE) JobsEntry(jobs, jobsFull.orEmpty(), row.jobs == JobsForm.SHORT, onJobs)
         }
     }
 }

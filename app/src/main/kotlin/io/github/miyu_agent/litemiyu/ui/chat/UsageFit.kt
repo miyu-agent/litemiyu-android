@@ -53,3 +53,14 @@ internal fun usageRow(texts: UsageTexts, hasJobs: Boolean, room: Int, width: (ce
     fun at(step: UsageStep) = UsageRow(texts.cells(step), if (hasJobs) step.jobs else JobsForm.NONE)
     return USAGE_STEPS.map(::at).firstOrNull { width(it.cells, it.jobs) <= room } ?: at(USAGE_STEPS.last())
 }
+
+/**
+ * 圆环和那串字这一组在这一行里从哪儿起（docs/02 第二十节，项目主人 2026-12-05：「footer 应该居中对齐」）：照整行的宽 [room] 居中，
+ * 不照去掉右端入口以后剩下的宽居中（后台任务的入口出现、消失时这一组不挪）。居中了会和右端的入口（宽 [entry]，没有是 0）叠上时才往左
+ * 让，让到和入口之间留 [end] 为止，最多让到左边距 [start]；让到头还放不下的，前面 [usageRow] 已经照先后缩短过了。
+ */
+internal fun usageGroupX(room: Int, group: Int, entry: Int, start: Int, end: Int): Int {
+    val centered = (room - group) / 2
+    val limit = room - entry - end - group
+    return maxOf(start, minOf(centered, limit))
+}

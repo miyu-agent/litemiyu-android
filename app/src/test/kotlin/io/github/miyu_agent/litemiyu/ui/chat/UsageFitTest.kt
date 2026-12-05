@@ -94,4 +94,20 @@ class UsageFitTest {
         // 英文、字体 1.3、入口最长的写法：花费、缓存都让了，累计和入口在
         assertEquals(UsageRow(listOf("Total 8.9k"), JobsForm.FULL), usageRow(en, true, phone, width(1.3, "Background tasks: 12")))
     }
+
+    @Test
+    fun theGroupIsCenteredOnTheWholeRowAndOnlyMovesLeftWhenItWouldHitTheEntry() {
+        val room = 1080
+        // 没有入口、有入口而叠不上：一样的位置（入口出现、消失时这一组不挪）
+        assertEquals(390, usageGroupX(room, group = 300, entry = 0, start = 90, end = 24))
+        assertEquals(390, usageGroupX(room, group = 300, entry = 300, start = 90, end = 24))
+        // 居中了会叠上：往左让到离入口 24 为止
+        assertEquals(1080 - 400 - 24 - 500, usageGroupX(room, group = 500, entry = 400, start = 90, end = 24))
+        // 最多让到左边距
+        assertEquals(90, usageGroupX(room, group = 700, entry = 400, start = 90, end = 24))
+        // 数字变宽两边各伸一半：中线不动
+        val a = usageGroupX(room, group = 300, entry = 0, start = 90, end = 24)
+        val b = usageGroupX(room, group = 340, entry = 0, start = 90, end = 24)
+        assertEquals(a + 300 / 2, b + 340 / 2)
+    }
 }
