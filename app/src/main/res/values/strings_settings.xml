@@ -20,7 +20,7 @@
     <string name="menu_providers">Providers and models</string>
     <string name="menu_providers_note">Providers, default models</string>
     <string name="menu_general">General</string>
-    <string name="menu_general_note">Language, new sessions, compaction, permissions, profile</string>
+    <string name="menu_general_note">Language, new sessions, compaction, profile</string>
     <string name="menu_prompt">Prompt</string>
     <string name="menu_prompt_note">Text given to the model at the start of every session</string>
     <string name="menu_about">About</string>
