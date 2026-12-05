@@ -180,6 +180,7 @@ internal fun Follower.stopMotion() {
 internal fun Follower.forgetPushed() {
     ateKb = 0
     ateDock = 0
+    DockMotion.ledger.forgetAte()
 }
 
 /** 正文末尾、消息底下多出来的一行（三个球、压缩的进度、撤回以后那一行）的 key：最多同时有一行。 */

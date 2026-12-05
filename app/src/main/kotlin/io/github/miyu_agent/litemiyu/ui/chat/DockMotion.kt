@@ -8,6 +8,9 @@ package io.github.miyu_agent.litemiyu.ui.chat
 object DockMotion {
     private val left = HashMap<Any, Int>()
 
+    /** 每一样吃掉的垫的空白记在谁的账上（[DockLedger]）。 */
+    val ledger = DockLedger()
+
     /** [owner] 这一块收完还要让出来 [px]（不在收的记 0）。 */
     fun set(owner: Any, px: Int) {
         if (px > 0) left[owner] = px else left.remove(owner)
@@ -15,6 +18,12 @@ object DockMotion {
 
     fun clear(owner: Any) {
         left.remove(owner)
+    }
+
+    /** [owner] 这一块没了（拿掉、换会话）：不再记它。 */
+    fun gone(owner: Any) {
+        left.remove(owner)
+        ledger.drop(owner)
     }
 
     /** 这一叠里在收的加起来还要让出来多少。 */

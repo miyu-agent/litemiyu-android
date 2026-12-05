@@ -263,7 +263,7 @@ class Follower(val state: LazyListState) {
         imeLeft = l
         // 视口在变高（键盘在收、输入框上面那一叠在收）：这一帧之后的一帧还没滑上来的不自己滑（[frame]），只由视口多出来的露出来
         if (Reveal.growing(dv, l, imeClosing)) growing = true
-        MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()} kb=$kb ak=$ateKb ad=$ateDock" }
+        MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()} kb=$kb ak=$ateKb ad=$ateDock al=${DockMotion.ledger.total()}" }
         if (System.nanoTime() < pinUntil && !state.isScrollInProgress) {
             // 点开、收起（[pinFor]，网页 `toggled` 的 `hold`）：被点的那一行不动，就是它上面的都不动，照最上面那一行钉住。跟着、在底下的
             // 先拿垫的空白（变高的吃掉、变矮的垫上，同网页 hold 时 spacer 照 `padFor` 变）：不满一屏的往下长、往上收，上面一个像素不动；
@@ -296,6 +296,8 @@ class Follower(val state: LazyListState) {
             pinning = false
             follow = atBottom()
         }
+        // 输入框上面那一叠里各样这一次变了多少（谁吃的空白记在谁的账上，[DockLedger]）
+        val dd = DockMotion.ledger.step()
         if (follow && atBottom()) {
             // 键盘弹出（视口变矮）：先吃掉垫的空白（内容不动），剩下的跟着输入框走；收起（变高）跟着走
             if (dv < 0 && motion) {
@@ -305,7 +307,8 @@ class Follower(val state: LazyListState) {
                 // 吃掉的记下来：它收回去时一轮在跑的只垫回这么多，顶上去的那一截正文落回去（补充一）。键盘在收的时候视口变矮的不是键盘
                 // （是跟着键盘长出来的运行状态行、输入框上面那一叠），记在那一叠的账上：原来记在键盘上，下一次键盘收起时多垫回这么多，
                 // 正文停在比原来高的地方、下面多空一截（帮手六十二那张表「一轮在跑、键盘」消失后差 -19～-27，帮手八十二逐帧查到）
-                if (Reveal.keyboardAte(kb, imeClosing)) ateKb += use else ateDock += use
+                // 那一叠的：记在这一次长出来的那一样上（它收回去时才垫回，[DockLedger]），分不出是谁的（输入框多了一行）记在 ateDock
+                if (Reveal.keyboardAte(kb, imeClosing)) ateKb += use else ateDock += DockMotion.ledger.eat(use, dd)
                 // 键盘在收（视口在变高）的时候输入框上面那一叠跟着键盘的进度长出来（发出去那一下运行状态行出来）：吃不掉的不往上推正文，
                 // 藏到下沿外面（还没滑上来的），由接着变高的视口露出来。同一帧里先排一遍那一叠长了、视口矮了几像素，再排一遍键盘下去了、
                 // 视口高了一截；原来矮的那几像素每帧把正文往上推一点、高的那截只抵还没滑上来的，键盘收完时正文被顶上去 50 多像素，之后再落回（h77）
@@ -328,10 +331,10 @@ class Follower(val state: LazyListState) {
             val settling = releaseAt >= 0 || release != null
             if (dv > 0 && motion) {
                 val room = dv - g.roundToInt()
-                val ate = if (kb) ateKb else ateDock
+                val ate = if (kb) ateKb else ateDock + DockMotion.ledger.owed(dd)
                 val sending = System.nanoTime() < sentUntil
                 back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, basePad, padGoal)
-                if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - room).coerceAtLeast(0)
+                if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
                 if (back > 0) MotionTrace.frame { "G back=$back kb=$kb ate=$ate" }
             }
             if (dv > 0 && motion && basePad == 0) {

@@ -143,7 +143,11 @@ fun Unfold(
     // 在收的这一块收完要让出来多少，记给跟随器（[DockMotion]）；外面那一层在收的不另记
     val owner = remember { Any() }
     val outerFolding = LocalFolding.current
-    DisposableEffect(owner) { onDispose { DockMotion.clear(owner) } }
+    // 吃掉的垫的空白记在走着的那一层上（[DockLedger]）：外面一层在走（整叠出来、收回）时里面的不另记
+    val node = remember { UnfoldNode() }
+    val parent = LocalUnfoldNode.current
+    node.parent = parent
+    DisposableEffect(owner) { onDispose { DockMotion.gone(owner) } }
     if (!drawn && !visible) {
         DockMotion.clear(owner)
         return
@@ -156,13 +160,15 @@ fun Unfold(
             // 只在收、出来的那一段裁边（高比里面矮）；出来停稳了不裁：里面能点的小东西触摸的范围伸出这一块（[touchAtLeast]）时点得到
             .graphicsLayer { clip = keyboard.value != null || frac.value < 1f }
             .layout { m, c ->
-                val p = m.measure(c)
                 val f = keyboard.value?.at(ime) ?: frac.value
+                node.moving = f != (if (visible) 1f else 0f)
+                val p = m.measure(c)
                 val h = (p.height * f).roundToInt()
                 DockMotion.set(owner, if (!visible && !outerFolding) h else 0)
+                if (node.moving && parent?.anyMoving() != true) DockMotion.ledger.report(owner, h) else DockMotion.ledger.still(owner)
                 layout(p.width, h) { p.placeWithLayer(0, h - p.height) { alpha = f } }
             },
-    ) { CompositionLocalProvider(LocalFolding provides (outerFolding || !visible), content = content) }
+    ) { CompositionLocalProvider(LocalFolding provides (outerFolding || !visible), LocalUnfoldNode provides node, content = content) }
 }
 
 /**
@@ -177,6 +183,15 @@ fun <T> lastShown(shown: Boolean, value: T): T {
 }
 
 private class Held<T>(var value: T)
+
+/** 一层 [Unfold] 这一帧在不在走（排版时写，里面的那几层排版时读）。 */
+private class UnfoldNode {
+    var moving = false
+    var parent: UnfoldNode? = null
+    fun anyMoving(): Boolean = moving || parent?.anyMoving() == true
+}
+
+private val LocalUnfoldNode = compositionLocalOf<UnfoldNode?> { null }
 
 /** 外面有一层 [Unfold] 在收（里面的不另记 [DockMotion]）。 */
 private val LocalFolding = compositionLocalOf { false }
