@@ -4,6 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
+import kotlinx.coroutines.flow.StateFlow
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +32,9 @@ import kotlinx.coroutines.flow.combine
  *
  * - 动画的值只在画的那一步（`drawWithContent`、`graphicsLayer { }` 的 lambda）里读 [millis]：每一拍只让这几小块重画，不重组、不重排。
  * - 有人在用（[Use]）、并且页面在前台（STARTED）时才走；没人用、切到后台、屏幕灭了都停，一帧都不画。
+ * - 表在走的时候，别的会让这一页重画的小变化（时间线在进行的那一段新来的字、走表的秒数、运行状态行换词和用时）也跟着拍子交（[atBeat]）：
+ *   和流光、呼吸落在同一帧，一拍只引起一次重画。不跟拍时它们各有各的时刻（Engine 每 50 毫秒交一次字、走表每秒一次），和表的 20 拍
+ *   错开，帧数翻倍（帮手八十九在模拟器上照真模型的节奏量的：收着的思考 10 秒 389 帧，只等命令 224 帧）。
  */
 @Stable
 class AnimClock {
@@ -43,15 +50,33 @@ class AnimClock {
     internal fun acquire() { users++ }
     internal fun release() { users-- }
 
+    /** [atBeat] 交来的事（表在走时留到下一拍）。只在主线程上用。 */
+    private val queue = BeatQueue()
+
+    /**
+     * 跟着下一拍做 [action]：表在走时留到下一拍的那一帧里做（和流光、呼吸同一帧），同一个 [owner] 只留最后交来的那一件；表停着时马上做。
+     * 只在主线程上调。
+     */
+    fun atBeat(owner: Any, action: () -> Unit) = queue.post(owner, action)
+
     /** 走表：有人用、在前台时每 [FPS] 分之一秒走一拍（对齐到屏幕的帧）；不然睡着。 */
     suspend fun run(lifecycle: Lifecycle) {
         combine(snapshotFlow { users > 0 }, lifecycle.currentStateFlow) { used, state -> used && state.isAtLeast(Lifecycle.State.STARTED) }
             .collectLatest { on ->
                 if (!on) return@collectLatest
-                while (true) {
-                    withFrameMillis { now.longValue = it }
-                    // 睡到下一拍前半帧：醒来以后等到的那一帧正好是隔了 1/FPS 秒的那一帧（60、90、120 Hz 都一样）
-                    delay(1000L / FPS - 8)
+                queue.start()
+                try {
+                    while (true) {
+                        withFrameMillis {
+                            now.longValue = it
+                            queue.beat()
+                        }
+                        // 睡到下一拍前半帧：醒来以后等到的那一帧正好是隔了 1/FPS 秒的那一帧（60、90、120 Hz 都一样）
+                        delay(1000L / FPS - 8)
+                    }
+                } finally {
+                    // 表停了（没人用、到后台）：留着的马上做，不扣着
+                    queue.stop()
                 }
             }
     }
@@ -75,6 +100,20 @@ fun rememberAnimClock(): AnimClock {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(clock, lifecycle) { clock.run(lifecycle) }
     return clock
+}
+
+/**
+ * 一个会一直变的值，变了以后跟着表的拍子才让读它的地方重组（[AnimClock.atBeat]；表停着时马上）。交回的是「该看一眼了」的记号，
+ * 值本身在重组时直接读 [StateFlow.value]（读到的总是最新的，不会比别处的新数据旧）。
+ */
+@Composable
+fun StateFlow<*>.beats(): State<Any?> {
+    val clock = LocalAnimClock.current
+    val seen = remember(this) { mutableStateOf<Any?>(value, referentialEqualityPolicy()) }
+    LaunchedEffect(this, clock) {
+        collect { v -> if (clock == null) seen.value = v else clock.atBeat(seen) { seen.value = v } }
+    }
+    return seen
 }
 
 /** 这一处要动：登记在用（离开组合时自动退出），交回表。 */

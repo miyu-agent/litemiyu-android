@@ -52,11 +52,15 @@ object TlTime {
 @Composable
 fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(since) {
+    // 秒数变了跟着共用的表的下一拍写（[AnimClock.atBeat]，和流光同一帧；表停着时马上写）
+    val clock = LocalAnimClock.current
+    LaunchedEffect(since, clock) {
+        val owner = Any()
         while (true) {
-            now = System.currentTimeMillis()
+            val t = System.currentTimeMillis()
+            if (clock == null) now = t else clock.atBeat(owner) { now = System.currentTimeMillis() }
             // 对齐到整秒再走：显示的秒数和真的一致
-            delay(1000 - (now - since) % 1000)
+            delay(1000 - (t - since) % 1000)
         }
     }
     Text(write(now - since), color = color, style = style, maxLines = 1, modifier = modifier)

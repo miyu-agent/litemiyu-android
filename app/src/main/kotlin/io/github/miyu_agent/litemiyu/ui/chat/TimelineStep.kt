@@ -127,7 +127,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
                 Box(Modifier.size(Tl.Col, 21.dp), contentAlignment = Alignment.Center) {
                     Icon(TlIcons.of(line.icon), null, tint = tc.soft, modifier = Modifier.size(Tl.Icon))
                 }
-                ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
+                LiveThoughtBody(step, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
             }
             return@Column
         }
@@ -140,7 +140,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
                 fadeOut(tween(if (still) 0 else Tl.STEP_MS)),
         ) {
             if (thought) {
-                ThoughtBody(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
+                LiveThoughtBody(step, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, bottom = 6.dp).clickable(onClick = toggle))
             } else {
                 StepBody(step, cwd, Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 8.dp))
             }
@@ -220,18 +220,29 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
                 Text(" −${line.removed}", color = c.removed, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
             // 窥视只在正在想的时候有（做完的思考那一行不带，项目主人 2026-12-05 第 1 条）；点开看全文时不要
-            if (thinking && !opened) {
-                val peek = remember(step.text) { StepLines.peek(step.text) }
-                if (peek.isNotEmpty()) {
-                    Sep(soft)
-                    PeekTail(peek, soft, Modifier.weight(1f, fill = false).alignByBaseline())
-                }
-            }
+            if (thinking && !opened) LivePeek(step, soft)
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
         if (!held && !line.preparing) Status(step, spinning, soft)
     }
+}
+
+/** 窥视（正在想的字的最后一小段）：读最新的字（[liveText]），新字来了只有这一小块重组，不带着那一行。 */
+@Composable
+private fun RowScope.LivePeek(step: Step, color: Color) {
+    val text = liveText(step)
+    val peek = remember(text) { StepLines.peek(text) }
+    if (peek.isNotEmpty()) {
+        Sep(color)
+        PeekTail(peek, color, Modifier.weight(1f, fill = false).alignByBaseline())
+    }
+}
+
+/** 点开着的思考全文：读最新的字（[liveText]），新字来了只有这一块重组。 */
+@Composable
+private fun LiveThoughtBody(step: Step, color: Color, modifier: Modifier) {
+    ThoughtBody(liveText(step), color, modifier)
 }
 
 /** 用时：思考、命令有；在走的自己走表。 */

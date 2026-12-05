@@ -254,7 +254,8 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     // 这一轮开始的时刻照 Engine 记的（切到别的会话再切回来、页面重建都不从 0 数）；没有的照第一次出现时
     val start = remember(startedAt) { startedAt ?: System.currentTimeMillis() }
     val pulse = remember(start) { Pulse(System.nanoTime()) }
-    val liveState = live.collectAsState()
+    // 新来的一步、一步做完（换词看它）跟着表的拍子看（[beats]），不在 Engine 交字的那一刻多出一次重组的检查
+    val liveState = live.beats()
     val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
     val beatNow by rememberUpdatedState(beat)
     val wordsNow by rememberUpdatedState(words)
@@ -279,18 +280,27 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val retryNow by rememberUpdatedState(retry)
     var retryWait by remember { mutableStateOf<String?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
+    // 写的时候跟着共用的表的下一拍（[AnimClock.atBeat]）：换词、用时变了和流光落在同一帧，不另出一帧
+    val tick = LocalAnimClock.current
+    LaunchedEffect(lifecycle, tick) {
+        val owner = Any()
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val now = System.currentTimeMillis()
                 val ran = now - start - waited
                 val w = pulse.wordAfter(start, ran, beatNow, now, wordsNow)
-                if (w != word) word = w
-                if (pulse.shown != since) since = pulse.shown
+                val shownAt = pulse.shown
                 val t = TlTime.job(ran)
-                if (t != clock) clock = t
                 val r = retryNow?.takeIf { it.due > now }?.let { TlTime.job(((it.due - now + 999) / 1000) * 1000) }
-                if (r != retryWait) retryWait = r
+                if (w != word || shownAt != since || t != clock || r != retryWait) {
+                    val write = {
+                        if (w != word) word = w
+                        if (shownAt != since) since = shownAt
+                        if (t != clock) clock = t
+                        if (r != retryWait) retryWait = r
+                    }
+                    if (tick == null) write() else tick.atBeat(owner, write)
+                }
                 delay(TICK_MS)
             }
         }
@@ -329,7 +339,7 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
 private fun String.flat(): String = replace(Regex("\\s+"), " ").trim()
 
 /** 在进行的那一段里出过几件事（新来的一步、一步做完）。 */
-private fun liveBeat(live: State<ChatItem?>): Int {
+private fun liveBeat(live: State<Any?>): Int {
     val s = live.value as? ChatItem.Steps ?: return 0
     return s.steps.size + s.steps.count { it.endedAt != null }
 }

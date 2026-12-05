@@ -261,13 +261,22 @@ private fun LiveAnswer(item: ChatItem.Answer, live: StateFlow<ChatItem?>, modifi
  */
 @Composable
 private fun StepsAt(item: ChatItem.Steps, live: StateFlow<ChatItem?>, cwd: String, open: SnapshotStateMap<String, Boolean>) {
-    val shown = if (item.live) {
-        val latest by live.collectAsState()
-        (latest as? ChatItem.Steps)?.takeIf { it.key == item.key } ?: item
+    val shape: ChatItem.Steps
+    val growing: GrowingThought?
+    if (item.live) {
+        // 跟着表的拍子看一眼（[beats]，和流光、呼吸同一帧）：真模型每 10 毫秒来一段字，Engine 每 50 毫秒交一次，不跟拍时这一段的重组、
+        // 重画落在表的两拍之间，帧数翻倍（docs/02 第八节第 1 条）。看的时候读最新的值。
+        live.beats().value
+        val now = (live.value as? ChatItem.Steps)?.takeIf { it.key == item.key } ?: item
+        // 只是正在想的字变长了：这一段交上一次的同一个对象（不重组），新字经 [LocalGrowingThought] 只交给窥视、全文
+        shape = remember(item.key) { SteadySteps() }.of(now)
+        growing = SteadySteps.growing(now)
     } else {
-        item
+        shape = item
+        growing = null
     }
-    StepsView(shown, cwd, open)
+    // 在进行的、做完的都从这同一处画 [StepsView]（见上面）
+    CompositionLocalProvider(LocalGrowingThought provides growing) { StepsView(shape, cwd, open) }
 }
 
 @Composable

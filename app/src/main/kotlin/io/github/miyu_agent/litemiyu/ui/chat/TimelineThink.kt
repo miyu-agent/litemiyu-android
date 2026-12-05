@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,11 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -74,25 +72,23 @@ internal class ThoughtBlocks {
 /**
  * 在想的那一步那一行后面的窥视（miyu-web `.tl-peek.is-overflow`）：正在想的字的最后一小段（[io.github.miyu_agent.litemiyu.engine.StepLines.peek]
  * 只看末尾几百个字），一行；放不下时露末尾、左边淡出。基线交给那一行对齐（[FirstBaseline]）。
+ *
+ * 淡出是在字的左边盖一道「页面底色 → 透明」的渐变（时间线没有底色，字下面就是页面的底色），和原来把字画进离屏的图层再用渐变遮（DstIn）
+ * 看着一样，但不离屏：离屏的图层每来一段字都要另画一块再合成（帮手八十九，真机上收着的思考每帧更贵）。渐变的画刷照底色和宽度建一次。
  */
 @Composable
 fun PeekTail(text: String, color: Color, modifier: Modifier = Modifier) {
     val fade = with(LocalDensity.current) { 24.dp.toPx() }
+    val bg = MaterialTheme.colorScheme.background
+    val veil = remember(bg, fade) { Brush.horizontalGradient(0f to bg, 1f to bg.copy(alpha = 0f), startX = 0f, endX = fade) }
     val over = remember { mutableStateOf(false) }
     Layout(
         content = { Text(text, color = color, style = Tl.Soft, maxLines = 1, softWrap = false) },
         modifier = modifier
             .clipToBounds()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
             .drawWithContent {
                 drawContent()
-                if (over.value) {
-                    drawRect(
-                        Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black, startX = 0f, endX = fade),
-                        size = Size(fade, size.height),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
+                if (over.value) drawRect(veil, size = Size(fade, size.height))
             },
     ) { ms, c ->
         val p = ms.first().measure(Constraints(maxHeight = c.maxHeight))
