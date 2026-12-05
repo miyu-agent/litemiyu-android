@@ -25,6 +25,8 @@ import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.drawer.RenameDialog
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.sheets.ContextBar
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -57,7 +59,8 @@ internal fun SessionPart(f: SideFacts, on: SideActions) {
         modifier = Modifier
             .clickable { on.copyId(id) }
             .padding(vertical = 4.dp)
-            .testTag("side_session_id"),
+            .testTag("side_session_id")
+            .onLine(rememberLineSlot(MonoStyle)),
     )
     f.preset?.let { Line(stringResource(R.string.side_preset, it), Modifier.testTag("side_preset")) }
     FlowRow {
@@ -145,7 +148,7 @@ internal fun UsagePart(f: SideFacts) {
 /** 一段的小标题：强调色、不加粗（终端 `theme::side_title`），同原来「这个会话」面板的小标题。 */
 @Composable
 internal fun Title(text: String) {
-    Text(text, color = LocalLm.current.accent, style = SmallStyle, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+    Text(text, color = LocalLm.current.accent, style = SmallStyle, maxLines = 1, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp).onLine(rememberLineSlot(SmallStyle)))
 }
 
 /** 一段里的一行字：暗色，放不下折行。 */

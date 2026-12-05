@@ -28,6 +28,8 @@ import io.github.miyu_agent.litemiyu.engine.StepLines
 import io.github.miyu_agent.litemiyu.engine.Subject
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.tlColors
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Mono
 
@@ -102,6 +104,7 @@ private fun FileRow(f: SideFacts.Changed, cwd: String, onFile: (String) -> Unit)
 @Composable
 private fun Lines(added: Int, removed: Int, modifier: Modifier = Modifier, both: Boolean = false) {
     val c = LocalLm.current
+    val style = CardText.copy(fontFamily = Mono, fontSize = 11.5.sp)
     Text(
         buildAnnotatedString {
             val plus = both || added > 0
@@ -110,9 +113,9 @@ private fun Lines(added: Int, removed: Int, modifier: Modifier = Modifier, both:
             if (plus && minus) append(" ")
             if (minus) withStyle(SpanStyle(color = c.removed)) { append("−$removed") }
         },
-        style = CardText.copy(fontFamily = Mono, fontSize = 11.5.sp),
+        style = style,
         maxLines = 1,
-        modifier = modifier,
+        modifier = modifier.onLine(rememberLineSlot(style)),
     )
 }
 
@@ -120,10 +123,14 @@ private fun Lines(added: Int, removed: Int, modifier: Modifier = Modifier, both:
 @Composable
 private fun NameAndDir(name: String, dir: String, modifier: Modifier) {
     val c = LocalLm.current
+    val dirStyle = CardText.copy(fontSize = 11.5.sp)
+    // 两段各放进定死的格子（docs/02 第四节）：名字、目录里有表情、全角字时这一行不变高、字不上下挪
+    val nameSlot = rememberLineSlot(CardText)
+    val dirSlot = rememberLineSlot(dirStyle)
     Layout(
         content = {
-            Text(name, color = c.text, style = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(dir, color = c.faint, style = CardText.copy(fontSize = 11.5.sp), maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+            Text(name, color = c.text, style = CardText, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.onLine(nameSlot))
+            Text(dir, color = c.faint, style = dirStyle, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, modifier = Modifier.onLine(dirSlot))
         },
         modifier = modifier,
     ) { (n, d), cs ->

@@ -62,7 +62,9 @@ import io.github.miyu_agent.litemiyu.ui.chat.ThoughtBody
 import io.github.miyu_agent.litemiyu.ui.chat.Tl
 import io.github.miyu_agent.litemiyu.ui.chat.TlIcons
 import io.github.miyu_agent.litemiyu.ui.chat.tlColors
+import io.github.miyu_agent.litemiyu.ui.onLine
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.settings.AskDialog
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -160,6 +162,8 @@ private fun Head(job: Job?, jobId: String, text: String, onBack: () -> Unit, onS
             Icon(LmIcons.Back, stringResource(R.string.back), tint = c.text)
         }
         Icon(if (job?.kind == JobKind.AGENT) TlIcons.Bot else TlIcons.Terminal, null, tint = tc.soft, modifier = Modifier.size(16.dp))
+        // 名字、编号两段放进同一个定死的格子、照基线对齐（docs/02 第四节）：名字里有表情、全角字时这一行不变高、字不上下挪
+        val slot = rememberLineSlot(CardText)
         Row(Modifier.weight(1f).padding(start = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val name = job?.let { if (it.kind == JobKind.COMMAND) it.command?.lineSequence()?.firstOrNull()?.trim()?.ifEmpty { null } ?: it.title else JobsView.headline(it) } ?: jobId
             Text(
@@ -168,7 +172,7 @@ private fun Head(job: Job?, jobId: String, text: String, onBack: () -> Unit, onS
                 style = if (job?.kind == JobKind.COMMAND) Tl.Mono.copy(fontSize = 13.sp) else CardText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).testTag("job_output_name"),
+                modifier = Modifier.weight(1f, fill = false).alignByBaseline().onLine(slot).testTag("job_output_name"),
             )
             Text(
                 buildAnnotatedString {
@@ -178,6 +182,7 @@ private fun Head(job: Job?, jobId: String, text: String, onBack: () -> Unit, onS
                 color = c.faint,
                 style = CardText,
                 maxLines = 1,
+                modifier = Modifier.alignByBaseline().onLine(slot),
             )
         }
         if (text.isNotEmpty()) {

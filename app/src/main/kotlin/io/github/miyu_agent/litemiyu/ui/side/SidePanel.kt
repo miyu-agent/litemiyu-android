@@ -6,8 +6,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
@@ -68,6 +68,8 @@ import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.ui.chat.Tl
 import io.github.miyu_agent.litemiyu.ui.chat.reducedMotion
 import io.github.miyu_agent.litemiyu.ui.drawer.DrawerIcons
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.settings.AskDialog
 import io.github.miyu_agent.litemiyu.ui.sheets.FileDiffPage
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -216,7 +218,13 @@ private fun SideBody(side: SideState, engine: Engine, onOutput: (String, String)
                     val all = side.stoppingAllSince != null
                     if (stopAll || all) {
                         TextButton(onClick = { askingAll = true }, enabled = !all, modifier = Modifier.testTag("side_stop_all")) {
-                            Text(stringResource(if (all) R.string.side_stopping_all else R.string.jobs_stop_all), style = CardSmall, color = if (all) c.faint else c.dim)
+                            Text(
+                                stringResource(if (all) R.string.side_stopping_all else R.string.jobs_stop_all),
+                                style = CardSmall,
+                                color = if (all) c.faint else c.dim,
+                                maxLines = 1,
+                                modifier = Modifier.onLine(rememberLineSlot(CardSmall)),
+                            )
                         }
                     }
                 },

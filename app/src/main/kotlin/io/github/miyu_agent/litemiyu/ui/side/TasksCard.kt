@@ -46,6 +46,8 @@ import io.github.miyu_agent.litemiyu.ui.chat.TlIcons
 import io.github.miyu_agent.litemiyu.ui.chat.TlSpinner
 import io.github.miyu_agent.litemiyu.ui.chat.TlTime
 import io.github.miyu_agent.litemiyu.ui.chat.tlColors
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Mono
 import kotlinx.coroutines.delay
@@ -140,7 +142,8 @@ private fun TaskRow(r: SideTasks.Row.Task, viewing: String?, stopping: Boolean, 
             style = CardText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).testTag("side_task_name_${job.job}"),
+            // 一行的字放进定死的格子（docs/02 第四节）：名字里有表情、全角字时这一行不变高、字不上下挪
+            modifier = Modifier.weight(1f).onLine(rememberLineSlot(CardText)).testTag("side_task_name_${job.job}"),
         )
         // 状态只用图标（读屏读字：在跑的写核心给的「正在做什么」，结束的写核心写好的那一句）
         Box(Modifier.size(13.dp).semantics { contentDescription = label }.testTag("side_task_state_${job.job}"), contentAlignment = Alignment.Center) {
@@ -210,13 +213,14 @@ private fun Elapsed(job: Job, modifier: Modifier) {
         }
         value = System.currentTimeMillis()
     }
+    val style = CardText.copy(fontFamily = Mono, fontSize = 11.5.sp)
     Text(
         TlTime.job(JobsView.elapsedMs(job, now)),
         color = LocalLm.current.faint,
-        style = CardText.copy(fontFamily = Mono, fontSize = 11.5.sp),
+        style = style,
         maxLines = 1,
         textAlign = TextAlign.End,
-        modifier = modifier,
+        modifier = modifier.onLine(rememberLineSlot(style)),
     )
 }
 
@@ -268,7 +272,7 @@ private fun LoopRow(loop: LoopState, onClick: () -> Unit) {
             style = CardText,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).onLine(rememberLineSlot(CardText)),
         )
     }
 }

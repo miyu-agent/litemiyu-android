@@ -14,10 +14,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.miyu_agent.litemiyu.ui.onLine
-import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 // 状态面板的「跳转消息」（终端 `sidebar/parts.rs` 的 Jumps）：一行一项、只写一行，放不下的截掉；行首一格记号。
@@ -54,6 +54,6 @@ private fun MoreRow(text: String, tag: String, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = onClick).testTag(tag),
     ) {
         Box(Modifier.width(MARK))
-        Text(text, color = LocalLm.current.dim, style = SmallStyle)
+        Text(text, color = LocalLm.current.dim, style = SmallStyle, maxLines = 1, modifier = Modifier.onLine(rememberLineSlot(SmallStyle)))
     }
 }

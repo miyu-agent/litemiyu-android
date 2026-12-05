@@ -52,6 +52,8 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.Tl
 import io.github.miyu_agent.litemiyu.ui.chat.reducedMotion
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
@@ -122,7 +124,8 @@ internal fun SideCardShell(
                             .testTag("${tag}_title")
                     } else Modifier,
                 ) {
-                    Text(title, color = c.text, style = CardText.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
+                    val titleStyle = CardText.copy(fontWeight = FontWeight.SemiBold)
+                    Text(title, color = c.text, style = titleStyle, maxLines = 1, modifier = Modifier.onLine(rememberLineSlot(titleStyle)))
                     if (foldable) {
                         // 收着的一直露、转向右（miyu-web 触屏上一直露）
                         val turn by animateFloatAsState(if (folded == true) -90f else 0f, tween(if (reducedMotion()) 0 else Tl.STEP_MS, easing = Tl.Ease), label = "card-chevron")
@@ -162,7 +165,7 @@ internal fun RowScope.CardCount(text: String, color: Color = LocalLm.current.fai
         style = CardSmall,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f).let { if (tag != null) it.testTag(tag) else it },
+        modifier = Modifier.weight(1f).onLine(rememberLineSlot(CardSmall)).let { if (tag != null) it.testTag(tag) else it },
     )
 }
 
@@ -182,6 +185,6 @@ internal fun FoldRow(text: String, icon: @Composable () -> Unit, tag: String, in
             .testTag(tag),
     ) {
         Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { icon() }
-        Text(text, color = LocalLm.current.faint, style = CardSmall, maxLines = 1)
+        Text(text, color = LocalLm.current.faint, style = CardSmall, maxLines = 1, modifier = Modifier.onLine(rememberLineSlot(CardSmall)))
     }
 }
