@@ -33,7 +33,12 @@ object SideIcons {
     }
     val ChevronUp: ImageVector by lazy { lucide("chevron-up", "m18 15-6-6-6 6") }
 
+    /**
+     * 顶栏右上角开右栏的按钮。lucide 原样的矩形是 18×18（3..21），画出来连线宽是 20×20，比左上角开会话抽屉的三条横线（16 宽、连圆头 18）
+     * 宽、重一圈（项目主人：「右上角打开右侧边栏的图标太大」）。这里同比例缩成 16×16（4..20，竖线照原来 12/18 的位置），连线宽 18 宽，
+     * 和三条横线一样宽；线宽照旧 2。miyu-web 左右两个开关（panel-left、panel-right）本来就是一样大的（16px）。
+     */
     val PanelRight: ImageVector by lazy {
-        lucide("panel-right", "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z M15 3v18")
+        lucide("panel-right", "M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z M14.67 4v16")
     }
 }
