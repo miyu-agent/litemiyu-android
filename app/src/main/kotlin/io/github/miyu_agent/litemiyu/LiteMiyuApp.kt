@@ -30,6 +30,8 @@ import io.github.miyu_agent.litemiyu.platform.OnboardingProgress
 import io.github.miyu_agent.litemiyu.platform.WorkKeeper
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.Page
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -116,8 +118,9 @@ class LiteMiyuApp : Application() {
         keeper = WorkKeeper(this, engine, platform.linux, main) { Log.i(TAG, it) }
         registerActivityLifecycleCallbacks(visibility)
         notifier = AttentionNotifier(this, engine, visibility, main) { Log.i(TAG, it) }
-        // 人在系统设置里另选了应用语言：启动、回到前台时照应用的语言写回核心的 ui.language。
-        LanguageSync(this, engine.settings, visibility.foreground) { Log.i(TAG, it) }.start(main)
+        // 应用的语言变了（系统设置里另选了应用语言、跟随系统时系统语言变了）：写回核心的 ui.language，核心闲着时不出声地重起（docs/02 第二十六节）
+        val onChat = snapshotFlow { navigator.page == Page.Chat }
+        LanguageSync(this, engine, visibility.foreground, onChat) { Log.i(TAG, it) }.start(main)
     }
 
     /** 文件权限给了、收回了：还空着的会话从旧的默认目录换到新的（[defaultDirChanged]）。 */

@@ -19,6 +19,35 @@ object LanguageRule {
         return if (first.lowercase().let { it == "zh" || it.startsWith("zh-") || it.startsWith("zh_") }) "zh" else "en"
     }
 
+    /**
+     * 应用自己选的语言（交给 [coreValue] 的语言标签，跟随系统是空的）。[saved] 是系统记着的应用语言（Android 13 起 `LocaleManager`，
+     * 以下是应用自己记的），[shown] 是应用现在显示的语言（进程的配置），[system] 是系统的语言。
+     *
+     * 实测（API 37 模拟器）：系统设置里换了应用语言，应用收到配置变化、界面重建的那一刻，`LocaleManager` 读到的还是换以前的值，回前台时
+     * 才是新的。所以两边对不上时以应用现在显示的为准：记着的和显示的是同一种语言就照记着的；记着「跟随系统」、显示的就是系统的语言也照记着的；
+     * 别的（记着的还没跟上）当成单独选了显示的那一种。
+     */
+    fun appTags(saved: String?, shown: String, system: String): String? {
+        val first = saved?.split(',')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        return when {
+            first != null && family(first) == family(shown) -> saved
+            first == null && family(shown) == family(system) -> saved
+            else -> shown
+        }
+    }
+
+    /** 应用分得开的语言：中文一种，别的都算英文（应用只有这两份字）。 */
+    private fun family(tag: String): String = coreValue(tag)
+
     /** 核心现在的值（[value]，没写过的是 [default]）和应用要的 [want] 不一样时要写。 */
     fun needsWrite(value: Any?, default: Any?, want: String): Boolean = (value ?: default ?: AUTO).toString() != want
+
+    /**
+     * 核心说哪种语言（`zh`、`en`）：`ui.language` 是 [value]（没有的当「跟随系统」）；跟随系统时照起它时给的 `LANG`（[lang]），
+     * `zh` 开头是中文，别的（没给的）是英文（核心 `lm2-ui/src/language.rs` 的 `detect`；应用只给 `LANG`，[io.github.miyu_agent.litemiyu.engine.CoreLocale]）。
+     */
+    fun spoken(value: Any?, lang: String?): String = when (val v = (value ?: AUTO).toString()) {
+        AUTO -> if (lang?.lowercase()?.startsWith("zh") == true) "zh" else "en"
+        else -> if (v == "zh") "zh" else "en"
+    }
 }
