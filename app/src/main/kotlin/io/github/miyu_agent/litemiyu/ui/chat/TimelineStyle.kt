@@ -73,6 +73,12 @@ object Tl {
 
     /** 细节里的等宽字。 */
     val Pre = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 19.sp)
+
+    /**
+     * 后台命令的输出页里完整的命令和输出（[io.github.miyu_agent.litemiyu.ui.side.JobOutputPage]）：等宽的小字，行高比 [Pre] 松一点。
+     * 原来是时间线里命令头几行用的，时间线改版（进行中只有一行）以后那里不用了，输出页接着用。
+     */
+    val Command = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 20.sp)
 }
 
 /**
