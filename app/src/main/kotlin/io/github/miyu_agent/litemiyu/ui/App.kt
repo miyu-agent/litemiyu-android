@@ -24,7 +24,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.miyu_agent.litemiyu.ui.sheets.ExportSheet
@@ -57,12 +56,8 @@ import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
-import io.github.miyu_agent.litemiyu.ui.chat.FreezeBanner
-import io.github.miyu_agent.litemiyu.ui.chat.CoreNoticeBanner
-import io.github.miyu_agent.litemiyu.ui.chat.AfterSettle
-import io.github.miyu_agent.litemiyu.ui.chat.NotifyBanner
+import io.github.miyu_agent.litemiyu.ui.chat.DockBanners
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
-import io.github.miyu_agent.litemiyu.ui.drawer.OtherBanner
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.chat.LocalAnimClock
 import io.github.miyu_agent.litemiyu.ui.chat.rememberAnimClock
@@ -220,28 +215,23 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                     onBackgroundHelp = { nav.push(Page.Background) },
                                     attacher = platform.attacher,
                                     sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
+                                    // 输入框上面那一叠的提示条：每一条出来、收回去都是这一叠里同一个过渡（docs/02 第十一节第 20 条，[DockBanners]）
                                     banner = {
-                                        // 不在看的会话有事了：一条小横幅，点了切过去
-                                        otherNote?.let { n ->
-                                            if (n.sessionId != open.sessionId) {
-                                                OtherBanner(n, onOpen = { engine.switchTo(n.sessionId) }, onDismiss = engine::dismissOtherNote)
-                                            }
-                                        }
-                                        // 核心给人看的提示（MCP 工具超过上限……）：一条一张，点掉了这次运行里不再出
-                                        for (n in open.notices) {
-                                            key(n.key, n.text) {
-                                                CoreNoticeBanner(n, onDismiss = { open.sessionId?.let { engine.dismissNotice(it, n.key, n.text) } })
-                                            }
-                                        }
-                                        // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
-                                        val f = freeze
-                                        if (f != null && f.sessionId == open.sessionId && !freezeHintOff) {
-                                            FreezeBanner(f, onHelp = { nav.push(Page.Background) }, onDismiss = engine::dismissFreeze)
-                                        }
-                                        if (NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded)) {
-                                            // 等一轮结束的过渡都停了再出来（docs/02 第十一节第 6 条）
-                                            AfterSettle { NotifyBanner(platform.notify) }
-                                        }
+                                        DockBanners(
+                                            // 不在看的会话有事了：一条小横幅，点了切过去
+                                            other = otherNote?.takeIf { it.sessionId != open.sessionId },
+                                            onOpenOther = { n -> engine.switchTo(n.sessionId) },
+                                            onDismissOther = engine::dismissOtherNote,
+                                            // 核心给人看的提示（MCP 工具超过上限……）：一条一张，点掉了这次运行里不再出
+                                            notices = open.notices,
+                                            onDismissNotice = { n -> open.sessionId?.let { engine.dismissNotice(it, n.key, n.text) } },
+                                            // 这一轮在后台被系统暂停过：只在那个会话里、没勾「不再提示」时说。
+                                            freeze = freeze?.takeIf { it.sessionId == open.sessionId && !freezeHintOff },
+                                            onFreezeHelp = { nav.push(Page.Background) },
+                                            onDismissFreeze = engine::dismissFreeze,
+                                            // 问通知：等一轮结束的过渡都停了再出来（docs/02 第十一节第 6 条）
+                                            notify = platform.notify.takeIf { NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded) },
+                                        )
                                     },
                                 )
                             }

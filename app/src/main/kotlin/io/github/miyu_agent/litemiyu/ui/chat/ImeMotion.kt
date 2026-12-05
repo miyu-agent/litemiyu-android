@@ -74,10 +74,19 @@ fun rememberIme(): Ime {
  * 平常照一段收起的时长和曲线（[Tl.FOLD_MS]、[Tl.Ease]，docs/02 第十一节第 2 条），收到一半又要出来的从当时的高度接着走；
  * 出来的那一刻键盘在动（发送时键盘在收），高度跟着键盘的进度走，和键盘同时停。系统「移除动画」时直接到位。
  * 高度只在排版里读，透明度只在图层里读，不重组。收着的时候不画 [content]。
+ * 输入框上面那一叠里的每一样（docs/02 第十一节第 20 条）都用它：[grow] 为真的第一次画就从 0 长出来（一叠已经在了、后来多的一行），
+ * 不然第一次画直接到位（整叠一起出来、换了会话）；收回 0 停下以后调 [onGone]（一行没了的，这时才拿掉，[DockRows]）。
  */
 @Composable
-fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val frac = remember { Animatable(if (visible) 1f else 0f) }
+fun Unfold(
+    visible: Boolean,
+    name: String,
+    modifier: Modifier = Modifier,
+    grow: Boolean = false,
+    onGone: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val frac = remember { Animatable(if (visible && !grow) 1f else 0f) }
     val keyboard = remember { mutableStateOf<KeyboardFollow?>(null) }
     val ime = LocalIme.current
     val still = reducedMotion()
@@ -91,10 +100,14 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
         }
         if (still) {
             frac.snapTo(to)
+            if (!visible) onGone?.invoke()
             return@LaunchedEffect
         }
         // 已经在那儿了（第一次画、换了会话）：不走一段原地不动的动画（白白出 380 毫秒的帧）
-        if (frac.value == to && !frac.isRunning) return@LaunchedEffect
+        if (frac.value == to && !frac.isRunning) {
+            if (!visible) onGone?.invoke()
+            return@LaunchedEffect
+        }
         MotionTrace.start(name, "$name 的高度")
         try {
             var left0 = ime?.left() ?: 0
@@ -118,6 +131,7 @@ fun Unfold(visible: Boolean, name: String, modifier: Modifier = Modifier, conten
         } finally {
             MotionTrace.stop(name)
         }
+        if (!visible) onGone?.invoke()
     }
     val drawn by remember { derivedStateOf { frac.value > 0f } }
     if (!drawn && !visible) return

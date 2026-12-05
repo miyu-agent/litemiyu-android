@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -91,48 +92,75 @@ fun PulseDock(
     val shown = running || !queue.isEmpty || editing || agents.isNotEmpty() || loop != null
     // 收回去的那一段照收之前最后的样子画：不然里面的行先没了，整叠一下矮一截再收（h48 量到每一轮结束时输入区上沿一帧跳 72 像素）
     val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents, loop))
-    val held = face.queue.held
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
     Unfold(shown, "dock", Modifier.testTag("pulse")) {
         // 间距在里面这一层：收起来连间距一起收掉；左边和输入框里的字对齐（框外 12dp + 框里 18dp）
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
+            // 这一叠里的每一样（第一行、子代理那一块、每一条排着的话、编辑那一条）出来、收回去都是同一个过渡（[Unfold]），不一帧变完：
+            // 这一叠的总高度怎么变都一帧一帧地变，正文那一头由跟随器照「底下被占掉多少」跟（docs/02 第十一节第 20 条）
+            val first = face.running || face.queue.held != null || face.loop != null
+            val top = lastShown(first, face)
             // zIndex：这一行里能点的那几格（循环那一格、「立即发送」）触摸的范围往下伸进下一行时它们先接到（[touchAtLeast]）
-            if (face.running || held != null || face.loop != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp).zIndex(1f)) {
-                Box(Modifier.weight(1f)) {
-                    when {
-                        face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
-                        held != null -> Text(
-                            stringResource(
-                                when (held) {
-                                    Hold.CORE_EXITED -> R.string.queue_held_exited
-                                },
-                            ),
-                            color = LocalLm.current.warn,
-                            style = QueueStyle,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+            Unfold(first, "dock-first", Modifier.zIndex(1f)) { FirstRow(top, items, live, asking, onLoop, onSendNow) }
+            val agentRows = lastShown(face.agents.isNotEmpty(), face.agents)
+            Unfold(face.agents.isNotEmpty(), "dock-agents") { AgentBlock(agentRows, viewingAgent, onPickAgent) }
+            val queued = rememberDockRows<Queued>()
+            val listed = face.queue.items
+            for (r in queued.update(listed) { it.id }) {
+                key(r.key) {
+                    val k = listed.indexOfFirst { it.id == r.key }
+                    Unfold(r.visible, "dock-queued-${r.key}", grow = r.enter, onGone = { queued.gone(r.key) }) {
+                        QueuedRow(r.item, if (k >= 0) Modifier.testTag("queued_$k") else Modifier) { if (r.visible) onWithdraw(r.item) }
                     }
                 }
-                face.loop?.let { LoopPill(it, onLoop) }
-                if (!face.queue.isEmpty && (face.running || held != null)) {
-                    Text(
-                        stringResource(if (face.running) R.string.send_now else R.string.send),
-                        color = LocalLm.current.accent,
-                        style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
-                        modifier = Modifier
-                            // 触摸的范围不小于 44dp、这一行看着的高不变（同循环那一格）；字在那 44dp 里居中
-                            .touchAtLeast(up = DOCK_TOUCH_UP)
-                            .clickable(role = Role.Button, onClick = onSendNow)
-                            .touchContent(DOCK_TOUCH_UP)
-                            .padding(start = 12.dp)
-                            .testTag("send_now"),
-                    )
-                }
             }
-            if (face.agents.isNotEmpty()) AgentBlock(face.agents, viewingAgent, onPickAgent)
-            face.queue.items.forEachIndexed { k, q -> QueuedRow(q, Modifier.testTag("queued_$k")) { onWithdraw(q) } }
-            if (face.editing) EditingRow(onCancelEdit)
+            Unfold(face.editing, "dock-edit") { EditingRow(onCancelEdit) }
+        }
+    }
+}
+
+/** 这一叠的第一行：运行状态行（或者为什么停着），右边循环那一格、「立即发送」。 */
+@Composable
+private fun FirstRow(
+    face: DockFace,
+    items: List<ChatItem>,
+    live: StateFlow<ChatItem?>,
+    asking: StateFlow<List<*>>,
+    onLoop: () -> Unit,
+    onSendNow: () -> Unit,
+) {
+    val held = face.queue.held
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
+        Box(Modifier.weight(1f)) {
+            when {
+                face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
+                held != null -> Text(
+                    stringResource(
+                        when (held) {
+                            Hold.CORE_EXITED -> R.string.queue_held_exited
+                        },
+                    ),
+                    color = LocalLm.current.warn,
+                    style = QueueStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        face.loop?.let { LoopPill(it, onLoop) }
+        if (!face.queue.isEmpty && (face.running || held != null)) {
+            Text(
+                stringResource(if (face.running) R.string.send_now else R.string.send),
+                color = LocalLm.current.accent,
+                style = QueueStyle.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    // 触摸的范围不小于 44dp、这一行看着的高不变（同循环那一格）；字在那 44dp 里居中
+                    .touchAtLeast(up = DOCK_TOUCH_UP)
+                    .clickable(role = Role.Button, onClick = onSendNow)
+                    .touchContent(DOCK_TOUCH_UP)
+                    .padding(start = 12.dp)
+                    .testTag("send_now"),
+            )
         }
     }
 }

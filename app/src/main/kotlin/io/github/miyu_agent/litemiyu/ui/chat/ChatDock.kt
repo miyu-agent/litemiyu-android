@@ -1,7 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -30,12 +28,11 @@ import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.ui.Haptics
-import io.github.miyu_agent.litemiyu.ui.Motion
 import kotlinx.coroutines.launch
 
 /**
  * 输入框上面那一叠（从 [ChatScreen] 拆出来的）：提示条、运行状态行、排着的话、正在编辑的那一条（[PulseDock]）。
- * 提示条高度照一段收起的时长和曲线（docs/02 第十一节第 2 条）；问通知的那一条等一轮结束的过渡都停了才出来（App）。
+ * 这一叠里每一样出来、收回去都是同一个过渡（[Unfold]，docs/02 第十一节第 20 条）；问通知的那一条等一轮结束的过渡都停了才出来（[DockBanners]）。
  * 换了会话：提示条、运行状态行照那个会话现在的样子直接到位，不放出现、收起的过渡（docs/02 第十一节第 10 条）。
  */
 @Composable
@@ -53,7 +50,6 @@ fun ChatDock(
 ) {
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
-    val motion = Motion.on()
     // 子代理的状态行（docs/02 第二十一节）：主会话的列表（在看子代理时也是派它的那个会话的），只在列着的那几行变了时重组这一叠
     val viewing = s.agent?.job
     val jobs = engine.jobs.collectAsState()
@@ -73,11 +69,8 @@ fun ChatDock(
     // 循环没了（停了、AI 不再定下一次、核心退出）：详情跟着收
     LaunchedEffect(loop == null) { if (loop == null) loopOpen = false }
     key(s.sessionId) {
-        Column(
-            Modifier
-                .then(if (motion) Modifier.animateContentSize(tween(Tl.FOLD_MS, easing = Tl.Ease)) else Modifier)
-                .then(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier),
-        ) { banner() }
+        // 提示条每一条自己出来、收回去（[DockBanners]），这一层只排它们
+        Column(if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.dockTop = it.positionInRoot().y } else Modifier) { banner() }
         PulseDock(
             running = s.running,
             items = s.items,

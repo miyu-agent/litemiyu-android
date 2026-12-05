@@ -27,9 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
-import io.github.miyu_agent.litemiyu.ui.Motion
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -44,9 +41,9 @@ import kotlinx.coroutines.delay
  * 别的暗。名字对齐成一列（照列着的全部算宽，终端同样；手机上最多占四成），正在做什么是核心照终端写好的字（[io.github.miyu_agent.litemiyu.acp.Job.status]）。
  * 点一行切进去看它的对话，点「主会话」回来（[onPick]，null 是主会话）。多于五个的照终端收成「上面还有 N 个」「还有 N 个」，点了翻一页。
  *
- * 用时每秒走一次（只有在跑的时候；这一块自己的一个表，只改那一格的字），页面不在前台时不走。整块出来、收回去由外面那一叠的过渡管
- * （[PulseDock] 的 [Unfold]）；行数变化（又派了一个、做完了一个）高度照一段收起的时长和曲线走（同提示条，[ChatDock]），高度变化都在
- * 跟随器管的「底下被占掉多少」里（docs/02 第十一节第 18 条），正文不跳。
+ * 用时每秒走一次（只有在跑的时候；这一块自己的一个表，只改那一格的字），页面不在前台时不走。整块出来、收回去是这一叠里的一个
+ * [Unfold]（[PulseDock]）；行数变化（又派了一个、做完了一个、翻一页）每一行自己的 [Unfold]，同这一叠里别的行（docs/02 第十一节第 20 条），
+ * 高度变化都在跟随器管的「底下被占掉多少」里（第 18 条），正文不跳。
  */
 @Composable
 internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (String?) -> Unit) {
@@ -69,19 +66,17 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
             }
         }
     }
-    val motion = Motion.on()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .then(if (motion) Modifier.animateContentSize(tween(Tl.FOLD_MS, easing = Tl.Ease)) else Modifier)
-            .testTag("agents"),
-    ) {
+    // 行数变化（又派了一个、做完了一个、翻一页）：每一行自己出来、收回去（[Unfold]，同这一叠里别的行，docs/02 第十一节第 20 条）
+    val lines = rememberDockRows<AgentRows.Row>()
+    Column(Modifier.fillMaxWidth().testTag("agents")) {
         Line(dot = viewing == null, on = viewing == null, onClick = { onPick(null) }, tag = "agent_main") {
             Text(stringResource(R.string.agents_main), color = if (viewing == null) c.text else tc.soft, style = AgentStyle, maxLines = 1)
         }
-        if (w.above) Hint(stringResource(R.string.agents_more_above, w.start)) { start = AgentRows.page(rows.size, start, down = false) }
-        for (row in rows.subList(w.start, w.end)) {
-            key(row.job.job) {
+        val aboveN = lastShown(w.above, w.start)
+        Unfold(w.above, "dock-agents-above") { Hint(stringResource(R.string.agents_more_above, aboveN)) { start = AgentRows.page(rows.size, start, down = false) } }
+        for (r in lines.update(rows.subList(w.start, w.end)) { it.job.job }) {
+            key(r.key) { Unfold(r.visible, "dock-agent-${r.key}", grow = r.enter, onGone = { lines.gone(r.key) }) {
+                val row = r.item
                 val job = row.job
                 Line(dot = row.viewing, on = row.viewing, onClick = { onPick(job.job) }, tag = "agent_${job.job}") {
                     val color = if (row.viewing) c.text else tc.soft
@@ -112,9 +107,10 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
                         modifier = Modifier.testTag("agent_stats_${job.job}"),
                     )
                 }
-            }
+            } }
         }
-        if (w.below > 0) Hint(stringResource(R.string.agents_more, w.below)) { start = AgentRows.page(rows.size, start, down = true) }
+        val belowN = lastShown(w.below > 0, w.below)
+        Unfold(w.below > 0, "dock-agents-below") { Hint(stringResource(R.string.agents_more, belowN)) { start = AgentRows.page(rows.size, start, down = true) } }
     }
 }
 

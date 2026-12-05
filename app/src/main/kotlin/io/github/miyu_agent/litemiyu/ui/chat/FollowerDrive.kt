@@ -64,7 +64,9 @@ suspend fun Follower.drive() = coroutineScope {
 }
 
 private fun Follower.frame(t: Long) {
-    val dt = if (lastNanos < 0) 16f else (t - lastNanos) / 1_000_000f
+    // 一帧最多当两帧走（docs/02 第十一节第 2 条）：卡了一下（一轮结束时几样同时开始、新的一轮的内容同时排版，模拟器上量到 183 毫秒一帧）
+    // 以后还没滑上来的接着慢慢滑，不一帧补完卡掉的那一截（h77、h79 量到一轮结束时一帧往上 48～158 像素，都是卡了一帧以后弹簧一步走完的）
+    val dt = if (lastNanos < 0) 16f else ((t - lastNanos) / 1_000_000f).coerceAtMost(MAX_STEP_MS)
     lastNanos = t
     MotionTrace.start("follower", "列表的位置")
     // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
@@ -160,3 +162,6 @@ private fun Follower.frame(t: Long) {
     }
     write()
 }
+
+/** 跟随器自己的弹簧一帧最多走这么多毫秒（两帧）。 */
+private const val MAX_STEP_MS = 33.4f
