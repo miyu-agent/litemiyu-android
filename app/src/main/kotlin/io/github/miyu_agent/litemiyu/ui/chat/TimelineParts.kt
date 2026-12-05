@@ -50,7 +50,7 @@ object TlTime {
 
 /** 在走的用时：自己每秒重组一次（只有这一格），不动这一行别的字。 */
 @Composable
-fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color) {
+fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(since) {
         while (true) {
@@ -59,7 +59,7 @@ fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color
             delay(1000 - (now - since) % 1000)
         }
     }
-    Text(write(now - since), color = color, style = style, maxLines = 1)
+    Text(write(now - since), color = color, style = style, maxLines = 1, modifier = modifier)
 }
 
 /** 转圈（lucide `loader-circle`，900 毫秒一圈）：只转图层，不重组，拍子是共用的 [AnimClock]；系统移除了动画时不转。 */

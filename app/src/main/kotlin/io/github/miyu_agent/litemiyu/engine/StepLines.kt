@@ -5,8 +5,7 @@ package io.github.miyu_agent.litemiyu.engine
  * `图标 名字 · 用时 · 对象 · 结果那一句 · +加 −减`，几段之间用「·」隔开，没有的段不写。
  *
  * 名字照终端界面的叫法（litemiyu2 `resources/tui/human/basesystem/` 的工具名、`text/` 的「思考中」「已思考」）；对象照终端那一行的
- * `subject`（读写改是文件，命令是短标题……）。执行命令有短标题时名字那一格就写短标题（[titled]），命令本身写在那一行下面
- * （[commandLines]）。认不得的工具用核心给的标题。这里只决定写哪一类字，字本身在界面的资源里（中英文各一份）。
+ * `subject`（读写改是文件，命令是短标题……）。执行命令有短标题时名字那一格就写短标题（[titled]），命令本身点开那一步才看得到。认不得的工具用核心给的标题。这里只决定写哪一类字，字本身在界面的资源里（中英文各一份）。
  */
 data class StepLine(
     val icon: StepIcon,
@@ -56,14 +55,11 @@ enum class StepName {
     PACKAGES, PACKAGE, SEND_MESSAGE, SCHEDULE,
 }
 
-/** 命令写在那一行下面的几行：最多 [StepLines.COMMAND_ROWS] 行，放不下时让出最后一行写「⋮」（[more]）。 */
-data class CommandLines(val lines: List<String>, val more: Boolean)
-
 object StepLines {
-    /** 命令最多写几行（miyu-web `timeline.json` 的 `command_rows`）。 */
+    /** 后台面板里命令最多露几行高（miyu-web `timeline.json` 的 `command_rows`）。 */
     const val COMMAND_ROWS = 8
 
-    /** 思考收着时接在后面的那一小段最多几个字（`peek_chars`）。 */
+    /** 正在想的那一行后面的窥视最多几个字（`peek_chars`）。 */
     const val PEEK_CHARS = 160
 
     /** 终端的工具：叫法、图标、次要的信息取 rawInput 的哪一格（同 `human/basesystem` 的 `subject`）。 */
@@ -150,16 +146,9 @@ object StepLines {
         return dot > p.lastIndexOf('/') && p.substring(dot + 1).lowercase() in IMAGE_EXT
     }
 
-    /** 命令写在那一行下面的几行；不是命令、命令还没有字的是 null。 */
-    fun commandLines(step: Step): CommandLines? {
-        if (step.kind != StepKind.COMMAND) return null
-        val command = step.command?.trimEnd()?.takeIf { it.isNotEmpty() } ?: return null
-        val lines = command.split('\n')
-        return if (lines.size > COMMAND_ROWS) CommandLines(lines.take(COMMAND_ROWS - 1), true) else CommandLines(lines, false)
-    }
-
     /**
-     * 思考收着时接在那一行后面的一小段（miyu-web `peek`）：最后 [PEEK_CHARS] 个字，去掉 Markdown 的记号，空白压成一个空格。
+     * 正在想的那一行后面的窥视（miyu-web `peek`）：只看末尾 [PEEK_CHARS] 的四倍个字，去掉 Markdown 的记号、空白压成一个空格以后
+     * 取最后 [PEEK_CHARS] 个（不把整段思考重新处理一遍）。
      * 截掉了前面的打头写「…」；截在一个英文词中间的，那半个词不要。
      */
     fun peek(text: String): String {

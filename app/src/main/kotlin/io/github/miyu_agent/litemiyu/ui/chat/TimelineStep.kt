@@ -1,9 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.miyu_agent.litemiyu.media.shownPictures
-import io.github.miyu_agent.litemiyu.ui.media.PictureThumb
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -15,9 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,13 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,7 +58,6 @@ class StepPlace(
     val first: Boolean,
     val last: Boolean,
     val spinning: Boolean,
-    val segmentLive: Boolean,
     val bare: Boolean,
     val lead: Boolean,
     val fresh: Boolean,
@@ -70,9 +68,9 @@ class StepPlace(
 val LocalAwaiting = compositionLocalOf { false }
 
 /**
- * 时间线的一步（miyu-web `ui/steps.js`）：一行 `图标 名字 · 用时 · 对象 · 结果那一句 · +加 −减`，下面接命令本身几行、在想时的窗口、
- * 读图片的小图、点开的细节。点那一行（和下面的命令、窗口）展开、收起细节，0.32 秒；人点过的照人点的。
- * 竖线每一步自己画上下两截，在图标处断开。
+ * 时间线的一步（miyu-web `ui/steps.js`）：一行 `图标 名字 · 用时 · 对象 · 结果那一句 · +加 −减`，下面不带预览（docs/02 第八节第 1 条，
+ * 项目主人 2026-12-05：没有在想时的窗口、命令的头几行、读图片的小图，做完的思考不带窥视）。点那一行展开、收起细节（思考的全文、
+ * 命令和输出、差异、图片），0.32 秒；人点过的照人点的。竖线每一步自己画上下两截，在图标处断开。
  */
 @Composable
 fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: SnapshotStateMap<String, Boolean>, foldSegment: () -> Unit) {
@@ -88,6 +86,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val peers = LocalPeers.current
     val peer = step.peer?.takeIf { peers != null && step.status == StepStatus.DONE }
     val canOpen = toJobs || peer != null || if (thought) step.text.isNotBlank() else hasDetail(step)
+    val spinning = place.spinning
     val opened = !toJobs && peer == null && (place.bare || (open[key] ?: place.lead))
     val pin = rememberPinTarget()
     val toggle: () -> Unit = {
@@ -102,12 +101,6 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             open[key] = !opened
         }
     }
-    val rolling = thought && place.segmentLive && !opened && step.text.isNotBlank()
-    val command = if (place.bare) null else StepLines.commandLines(step)
-    // 读图片的那一步、工具结果里带图的：收着时下面一排小图，点开全屏（照 miyu-web 的读图片：`Read · 路径 · image W×H` 下面一张小图）
-    val pics = remember(step) { step.shownPictures() }
-    val thumb = !opened && pics.isNotEmpty()
-    val below = command != null || rolling || opened || thumb
     val rowH = remember { mutableIntStateOf(0) }
     val still = reducedMotion()
     val thinkingNow = thought && step.endedAt == null
@@ -125,7 +118,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
                 val iconTop = (h - Tl.Icon.toPx()) / 2
                 val gap = 2.dp.toPx()
                 if (!place.first && !place.bare) drawLine(tc.rail, Offset(x, 0f), Offset(x, iconTop - gap), w)
-                if (!place.last || below) drawLine(tc.rail, Offset(x, iconTop + Tl.Icon.toPx() + gap), Offset(x, size.height), w)
+                if (!place.last || opened) drawLine(tc.rail, Offset(x, iconTop + Tl.Icon.toPx() + gap), Offset(x, size.height), w)
             },
     ) {
         if (place.bare) {
@@ -138,25 +131,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             }
             return@Column
         }
-        StepRow(step, line, place, opened, canOpen, rolling, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
-        if (command != null) {
-            // 最多 8 行高（一行很长、折了几行的也算在里面），放不下的截掉；被截了行的写「⋮」（miyu-web `.tl-command`）
-            val maxH = with(LocalDensity.current) { (Tl.Command.lineHeight * StepLines.COMMAND_ROWS).toDp() }
-            Column(Modifier.padding(start = Tl.Indent, bottom = 4.dp).clickable(enabled = canOpen, onClick = toggle)) {
-                Column(Modifier.heightIn(max = maxH).clipToBounds()) {
-                    for (l in command.lines) Text(l, color = tc.soft, style = Tl.Command)
-                }
-                if (command.more) Text("⋮", color = tc.faint, style = Tl.Command)
-            }
-        }
-        if (rolling) {
-            ThinkWindow(step.text, tc.think, Modifier.padding(start = Tl.Indent, end = 8.dp, top = 2.dp, bottom = 2.dp).clickable(onClick = toggle))
-        }
-        if (thumb) {
-            Row(Modifier.padding(start = Tl.Indent, top = 2.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (p in pics) PictureThumb(p, maxWidth = 120.dp, maxHeight = 80.dp, description = step.path?.substringAfterLast('/'))
-            }
-        }
+        StepRow(step, line, spinning, place.held, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
         AnimatedVisibility(
             opened,
             enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
@@ -173,42 +148,47 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     }
 }
 
-/** 一步那一行。 */
+/**
+ * 一步那一行；进行中的一段收着时打头的那一行也是它（[StepsView]）。[spinning]：图标那一格转圈、名字流光、图标呼吸的就是这一步
+ * （同一时刻只有一处）；[held]：停在这一步等人回答、确认，不转圈、不写状态。
+ *
+ * 一行里的字同一条基线（项目主人 2026-12-05 第 3 条：原来各段 Text 各自在 19sp 的行里竖着居中，13sp 的名字、12sp 等宽的对象、
+ * 11.5sp 等宽的用时字号和字体的上下伸量不一样，基线差一两个像素）：每一段都 [alignByBaseline]，图标、转圈照旧竖着居中。
+ */
 @Composable
-private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepLine, place: StepPlace, opened: Boolean, canOpen: Boolean,
-                    rolling: Boolean, toggle: () -> Unit, modifier: Modifier) {
+internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepLine, spinning: Boolean, held: Boolean, opened: Boolean,
+                     canOpen: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier, clickLabel: String = stringResource(R.string.step_show_detail)) {
     val tc = tlColors()
     val c = LocalLm.current
     val bad = line.failed
     val soft = if (bad) c.error else tc.soft
     val thinking = step.kind == StepKind.THOUGHT && step.endedAt == null
-    val desc = stringResource(R.string.step_show_detail)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .traceThink(ThinkTrace.row, thinking)
             .fillMaxWidth()
-            .heightIn(min = Tl.Row)
-            .clickable(enabled = canOpen, onClickLabel = desc, onClick = toggle)
-            .padding(vertical = 4.dp),
+            .height(tlRowHeight())
+            .clickable(enabled = canOpen, onClickLabel = clickLabel, onClick = toggle),
     ) {
         Box(Modifier.width(Tl.Col), contentAlignment = Alignment.Center) {
             // 在准备的一步：图标那一格转圈（miyu-web `is-preparing` 的 loader-circle）；同一时刻只转一处，别处在转的时候静着
-            if (line.preparing && place.spinning) TlSpinner(soft, Tl.Icon)
-            else Icon(if (line.preparing) TlIcons.Loader else TlIcons.of(line.icon), null, tint = soft, modifier = Modifier.size(Tl.Icon).breathe(thinking && place.spinning))
+            if (line.preparing && spinning) TlSpinner(soft, Tl.Icon)
+            else Icon(if (line.preparing) TlIcons.Loader else TlIcons.of(line.icon), null, tint = soft, modifier = Modifier.size(Tl.Icon).breathe(thinking && spinning))
         }
         Spacer(Modifier.width(Tl.Gap))
         // 字那几段放在一格里、占满中间：放不下时只在它们之间分（对象、预览照比例截），转圈留在最右边
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             val tool = line.name?.let { stringResource(stepNameRes(it)) }
             val name = if (line.preparing && tool != null) stringResource(R.string.step_prepare, tool) else tool ?: line.label.orEmpty()
-            val nameModifier = if (line.titled) Modifier.weight(1f, fill = false) else Modifier
-            if (thinking) {
-                ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.text, c.accent) }, Tl.Base, nameModifier, trace = true)
+            val nameModifier = (if (line.titled) Modifier.weight(1f, fill = false) else Modifier).alignByBaseline()
+            // 名字和后面几段一样暗一档（甲不加粗、乙中等粗细，[TlLook]），和正文拉开（项目主人 2026-12-05「没有区分度」）
+            if (thinking && spinning) {
+                ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.soft, c.accent) }, Tl.Name, nameModifier, trace = true)
             } else {
-                Text(name, color = if (bad) c.error else tc.text, style = Tl.Base, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
+                Text(name, color = soft, style = Tl.Name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
             }
-            if (line.preparing) PrepareTime(step, tc.text) else StepTime(step, soft)
+            if (line.preparing) PrepareTime(step, soft, Modifier.alignByBaseline()) else StepTime(step, soft)
             // 发话那一步的会话名照会话列表（同抽屉、同终端 `listed_title`、miyu-web `titleOf`）；列表里没有的照核心给的
             val listed = step.peer?.session?.let { LocalPeers.current?.titleOf(it) }
             val subject = when (val s = line.subject) {
@@ -226,46 +206,48 @@ private fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepL
                     style = if (subject.second) Tl.Mono else Tl.Soft,
                     maxLines = 1,
                     overflow = if (subject.second && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
                 )
             }
             when (val s = line.said) {
                 null -> {}
-                Said.NotRun -> { Sep(soft); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1) }
-                is Said.Text -> { Sep(soft); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1) }
+                Said.NotRun -> { Sep(soft); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+                is Said.Text -> { Sep(soft); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline()) }
             }
             if (line.added + line.removed > 0) {
                 Sep(soft)
-                Text("+${line.added}", color = c.added, style = Tl.Base, maxLines = 1)
-                Text(" −${line.removed}", color = c.removed, style = Tl.Base, maxLines = 1)
+                Text("+${line.added}", color = c.added, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Text(" −${line.removed}", color = c.removed, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
-            if (step.kind == StepKind.THOUGHT && !opened && !rolling) {
+            // 窥视只在正在想的时候有（做完的思考那一行不带，项目主人 2026-12-05 第 1 条）；点开看全文时不要
+            if (thinking && !opened) {
                 val peek = remember(step.text) { StepLines.peek(step.text) }
                 if (peek.isNotEmpty()) {
-                    Sep(tc.soft)
-                    PeekTail(peek, tc.think, Modifier.weight(1f, fill = false))
+                    Sep(soft)
+                    PeekTail(peek, soft, Modifier.weight(1f, fill = false).alignByBaseline())
                 }
             }
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
-        if (!place.held && !line.preparing) Status(step, place.spinning, soft)
+        if (!held && !line.preparing) Status(step, spinning, soft)
     }
 }
 
 /** 用时：思考、命令有；在走的自己走表。 */
 @Composable
-private fun StepTime(step: Step, color: Color) {
+private fun RowScope.StepTime(step: Step, color: Color) {
+    val BASE = Modifier.alignByBaseline()
     if (!step.timed) return
     val end = step.endedAt
     when (step.kind) {
         StepKind.THOUGHT -> {
             Sep(color)
-            if (end == null) Ticking(step.startedAt, TlTime::secs, Tl.Time, color) else Text(TlTime.thought(end - step.startedAt), color = color, style = Tl.Time)
+            if (end == null) Ticking(step.startedAt, TlTime::secs, Tl.Time, color, BASE) else Text(TlTime.thought(end - step.startedAt), color = color, style = Tl.Time, modifier = BASE)
         }
         StepKind.COMMAND -> if (step.status != StepStatus.REFUSED) {
             Sep(color)
-            if (end == null) Ticking(step.startedAt, TlTime::job, Tl.Time, color) else Text(TlTime.tool(end - step.startedAt), color = color, style = Tl.Time)
+            if (end == null) Ticking(step.startedAt, TlTime::job, Tl.Time, color, BASE) else Text(TlTime.tool(end - step.startedAt), color = color, style = Tl.Time, modifier = BASE)
         }
         else -> {}
     }
@@ -282,11 +264,19 @@ private fun Status(step: Step, spinning: Boolean, color: Color) {
     }
 }
 
-/** 几段之间的「·」（miyu-web `--tl-sep`，和对象一个颜色）。 */
+/** 几段之间的「·」（miyu-web `--tl-sep`，和对象一个颜色），和那一行的字同一条基线。 */
 @Composable
-fun Sep(color: Color) {
-    Text("·", color = color, style = Tl.Soft, modifier = Modifier.padding(horizontal = 5.dp))
+fun RowScope.Sep(color: Color) {
+    Text("·", color = color, style = Tl.Soft, modifier = Modifier.alignByBaseline().padding(horizontal = 5.dp))
 }
+
+/**
+ * 一步那一行、摘要那一行多高（两种行一样高，进行中的一段收着时那一行换一步、原地换成摘要，高度都不变）：定死成「一行字的行高加上下
+ * 各 4dp 再留 2dp」和 [Tl.Row] 里大的那个，字竖着居中。不照里面的字量：几段字照基线对齐以后，字号、字体不同的组合高低差一两个像素，
+ * 换一步就会跳一下。
+ */
+@Composable
+internal fun tlRowHeight(): Dp = with(LocalDensity.current) { maxOf(Tl.Row, Tl.Soft.lineHeight.toDp() + 10.dp) }
 
 /**
  * 小箭头：收着朝右，开着朝下（转 90°，160 毫秒）。[shown] 为假时透明（占着位置，出来、消失只换透明度，那一行的字不挪）。
@@ -301,7 +291,7 @@ fun Chevron(open: Boolean, color: Color, modifier: Modifier = Modifier, shown: B
 
 private fun hasDetail(step: Step): Boolean =
     step.text.isNotEmpty() || step.diffs.isNotEmpty() || step.refusal != null ||
-        StepLines.commandLines(step)?.more == true || step.shownPictures().isNotEmpty()
+        !step.command.isNullOrBlank() || step.shownPictures().isNotEmpty()
 
 internal fun stepNameRes(n: StepName): Int = when (n) {
     StepName.THINKING -> R.string.step_thinking

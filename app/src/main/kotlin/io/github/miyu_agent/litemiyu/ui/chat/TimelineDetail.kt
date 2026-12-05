@@ -34,8 +34,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 点开一步看到的细节（miyu-web `.tl-body` 和 `words.js` 的 `details`）：一块很淡的底、圆角，里面一段一段，每段一个小标签
- * （「参数」「结果」）和等宽的字，段之间一条细线。命令被截了的才把全文写进「参数」；写入、编辑是差异卡片，做成了不写结果；
- * 被核心拦下的写为什么。
+ * （「参数」「结果」）和等宽的字，段之间一条细线。命令的全文写进「参数」；写入、编辑是差异卡片，做成了不写结果；
+ * 被核心拦下的写为什么；读图片、结果里带图的在这里出图（那一行下面不再接小图）。
  */
 @Composable
 fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
@@ -43,9 +43,10 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val failed = StepLines.failed(step)
     val sections = ArrayList<@Composable () -> Unit>()
-    val cmd = StepLines.commandLines(step)
-    if (cmd != null && cmd.more && step.command != null) {
-        sections += { Section(stringResource(R.string.tl_args), step.command, tc.text) }
+    // 命令本身（那一行下面不再写头几行，docs/02 第八节第 1 条，项目主人 2026-12-05）：点开看到命令和已经出来的输出
+    val command = step.command?.trimEnd()?.takeIf { it.isNotEmpty() && step.kind == StepKind.COMMAND }
+    if (command != null) {
+        sections += { Section(stringResource(R.string.tl_args), command, tc.text) }
     }
     step.refusal?.let { why -> sections += { Section(stringResource(R.string.tl_result), stringResource(R.string.not_run, why), c.error, mono = false) } }
     val diffs = step.diffs.takeIf { it.isNotEmpty() && step.kind == StepKind.EDIT }

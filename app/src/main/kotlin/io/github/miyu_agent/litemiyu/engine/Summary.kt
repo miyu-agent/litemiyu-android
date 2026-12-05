@@ -17,10 +17,18 @@ data class SummaryLine(val cells: List<Cell>, val failed: Boolean, val added: In
     data class Cell(val kind: Kind, val count: Int = 0, val text: String = "", val ms: Long = 0)
 
     companion object {
-        fun of(steps: List<Step>, now: Long): SummaryLine {
+        /**
+         * [live] 为真的是还在进行的一段（点开它时打头的那一行，docs/02 第八节第 1 条）：不写用时（还在走，写死的数是错的），
+         * 只想过的写「N 次思考」。
+         */
+        fun of(steps: List<Step>, now: Long, live: Boolean = false): SummaryLine {
             val t = Tally.of(steps, now)
             if (t.doers == 0) {
-                val cell = if (t.timed) Cell(Kind.THOUGHT_FOR, ms = t.thinkingMs) else Cell(Kind.THOUGHT)
+                val cell = when {
+                    live -> Cell(Kind.THOUGHTS, t.thoughts)
+                    t.timed -> Cell(Kind.THOUGHT_FOR, ms = t.thinkingMs)
+                    else -> Cell(Kind.THOUGHT)
+                }
                 return SummaryLine(listOf(cell), false, 0, 0)
             }
             val cells = ArrayList<Cell>()
@@ -41,7 +49,7 @@ data class SummaryLine(val cells: List<Cell>, val failed: Boolean, val added: In
             if (lead.kind != Kind.USED && t.tools > 0) cells += Cell(Kind.TOOLS, t.tools)
             if (t.thoughts > 0) cells += Cell(Kind.THOUGHTS, t.thoughts)
             if (t.errors > 0) cells += Cell(Kind.ERRORS, t.errors)
-            if (t.timed) cells += Cell(Kind.TOOK, ms = t.spanMs)
+            if (t.timed && !live) cells += Cell(Kind.TOOK, ms = t.spanMs)
             val failed = t.commandTitle != null && t.lone && t.errors > 0
             return SummaryLine(cells, failed, t.added, t.removed)
         }
@@ -56,4 +64,26 @@ fun activeStep(steps: List<Step>): Int {
     val last = steps.lastOrNull()
     if (last != null && last.kind == StepKind.THOUGHT && last.endedAt == null) return steps.size - 1
     return steps.indexOfFirst { it.status == StepStatus.RUNNING || it.status == StepStatus.PENDING }
+}
+
+/** 这一步还没做完：在写的思考、在跑的、排着等确认的、模型还在写参数的。 */
+fun Step.unfinished(): Boolean =
+    if (kind == StepKind.THOUGHT) endedAt == null else preparing || status == StepStatus.RUNNING || status == StepStatus.PENDING
+
+/**
+ * 进行中的一段收着时那一行写哪一步（docs/02 第八节第 1 条，项目主人 2026-12-05 定）：还没做完的里最晚开始的（步骤照开始的先后排）；
+ * 都做完了，留着最晚做完的那一步（两步之间的空当不闪成空的；同一刻做完的取后开始的）。没有步骤是 -1。
+ */
+fun headStep(steps: List<Step>): Int {
+    for (k in steps.indices.reversed()) if (steps[k].unfinished()) return k
+    var at = -1
+    var end = Long.MIN_VALUE
+    for ((k, s) in steps.withIndex()) {
+        val e = s.endedAt ?: s.startedAt
+        if (e >= end) {
+            end = e
+            at = k
+        }
+    }
+    return at
 }

@@ -51,32 +51,39 @@ object Tl {
     const val SHIMMER_MS = 1600
     const val SPIN_MS = 900
 
-    /** 在想时滚着的窗口最多几行（miyu-web 是 10 行，手机竖屏放 8 行）、追到底的时间常数（`roll_ms`）。 */
-    const val THINK_ROWS = 8
-    const val ROLL_MS = 180f
-
     /** miyu-web 的 `--tl-ease`。 */
     val Ease = CubicBezierEasing(0.22f, 0.61f, 0.36f, 1f)
 
     /** 一行的字：600 粗（`--timeline-font`）；对象、那一小段 400 粗。 */
     val Base = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.SemiBold)
     val Soft = TextStyle(fontSize = 13.sp, lineHeight = 19.sp, fontWeight = FontWeight.Normal)
+
+    /**
+     * 一步的名字、摘要那一行（docs/02 第八节第 1 条，项目主人 2026-12-05「没有区分度」）：和后面几段一样暗一档；甲不加粗，乙中等粗细
+     * （[TlLook]）。
+     */
+    val Name: TextStyle get() = if (TlLook.b) Soft.copy(fontWeight = FontWeight.Medium) else Soft
     val Mono = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 19.sp)
 
     /** 用时：等宽的小字。 */
     val Time = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 11.5.sp, lineHeight = 19.sp)
-
-    /** 命令写在那一行下面：等宽、小字，行高 1.7。 */
-    val Command = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 20.sp)
-
-    /** 在想时的窗口、思考的全文：400 粗、行高 1.6。 */
-    val Think = TextStyle(fontSize = 13.sp, lineHeight = 21.sp, fontWeight = FontWeight.Normal)
 
     /** 细节里的小标签（「参数」「结果」）。 */
     val Label = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.2.sp)
 
     /** 细节里的等宽字。 */
     val Pre = TextStyle(fontFamily = io.github.miyu_agent.litemiyu.ui.theme.Mono, fontSize = 12.sp, lineHeight = 19.sp)
+}
+
+/**
+ * 摘要行和正文怎么拉开（docs/02 第八节第 1 条第 7 点，等项目主人在两种里选）：甲（默认）整行暗一档、不加粗，一段上下 2dp；
+ * 乙名字中等粗细、整行暗一档，一段上下 6dp。乙只在 debug 包里截图对比时打开（`adb shell setprop log.tag.LmTlLook DEBUG`，重开应用）。
+ */
+object TlLook {
+    val b: Boolean by lazy { io.github.miyu_agent.litemiyu.BuildConfig.DEBUG && android.util.Log.isLoggable("LmTlLook", android.util.Log.DEBUG) }
+
+    /** 一段上下空多少。 */
+    val pad get() = if (b) 6.dp else 2.dp
 }
 
 /** 时间线的几种颜色：照 miyu-web 从正文色和底色现混（`--tl-soft` 62%、`--tl-think` 74%）。 */

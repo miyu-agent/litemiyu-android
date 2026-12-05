@@ -45,12 +45,6 @@ class StepLinesTest {
         val bare = StepLines.of(step("shell", StepKind.COMMAND, command = "date"), cwd)
         assertEquals(StepName.RUN, bare.name)
         assertFalse(bare.titled)
-        // 命令本身写在那一行下面：最多 8 行，多了让出第 8 行写「⋮」。
-        assertEquals(CommandLines(listOf("ls -la", "pwd"), false), StepLines.commandLines(step("shell", StepKind.COMMAND, command = "ls -la\npwd\n")))
-        val long = StepLines.commandLines(step("shell", StepKind.COMMAND, command = (1..12).joinToString("\n") { "echo 第$it 行 🙂" }))!!
-        assertEquals(7, long.lines.size)
-        assertTrue(long.more)
-        assertNull(StepLines.commandLines(step("read", StepKind.READ)))
     }
 
     @Test

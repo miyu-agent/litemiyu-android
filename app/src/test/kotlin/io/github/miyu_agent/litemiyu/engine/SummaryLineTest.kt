@@ -83,4 +83,15 @@ class SummaryLineTest {
             step(StepKind.COMMAND, "shell", StepStatus.RUNNING, end = null))))
         assertEquals(-1, activeStep(listOf(step(StepKind.READ, "read"))))
     }
+
+    @Test
+    fun aLiveSegmentSaysNoTimes() {
+        // 进行中的一段点开时打头的那一行（项目主人 2026-12-05）：用时还在走，不写死；只想过的写「N 次思考」
+        val thinking = step(StepKind.THOUGHT, null, StepStatus.RUNNING, start = 0, end = null)
+        assertEquals(listOf(Cell(Kind.THOUGHTS, 1)), SummaryLine.of(listOf(thinking), 5000, live = true).cells)
+        val steps = listOf(step(StepKind.THOUGHT, null, end = 300), step(StepKind.COMMAND, "shell", StepStatus.RUNNING, description = "跑一遍测试 🧪", end = null))
+        val line = SummaryLine.of(steps, 5000, live = true)
+        assertEquals(listOf(Kind.TITLE, Kind.THOUGHTS), kinds(line))
+        assertEquals(listOf(Kind.TITLE, Kind.THOUGHTS, Kind.TOOK), kinds(SummaryLine.of(steps, 5000)))
+    }
 }
