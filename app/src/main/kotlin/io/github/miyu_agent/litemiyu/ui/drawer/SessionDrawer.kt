@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,7 +61,7 @@ import kotlinx.coroutines.launch
  * 不在多选里。点删除先问一句（[RemoveSessionsDialog]），确认了出多选、这几行一起淡出，Engine 一个一个删；没删成的回到列表上，
  * 弹一句原因（[RemovalToasts]）。删得慢（在跑的要先停）时「会话」那一行写进度。
  *
- * [moving]：抽屉开着（转圈只在这时走表）。[removal]：正在删的一批（先不画）。[dark]：现在是不是深色（换明暗的按钮画哪个）。
+ * [moving]：抽屉开着（转圈只在这时走表，「刚才」「19 分钟前」这时重算）。[removal]：正在删的一批（先不画）。[dark]：现在是不是深色（换明暗的按钮画哪个）。
  */
 @Composable
 fun SessionDrawer(
@@ -102,6 +103,15 @@ fun SessionDrawer(
         }
     }
     BackHandler(picking.on) { picking = picking.exit() }
+    // 「刚才」「19 分钟前」照的现在的时刻（[Ago]）：抽屉打开（开始滑出）时取一次，开着时每分钟再取一次，只重算字、不向核心取列表；
+    // 抽屉关着时这一段不跑。开着时列表换了（有会话刚有动静）也重取：不然刚有动静的那个比取的「现在」还晚，算成比现在晚、写成日期
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(moving, sessions) {
+        while (moving) {
+            now = System.currentTimeMillis()
+            delay(Ago.TICK_MS)
+        }
+    }
     // 正在删的先不画（删不成的回来）；删得慢的「会话」那一行写进度（快的不写，免得一闪）
     val hidden = removal?.hidden.orEmpty()
     val listed = if (hidden.isEmpty()) sessions else sessions.filter { it.sessionId !in hidden }
@@ -233,6 +243,7 @@ fun SessionDrawer(
                         moving = moving,
                         armed = armed == s.sessionId,
                         picked = if (pick.on) s.sessionId in pick.ids else null,
+                        now = now,
                         onClick = {
                             when {
                                 pick.on -> {
