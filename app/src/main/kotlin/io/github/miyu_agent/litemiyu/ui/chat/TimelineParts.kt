@@ -63,7 +63,10 @@ fun Ticking(since: Long, write: (Long) -> String, style: TextStyle, color: Color
             delay(1000 - (t - since) % 1000)
         }
     }
-    Text(write(now - since), color = color, style = style, maxLines = 1, modifier = modifier)
+    val shown = write(now - since)
+    // 量多会话来回切换时走表跳不跳（帮手九十七）：每次写的字
+    MotionTrace.frame { "TK $shown" }
+    Text(shown, color = color, style = style, maxLines = 1, modifier = modifier)
 }
 
 /** 转圈（lucide `loader-circle`，900 毫秒一圈）：只转图层，不重组，拍子是共用的 [AnimClock]；系统移除了动画时不转。 */

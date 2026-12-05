@@ -314,6 +314,8 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val tc = tlColors()
     // 换词、走表、重试的那句（核心给的报错里可能有表情、全角字）都放进同一个定死的格子（[onLine]），同一条基线、不上下动（docs/02 第四节）
     val slot = rememberLineSlot(PulseStyle)
+    // 量多会话来回切换时走表跳不跳（帮手九十七）：每次组合时写的词和用时
+    MotionTrace.frame { "TP w=$word c=$clock" }
     if (waiting) {
         Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.onLine(slot).testTag("pulse_waiting"))
         return

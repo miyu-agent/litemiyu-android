@@ -238,6 +238,8 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
 @Composable
 private fun RowScope.LivePeek(step: Step, color: Color, slot: LineSlot) {
     val text = liveText(step)
+    // 量多会话来回切换时窥视的字是不是当场最新的（帮手九十七）：每次组合时字有多长
+    MotionTrace.frame { "PK n=${text.length}" }
     val peek = remember(text) { StepLines.peek(text) }
     if (peek.isNotEmpty()) {
         Sep(color, slot)
