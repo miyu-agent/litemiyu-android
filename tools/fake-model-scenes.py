@@ -34,6 +34,9 @@
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
+    SCENE-GLYPH-<类>  照真模型的节奏想约 40 秒（每秒约 100 个字），平常的字里隔一小段夹一串要换字体才画得出的字（类：MATH「λ⁴ ∝ ≥ ∑」、
+                  CIRCLE「① ② ③」、EMOJI「🙂🚀」、FULL「ａｂｃ１２」、CJK「中文」、SUP「x² m³ ⁿ」、ARROW「→ ⇒ ✓」、TALL 缅文和藏文（回退字体的上下伸量比汉字还大）、ALL 轮着来）：量一行里换了字那一行动不动
+    SCENE-TYPO-<语言>  一篇带标题、段落、列表、代码块、表格、引用的回答（语言：EN、ZH、MIX、JA、VI、FR；TZH、TEN 是「正文 + 两列六行的表格 + 正文」），看正文的排版用
     SCENE-TOKTHINK   照真模型的节奏想约 50 秒（每 10 毫秒来一小段、每段 2 个字，约每秒 200 个字，同真机上 deepseek 的思考），再说一句：量在想时的开销用
     SCENE-ROLL50  量在想的窗口闪不闪、点开上面一段抽不抽（帮手五十六）：先想一下、读工作目录、跑一条命令，说一句（上面那一段收起），
                   再跑一条命令、接着想约 20 秒（每 50 毫秒来一段，行长短不一），再跑一条命令，最后说一句
@@ -473,6 +476,188 @@ def hold_scene(scene, step):
     return text("想好了。", think, thought_gap=0.1)
 
 
+GLYPHS = {"MATH": "λ⁴ ∝ ≥ ∑", "CIRCLE": "① ② ③", "EMOJI": "🙂🚀", "FULL": "ａｂｃ１２", "CJK": "中文的字", "SUP": "x² m³ ⁿ", "ARROW": "→ ⇒ ✓", "TALL": "မြန်မာ བོད ཀྵ"}
+
+
+def glyph_scene(kind):
+    """帮手九十一：平常的英文、中文交替，隔约 90 个字夹一串回退字体的字；每 10 毫秒 1 个字（约每秒 100 个字），约 40 秒。"""
+    kinds = list(GLYPHS) if kind == "ALL" else [kind]
+    # 平常的字只用英文（真机上的样子：英文的思考里偶尔出一个 λ⁴）；要中文的用 CJK 那一类
+    plain = ["the scattering goes with the inverse fourth power of the wavelength, so blue light ",
+             "Rayleigh vs Mie, optical depth and density fluctuations in a uniform medium "]
+    out, n = [], 0
+    while sum(len(x) for x in out) < 4000:
+        out.append(plain[n % len(plain)])
+        out.append(GLYPHS.get(kinds[n % len(kinds)], "λ⁴") + " ")
+        n += 1
+    return stream_text("".join(out), "reasoning_content", piece=1, gap=0.01) + stream_text("想好了。") + [(delta({}, "stop", True), 0)]
+
+
+def typo_doc(lang):
+    """帮手九十一：看正文排版用的一篇回答（同一篇结构：标题、段落、列表、代码块、表格、引用、行内代码、粗体、链接）。"""
+    if lang == "ZH":
+        return """# 为什么天空是蓝色的
+
+阳光看起来是白色的，其实是各种颜色的光混在一起。它穿过大气层时，会碰到氮气和氧气的分子。这些分子比光的波长小得多，所以散射的强度和波长的四次方成反比：波长越短，散射得越厉害。蓝光的波长大约是 450 纳米，红光大约是 650 纳米，算下来蓝光被散射的程度是红光的四倍多。
+
+被散射的蓝光从天空的各个方向进入我们的眼睛，所以我们看到的天空是蓝色的。紫光的波长更短，散射得更多，但是太阳光里紫光本来就少，我们的眼睛对紫光也不太敏感，再加上高空的臭氧会吸收一部分，所以天空看起来是蓝色而不是紫色。
+
+## 日出和日落为什么是红色的
+
+太阳在地平线附近时，阳光要穿过的大气比正午时厚得多。一路上蓝光几乎都被散射掉了，剩下到达眼睛的主要是**红光和橙光**。
+
+1. 正午：光走的路短，散射少，太阳看起来发白。
+2. 傍晚：光走的路长，蓝光被散射光，太阳和周围的云发红。
+3. 空气里灰尘、水汽多的时候，颜色会更浓。
+
+### 用一小段代码算一下
+
+```python
+def ratio(blue_nm=450, red_nm=650):
+    return (red_nm / blue_nm) ** 4  # 约 4.4
+```
+
+| 颜色 | 波长（纳米） | 相对散射强度 |
+|---|---|---|
+| 紫 | 400 | 7.0 |
+| 蓝 | 450 | 4.4 |
+| 红 | 650 | 1.0 |
+
+> 云是白色的，是因为云里的水滴比光的波长大得多，各种颜色的光散射得差不多一样多。
+
+想深入了解可以查「瑞利散射」和「米氏散射」，或者看 `docs/optics.md` 里的说明。
+"""
+    if lang == "TZH":
+        return """先说结论：手机上读得舒服，主要看行距、段距和一行有多少个字，下面这张表是常见的几个经验值。
+
+| 项目 | 经验值 |
+|---|---|
+| 中文正文的行高 | 字号的 1.6 到 1.8 倍，汉字是满格的，行距太小会显得一片黑 |
+| 英文正文的行高 | 字号的 1.4 到 1.6 倍 |
+| 段和段之间 | 不小于半个行高 |
+| 一行的长度 | 英文 45 到 75 个字符，中文 20 到 35 个字 |
+| 标题 | 上面的空比下面大，让标题贴着它管的那一段 |
+| 表格 | 格子里的字离线至少半个字高，线要淡 |
+
+表格读完以后接着是正文：如果表格和上下的段落挨得太近，看起来就像挤在一起的一大块，眼睛找不到从哪里开始读。
+"""
+    if lang == "TEN":
+        return """In short, comfortable reading on a phone comes down to line height, paragraph spacing and line length. The table below lists the usual rules of thumb.
+
+| Item | Rule of thumb |
+|---|---|
+| Line height for Chinese | 1.6 to 1.8 times the font size, because every glyph fills its square |
+| Line height for English | 1.4 to 1.6 times the font size |
+| Paragraph spacing | At least half a line |
+| Line length | 45 to 75 characters in English, 20 to 35 in Chinese |
+| Headings | More space above than below, so a heading sticks to its section |
+| Tables | Keep text at least half a glyph away from the rules, and keep the rules light |
+
+After the table the answer goes on in prose: when a table sits too close to the paragraphs around it, the whole thing reads as one crowded block and the eye cannot find where to start.
+"""
+    if lang == "JA":
+        return """# 空が青く見える理由
+
+太陽の光は白く見えますが、実際にはさまざまな色の光が混ざっています。大気を通るとき、光は窒素や酸素の分子にぶつかり、波長の短い青い光ほど強く散乱されます。これを「レイリー散乱」と呼びます。
+
+## 夕焼けが赤い理由
+
+夕方は光が大気の中を長く進むため、青い光はほとんど散乱されてしまい、**赤やオレンジの光**だけが目に届きます。
+
+- 昼：光の通り道が短く、太陽は白っぽく見える。
+- 夕方：通り道が長く、空と雲が赤く染まる。
+
+```python
+ratio = (650 / 450) ** 4  # 約 4.4
+```
+
+> 雲が白いのは、水滴が光の波長よりずっと大きいからです。
+"""
+    if lang == "VI":
+        return """# Vì sao bầu trời có màu xanh?
+
+Ánh sáng mặt trời trông có vẻ trắng, nhưng thực ra là sự pha trộn của nhiều màu. Khi đi qua khí quyển, ánh sáng va chạm với các phân tử khí nitơ và ôxy. Ánh sáng có bước sóng ngắn như màu xanh lam bị tán xạ mạnh hơn nhiều so với màu đỏ — hiện tượng này gọi là **tán xạ Rayleigh**.
+
+## Vì sao hoàng hôn có màu đỏ?
+
+Lúc hoàng hôn, ánh sáng phải đi qua một lớp khí quyển dày hơn. Phần lớn ánh sáng xanh đã bị tán xạ trên đường đi, chỉ còn lại ánh sáng đỏ và cam đến được mắt người.
+
+- Buổi trưa: đường đi ngắn, mặt trời trông trắng.
+- Buổi chiều: đường đi dài, bầu trời ửng đỏ, mây chuyển sang màu cam rực rỡ.
+
+> Mây có màu trắng vì những giọt nước trong mây lớn hơn nhiều so với bước sóng của ánh sáng.
+"""
+    if lang == "FR":
+        return """# Pourquoi le ciel est-il bleu ?
+
+La lumière du Soleil paraît blanche, mais elle réunit en réalité toutes les couleurs. En traversant l'atmosphère, elle rencontre des molécules d'azote et d'oxygène bien plus petites que sa longueur d'onde : la lumière bleue, de courte longueur d'onde, est diffusée beaucoup plus fortement que la rouge. C'est la **diffusion de Rayleigh**.
+
+## Pourquoi le coucher de soleil est-il rouge ?
+
+Au crépuscule, la lumière traverse une épaisseur d'atmosphère bien plus grande. Presque tout le bleu a été diffusé en chemin ; il ne reste que le rouge et l'orangé, d'où ces couleurs éclatantes à l'horizon.
+
+- À midi : trajet court, le Soleil paraît blanc.
+- Le soir : trajet long, le ciel et les nuages rougissent.
+
+> Les nuages sont blancs parce que leurs gouttelettes d'eau sont bien plus grosses que la longueur d'onde de la lumière.
+"""
+    if lang == "MIX":
+        return """# 用 Gradle 编 Android 的 release 包
+
+先在项目根目录跑 `./gradlew assembleRelease`，Gradle 会依次执行 compile、R8 shrink 和 sign 这几步。如果你用的是 Kotlin 2.1 和 AGP 8.7，第一次编大约要 3 到 5 分钟（取决于 CPU 和 SSD 的速度），之后有 build cache 会快很多。
+
+## 常见的问题
+
+1. **R8 报 OutOfMemoryError**：在 `gradle.properties` 里把 `org.gradle.jvmargs` 调到 `-Xmx4g`。
+2. 签名失败（`Keystore was tampered with, or password was incorrect`）：检查 `signingConfigs` 里的密码。
+3. 包太大：打开 `isMinifyEnabled = true` 和 `isShrinkResources = true`，再看 APK Analyzer 里哪个 `lib/` 最大。
+
+```kotlin
+android {
+    buildTypes { release { isMinifyEnabled = true } }
+}
+```
+
+| 步骤 | 耗时 | 说明 |
+|---|---|---|
+| compileKotlin | 92 s | 增量编译时只有几秒 |
+| minifyReleaseWithR8 | 41 s | 内存不够会很慢 |
+
+> 提示：CI 上记得缓存 `~/.gradle/caches`，可以省下一半时间。
+"""
+    return """# Why the sky is blue
+
+Sunlight looks white, but it is really a mixture of every color. As it travels through the atmosphere it runs into molecules of nitrogen and oxygen that are much smaller than the wavelength of light. For particles that small, the amount of scattering grows with the inverse fourth power of the wavelength, so short wavelengths are scattered far more strongly than long ones. Blue light at about 450 nm is scattered roughly 4.4 times as much as red light at 650 nm.
+
+That scattered blue light reaches your eyes from every direction in the sky, which is why the whole dome looks blue. Violet light is scattered even more, but the Sun emits less of it, ozone absorbs some of it high up, and our eyes are less sensitive to it, so the sky ends up looking blue rather than purple.
+
+## Why sunsets are red
+
+When the Sun is near the horizon, its light has to cross a much thicker slice of atmosphere. By the time it reaches you, most of the blue has been scattered away, leaving mostly **red and orange** light.
+
+1. At noon the path is short, so the Sun looks almost white.
+2. At sunset the path is long, so the Sun and nearby clouds turn red.
+3. Dust, smoke and humidity make the colors deeper.
+
+### A quick calculation
+
+```python
+def ratio(blue_nm=450, red_nm=650):
+    return (red_nm / blue_nm) ** 4  # about 4.4
+```
+
+| Color | Wavelength (nm) | Relative scattering |
+|---|---|---|
+| Violet | 400 | 7.0 |
+| Blue | 450 | 4.4 |
+| Red | 650 | 1.0 |
+
+> Clouds are white because their water droplets are much larger than the wavelength of light, so they scatter all colors about equally.
+
+For more, look up *Rayleigh scattering* and *Mie scattering*, or read the notes in `docs/optics.md`.
+"""
+
+
 ROLL_TOPICS = ["读一下配置文件", "看看 src/main 下面的目录结构，找出入口和几个主要的模块都在哪里", "跑一遍测试🧪", "核对日志里的报错",
                "想想要改哪几处，先改最小的那一处，再看看别的地方会不会受影响", "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/App.kt 这个文件要先读"]
 
@@ -739,6 +924,9 @@ def scene_and_step(msgs):
     for key in ("SCENE-WAKE", "SCENE-PACE"):
         if key in last_line:
             return key, steps, words
+    m = re.search(r"SCENE-(GLYPH|TYPO)-([A-Z]+)", last_line)
+    if m:
+        return m.group(0), steps, words
     if re.search(r"SCENE-SUBT-\d+", last_line):
         return "SCENE-SUBT", steps, words
     if "SCENE-STOPALL" in last_line:
@@ -763,6 +951,11 @@ def script(req):
             # 帮手七十三：会话之间发话要分得清两个会话的名字（第一句里带 TITLE-A、TITLE-B）
             if "TITLE-A" in words:
                 return text("甲会话🅰️ 改后端接口")
+            # 帮手九十一：量一行的字动不动，两种标题开头一样（Abc测试），一种后面带要换字体的字
+            if "TITLE-P" in words:
+                return text("Abc测试 平常的标题")
+            if "TITLE-G" in words:
+                return text("Abc测试 λ⁴ ∝ ① 🙂 ａｂ မြန်")
             if "TITLE-B" in words:
                 return text("乙会话🅱️ 照新的接口改前端页面和表单校验的那个很长的会话")
             return text("场面演示")
@@ -829,6 +1022,10 @@ def script(req):
         return roll50_scene(scene, msgs, step)
     if scene == "SCENE-LONG":
         return text(long_markdown())
+    if scene and scene.startswith("SCENE-GLYPH-"):
+        return glyph_scene(scene[len("SCENE-GLYPH-"):])
+    if scene and scene.startswith("SCENE-TYPO-"):
+        return stream_text(typo_doc(scene[len("SCENE-TYPO-"):]), piece=40, gap=0.01) + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-REAL":
         return real_scene(msgs, step)
     if scene == "SCENE-TL":

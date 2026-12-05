@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.AgentRows
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -68,9 +70,11 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
     }
     // 行数变化（又派了一个、做完了一个、翻一页）：每一行自己出来、收回去（[Unfold]，同这一叠里别的行，docs/02 第十一节第 20 条）
     val lines = rememberDockRows<AgentRows.Row>()
+    // 一行里的几段字放进同一个定死的格子（[onLine]）：子代理说的话里有要换字体的字时这一行不上下动（docs/02 第四节）
+    val slot = rememberLineSlot(AgentStyle)
     Column(Modifier.fillMaxWidth().testTag("agents")) {
         Line(dot = viewing == null, on = viewing == null, onClick = { onPick(null) }, tag = "agent_main") {
-            Text(stringResource(R.string.agents_main), color = if (viewing == null) c.text else tc.soft, style = AgentStyle, maxLines = 1)
+            Text(stringResource(R.string.agents_main), color = if (viewing == null) c.text else tc.soft, style = AgentStyle, maxLines = 1, modifier = Modifier.onLine(slot))
         }
         val aboveN = lastShown(w.above, w.start)
         Unfold(w.above, "dock-agents-above") { Hint(stringResource(R.string.agents_more_above, aboveN)) { start = AgentRows.page(rows.size, start, down = false) } }
@@ -87,7 +91,7 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
                         style = AgentStyle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = NAME_MAX).testTag("agent_name_${job.job}"),
+                        modifier = Modifier.onLine(slot).widthIn(max = NAME_MAX).testTag("agent_name_${job.job}"),
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -96,7 +100,7 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
                         style = AgentStyle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).testTag("agent_status_${job.job}"),
+                        modifier = Modifier.weight(1f).onLine(slot).testTag("agent_status_${job.job}"),
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
@@ -104,7 +108,7 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
                         color = color,
                         style = AgentStyle,
                         maxLines = 1,
-                        modifier = Modifier.testTag("agent_stats_${job.job}"),
+                        modifier = Modifier.onLine(slot).testTag("agent_stats_${job.job}"),
                     )
                 }
             } }

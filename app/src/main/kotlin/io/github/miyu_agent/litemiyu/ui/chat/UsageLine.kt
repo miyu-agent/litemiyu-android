@@ -41,6 +41,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.ContextState
 import io.github.miyu_agent.litemiyu.engine.JobsView
@@ -112,7 +114,7 @@ fun UsageLine(
                     }
                     val text = leftText(state, row.cells, c, dot)
                     if (text.isNotEmpty()) {
-                        Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                        Text(text, color = c.dim, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.onLine(rememberLineSlot(FooterStyle)))
                     }
                 }
                 if (jobs != null && row.jobs != JobsForm.NONE) JobsEntry(jobs, jobsFull.orEmpty(), row.jobs == JobsForm.SHORT, onJobs)

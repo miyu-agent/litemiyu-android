@@ -48,6 +48,9 @@ import io.github.miyu_agent.litemiyu.engine.StepLines
 import io.github.miyu_agent.litemiyu.engine.StepName
 import io.github.miyu_agent.litemiyu.engine.StepStatus
 import io.github.miyu_agent.litemiyu.engine.Subject
+import io.github.miyu_agent.litemiyu.ui.LineSlot
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -154,6 +157,8 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
  *
  * 一行里的字同一条基线（项目主人 2026-12-05 第 3 条：原来各段 Text 各自在 19sp 的行里竖着居中，13sp 的名字、12sp 等宽的对象、
  * 11.5sp 等宽的用时字号和字体的上下伸量不一样，基线差一两个像素）：每一段都 [alignByBaseline]，图标、转圈照旧竖着居中。
+ * 基线的位置不跟着字变（项目主人 2026-12-05 晚「消息发出去，那一行在一开始的时候会上下抖动」，帮手九十一）：每一段都放进同一个
+ * 定死的格子（[onLine]，照 [Tl.Soft] 量的 [LineSlot]），窥视里出现、离开要换字体的字（λ⁴、∝、表情）时这一段的伸量变了也不挪。
  */
 @Composable
 internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepLine, spinning: Boolean, held: Boolean, opened: Boolean,
@@ -163,6 +168,7 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
     val bad = line.failed
     val soft = if (bad) c.error else tc.soft
     val thinking = step.kind == StepKind.THOUGHT && step.endedAt == null
+    val slot = rememberLineSlot(Tl.Soft)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -181,14 +187,14 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             val tool = line.name?.let { stringResource(stepNameRes(it)) }
             val name = if (line.preparing && tool != null) stringResource(R.string.step_prepare, tool) else tool ?: line.label.orEmpty()
-            val nameModifier = (if (line.titled) Modifier.weight(1f, fill = false) else Modifier).alignByBaseline()
+            val nameModifier = (if (line.titled) Modifier.weight(1f, fill = false) else Modifier).alignByBaseline().onLine(slot)
             // 名字和后面几段一样暗一档（甲不加粗、乙中等粗细，[TlLook]），和正文拉开（项目主人 2026-12-05「没有区分度」）
             if (thinking && spinning) {
                 ShimmerText(name, remember(tc, c) { Shimmer.timeline(tc.soft, c.accent) }, Tl.Name, nameModifier, trace = true)
             } else {
                 Text(name, color = soft, style = Tl.Name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = nameModifier)
             }
-            if (line.preparing) PrepareTime(step, soft, Modifier.alignByBaseline()) else StepTime(step, soft)
+            if (line.preparing) PrepareTime(step, soft, slot, Modifier.alignByBaseline().onLine(slot)) else StepTime(step, soft, slot)
             // 发话那一步的会话名照会话列表（同抽屉、同终端 `listed_title`、miyu-web `titleOf`）；列表里没有的照核心给的
             val listed = step.peer?.session?.let { LocalPeers.current?.titleOf(it) }
             val subject = when (val s = line.subject) {
@@ -197,7 +203,7 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
                 is Subject.Text -> if (listed != null) listed to false else s.text to s.mono
             }
             if (subject != null) {
-                Sep(soft)
+                Sep(soft, slot)
                 // 读、写、编辑的那个文件还在：点路径出「用其他应用打开」「分享」，路径下面一条细虚线表示能点（同正文里的文件路径）
                 val file = rememberOpenableFile(step)
                 Text(
@@ -206,21 +212,21 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
                     style = if (subject.second) Tl.Mono else Tl.Soft,
                     maxLines = 1,
                     overflow = if (subject.second && line.icon != StepIcon.COMMAND) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
+                    modifier = Modifier.weight(1f, fill = false).alignByBaseline().onLine(slot).then(if (file != null) Modifier.fileLink(file, soft) else Modifier),
                 )
             }
             when (val s = line.said) {
                 null -> {}
-                Said.NotRun -> { Sep(soft); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline()) }
-                is Said.Text -> { Sep(soft); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline()) }
+                Said.NotRun -> { Sep(soft, slot); Text(stringResource(R.string.step_not_run), color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline().onLine(slot)) }
+                is Said.Text -> { Sep(soft, slot); Text(s.text, color = soft, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline().onLine(slot)) }
             }
             if (line.added + line.removed > 0) {
-                Sep(soft)
-                Text("+${line.added}", color = c.added, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline())
-                Text(" −${line.removed}", color = c.removed, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline())
+                Sep(soft, slot)
+                Text("+${line.added}", color = c.added, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline().onLine(slot))
+                Text(" −${line.removed}", color = c.removed, style = Tl.Soft, maxLines = 1, modifier = Modifier.alignByBaseline().onLine(slot))
             }
             // 窥视只在正在想的时候有（做完的思考那一行不带，项目主人 2026-12-05 第 1 条）；点开看全文时不要
-            if (thinking && !opened) LivePeek(step, soft)
+            if (thinking && !opened) LivePeek(step, soft, slot)
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
@@ -230,12 +236,12 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
 
 /** 窥视（正在想的字的最后一小段）：读最新的字（[liveText]），新字来了只有这一小块重组，不带着那一行。 */
 @Composable
-private fun RowScope.LivePeek(step: Step, color: Color) {
+private fun RowScope.LivePeek(step: Step, color: Color, slot: LineSlot) {
     val text = liveText(step)
     val peek = remember(text) { StepLines.peek(text) }
     if (peek.isNotEmpty()) {
-        Sep(color)
-        PeekTail(peek, color, Modifier.weight(1f, fill = false).alignByBaseline())
+        Sep(color, slot)
+        PeekTail(peek, color, Modifier.weight(1f, fill = false).alignByBaseline().onLine(slot))
     }
 }
 
@@ -247,17 +253,17 @@ private fun LiveThoughtBody(step: Step, color: Color, modifier: Modifier) {
 
 /** 用时：思考、命令有；在走的自己走表。 */
 @Composable
-private fun RowScope.StepTime(step: Step, color: Color) {
-    val BASE = Modifier.alignByBaseline()
+private fun RowScope.StepTime(step: Step, color: Color, slot: LineSlot) {
+    val BASE = Modifier.alignByBaseline().onLine(slot)
     if (!step.timed) return
     val end = step.endedAt
     when (step.kind) {
         StepKind.THOUGHT -> {
-            Sep(color)
+            Sep(color, slot)
             if (end == null) Ticking(step.startedAt, TlTime::secs, Tl.Time, color, BASE) else Text(TlTime.thought(end - step.startedAt), color = color, style = Tl.Time, modifier = BASE)
         }
         StepKind.COMMAND -> if (step.status != StepStatus.REFUSED) {
-            Sep(color)
+            Sep(color, slot)
             if (end == null) Ticking(step.startedAt, TlTime::job, Tl.Time, color, BASE) else Text(TlTime.tool(end - step.startedAt), color = color, style = Tl.Time, modifier = BASE)
         }
         else -> {}
@@ -275,10 +281,10 @@ private fun Status(step: Step, spinning: Boolean, color: Color) {
     }
 }
 
-/** 几段之间的「·」（miyu-web `--tl-sep`，和对象一个颜色），和那一行的字同一条基线。 */
+/** 几段之间的「·」（miyu-web `--tl-sep`，和对象一个颜色），和那一行的字同一条基线（放进那一行的格子 [slot]）。 */
 @Composable
-fun RowScope.Sep(color: Color) {
-    Text("·", color = color, style = Tl.Soft, modifier = Modifier.alignByBaseline().padding(horizontal = 5.dp))
+fun RowScope.Sep(color: Color, slot: LineSlot) {
+    Text("·", color = color, style = Tl.Soft, modifier = Modifier.alignByBaseline().onLine(slot).padding(horizontal = 5.dp))
 }
 
 /**

@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import io.github.miyu_agent.litemiyu.engine.LoopView
@@ -113,17 +115,19 @@ private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: 
     val c = LocalLm.current
     val untitled = stringResource(R.string.untitled)
     val context = LocalContext.current
+    // 标题、时间各段放进同一个定死的格子（[onLine]）：标题里有表情、全角字时这一行不变高、字不上下挪（docs/02 第四节）
+    val slot = rememberLineSlot(TitleStyle)
     if (armed) {
         // 开着循环的也算在跑（删了循环跟着停）
         val ask = if (activity?.busy == true || activity?.looping == true) R.string.delete_running_confirm else R.string.delete_confirm
-        Text(stringResource(ask), color = c.error, style = TitleStyle, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline())
+        Text(stringResource(ask), color = c.error, style = TitleStyle, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().onLine(slot))
         Text(
             s.title ?: untitled,
             color = c.dim,
             style = WhenStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).alignByBaseline().padding(start = GAP),
+            modifier = Modifier.weight(1f).alignByBaseline().onLine(slot).padding(start = GAP),
         )
         return
     }
@@ -134,7 +138,7 @@ private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: 
         fontWeight = if (active) FontWeight.Bold else null,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f).alignByBaseline().testTag("session_title"),
+        modifier = Modifier.weight(1f).alignByBaseline().onLine(slot).testTag("session_title"),
     )
     // 开着循环、挂着定时触发的（docs/02 第二十三节）：右端换成「◷ 循环 13:07」，到点会自己开一轮、自己花钱，一眼看得出；
     // 下一次的时刻比上一次活动的时间要紧，两样都放标题就剩不下几个字
@@ -144,7 +148,7 @@ private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: 
         val locale = LocalConfiguration.current.locales[0]
         val label = remember(s.updatedAt, now, locale) { Times.parse(s.updatedAt)?.let { Ago.text(it, now, SystemWords(context)) } }
         if (label != null) {
-            Text(label, color = c.dim, style = WhenStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().padding(start = GAP).testTag("session_when"))
+            Text(label, color = c.dim, style = WhenStyle, maxLines = 1, softWrap = false, modifier = Modifier.alignByBaseline().onLine(slot).padding(start = GAP).testTag("session_when"))
         }
     }
 }

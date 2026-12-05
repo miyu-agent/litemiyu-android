@@ -18,9 +18,9 @@ import io.github.miyu_agent.litemiyu.engine.Step
  * 字在画的那一步照共用的表（[AnimClock]，每秒 20 拍）写；占的宽照「00.0s」量好，不跟着数字左右挪。系统移除了动画时一秒换一次。
  */
 @Composable
-fun RowScope.PrepareTime(step: Step, color: Color, modifier: Modifier = Modifier) {
+fun RowScope.PrepareTime(step: Step, color: Color, slot: io.github.miyu_agent.litemiyu.ui.LineSlot, modifier: Modifier = Modifier) {
     if (!step.timed) return
-    Sep(color)
+    Sep(color, slot)
     val measurer = rememberTextMeasurer()
     val style = Tl.Name
     val width = remember(measurer) { measurer.measure(TEMPLATE, style).size.width }

@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.OpenSession
@@ -63,14 +65,15 @@ internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, runn
                 if (menuDot) MenuDot()
             }
         }
+        // 标题从「新会话」换成起好的标题（可能带表情）时不上下动：放进定死的格子（[onLine]，docs/02 第四节）
+        val titleStyle = androidx.compose.material3.LocalTextStyle.current.merge(TitleBarStyle)
         Text(
             agent?.let { it.tag.ifEmpty { stringResource(R.string.agents_tag, it.title) } } ?: s.title ?: stringResource(R.string.untitled),
             color = c.text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Medium,
+            style = titleStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).testTag("title"),
+            modifier = Modifier.weight(1f).onLine(rememberLineSlot(titleStyle)).testTag("title"),
         )
         SideToggle(side, enabled = s.sessionId != null, running = running)
     }
@@ -164,3 +167,6 @@ internal fun PeekLifecycle(engine: Engine, active: Boolean) {
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
 }
+
+/** 顶栏的标题：17sp、中等粗细（行高照主题正文的）。 */
+private val TitleBarStyle = androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium)

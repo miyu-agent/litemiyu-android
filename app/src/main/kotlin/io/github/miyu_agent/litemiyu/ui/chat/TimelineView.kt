@@ -48,6 +48,8 @@ import io.github.miyu_agent.litemiyu.engine.SummaryLine
 import io.github.miyu_agent.litemiyu.engine.SummaryLine.Kind
 import io.github.miyu_agent.litemiyu.engine.activeStep
 import io.github.miyu_agent.litemiyu.ui.theme.LmColors
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -186,10 +188,12 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, modifier: Modifier,
 private fun SummaryText(title: String?, rest: AnnotatedString, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
     // 短标题照名字的字（乙是中等粗细），后面几段照对象的字（甲两样一样）
     val twoChars = with(LocalDensity.current) { (Tl.Soft.fontSize * 2.6f).toPx() }
+    // 两段都放进同一个定死的格子（[onLine]）：短标题、文件名里有要换字体的字（表情、全角）时基线和高度不跟着变（帮手九十一）
+    val slot = rememberLineSlot(Tl.Soft)
     Layout(
         content = {
-            if (title != null) Text(title, color = color, style = Tl.Name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-            Text(rest, color = color, style = Tl.Soft, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+            if (title != null) Text(title, color = color, style = Tl.Name, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.onLine(slot))
+            Text(rest, color = color, style = Tl.Soft, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.onLine(slot))
         },
         modifier = modifier,
     ) { ms, c ->

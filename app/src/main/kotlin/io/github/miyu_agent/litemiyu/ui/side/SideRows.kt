@@ -14,6 +14,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -39,7 +41,8 @@ internal fun JumpRows(said: List<SideFacts.Said>, current: String?, all: Boolean
             modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { onJump(s.key) }.testTag("jump_${s.key}"),
         ) {
             Text(if (s.key == current) "›" else "", color = c.accent, style = SmallStyle, modifier = Modifier.width(MARK))
-            Text(s.line, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // 一行的字放进定死的格子（[onLine]）：话里有表情、全角字时字不上下挪（docs/02 第四节）
+            Text(s.line, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.onLine(rememberLineSlot(SmallStyle)))
         }
     }
 }

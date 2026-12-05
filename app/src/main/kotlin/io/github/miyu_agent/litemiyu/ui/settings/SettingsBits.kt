@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -80,14 +82,17 @@ fun SettingsPage(
                 } else {
                     Spacer(Modifier.width(16.dp))
                 }
+                // 页面的标题（供应商、模型的名字可能带表情、全角字）放进定死的格子（[onLine]），同对话页的顶栏（docs/02 第四节）
+                val titleStyle = androidx.compose.material3.LocalTextStyle.current.merge(
+                    androidx.compose.ui.text.TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Medium),
+                )
                 Text(
                     title,
                     color = c.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = titleStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).onLine(rememberLineSlot(titleStyle)),
                 )
                 actions()
             }

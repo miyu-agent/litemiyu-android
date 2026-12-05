@@ -29,7 +29,17 @@ import kotlin.math.roundToInt
  * （12sp 的字约 16dp）。伸出去的那截只往上下，不往左右，不碰并排的复制、重做。字放不下被截短时只点得到露着的那一截。
  */
 @Composable
-internal fun LinkedLine(text: AnnotatedString, at: Int, length: Int, linkColor: Color, color: Color, style: TextStyle, onClick: () -> Unit) {
+internal fun LinkedLine(
+    text: AnnotatedString,
+    at: Int,
+    length: Int,
+    linkColor: Color,
+    color: Color,
+    style: TextStyle,
+    onClick: () -> Unit,
+    /** 给那一行字的（定死行高的格子 [io.github.miyu_agent.litemiyu.ui.onLine]）。 */
+    line: Modifier = Modifier,
+) {
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val label = text.text.substring(at, at + length)
     Box {
@@ -44,6 +54,7 @@ internal fun LinkedLine(text: AnnotatedString, at: Int, length: Int, linkColor: 
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
             onTextLayout = { layout = it },
+            modifier = line,
         )
         layout?.let { l ->
             // 那一段字在这一行里露着的左右（被截短的只到露着的那一截）

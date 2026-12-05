@@ -43,6 +43,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.AgentRows
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -146,6 +148,7 @@ private fun FirstRow(
                     style = QueueStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.onLine(rememberLineSlot(QueueStyle)),
                 )
             }
         }
@@ -185,7 +188,7 @@ private fun EditingRow(onCancel: () -> Unit) {
     val tc = tlColors()
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).testTag("editing")) {
         Icon(StepIcons.Edit, null, tint = c.faint, modifier = Modifier.padding(end = 6.dp).size(14.dp))
-        Text(stringResource(R.string.editing_said), color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.editing_said), color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).onLine(rememberLineSlot(QueueStyle)))
         Text(
             stringResource(R.string.edit_cancel),
             color = c.accent,
@@ -218,11 +221,13 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
             .heightIn(min = TOUCH_MIN)
             .clickable(onClickLabel = stringResource(R.string.withdraw), role = Role.Button, onClick = onWithdraw),
     ) {
-        Text("↳ ", color = c.faint, style = QueueStyle)
+        // 一行里的字放进同一个定死的格子（[onLine]）：话里有表情、全角字时这一行不上下动（docs/02 第四节）
+        val slot = rememberLineSlot(QueueStyle)
+        Text("↳ ", color = c.faint, style = QueueStyle, modifier = Modifier.onLine(slot))
         // 只带附件、没有字的：那一格写几个附件
         val count = q.attachments.size
         val files = if (count > 0) pluralStringResource(R.plurals.attach_count, count, count) else ""
-        Text(flat.ifEmpty { files }, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(flat.ifEmpty { files }, color = tc.soft, style = QueueStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).onLine(slot))
         // 带着附件的：写几个（撤回时附件回到附件区）
         if (count > 0 && flat.isNotEmpty()) {
             Text(
@@ -230,7 +235,7 @@ private fun QueuedRow(q: Queued, modifier: Modifier, onWithdraw: () -> Unit) {
                 color = c.faint,
                 style = QueueStyle.copy(fontSize = 12.sp),
                 maxLines = 1,
-                modifier = Modifier.padding(start = 8.dp).testTag("queued_attach"),
+                modifier = Modifier.onLine(slot).padding(start = 8.dp).testTag("queued_attach"),
             )
         }
         // 撤回：一个小图标（手机没有悬停，一直露着；miyu-web 悬停时露「撤回」两个字）
@@ -306,8 +311,10 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         }
     }
     val tc = tlColors()
+    // 换词、走表、重试的那句（核心给的报错里可能有表情、全角字）都放进同一个定死的格子（[onLine]），同一条基线、不上下动（docs/02 第四节）
+    val slot = rememberLineSlot(PulseStyle)
     if (waiting) {
-        Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.testTag("pulse_waiting"))
+        Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.onLine(slot).testTag("pulse_waiting"))
         return
     }
     val spec = remember(c) { Shimmer.pulse(c.accent) }
@@ -316,10 +323,10 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         // 最宽的词，短词后面空一大截，2026-12-01 项目主人在终端上否了「一直留着最大字符串的宽度」）。
         // 点 `.`、`..`、`...` 跟着流光轮（一趟三格），没画的格子占着地方：点轮换时用时不左右跳
         val length = word.length
-        ShimmerText(word + ".".repeat(DOTS), spec, PulseStyle, restartKey = since, cut = { phase -> length + (phase * DOTS).toInt().coerceIn(0, DOTS - 1) + 1 })
+        ShimmerText(word + ".".repeat(DOTS), spec, PulseStyle, Modifier.onLine(slot), restartKey = since, cut = { phase -> length + (phase * DOTS).toInt().coerceIn(0, DOTS - 1) + 1 })
         // 间距照 miyu-web `.pulse-clock` 的 0.4em（13sp 的字约 5dp）
         Spacer(Modifier.width(5.dp))
-        Text(clock, color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.testTag("pulse_clock"))
+        Text(clock, color = spec.base, style = PulseStyle.copy(fontSize = 13.sp), maxLines = 1, modifier = Modifier.onLine(slot).testTag("pulse_clock"))
         if (retry != null) {
             val wait = retryWait
             Text(
@@ -329,7 +336,7 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
                 style = PulseStyle.copy(fontSize = 13.sp, fontWeight = FontWeight.Normal),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).testTag("pulse_retry"),
+                modifier = Modifier.weight(1f, fill = false).onLine(slot).testTag("pulse_retry"),
             )
         }
     }

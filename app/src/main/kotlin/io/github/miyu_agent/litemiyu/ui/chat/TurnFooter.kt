@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -172,6 +174,7 @@ private fun TurnDetails(u: TurnUsage) {
 private fun FooterLines(cells: FooterCells, model: Int, buttonPx: Int, beside: Int, modifier: Modifier = Modifier, link: Pair<String, () -> Unit>? = null) {
     val measurer = rememberTextMeasurer()
     val dot = rememberDotStyle(FooterStyle)
+    val slot = rememberLineSlot(FooterStyle)
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
         val lines = remember(cells, model, room, buttonPx, beside, measurer, dot) {
@@ -184,10 +187,19 @@ private fun FooterLines(cells: FooterCells, model: Int, buttonPx: Int, beside: I
                 val text = dotted(l, dot)
                 // 能点的那一段（「后台仍有 N 个任务在运行」）照它在画出来的字里的位置找（「 · 」换成了画的点，不照原来的字数）
                 val at = link?.let { text.text.indexOf(it.first) } ?: -1
+                // 每一行放进定死的格子（[onLine]）：模型名、标题里有要换字体的字时这一行不变高（docs/02 第四节）
                 if (link != null && at >= 0) {
-                    LinkedLine(text, at, link.first.length, LocalLm.current.accent, LocalLm.current.faint, FooterStyle, link.second)
+                    LinkedLine(text, at, link.first.length, LocalLm.current.accent, LocalLm.current.faint, FooterStyle, link.second, Modifier.onLine(slot))
                 } else {
-                    Text(text, color = LocalLm.current.faint, style = FooterStyle, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        text,
+                        color = LocalLm.current.faint,
+                        style = FooterStyle,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.onLine(slot),
+                    )
                 }
             }
         }
