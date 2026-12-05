@@ -105,8 +105,8 @@ internal fun Follower.reflowed(items: List<LazyListItemInfo>, width: Int): Boole
 /** 记下这一帧最上面看得见的那一行（它的下沿在视口上沿以下：offset 是从视口下沿量到它的下沿）。 */
 internal fun Follower.noteTop(items: List<LazyListItemInfo>, view: Int) {
     val r = reflow
-    // 一次配置变化的几次重排还没停：变以前记下的那一行留着（[Reflow.held]）
-    if (System.nanoTime() < r.heldUntil) return
+    // 每一次排版都记（配置变化的几次重排期间也记：重排以后屏幕不动就不再排版，这时记下的就是重排以后的样子，下一次配置变化照它）；
+    // 几次重排连着的那一会儿 [Follower.reflowed] 照 [Reflow.held]，不照这里
     val top = items.filter { it.key != Follower.PAD_KEY && it.offset < view }.maxByOrNull { it.index }
     r.topKey = top?.key
     r.topEdge = top?.edge() ?: 0f
