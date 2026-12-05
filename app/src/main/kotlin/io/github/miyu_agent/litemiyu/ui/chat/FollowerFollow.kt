@@ -51,11 +51,12 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     val settling = releaseAt >= 0 || release != null
     if (dv > 0 && motion) {
         val room = dv - g.roundToInt()
-        val ate = if (kb) ateKb else ateDock + DockMotion.ledger.owed(dd)
+        val mine = Reveal.keyboardGave(kb, imeClosing)
+        val ate = if (mine) ateKb else ateDock + DockMotion.ledger.owed(dd)
         val sending = System.nanoTime() < sentUntil
         back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal)
-        if (kb) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
-        if (back > 0) MotionTrace.frame { "G back=$back kb=$kb ate=$ate" }
+        if (mine) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
+        if (back > 0) MotionTrace.frame { "G back=$back kb=$mine ate=$ate" }
     }
     if (dv > 0 && motion && bp == 0) {
         // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下

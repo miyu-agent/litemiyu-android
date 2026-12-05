@@ -121,4 +121,15 @@ class RevealTest {
         // 这一帧内容没变：同照排完的
         assertEquals(172, Reveal.before(raw = 172f, own = 0f))
     }
+
+    @Test
+    fun `视口变高只在键盘收的时候算键盘的，键盘弹出时那一叠在收照那一叠的账`() {
+        // 帮手九十二（trace-b1-running2，queue b）：撤回排着的话，键盘弹出（cl=false）的同时那一条收、视口 +24、+3、+6、+6：原来记成键盘的
+        assertFalse(Reveal.keyboardGave(kb = true, closing = false))
+        assertTrue(Reveal.keyboardGave(kb = true, closing = true))
+        assertFalse(Reveal.keyboardGave(kb = false, closing = true))
+        // 和视口变矮的那一条对称
+        assertTrue(Reveal.keyboardAte(kb = true, closing = false))
+        assertFalse(Reveal.keyboardAte(kb = true, closing = true))
+    }
 }
