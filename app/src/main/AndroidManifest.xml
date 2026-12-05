@@ -39,10 +39,15 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LiteMiyu">
         <!-- windowSoftInputMode：输入法弹出时页面让出位置（Compose 自己按 IME 的 inset 排）。
-             configChanges 的 uiMode：系统、应用的明暗变了不重建页面，Compose 照新的配置重画（外观页上点「深色」时不闪）。 -->
+             configChanges：这几种配置变化不重建页面，Compose 照新的配置重画（docs/02 第二十七节）：明暗（uiMode）；应用语言、系统语言和
+             文字方向（locale、layoutDirection）；转屏、分屏和小窗拖动、折叠屏开合（orientation、screenSize、smallestScreenSize、
+             screenLayout）；系统字体大小、显示大小、粗体字（fontScale、density、fontWeightAdjustment）；接上、拔掉实体键盘（keyboard、
+             keyboardHidden、navigation）。重建会丢掉页面上人留下的东西（往上翻着的位置、展开的段、开着的面板、填了一半的答案），
+             重画不闪、不重放进场动画。没列的（mcc、mnc、换主题包之类）照旧重建：每个会话滚到哪、展开了哪几段放在 Application 里
+             （SessionViews），表单用 rememberSaveable。 -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="uiMode"
+            android:configChanges="uiMode|locale|layoutDirection|orientation|screenSize|smallestScreenSize|screenLayout|fontScale|density|fontWeightAdjustment|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

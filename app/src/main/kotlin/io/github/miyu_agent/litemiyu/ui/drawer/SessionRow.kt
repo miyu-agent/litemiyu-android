@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -114,7 +115,8 @@ internal fun SessionRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val label = remember(s.updatedAt) { Times.parse(s.updatedAt)?.let { whenText(context, it) } }
+                // 换了语言（页面不重建，docs/02 第二十七节）照新的语言重写「刚刚」「昨天」
+                val label = remember(s.updatedAt, LocalConfiguration.current.locales) { Times.parse(s.updatedAt)?.let { whenText(context, it) } }
                 // 开着循环、挂着定时触发的（docs/02 第二十三节）：第二行后面「◷ 循环 13:07」，到点会自己开一轮、自己花钱，一眼看得出
                 if (activity?.looping == true) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

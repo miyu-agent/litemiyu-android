@@ -84,6 +84,7 @@ fun MessageList(
     follower.motion = Motion.on()
     follower.ime = LocalIme.current
     follower.extendPx = with(LocalDensity.current) { EXTEND.roundToPx() }
+    ReflowOn(follower)
     val bottomKey = items.lastOrNull()?.key
     // 这个会话的列表画出来（第一次、切回来、从别的页面回来）：直接到位。切走的时候到的不算新到的（不放进场的过渡）
     remember(follower) {

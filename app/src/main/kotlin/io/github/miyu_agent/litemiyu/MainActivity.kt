@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 val dark = LocalDark.current
                 val background = MaterialTheme.colorScheme.background.toArgb()
                 SideEffect { followLook(dark, background) }
-                App(engine, app.navigator, app.platform)
+                App(engine, app.navigator, app.platform, app.sessionViews)
             }
         }
     }

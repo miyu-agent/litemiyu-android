@@ -32,7 +32,7 @@ object Notices {
     /** 会话编号放在点通知的 Intent 里。 */
     const val EXTRA_SESSION = "io.github.miyu_agent.litemiyu.SESSION"
 
-    /** 建两个渠道（Android 8 起才有渠道；建过的再建不变）。 */
+    /** 建两个渠道（Android 8 起才有渠道；建过的再建只照现在的语言改名字，别的设置不变）。 */
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(NotificationManager::class.java) ?: return

@@ -58,6 +58,7 @@ import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.chat.DockBanners
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
+import io.github.miyu_agent.litemiyu.ui.chat.SessionViews
 import io.github.miyu_agent.litemiyu.ui.drawer.SessionDrawer
 import io.github.miyu_agent.litemiyu.ui.chat.LocalAnimClock
 import io.github.miyu_agent.litemiyu.ui.chat.rememberAnimClock
@@ -77,7 +78,7 @@ import kotlinx.coroutines.launch
  * 对话页离开时它的界面状态（输入框里的字、滚到哪儿）由 [rememberSaveableStateHolder] 留着，回来还在。
  */
 @Composable
-fun App(engine: Engine, nav: Navigator, platform: Platform) {
+fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     // 右侧边栏（docs/02 第十八节）：对话页顶栏的按钮、状态行的圆环、加号菜单打开，对话区里往左滑也能拉开（[drawerSwipeGate]）
     val side = rememberSideState()
@@ -213,6 +214,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform) {
                                     onPickDir = { nav.push(Page.Folders) },
                                     onGrantFiles = { nav.push(Page.FileAccess) },
                                     onBackgroundHelp = { nav.push(Page.Background) },
+                                    views = views,
                                     attacher = platform.attacher,
                                     sharedRoot = remember(filesGranted) { platform.files.sharedRoot()?.path },
                                     // 输入框上面那一叠的提示条：每一条出来、收回去都是这一叠里同一个过渡（docs/02 第十一节第 20 条，[DockBanners]）

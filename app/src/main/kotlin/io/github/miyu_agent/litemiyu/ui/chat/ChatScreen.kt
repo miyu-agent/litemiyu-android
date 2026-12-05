@@ -109,6 +109,7 @@ fun ChatScreen(
     sharedRoot: String? = null,
     sessionsOpen: Boolean = false,
     menuDot: Boolean = false,
+    views: SessionViews = remember { SessionViews() },
 ) {
     val s by engine.open.collectAsState()
     val side = LocalSide.current
@@ -117,9 +118,8 @@ fun ChatScreen(
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
     val input = rememberTextFieldState()
-    // 每个会话各自的一份：列表滚到哪、跟随器的状态（跟着、钉着、停在长回答的第一行、垫着的空白）、展开了哪几段（[SessionViews]）。
-    // 列表的位置只有跟随器一个主人（docs/02 第十一节）
-    val views = remember { SessionViews() }
+    // 每个会话各自的一份：列表滚到哪、跟随器的状态（跟着、钉着、停在长回答的第一行、垫着的空白）、展开了哪几段（[SessionViews]，
+    // 放在 Application 里：页面重建了也在，docs/02 第二十七节）。列表的位置只有跟随器一个主人（docs/02 第十一节）
     val view = remember(s.sessionId) { views.of(s.sessionId) }
     val follower = view.follower
     remember { MotionTrace.refresh() }

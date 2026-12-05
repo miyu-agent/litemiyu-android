@@ -31,6 +31,7 @@ import io.github.miyu_agent.litemiyu.platform.WorkKeeper
 import io.github.miyu_agent.litemiyu.platform.Platform
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.Page
+import io.github.miyu_agent.litemiyu.ui.chat.SessionViews
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -46,6 +47,9 @@ class LiteMiyuApp : Application() {
 
     /** 现在在哪一页：放在这里，转屏、Activity 重建以后还在原来那一页。 */
     val navigator = Navigator()
+
+    /** 每个会话在对话页上滚到哪、展开了哪几段：放在这里，页面重建（没在 configChanges 里的配置变化）以后还在（docs/02 第二十七节）。 */
+    val sessionViews = SessionViews()
 
     private val main = MainScope()
 
@@ -121,6 +125,12 @@ class LiteMiyuApp : Application() {
         // 应用的语言变了（系统设置里另选了应用语言、跟随系统时系统语言变了）：写回核心的 ui.language，核心闲着时不出声地重起（docs/02 第二十六节）
         val onChat = snapshotFlow { navigator.page == Page.Chat }
         LanguageSync(this, engine, visibility.foreground, onChat) { Log.i(TAG, it) }.start(main)
+    }
+
+    /** 换了语言：通知渠道的名字（系统设置的通知页里看得见）照新的语言重写（同一个编号再建一次只改名字）。 */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Notices.createChannels(this)
     }
 
     /** 文件权限给了、收回了：还空着的会话从旧的默认目录换到新的（[defaultDirChanged]）。 */

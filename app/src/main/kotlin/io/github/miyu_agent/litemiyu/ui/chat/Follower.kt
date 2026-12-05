@@ -138,6 +138,8 @@ class Follower(val state: LazyListState) {
     internal var carryTop = 0f
     internal var carryLow = 0f
     internal val nudge = mutableIntStateOf(0)
+    /** 转屏、改字体、换语言以后的重排（[reflowed]）。 */
+    internal val reflow = Reflow()
 
     internal val wake = Channel<Unit>(Channel.CONFLATED)
 
@@ -166,6 +168,8 @@ class Follower(val state: LazyListState) {
         val imeNow = ime?.shown() ?: 0
         val imeMoved = imeNow != lastIme
         lastIme = imeNow
+        // 转屏、改字体、换语言以后整个重排了：照最上面看得见的那一条放回去（[reflowed]），这一帧走下面「第一次排版」那一支
+        reflowed(items, info.viewportSize.width)
         // 内容自己挪了多少：照上一帧也看得见的、最上面的那一行量（原来只认上一帧最上面那一行，它这一帧被顶出视口时当成「一下翻过了
         // 一屏」不补，h43 量到底下新来一步时整屏一下跳 172 像素）；钉着的照最下面的那一行量
         var movedTop: Float? = null
@@ -186,6 +190,7 @@ class Follower(val state: LazyListState) {
         }
         lastEdges.clear()
         for (it in items) lastEdges[it.key] = it.edge()
+        noteTop(items, view)
         // 清空过的那一行、最老的那一行在视口里时，底下至少垫到它顶在最上面（收空白不越过它，miyu-web `release` 的 `base` 和
         // `anchorAt` 的 `0`：内容不满一屏时靠上）
         topRows(info, view)
