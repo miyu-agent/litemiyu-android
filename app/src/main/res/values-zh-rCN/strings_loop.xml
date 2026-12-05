@@ -26,6 +26,10 @@
     <string name="loop_stop_after_turn">这一轮结束以后停止</string>
     <string name="loop_background">LiteMiyu 在后台运行时循环照常运行（通知栏会显示「LiteMiyu 的循环开着」）。手机睡着时到点会晚一些，中间错过的几次醒来以后只补一次；系统把 LiteMiyu 关掉时循环就停了，要重新发 /loop。</string>
     <string name="once_background">LiteMiyu 在后台运行时定时触发照常到点（通知栏会显示「LiteMiyu 的定时触发开着」）。手机睡着时到点会晚一些；系统把 LiteMiyu 关掉时定时触发就取消了。</string>
+    <!-- 没有允许发通知时（Android 13 起要用户点允许）：前台服务照常，但通知栏里没有那一条，应用外面看不到、停不了 -->
+    <string name="loop_background_silent">LiteMiyu 在后台运行时循环照常运行，但是没有允许发通知，通知栏里不会显示它：在 LiteMiyu 外面看不到这个循环，也没法停下它。手机睡着时到点会晚一些，中间错过的几次醒来以后只补一次；系统把 LiteMiyu 关掉时循环就停了，要重新发 /loop。</string>
+    <string name="once_background_silent">LiteMiyu 在后台运行时定时触发照常到点，但是没有允许发通知，通知栏里不会显示它：在 LiteMiyu 外面看不到这个定时触发，也没法取消它。手机睡着时到点会晚一些；系统把 LiteMiyu 关掉时定时触发就取消了。</string>
+    <string name="loop_notify_allow">允许发通知</string>
     <string name="woke_expand">展开全文</string>
     <string name="woke_collapse">收起</string>
     <string name="mark_loop">开着循环</string>

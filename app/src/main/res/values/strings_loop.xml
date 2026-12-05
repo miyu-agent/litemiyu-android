@@ -27,6 +27,10 @@
     <string name="loop_stop_after_turn">Stops when this turn ends</string>
     <string name="loop_background">The loop runs while LiteMiyu keeps running in the background (the “A LiteMiyu loop is on” notification shows it). While the phone sleeps, runs come late; times missed meanwhile run once when it wakes. If the system closes LiteMiyu, the loop stops and you need to send /loop again.</string>
     <string name="once_background">The scheduled run happens while LiteMiyu keeps running in the background (the “A LiteMiyu scheduled run is set” notification shows it). While the phone sleeps, it comes late. If the system closes LiteMiyu, the scheduled run is cancelled.</string>
+    <!-- Notifications not allowed (Android 13+ asks the user): the foreground service still runs, but there is no notification -->
+    <string name="loop_background_silent">The loop runs while LiteMiyu keeps running in the background, but notifications are not allowed, so no notification shows it: outside LiteMiyu you can\'t see the loop or stop it. While the phone sleeps, runs come late; times missed meanwhile run once when it wakes. If the system closes LiteMiyu, the loop stops and you need to send /loop again.</string>
+    <string name="once_background_silent">The scheduled run happens while LiteMiyu keeps running in the background, but notifications are not allowed, so no notification shows it: outside LiteMiyu you can\'t see the scheduled run or cancel it. While the phone sleeps, it comes late. If the system closes LiteMiyu, the scheduled run is cancelled.</string>
+    <string name="loop_notify_allow">Allow notifications</string>
     <string name="woke_expand">Show full text</string>
     <string name="woke_collapse">Collapse</string>
     <string name="mark_loop">Loop on</string>
