@@ -71,9 +71,10 @@ internal fun Follower.reflowed(items: List<LazyListItemInfo>, width: Int): Boole
     keepTop = if (!follow && k != null) k to Reflow.keepAt(was, r.topSize, now?.size) else null
     MotionTrace.frame { "R reflow w=$width follow=$follow key=${k.toString().takeLast(6)} was=${was.roundToInt()} keep=${keepTop?.second?.roundToInt()}" }
     stopMotion()
-    if (padGoal < 0) padGoal = 0
-    pad = padGoal
-    padPx.intValue = pad
+    // 跟着在底的：垫着的空白是照变以前的视口算的（不满一屏靠上的那一截、一轮在跑时垫的），作废，这一帧照新的视口重算（「第一次排版」那一支
+    // 把不满一屏的垫到 basePad）；不然竖屏时垫的一整屏空白在横屏里把内容整个顶到视口上面去（h83 实测：短会话转横以后什么都看不见）。
+    // 垫的那一行照 [frame] 的规矩换过去（padGoal 变了，pad 跟着、看着的那一截由 expectHidden 补）
+    if (follow || padGoal < 0) padGoal = 0
     expectHidden = 0f
     expectShown = 0f
     carryTop = 0f
