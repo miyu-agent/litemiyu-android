@@ -5,44 +5,6 @@ package io.github.miyu_agent.litemiyu.ui.chat
  * 这里不碰界面：给定各格的字、量字宽的办法、整行的宽度和复制按钮的宽度，交回每一行的字和模型用了哪种写法。
  */
 
-/**
- * 收尾行的几格：核心写的「13.9k(C68%)」（终端 `done_row` 的 token 和缓存命中率）拆成两格「13.9k」和带文字的「缓存命中 68%」，和输入框
- * 下面那一行同一个写法（docs/02 第二十节，项目主人 2026-12-04）。[hitAt] 是缓存那一格在第几格（没有的是 -1），[short] 是它缩短的写法
- * 「缓存 68%」。
- */
-internal data class FooterCells(val parts: List<String>, val hitAt: Int = -1, val short: String? = null)
-
-/** 照核心给的几段拆出缓存那一格（[full]、[short] 把命中率写成「缓存命中 68%」「缓存 68%」）；别的段原样。 */
-internal fun footerCells(parts: List<String>, full: (String) -> String, short: (String) -> String): FooterCells {
-    val out = ArrayList<String>(parts.size + 1)
-    var at = -1
-    var narrow: String? = null
-    for (p in parts) {
-        val t = io.github.miyu_agent.litemiyu.engine.TokensHit.parse(p)
-        if (at < 0 && t != null && !t.sum && t.hit != null) {
-            out += t.tokens
-            at = out.size
-            out += full(t.hit)
-            narrow = short(t.hit)
-        } else {
-            out += p
-        }
-    }
-    return FooterCells(out, at, narrow)
-}
-
-/**
- * 照 [footerRows] 排；缓存那一格缩成「缓存 68%」能少折一行时用缩短的（项目主人 2026-12-04：「放不下缩成『缓存 61%』」）。别的格子照旧不缩写，
- * 折行的规矩不变（只在「 · 」处折、给按钮留宽度）。
- */
-internal fun footerRowsHit(cells: FooterCells, model: Int, room: Int, button: Int, measure: (String) -> Int, beside: Int = 1): FooterRows {
-    val full = footerRows(cells.parts, model, room, button, measure, beside)
-    val short = cells.short ?: return full
-    if (cells.hitAt !in cells.parts.indices) return full
-    val narrow = footerRows(cells.parts.toMutableList().also { it[cells.hitAt] = short }, model, room, button, measure, beside)
-    return if (narrow.lines.size < full.lines.size) narrow else full
-}
-
 /** 排好的一轮下面那一行：每一行的字（第一行不带打头的字，折下来的以「· 」打头），[form] 是模型那一格用的写法（没有模型那一格时是空）。 */
 internal data class FooterRows(val lines: List<String>, val form: ModelForm?)
 
