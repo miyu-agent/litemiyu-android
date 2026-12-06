@@ -199,6 +199,17 @@ class LanguagePlanTest {
     }
 
     @Test
+    fun belowAndroid13TheLanguageTheAppSavedIsTheOne() {
+        // Android 12 及以下：应用这个 Context 的配置一直是系统的语言（en-US），刚在设置里选的中文照记着的算，不写回 en
+        assertEquals("zh-CN", LanguageRule.appTags("zh-CN", "en-US", "en-US", systemRecord = false))
+        assertEquals("zh", LanguageRule.coreValue(LanguageRule.appTags("zh-CN", "en-US", "en-US", systemRecord = false)))
+        assertEquals("en", LanguageRule.appTags("en", "zh-CN", "zh-CN", systemRecord = false))
+        // 跟随系统（没记）的是 auto
+        assertNull(LanguageRule.appTags(null, "zh-CN", "zh-CN", systemRecord = false))
+        assertEquals("auto", LanguageRule.coreValue(LanguageRule.appTags(null, "en-US", "zh-CN", systemRecord = false)))
+    }
+
+    @Test
     fun spokenFollowsTheConfigThenTheLaunchLanguage() {
         assertEquals("zh", LanguageRule.spoken("zh", enLang))
         assertEquals("en", LanguageRule.spoken("en", zhLang))

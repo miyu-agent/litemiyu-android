@@ -26,8 +26,12 @@ object LanguageRule {
      * 实测（API 37 模拟器）：系统设置里换了应用语言，应用收到配置变化、界面重建的那一刻，`LocaleManager` 读到的还是换以前的值，回前台时
      * 才是新的。所以两边对不上时以应用现在显示的为准：记着的和显示的是同一种语言就照记着的；记着「跟随系统」、显示的就是系统的语言也照记着的；
      * 别的（记着的还没跟上）当成单独选了显示的那一种。
+     *
+     * [systemRecord] 为假（Android 12 及以下）时照记着的：那时语言是应用自己记的（[AppLanguage]），Activity 起来时照它换，系统里没有另一处能改；
+     * 进程的配置（应用这个 Context 的）一直是系统的语言，拿它当「显示的」会把刚选的中文判成对不上、马上写回 `en`（帮手一百零八，Android 10 模拟器上实测）。
      */
-    fun appTags(saved: String?, shown: String, system: String): String? {
+    fun appTags(saved: String?, shown: String, system: String, systemRecord: Boolean = true): String? {
+        if (!systemRecord) return saved
         val first = saved?.split(',')?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
         return when {
             first != null && family(first) == family(shown) -> saved

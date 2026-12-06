@@ -139,6 +139,6 @@ class LanguageSync(
         }
         val shown = context.resources.configuration.locales[0].toLanguageTag()
         val system = Resources.getSystem().configuration.locales[0].toLanguageTag()
-        return LanguageRule.appTags(saved, shown, system)
+        return LanguageRule.appTags(saved, shown, system, systemRecord = Build.VERSION.SDK_INT >= 33)
     }
 }
