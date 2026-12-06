@@ -14,6 +14,8 @@
     <string name="attach_not_image">%1$s is not an image that can be sent.</string>
     <string name="attach_unreadable">%1$s could not be read.</string>
     <string name="attach_too_many">A message can include at most 9 images and 9 files.</string>
+    <!-- 照 miyu-web too_long_attached：「This message was too long, so it is now the attachment {name}」（它在发送时转，这里在粘贴、分享时转） -->
+    <string name="attach_text_to_file">This text was too long, so it is now the attachment %1$s</string>
     <string name="attach_no_camera">No camera app is available on this device.</string>
     <string name="attach_large_title">Copy a large file?</string>
     <string name="attach_large_body">%1$s is %2$s. It will be copied into the Attachments folder of the working directory.</string>

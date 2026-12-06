@@ -18,9 +18,33 @@ object Incoming {
 
     /**
      * 怎么落：[pictures] 进附件区当图（应用编好），[files] 拷进工作目录的「附件」当文件，[append] 接在输入框里已有的字后面，
-     * [leaveText] 为真时这一回不归附件区管，交还给文本框照常粘（字插在光标处）。
+     * [asFile] 是太长（[isLongText]）、不进输入框而转成一个文本附件的字，[leaveText] 为真时这一回不归附件区管，交还给文本框照常粘
+     * （字插在光标处）。
      */
-    data class Plan<U>(val pictures: List<U>, val files: List<U>, val append: String?, val leaveText: Boolean)
+    data class Plan<U>(
+        val pictures: List<U>,
+        val files: List<U>,
+        val append: String?,
+        val leaveText: Boolean,
+        val asFile: String? = null,
+    )
+
+    /**
+     * 粘贴、拖进来、分享进来的字超过这么多字符（按码点算，一个表情算一个）就不进输入框，转成一个 `.txt` 附件（[pastedName]）。
+     * 量法：模拟器（软件渲染）上粘 1 千、1 万、2 万、3 万、5 万、10 万字，粘贴后几帧里最长的一帧；定在粘贴那一下大约还不到 100 毫秒
+     * 的量级上，数字见 docs/02 第七节第 6 条。不悄悄截断：超过的整段进附件，一个字不少。
+     */
+    const val LONG_TEXT_CHARS = 20_000
+
+    /** 这段字太长、要转成附件吗（超过 [LONG_TEXT_CHARS] 个字符；带表情的按码点算）。 */
+    fun isLongText(text: String): Boolean = text.length > LONG_TEXT_CHARS && text.codePointCount(0, text.length) > LONG_TEXT_CHARS
+
+    /** 转成附件的字叫什么：`pasted-年月日-时分秒.txt`，照这台设备的时刻；不写语言，文件名到哪都认得（同 miyu-web `pastedName`）。 */
+    fun pastedName(at: java.util.Calendar): String = String.format(
+        Locale.ROOT, "pasted-%04d%02d%02d-%02d%02d%02d.txt",
+        at.get(java.util.Calendar.YEAR), at.get(java.util.Calendar.MONTH) + 1, at.get(java.util.Calendar.DAY_OF_MONTH),
+        at.get(java.util.Calendar.HOUR_OF_DAY), at.get(java.util.Calendar.MINUTE), at.get(java.util.Calendar.SECOND),
+    )
 
     fun <U> plan(source: Source, pieces: List<Piece<U>>): Plan<U> {
         val linked = pieces.filter { it.uri != null }
@@ -28,9 +52,11 @@ object Incoming {
             val (pics, files) = linked.partition { isPicture(it.mime) }
             return Plan(pics.mapNotNull { it.uri }, files.mapNotNull { it.uri }, append = null, leaveText = false)
         }
+        val text = pieces.mapNotNull { it.text?.takeIf(String::isNotBlank) }.joinToString("\n").ifEmpty { null }
+        // 太长的字不进输入框（粘贴那一下卡、输入框一直重排），整段转成一个文本附件
+        if (text != null && isLongText(text)) return Plan(emptyList(), emptyList(), append = null, leaveText = false, asFile = text)
         // 只有字：粘贴、输入法的交还给文本框（插在光标处，同平常）；拖进来的不一定落在输入框上，接在输入框的字后面
         if (source != Source.DROP) return Plan(emptyList(), emptyList(), append = null, leaveText = true)
-        val text = pieces.mapNotNull { it.text?.takeIf(String::isNotBlank) }.joinToString("\n").ifEmpty { null }
         return Plan(emptyList(), emptyList(), append = text, leaveText = false)
     }
 

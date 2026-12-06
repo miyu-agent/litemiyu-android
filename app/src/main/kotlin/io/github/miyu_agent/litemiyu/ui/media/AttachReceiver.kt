@@ -94,6 +94,14 @@ class AttachReceiver internal constructor(
             Incoming.Piece(uri, uri?.let { typeOf(it) ?: Incoming.fallbackType(types) }, item.text?.toString())
         }
         val plan = Incoming.plan(source, pieces)
+        // 太长的字转成附件；附件已经到上限收不下时，字照常处理（粘贴交还给文本框、拖进来的接在后面），不丢
+        val asFile = plan.asFile
+        if (asFile != null) {
+            if (attacher.addText(asFile, cwd())) return null
+            if (source != Incoming.Source.DROP) return transferableContent
+            input.setTextAndPlaceCursorAtEnd(Incoming.appendText(input.text.toString(), asFile))
+            return null
+        }
         if (plan.leaveText) return transferableContent
         if (plan.pictures.isNotEmpty() || plan.files.isNotEmpty()) attacher.addIncoming(plan.pictures, plan.files, cwd())
         plan.append?.let { input.setTextAndPlaceCursorAtEnd(Incoming.appendText(input.text.toString(), it)) }

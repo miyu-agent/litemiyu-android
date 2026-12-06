@@ -14,6 +14,7 @@ import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.media.Incoming
 import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.AppearanceStore
 import io.github.miyu_agent.litemiyu.platform.AssetSkills
@@ -82,16 +83,20 @@ class LiteMiyuApp : Application() {
         if (!navigator.has(Page.Onboarding)) navigator.home()
         engine.backToMain()
         val a = platform.attacher
-        shared.text?.let(a::offerText)
+        // 太长的字（[Incoming.isLongText]）不进输入框，转成一个文本附件，同文件拷进工作目录
+        val longText = shared.text?.takeIf(Incoming::isLongText)
+        if (longText == null) shared.text?.let(a::offerText)
         // 图当场打开、拷（不用工作目录）
         if (shared.pictures.isNotEmpty()) a.addIncoming(shared.pictures, emptyList(), "")
-        if (shared.files.isEmpty()) return
+        if (shared.files.isEmpty() && longText == null) return
         // 文件拷进会话的工作目录：刚起来的应用还没开好会话（不知道工作目录）时等一会儿，等不到的照新会话的默认目录
         main.launch {
             val cwd = engine.open.value.cwd.ifEmpty {
                 withTimeoutOrNull(SHARE_WAIT_MS) { engine.open.first { it.cwd.isNotEmpty() }.cwd } ?: platform.workDirs.defaultDir().path
             }
-            a.addIncoming(emptyList(), shared.files, cwd)
+            // 附件收不下了：字照常进输入框
+            if (longText != null && !a.addText(longText, cwd)) a.offerText(longText)
+            if (shared.files.isNotEmpty()) a.addIncoming(emptyList(), shared.files, cwd)
         }
     }
 

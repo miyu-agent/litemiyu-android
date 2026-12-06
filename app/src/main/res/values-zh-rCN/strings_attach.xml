@@ -14,6 +14,8 @@
     <string name="attach_not_image">%1$s 不是可以发送的图片。</string>
     <string name="attach_unreadable">无法读取 %1$s。</string>
     <string name="attach_too_many">一条消息最多带 9 张图片和 9 个文件。</string>
+    <!-- 照 miyu-web too_long_attached：「这段话太长，已转成附件 {name}，按回车发送」 -->
+    <string name="attach_text_to_file">这段文字太长，已转成附件 %1$s</string>
     <string name="attach_no_camera">这台设备上没有相机应用。</string>
     <string name="attach_large_title">要复制这个大文件吗？</string>
     <string name="attach_large_body">%1$s 有 %2$s，会复制到工作目录下的「附件」文件夹里。</string>

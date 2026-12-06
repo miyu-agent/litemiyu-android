@@ -35,7 +35,7 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
     /** 没成的一件：[name] 是哪一个，[why] 是原因的种类。 */
     data class Problem(val name: String, val why: Why)
 
-    enum class Why { NOT_IMAGE, UNREADABLE, TOO_MANY }
+    enum class Why { NOT_IMAGE, UNREADABLE, TOO_MANY, TEXT_TO_FILE }
 
     /** 等人点头的大文件（超过 [AttachRules.LARGE_FILE]）。 */
     data class Large(val uri: Uri, val name: String, val size: Long, val cwd: String)
@@ -143,6 +143,31 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
             }
         }
         if (files.isNotEmpty()) addFiles(files, cwd)
+    }
+
+    /** 文件还收得下一个吗（[addText] 收不下时调的一方让字照常进输入框，不丢）。 */
+    fun hasFileRoom(): Boolean = count(picture = false) + _large.value.size < AttachRules.MAX_FILES
+
+    /**
+     * 太长的字（[Incoming.isLongText]）不进输入框：整段写成 [cwd] 下 `附件/` 里的 `pasted-年月日-时分秒.txt`（[Incoming.pastedName]），
+     * 加进附件区，并说一句（[Why.TEXT_TO_FILE]）。收不下（文件到上限了）时返回假，什么都没做，字由调的一方放进输入框。
+     */
+    fun addText(text: String, cwd: String, now: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
+        if (!hasFileRoom()) return false
+        val id = ids.getAndIncrement()
+        val name = Incoming.pastedName(now)
+        _drafts.update { it + Draft.Working(id, name, false) }
+        scope.launch {
+            val done = try {
+                store.writeText(id, text, name, cwd)
+            } catch (e: IOException) {
+                fail(id, name, Why.UNREADABLE, e)
+                return@launch
+            }
+            finish(id, done)
+            _problem.value = Problem(done.name, Why.TEXT_TO_FILE)
+        }
+        return true
     }
 
     /** 相机要写的文件（[cameraDone] 时交回来）。 */

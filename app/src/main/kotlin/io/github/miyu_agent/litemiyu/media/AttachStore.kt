@@ -85,10 +85,8 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
      * 拷进 [cwd] 下的 `附件/`（没有就建），重名的加序号。文字类的小文件顺带留下内容（内嵌给核心）。拷到一半出错的删掉。
      */
     fun copyFile(id: Long, uri: Uri, displayName: String, cwd: String): Attachment.File {
-        val dir = File(cwd, AttachRules.FOLDER)
-        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create ${dir.path}")
-        val name = AttachRules.uniqueName(AttachRules.safeName(displayName)) { File(dir, it).exists() }
-        val target = File(dir, name)
+        val target = newTarget(cwd, displayName)
+        val name = target.name
         val head = ByteArrayOutputStream()
         var total = 0L
         try {
@@ -110,6 +108,27 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
         }
         val text = if (total <= AttachRules.EMBED_MAX) AttachRules.textOrNull(head.toByteArray()) else null
         return Attachment.File(id, target.path, name, total, text)
+    }
+
+    /** 太长的字（[Incoming.isLongText]）整段写成 [cwd] 下 `附件/` 里的一个 UTF-8 文本文件，同 [copyFile] 的重名、内嵌规矩。 */
+    fun writeText(id: Long, text: String, displayName: String, cwd: String): Attachment.File {
+        val target = newTarget(cwd, displayName)
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        try {
+            target.writeBytes(bytes)
+        } catch (e: IOException) {
+            target.delete()
+            throw e
+        }
+        val embed = if (bytes.size <= AttachRules.EMBED_MAX) AttachRules.textOrNull(bytes) else null
+        return Attachment.File(id, target.path, target.name, bytes.size.toLong(), embed)
+    }
+
+    /** `附件/` 下一个还不存在的文件（文件夹没有就建，重名的加序号）。 */
+    private fun newTarget(cwd: String, displayName: String): File {
+        val dir = File(cwd, AttachRules.FOLDER)
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("cannot create ${dir.path}")
+        return File(dir, AttachRules.uniqueName(AttachRules.safeName(displayName)) { File(dir, it).exists() })
     }
 
     /** 去掉了的附件：图删掉编好的那份；文件删掉拷过去的那份（是这里拷的）。 */

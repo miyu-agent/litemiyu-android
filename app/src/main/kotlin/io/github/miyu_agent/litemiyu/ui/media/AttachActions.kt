@@ -139,6 +139,7 @@ fun AttachNotices(attacher: Attacher) {
             Attacher.Why.NOT_IMAGE -> context.getString(R.string.attach_not_image, p.name)
             Attacher.Why.UNREADABLE -> context.getString(R.string.attach_unreadable, p.name)
             Attacher.Why.TOO_MANY -> context.getString(R.string.attach_too_many)
+            Attacher.Why.TEXT_TO_FILE -> context.getString(R.string.attach_text_to_file, p.name)
         }
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
         attacher.clearProblem()
