@@ -21,6 +21,8 @@
     <!-- 子代理的状态行、切进去看（docs/02 第二十一节）：照终端 jobs.main、more、more_above、child_tag -->
     <string name="agents_main">主会话</string>
     <string name="agents_more">还有 %d 个</string>
+    <!-- 收着的子代理名字后面：它直接派的、还在跑的有几个（终端 TR-2 写死的「（+N）」，全角括号，中英文一样） -->
+    <string name="agents_folded">（+%d）</string>
     <string name="agents_tag">子代理 · %s</string>
     <string name="agents_to_main">回到主会话</string>
     <string name="agents_back">回到主会话</string>

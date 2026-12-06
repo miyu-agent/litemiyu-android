@@ -6,15 +6,17 @@ import io.github.miyu_agent.litemiyu.acp.JobKind
 import io.github.miyu_agent.litemiyu.acp.JobList
 
 /**
- * 子代理的状态行列哪几个、画哪几个（纯函数，docs/02 第二十一节）。照终端 `lm2-ui`：
- * - 列哪几个、什么次序（TR-1，`jobs/tree.rs` 的 `tree`）：子代理照 `parent` 画成一棵树（核心 `jobs = 2` 起孙辈也在列表里），主会话派的一层在最上面，
- *   每个子代理下面接着它自己派的，深度优先压平成一列，同一层照开始的先后（编号一段一段的数）。列：在跑的；正在看的那个和它往上的各辈（做完了也留着，
- *   写它怎么结束的）；下面还有列着的孩子的。别的当场不列。后台命令不进这棵树（终端同样）。旧的核心没有 `parent`，就是一层。
- * - 画哪几个（项目主人 2026-12-06：「子代理状态行修改为最多显示 2 行，如果超过 2 个，点击还有 x 个的时候会打开右侧边栏」）：最多 [MOST] 行，
- *   照树的先后取最前面的；正在看的那一个总画着（终端「要摆进窗口里的」），不在前 [MOST] 行里的顶掉最后一行。没画的在跑的写「还有 N 个」（终端的字，
- *   连孙辈），点了开右侧边栏的「后台任务」卡（不再像终端那样翻页，所以也没有「上面还有 N 个」）。
+ * 子代理的状态行列哪几个、画哪几个（纯函数，docs/02 第二十一节）。照终端 `lm2-ui`（主线 0e7bfe9，TR-2）：
+ * - 列哪几个、什么次序（`jobs/tree.rs` 的 `tree`）：子代理照 `parent` 挂成树（核心 `jobs = 2` 起孙辈也在列表里）。主会话直接派的那一层总列着；
+ *   往下只展开从主会话到正在看的那一个这一路：路上的各辈、正在看的那个，它们的孩子列在底下；不在这一路上的收着，不列孩子，名字后面写「（+N）」
+ *   （[Row.folded]：它直接派的、还在跑的子代理有几个）。停在主会话时就只有一层。深度优先压平成一列，同一层照开始的先后（编号一段一段的数）。
+ *   列的：在跑的；正在看的那个和它往上的各辈（做完了也留着，写它怎么结束的）；下面还有在跑的的。后台命令不进这棵树（终端同样）。旧的核心没有
+ *   `parent`，就是一层，也没有「（+N）」。
+ * - 画哪几个（项目主人 2026-12-06：「子代理状态行修改为最多显示 2 行，如果超过 2 个，点击还有 x 个的时候会打开右侧边栏」）：最多 [MOST] 行，照树的先后
+ *   取最前面的；切进某个子代理时，从主会话到它这一路上的各辈（连它自己）一定都画（它们是「现在在哪」的路标，可以超过 [MOST] 行），别的只在还有余量时
+ *   照树的先后补上（派工单定）。没画出来的、在跑的写「还有 N 个」（终端的字），点了开右侧边栏的「后台任务」卡（不翻页，所以也没有「上面还有 N 个」）。
  * - 连线（`ui/agents.rs` 的 `branch_lead`）：[Row.depth] 第几层（主会话派的是 1），[Row.guides] 从第 2 层到父亲那一层每一个祖先后面还有没有弟弟
- *   （有的那一列往下画 `│`），[Row.last] 是父亲列着的孩子里最后一个（`└`，不是的 `├`）。连线照整棵树算，画的时候只取其中几行（同终端的窗口）。
+ *   （有的那一列往下画 `│`），[Row.last] 是父亲列着的孩子里最后一个（`└`，不是的 `├`）。连线照列着的整列算，画的时候只取其中几行（同终端的窗口）。
  */
 object AgentRows {
     /** 最多画几个子代理（项目主人 2026-12-06；终端 `layout.agent_rows` 是 5）。「主会话」那一行不算在里面。 */
@@ -29,13 +31,18 @@ object AgentRows {
     /** 防着列表里出了环（孩子又是祖先的）一直往下走：再深的不列（终端 `DEEPEST`）。 */
     private const val DEEPEST = 64
 
-    /** 状态行上的一个子代理。[viewing] 是正在看它；[depth]、[guides]、[last] 是树的连线（见上）。 */
+    /**
+     * 状态行上的一个子代理。[viewing] 是正在看它；[onPath] 是它在主会话到正在看的那一个这一路上（连正在看的那个）；[depth]、[guides]、[last] 是树的
+     * 连线（见上）；[folded] 是收着时名字后面「（+N）」的 N，展开的、没有在跑的孩子的是 0。
+     */
     data class Row(
         val job: Job,
         val viewing: Boolean,
         val depth: Int = 1,
         val guides: List<Boolean> = emptyList(),
         val last: Boolean = true,
+        val folded: Int = 0,
+        val onPath: Boolean = viewing,
     )
 
     /** 照树压平的一列（终端 `Jobs::tree`）。[viewing] 是正在看的子代理的任务编号。 */
@@ -49,20 +56,23 @@ object AgentRows {
         // 上一级不在列表里的（旧的核心、上一级已经被核心挤出列表）当成主会话派的
         val kids = agents.groupBy { a -> a.parent?.takeIf { it in byId && it != a.job } }
             .mapValues { (_, v) -> v.sortedWith { a, b -> JobIds.compare(a.job, b.job) } }
-        val keptMemo = HashMap<String, Boolean>()
-        fun kept(job: Job, depth: Int): Boolean = keptMemo.getOrPut(job.job) {
-            job.running || job.job in path ||
-                depth < DEEPEST && kids[job.job].orEmpty().any { kept(it, depth + 1) }
+        // 在跑的、下面还有在跑的（终端 `kept` 不带路的那一种，数「（+N）」用）
+        val liveMemo = HashMap<String, Boolean>()
+        fun live(job: Job, depth: Int): Boolean = liveMemo.getOrPut(job.job) {
+            job.running || depth < DEEPEST && kids[job.job].orEmpty().any { live(it, depth + 1) }
         }
+        fun kept(job: Job, depth: Int): Boolean = job.job in path || live(job, depth)
         val out = ArrayList<Row>()
         fun grow(parent: String?, depth: Int, guides: List<Boolean>) {
             if (depth > DEEPEST) return
             val shown = kids[parent].orEmpty().filter { kept(it, depth) }
             shown.forEachIndexed { i, job ->
                 val last = i == shown.lastIndex
-                out += Row(job, job.job == viewing, depth, guides, last)
-                // 第 1 层前面没有线：它的孩子从第 2 层起才记要不要往下画 `│`
-                grow(job.job, depth + 1, if (depth > 1) guides + !last else guides)
+                val open = job.job in path
+                val folded = if (open) 0 else kids[job.job].orEmpty().count { live(it, depth + 1) }
+                out += Row(job, job.job == viewing, depth, guides, last, folded, open)
+                // 收着的不往下列（TR-2）；第 1 层前面没有线：它的孩子从第 2 层起才记要不要往下画 `│`
+                if (open) grow(job.job, depth + 1, if (depth > 1) guides + !last else guides)
             }
         }
         grow(null, 1, emptyList())
@@ -72,14 +82,23 @@ object AgentRows {
     /** 画的几行 [rows]（照树的先后）和没画的在跑的有几个 [more]（写「还有 N 个」，连孙辈）。 */
     data class Shown(val rows: List<Row>, val more: Int)
 
-    /** 列着的 [rows] 里画哪几行：前 [most] 行；正在看的不在里面的，前 [most] - 1 行加上它（照列着的先后）。 */
+    /**
+     * 列着的 [rows] 里画哪几行：这一路上的（[Row.onPath]）都画；还有余量（不到 [most] 行）时照树的先后补上别的。没在看子代理时就是前 [most] 行。
+     * 画的照列着的先后排。[Shown.more] 是没画出来的、在跑的有几个（收着的孩子不算：它们在父亲那一行的「（+N）」里）。
+     */
     fun shown(rows: List<Row>, most: Int = MOST): Shown {
         if (rows.size <= most) return Shown(rows, 0)
-        if (most <= 0) return Shown(emptyList(), rows.count { it.job.running })
-        val head = rows.subList(0, most)
-        val viewed = rows.firstOrNull { it.viewing }
-        val picked = if (viewed == null || viewed in head) head else head.subList(0, most - 1) + viewed
-        return Shown(picked, rows.count { it.job.running && it !in picked })
+        var room = (most - rows.count { it.onPath }).coerceAtLeast(0)
+        val picked = ArrayList<Row>()
+        val hidden = ArrayList<Row>()
+        for (r in rows) {
+            when {
+                r.onPath -> picked += r
+                room > 0 -> { picked += r; room-- }
+                else -> hidden += r
+            }
+        }
+        return Shown(picked, hidden.count { it.job.running })
     }
 
     /** 缩进最多几层（终端 `indent_cap`）：这一行能放 [columns] 个字宽（一个字宽同终端的一列）时，每 12 列给一层，至少 1 层、至多 3 层。 */

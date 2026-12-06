@@ -30,6 +30,8 @@
          「子代理 · 名字」照终端 child_tag（核心给了 tag 时用核心的） -->
     <string name="agents_main">Main session</string>
     <string name="agents_more">%d more</string>
+    <!-- 收着的子代理名字后面：它直接派的、还在跑的有几个（终端 TR-2 写死的「（+N）」，全角括号，中英文一样） -->
+    <string name="agents_folded">（+%d）</string>
     <string name="agents_tag">Subagent · %s</string>
     <string name="agents_to_main">Back to main</string>
     <string name="agents_back">Back to main session</string>

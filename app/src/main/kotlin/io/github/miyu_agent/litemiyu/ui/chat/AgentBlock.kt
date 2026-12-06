@@ -46,8 +46,9 @@ import kotlinx.coroutines.delay
  * 子代理的状态行（docs/02 第二十一节，照终端 `lm2-ui` 的 `ui/agents.rs`、`docs/zh/guide/agents.md`「子代理」）：在输入框上面那一叠里，
  * 运行状态行下面、排着的话上面。`● 主会话` 一行，每个子代理一行 `○ 名字  正在做什么  token · 用时`；正在看的那一个实心圆、字照常的颜色，
  * 别的暗。名字对齐成一列（照列着的全部算宽，终端同样；手机上最多占四成），正在做什么是核心照终端写好的字（[io.github.miyu_agent.litemiyu.acp.Job.status]）。
- * 子代理再派的（孙辈，核心 `jobs = 2` 起）照终端 TR-1 画成树（[AgentRows.listed]）：孩子挂在父亲下面，名字前面 `├`、`└` 和父亲的圆同一列，
- * 父亲后面还有弟弟的往下画 `│`（[TreeLead]）；缩进最多三层（窄的、字大的更少，[AgentRows.indentCap]），更深的圆前面写层数。
+ * 子代理再派的（孙辈，核心 `jobs = 2` 起）照终端 TR-2 收放（[AgentRows.listed]）：在主会话时只画直接派的那一层，下面还有在跑的名字后面写「（+N）」；
+ * 切进哪一个，从主会话到它这一路展开成树：孩子挂在父亲下面，名字前面 `├`、`└` 和父亲的圆同一列，父亲后面还有弟弟的往下画 `│`（[TreeLead]）；
+ * 缩进最多三层（窄的、字大的更少，[AgentRows.indentCap]），更深的圆前面写层数。这一路上的各辈都画，可以超过两行（[AgentRows.shown]）。
  * 点一行切进去看它的对话（哪一层都行），点「主会话」回来（[onPick]，null 是主会话）。子代理最多画两行（项目主人 2026-12-06，[AgentRows.shown]），
  * 多的写一行「还有 N 个」（终端的字），点了开右侧边栏的「后台任务」卡（[onMore]，同输入框下面那一行里后台任务的入口）。
  *
@@ -103,6 +104,16 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.onLine(slot).widthIn(max = NAME_MAX).testTag("agent_name_${job.job}"),
                     )
+                    // 收着的（终端 TR-2）：名字后面「（+N）」，它直接派的、还在跑的有几个；名字截短时它不跟着被截掉
+                    if (row.folded > 0) {
+                        Text(
+                            stringResource(R.string.agents_folded, row.folded),
+                            color = color,
+                            style = AgentStyle,
+                            maxLines = 1,
+                            modifier = Modifier.onLine(slot).testTag("agent_folded_${job.job}"),
+                        )
+                    }
                     Spacer(Modifier.width(10.dp))
                     Text(
                         job.status.orEmpty(),
