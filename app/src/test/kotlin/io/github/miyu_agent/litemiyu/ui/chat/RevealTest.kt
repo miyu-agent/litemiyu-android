@@ -152,4 +152,27 @@ class RevealTest {
         assertTrue(Reveal.keyboardAte(kb = true, closing = false))
         assertFalse(Reveal.keyboardAte(kb = true, closing = true))
     }
+
+    @Test
+    fun `在长的还没长完时只留垫着的不够的那一截，一帧一帧留下的加起来不超过它要长的`() {
+        // 帮手一百（rl2 实测）：排着的那一条要长 132，键盘同时在收、每帧视口净变高 40：原来每帧都照「还差多少」整个再留，留下的空白越攒越多
+        var padGoal = 0
+        var left = 132
+        repeat(6) {
+            val room = 40
+            val more = Reveal.growNeed(left, padGoal)
+            val back = Reveal.fall(room, ate = 0, basePad = 0, padGoal = padGoal, growing = more)
+            padGoal += room - back
+            // 这一帧它长了 22（净变化已经算在 room 里），垫着的它长完以前先吃
+            val grew = minOf(22, left)
+            left -= grew
+            padGoal -= minOf(grew, padGoal)
+        }
+        assertEquals(0, left)
+        // 长完以后垫着的不剩（原来剩下约 100）
+        assertEquals(0, padGoal)
+        assertEquals(0, Reveal.growNeed(50, 80))
+        assertEquals(30, Reveal.growNeed(80, 50))
+        assertEquals(80, Reveal.growNeed(80, -5))
+    }
 }

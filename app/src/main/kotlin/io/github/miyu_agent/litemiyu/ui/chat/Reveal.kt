@@ -67,6 +67,14 @@ object Reveal {
      */
     fun baseGrow(all: Int, base: Int, pad: Int, growing: Int = 0): Int = minOf(all, maxOf((base - pad).coerceAtLeast(0), growing))
 
+    /**
+     * 在长、还没长完的（[DockMotion.growing]）还要先垫着多少：它长出来时先吃底下已经垫着的 [padGoal]，只有垫着的不够的那一截要新垫。
+     * 原来每一帧都照「它还差多少」整个再留一遍，它长的那一截又和视口变高在同一帧里抵掉了、没有一帧让垫着的被吃掉，留下的空白越攒越多：
+     * 一轮在跑、内容长过一屏、排一句话（那一条长出来的同时键盘在收），撤回以后底下空着约 100 像素、正文停在高一截的地方，
+     * MA-7 时是 0（帮手一百 2026-12-06 实测，ME-3 带来的）。[fall]、[baseGrow]、[fitRest] 的 growing 都传它。
+     */
+    fun growNeed(growing: Int, padGoal: Int): Int = (growing - padGoal.coerceAtLeast(0)).coerceAtLeast(0)
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

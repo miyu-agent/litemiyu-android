@@ -20,7 +20,8 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     val bp = Reveal.before(baseRaw, own)
     val fit = fitPad?.plus(own)
     // 同时在长、还没长完的（输入框上面那一叠里在出来的、提问的抽屉）：视口这一帧多出来的不让正文落过它长完以后会顶回来的（第 19 条）
-    val more = DockMotion.growing()
+    // 已经垫着的它长的时候先吃掉，只留垫着的不够的那一截（[Reveal.growNeed]）
+    val more = Reveal.growNeed(DockMotion.growing(), padGoal)
     // 键盘弹出（视口变矮）：先吃掉垫的空白（内容不动），剩下的跟着输入框走；收起（变高）跟着走
     if (dv < 0 && motion) {
         val use = min(padGoal, -dv)
