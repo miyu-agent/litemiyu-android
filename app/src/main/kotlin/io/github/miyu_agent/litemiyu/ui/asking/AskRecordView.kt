@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.AskRecord
 import io.github.miyu_agent.litemiyu.engine.ChatItem
+import io.github.miyu_agent.litemiyu.ui.chat.MarkDot
 import io.github.miyu_agent.litemiyu.ui.chat.Tl
 import io.github.miyu_agent.litemiyu.ui.chat.TlIcons
 import io.github.miyu_agent.litemiyu.ui.chat.tlColors
@@ -77,7 +78,8 @@ fun AskRecordView(item: ChatItem.Asked) {
             }
             AskRecord.Cancelled -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(Tl.Col), contentAlignment = Alignment.Center) {
-                    Text("●", fontSize = 9.sp, color = c.faint)
+                    // 自己画（[MarkDot]），不用字的「●」：中文的字体里是全角的，字体 1.3 时变大
+                    MarkDot(c.faint, size = 6.dp)
                 }
                 Spacer(Modifier.width(Tl.Gap + 4.dp))
                 Text(stringResource(R.string.ask_cancelled_question), style = Tl.Soft, color = c.faint)

@@ -1,11 +1,14 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,17 +38,17 @@ fun NoticeView(item: ChatItem.Notice, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val tc = tlColors()
     when (item.kind) {
-        NoticeKind.CLEARED -> NoteRow("●", c.good, stringResource(R.string.context_cleared), tc.soft, modifier.testTag("context_cleared"))
+        NoticeKind.CLEARED -> NoteRow(Mark.DOT, c.good, stringResource(R.string.context_cleared), tc.soft, modifier.testTag("context_cleared"))
         NoticeKind.COMPACTED -> NoteRow(
-            "●",
+            Mark.DOT,
             c.good,
             stringResource(R.string.context_compacted, Format.tokens(item.before ?: 0), Format.tokens(item.after ?: 0)),
             tc.soft,
             modifier.testTag("context_compacted"),
         )
-        NoticeKind.FAILED -> NoteRow("·", c.error, item.text, c.error, modifier.testTag("notice_failed"))
-        NoticeKind.COMPACT_FAILED -> NoteRow("·", c.error, stringResource(R.string.compaction_failed, item.text), c.error, modifier.testTag("notice_failed"))
-        NoticeKind.INFO -> NoteRow("·", tc.faint, item.text, tc.soft, modifier.testTag("notice_info"))
+        NoticeKind.FAILED -> NoteRow(Mark.SEP, c.error, item.text, c.error, modifier.testTag("notice_failed"))
+        NoticeKind.COMPACT_FAILED -> NoteRow(Mark.SEP, c.error, stringResource(R.string.compaction_failed, item.text), c.error, modifier.testTag("notice_failed"))
+        NoticeKind.INFO -> NoteRow(Mark.SEP, tc.faint, item.text, tc.soft, modifier.testTag("notice_info"))
         NoticeKind.PLAIN -> Text(item.text, color = c.warn, style = SmallStyle, modifier = modifier.padding(horizontal = 16.dp, vertical = 6.dp))
     }
 }
@@ -60,7 +63,7 @@ fun CompactingRow(state: Compacting, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     val tc = tlColors()
     if (!state.manual) {
-        NoteRow("●", c.good, stringResource(R.string.compacting_wait), tc.soft, modifier.testTag("compacting"))
+        NoteRow(Mark.DOT, c.good, stringResource(R.string.compacting_wait), tc.soft, modifier.testTag("compacting"))
         return
     }
     val label = stringResource(R.string.compacting)
@@ -74,13 +77,23 @@ fun CompactingRow(state: Compacting, modifier: Modifier = Modifier) {
     }
 }
 
+/** 说明行前面的记号：绿点（自己画的 [MarkDot]，不用字的「●」）、暗的「·」（拉丁字体里有，中英文一样宽）。 */
+private enum class Mark { DOT, SEP }
+
+/** 记号放在和时间线图标同一列（[Tl.Col] 宽、居中），字接在 [Tl.Gap] 后面，和时间线一步的名字同一条左边。 */
 @Composable
-private fun NoteRow(mark: String, markColor: Color, text: String, color: Color, modifier: Modifier) {
+private fun NoteRow(mark: Mark, markColor: Color, text: String, color: Color, modifier: Modifier) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier.fillMaxWidth().heightIn(min = Tl.Row).padding(horizontal = 16.dp, vertical = 2.dp),
     ) {
-        Text(mark, color = markColor, style = Tl.Base, modifier = Modifier.padding(end = 8.dp))
+        Box(Modifier.width(Tl.Col), contentAlignment = Alignment.Center) {
+            when (mark) {
+                Mark.DOT -> MarkDot(markColor)
+                Mark.SEP -> Text("·", color = markColor, style = Tl.Base)
+            }
+        }
+        Spacer(Modifier.width(Tl.Gap))
         Text(text, color = color, style = Tl.Base)
     }
 }

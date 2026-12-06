@@ -1,13 +1,12 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -22,8 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -158,12 +155,7 @@ private fun Line(dot: Boolean, on: Boolean, onClick: () -> Unit, tag: String, le
     ) {
         lead?.let { TreeLead(it) }
         // 圆点自己画（终端 `●`、`○`）：字的「○」在中文的字体里是全角的，字体 1.3 时比这一格还宽、贴到名字上（帮手九十七截图看到）
-        val dotColor = if (on) c.text else c.faint
-        Canvas(Modifier.width(18.dp).height(DOT)) {
-            val r = DOT.toPx() / 2f
-            val center = Offset(r, size.height / 2f)
-            if (dot) drawCircle(dotColor, r, center) else drawCircle(dotColor, r - RING.toPx() / 2f, center, style = Stroke(RING.toPx()))
-        }
+        Box(Modifier.width(18.dp)) { MarkDot(if (on) c.text else c.faint, filled = dot) }
         content()
     }
 }
@@ -192,9 +184,6 @@ private fun More(text: String, onClick: () -> Unit) {
 private val ROW_HEIGHT = 32.dp
 private val NAME_MAX = 140.dp
 
-/** 圆点的直径、空心那一个的线宽（13sp 的「●」「○」在 1.0 的字体下差不多这么大）。 */
-private val DOT = 9.dp
-private val RING = 1.2.dp
 
 /** 状态行的字：同排着的话（13sp）。 */
 private val AgentStyle = TextStyle(fontSize = 13.sp, lineHeight = 20.sp)
