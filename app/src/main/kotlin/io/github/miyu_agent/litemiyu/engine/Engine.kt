@@ -180,8 +180,12 @@ class Engine(
     /** 正在看的会话的状态（[publish] 时连同消息列表一起交出去）。 */
     internal val session: OpenSession get() = view.session
 
-    /** 最近一次核心报告的可用命令和是哪个会话的（[openNew] 拿到会话编号以前就到了的也不丢）。 */
-    internal var commandsSeen: Pair<String, List<AvailableCommand>>? = null
+    /**
+     * 每个会话最近一次核心报的可用命令（会话编号 → 命令；只在 [scope] 的线程上读写）。[openNew] 拿到会话编号以前就到了的不丢；
+     * 核心对已经开在这条连接上的会话再载入一次时只重放、不再报命令（核心 `cli/acp/session.rs` 的 `again`），载入（[load]）、
+     * 收下核心发来的会话（[adopt]）时照这里放回去，收到新的才换。
+     */
+    internal val commandsSeen = HashMap<String, List<AvailableCommand>>()
 
     /**
      * 起核心、握手，回到上次正在看的会话 [last]（应用自己记着的编号；它已经不在了才开新的，[openFirst]）。
@@ -262,7 +266,7 @@ class Engine(
     internal fun handle(event: AcpEvent) {
         when (event) {
             is AcpEvent.Update -> {
-                (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen = event.sessionId to it.commands }
+                (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen[event.sessionId] = it.commands }
                 val chat = target(event.sessionId) ?: return
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
                 val changed = Updates.apply(event.update, chat.transcript, replayMarks, { _jobNotes.tryEmit(JobNote.Said(it)) }, wallClock)

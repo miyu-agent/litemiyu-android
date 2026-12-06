@@ -26,18 +26,22 @@ class SlashCommandsTest {
             else -> it.name.lowercase() + " 的说明🙂" to null
         }
     }
-    private val order = listOf("stop", "clear", "compact", "rename", "new", "sessions", "jump", "files", "model", "effort", "config", "status", "copy", "loop")
+    private val order = listOf(
+        "undo", "restore", "redo", "edit", "stop", "clear", "compact", "rename", "new", "delete", "sessions", "jump", "files", "model", "effort",
+        "config", "status", "copy", "export", "loop",
+    )
     private fun cmd(name: String) = all.first { it.name == name }
-    private val all = SlashCommands.merge(listOf(compact, clear, loop), texts)
+    private val all = SlashCommands.merge(listOf(compact, clear, loop), texts = texts)
 
     @Test
     fun theListFollowsTheTerminalOrderWithTheAppsOwnMixedIn() {
         assertEquals("终端清单的次序", order, all.map { it.name })
-        assertEquals(AppRun.STOP, all[0].app)
-        assertNull("核心的交给核心", all[1].app)
-        assertEquals("核心给的字照用", compact.description, all[2].description)
+        assertEquals(AppRun.UNDO, all[0].app)
+        assertEquals(AppRun.STOP, cmd("stop").app)
+        assertNull("核心的交给核心", cmd("clear").app)
+        assertEquals("核心给的字照用", compact.description, cmd("compact").description)
         // 「无功能」的会话核心不报 loop：不列
-        assertEquals(order - "loop", SlashCommands.merge(listOf(compact, clear), texts).map { it.name })
+        assertEquals(order - "loop", SlashCommands.merge(listOf(compact, clear), texts = texts).map { it.name })
         assertEquals(listOf("resume"), cmd("sessions").aliases)
         assertEquals(listOf("settings"), cmd("config").aliases)
     }
@@ -46,16 +50,17 @@ class SlashCommandsTest {
     fun whenTheCoreReportsOneOfOursTheCoresWinsAndThereIsOnlyOne() {
         val coreStop = AvailableCommand("stop", "Stop it all ⏹", null)
         val extra = AvailableCommand("zzz-新命令", "核心以后加的", null)
-        val merged = SlashCommands.merge(listOf(compact, coreStop, extra), texts)
+        val merged = SlashCommands.merge(listOf(compact, coreStop, extra), texts = texts)
         assertEquals(order - "clear" - "loop" + "zzz-新命令", merged.map { it.name })
-        assertNull("核心报了：交给核心办", merged[0].app)
-        assertEquals("Stop it all ⏹", merged[0].description)
+        val stop = merged.first { it.name == "stop" }
+        assertNull("核心报了：交给核心办", stop.app)
+        assertEquals("Stop it all ⏹", stop.description)
     }
 
     @Test
     fun linesAreReadLikeTheTerminal() {
-        assertEquals(SlashLine.Command(all[0], null), SlashCommands.read("/stop", all))
-        assertEquals(SlashLine.Command(all[0], null), SlashCommands.read("  /stop  ", all))
+        assertEquals(SlashLine.Command(cmd("stop"), null), SlashCommands.read("/stop", all))
+        assertEquals(SlashLine.Command(cmd("stop"), null), SlashCommands.read("  /stop  ", all))
         assertEquals("不带字的命令后面跟了字：一句话", SlashLine.Talk, SlashCommands.read("/stop 了吗？🙂", all))
         assertEquals("换行后面的也算字", SlashLine.Talk, SlashCommands.read("/stop\n第二行", all))
         assertEquals("别名", SlashLine.Command(cmd("sessions"), null), SlashCommands.read("/resume", all))
@@ -65,7 +70,7 @@ class SlashCommandsTest {
         val newWith = SlashCommands.read("/new full", all) as SlashLine.Command
         assertEquals(AppRun.NEW, newWith.command.app)
         assertEquals("full", newWith.words)
-        assertEquals("带字的核心命令", SlashLine.Command(all[2], "只留结论 📌"), SlashCommands.read("/compact 只留结论 📌", all))
+        assertEquals("带字的核心命令", SlashLine.Command(cmd("compact"), "只留结论 📌"), SlashCommands.read("/compact 只留结论 📌", all))
         assertEquals(SlashLine.Unknown, SlashCommands.read("/nosuch", all))
         assertEquals("刚打一个 /", SlashLine.Unknown, SlashCommands.read("/", all))
         assertEquals("没有的命令后面跟了字：一句话", SlashLine.Talk, SlashCommands.read("/etc 目录是干什么的", all))
@@ -90,13 +95,13 @@ class SlashCommandsTest {
     @Test
     fun theMenuListsTheAppsOwnToo() {
         assertEquals(order, CommandMenu.match("/", all)?.map { it.name })
-        assertEquals(listOf("new", "rename", "sessions", "config"), CommandMenu.match("/n", all)?.map { it.name })
+        assertEquals(listOf("new", "undo", "rename", "sessions", "config"), CommandMenu.match("/n", all)?.map { it.name })
         assertEquals("照表里的次序", listOf("clear", "compact", "config", "copy"), CommandMenu.match("/c", all)?.map { it.name })
-        assertEquals("名字开头的在前、含着的在后", listOf("effort", "clear", "rename", "new", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
+        assertEquals("名字开头的在前、含着的在后", listOf("edit", "effort", "export", "restore", "redo", "clear", "rename", "new", "delete", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
         assertEquals("/model ", CommandMenu.fill(cmd("model")))
         assertNull("打全了：可以直接发", CommandMenu.match("/stop", all))
         assertEquals("不带参数的提示：填进去就能发", "/new", CommandMenu.fill(cmd("new")))
-        assertEquals("/stop", CommandMenu.fill(all[0]))
+        assertEquals("/stop", CommandMenu.fill(cmd("stop")))
         val reset = MenuCommand("clear", "清空上下文", null, aliases = listOf("reset"))
         assertEquals("别名也筛（终端 filter）", listOf("clear"), CommandMenu.match("/res", listOf(reset))?.map { it.name })
     }

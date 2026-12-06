@@ -100,6 +100,7 @@ private suspend fun Engine.removeOne(id: String): Refused? {
         log("session/close failed: $e")
     }
     queues.drop(id)
+    commandsSeen.remove(id)
     unseen.remove(id)
     freezeNotes.remove(id)
     if (_otherNote.value?.sessionId == id) _otherNote.value = null

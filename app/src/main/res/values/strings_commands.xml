@@ -31,4 +31,22 @@
     <!-- text copied、nothing_to_copy -->
     <string name="cmd_copied">Copied %1$d character(s)</string>
     <string name="cmd_nothing_to_copy">No reply to copy yet</string>
+    <!-- commands.json 的 summary（/undo、/restore、/redo、/edit、/delete、/export 原文照抄，2026-12-06 帮手一百零二） -->
+    <string name="cmd_undo">Undo the last message you sent</string>
+    <string name="cmd_restore">Bring back what you just undid</string>
+    <string name="cmd_redo">Run this turn again</string>
+    <string name="cmd_edit">Edit your last message and send it again</string>
+    <string name="cmd_delete">Delete this session</string>
+    <string name="cmd_export">Export this session</string>
+    <!-- text refusal_hints.turn_running、nothing_to_revert、nothing_to_unrevert、not_redoable、nothing_to_delete、nothing_to_export -->
+    <string name="cmd_turn_running">A reply is running: interrupt it first, or wait for it to finish</string>
+    <string name="cmd_nothing_to_revert">Nothing to undo</string>
+    <string name="cmd_nothing_to_unrevert">Nothing to restore</string>
+    <string name="cmd_not_redoable">Can\'t redo</string>
+    <string name="cmd_nothing_to_delete">No session to delete</string>
+    <string name="cmd_nothing_to_export">No session to export yet</string>
+    <!-- text sessions.deleted -->
+    <string name="cmd_deleted">Deleted "%1$s"</string>
+    <!-- 应用自己写的（终端 /delete 不问；手机上删会话都先问，同抽屉里的确认框 drawer_delete_ask 那一家） -->
+    <string name="cmd_delete_ask">Delete the session "%1$s"?</string>
 </resources>

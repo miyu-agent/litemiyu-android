@@ -51,13 +51,15 @@ fun Engine.dismissNotice(sessionId: String, key: String, text: String) {
  * 停掉会话 [sessionId] 的循环、定时触发（输入框上面那一格点开的、通知上的「停止循环」；终端 `/loop off` 不问）。
  * 核心有 `_litemiyu/session/loop/stop`（能力号 ≥ 2）的当场停，在跑的这一轮照常跑完（同终端：`/loop off` 当场办），核心的回执照
  * `/loop` 的回执弹一下；状态通知（`loop: null`）照旧来，输入框上面那一格、抽屉、通知跟着没了。
+ * 一轮在跑时打的 `/loop off` 也走这里（[SlashCommands.coreLine]）。
  * 旧的核心（能力号 1）发 `/loop off`：一轮在跑时照排着的话排着（核心的会话线程这时在跑这一轮，要等它结束才办；排在应用这头还能撤回）。
  */
-fun Engine.stopLoop(sessionId: String) {
+fun Engine.stopLoop(sessionId: String, evenIfNone: Boolean = false) {
     scope.launch {
         val chat = chatOf(sessionId) ?: return@launch
         val id = chat.id ?: return@launch
-        if (chat.session.loop == null) return@launch
+        // 打的 `/loop off`（[evenIfNone]）没有循环时也问核心：照终端回「此会话没有循环。」
+        if (chat.session.loop == null && !evenIfNone) return@launch
         val c = client ?: return@launch
         if (loopVersion >= LoopApi.STOP_VERSION) {
             try {

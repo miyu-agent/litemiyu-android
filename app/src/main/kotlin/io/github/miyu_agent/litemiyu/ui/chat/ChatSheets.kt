@@ -12,15 +12,19 @@ import io.github.miyu_agent.litemiyu.ui.sheets.ModelSheet
 internal fun ChatSheets(
     sheet: Int,
     s: OpenSession,
+    query: String,
     onPick: (configId: String, value: String) -> Unit,
     onClose: () -> Unit,
 ) {
     when (sheet) {
-        SHEET_MODEL -> ModelSheet(s, onPick = onPick, onDismiss = onClose)
+        // `/model 名字` 对不上时搜索里放着写的字；`/effort` 直接展开思考程度（ChatCommands.kt）
+        SHEET_MODEL -> ModelSheet(s, onPick = onPick, onDismiss = onClose, query = query)
+        SHEET_EFFORT -> ModelSheet(s, onPick = onPick, onDismiss = onClose, effortOpen = true)
     }
 }
 
 internal const val SHEET_NONE = 0
 internal const val SHEET_MODEL = 1
+internal const val SHEET_EFFORT = 2
 internal const val SHEET_STATUS = 6
 internal const val SHEET_STATUS_JUMPS = 7

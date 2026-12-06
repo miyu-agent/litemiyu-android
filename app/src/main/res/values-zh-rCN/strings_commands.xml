@@ -21,4 +21,18 @@
     <string name="cmd_copy">复制上一轮的回答</string>
     <string name="cmd_copied">已复制 %1$d 个字符</string>
     <string name="cmd_nothing_to_copy">没有可复制的回答</string>
+    <string name="cmd_undo">撤回你最近发出的一句话</string>
+    <string name="cmd_restore">恢复刚才撤回的内容</string>
+    <string name="cmd_redo">重新运行这一轮</string>
+    <string name="cmd_edit">编辑上一条消息并重新发送</string>
+    <string name="cmd_delete">删除当前会话</string>
+    <string name="cmd_export">导出这个会话</string>
+    <string name="cmd_turn_running">回答进行中：请先中断，或者等待回答完成</string>
+    <string name="cmd_nothing_to_revert">没有可撤回的回合</string>
+    <string name="cmd_nothing_to_unrevert">没有可恢复的撤回</string>
+    <string name="cmd_not_redoable">无法重做</string>
+    <string name="cmd_nothing_to_delete">没有可删除的会话</string>
+    <string name="cmd_nothing_to_export">还没有会话可以导出</string>
+    <string name="cmd_deleted">已删除「%1$s」</string>
+    <string name="cmd_delete_ask">删除会话「%1$s」？</string>
 </resources>

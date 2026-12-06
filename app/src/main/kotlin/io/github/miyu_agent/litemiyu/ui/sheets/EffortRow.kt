@@ -41,9 +41,10 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 几档的名字照 miyu-web 的字（核心给的是档位的编号），「继承默认设置」用核心的原话。
  */
 @Composable
-fun EffortRow(effort: ConfigOption.Select, onPick: (configId: String, value: String) -> Unit) {
+fun EffortRow(effort: ConfigOption.Select, onPick: (configId: String, value: String) -> Unit, startOpen: Boolean = false) {
     val c = LocalLm.current
-    var open by remember { mutableStateOf(false) }
+    // 打 `/effort` 开的面板：那几档直接展开（[startOpen]，ModelSheet）
+    var open by remember { mutableStateOf(startOpen) }
     val options = remember(effort.options) { EffortOrder.sort(effort.options) { it.value } }
     val current = effort.options.firstOrNull { it.value == effort.currentValue }
     HorizontalDivider(color = c.faint.copy(alpha = 0.3f), modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))

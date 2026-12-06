@@ -12,15 +12,23 @@ import kotlinx.coroutines.withContext
 /**
  * 说一句（可以带附件，[attachments]；只有附件没有字也行）。有一轮在跑、或者前面还有排着的话时排进队里（[queue]），轮到了再发。
  * 会话没开成、核心不在时交回 false（什么都不做）。
+ *
+ * 核心报的命令（`/compact`、`/clear`、`/loop`，[SlashNotice.isCommand]）不和排着的话混：一轮在跑时 `/compact`、`/clear` 不排、交回 false
+ * （终端拒 `turn_running`，页面先说了那一句，[SlashCommands.coreLine]）；闲着、排着的话停着（全部停下、核心退出以后）时直接交，排着的
+ * 照旧停着（不并进这一句，[afterTurn] 也不接着发）。
  */
 fun Engine.send(text: String, attachments: List<Attachment> = emptyList()): Boolean {
     val s = _open.value
     if ((text.isBlank() && attachments.isEmpty()) || s.status != SessionStatus.Open || _core.value !is CoreStatus.Ready) return false
+    val command = attachments.isEmpty() && SlashNotice.isCommand(text, s.commands)
+    if (command && SlashCommands.coreLine(text, s.commands, s.running || s.reverting, loopStopsNow = false) == CoreLine.REFUSE) return false
     scope.launch {
         // 发给页面上看着的那个会话（交出 open 以后又切走了的，照旧发给原来那个）
         val chat = chatOf(s.sessionId) ?: return@launch
         val id = chat.id ?: return@launch
-        if (chat.session.running || chat.session.reverting || !queues.of(id).isEmpty) {
+        if (command && !chat.session.running && !chat.session.reverting) {
+            startTurn(chat, text)
+        } else if (chat.session.running || chat.session.reverting || !queues.of(id).isEmpty) {
             val stopped = queues.of(id).held == Hold.STOPPED
             queues.add(id, text, attachments)
             showQueue()
@@ -76,6 +84,7 @@ internal fun Engine.showQueue() {
  *   排着的几条并成一句（中间空一行、附件接在一起）发出去。
  * - 核心退出了：留着、停着（[Hold.CORE_EXITED]），等人点发送或者撤回（核心不在，发不出去；终端里也是留着，下一轮跟着带上）。
  * - 全部停下的（`/stop`、「全部停止」，[Chat.holdAfterStop]）：不管这一轮怎么结束的，排着的留着不发（[Hold.STOPPED]），同终端 `/stop`。
+ * - 排着的话本来就停着（停着的时候直接交的命令、核心自己开的一轮）：照旧停着。
  */
 internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
     val id = chat.id ?: return
@@ -88,6 +97,8 @@ internal fun Engine.afterTurn(chat: Chat, outcome: TurnOutcome) {
             queues.hold(id, Hold.STOPPED)
             rename?.let { scope.launch { renameNow(id, it) } }
         }
+        // 排着的话停着时开的一轮（直接交的命令、核心自己开的一轮）结束了：排着的照旧停着，等人点「发送」、说下一句
+        queues.of(id).held != null -> rename?.let { scope.launch { renameNow(id, it) } }
         else -> afterTurnGo(chat, id, outcome, rename)
     }
     showQueue()

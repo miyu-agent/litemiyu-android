@@ -97,8 +97,9 @@ fun Engine.dismissOtherNote() {
 internal suspend fun Engine.trim() {
     while (chats.size > Engine.KEEP) {
         val victim = chats.values
-            // 有后台任务在跑的也不收：session/close 会停下它们（核心那头同样不让这种会话歇下）
-            .filter { it !== view && !it.session.running && it.jobs.running == 0 && !it.session.replaying && !replies.waiting(it.id) }
+            // 有后台任务在跑的也不收：session/close 会停下它们（核心那头同样不让这种会话歇下）；开着循环、挂着定时触发的同样（关了循环跟着停，
+            // docs/01 第二十节第七小节；核心那头开着循环的会话不歇）
+            .filter { it !== view && !it.session.running && it.jobs.running == 0 && it.session.loop == null && !it.session.replaying && !replies.waiting(it.id) }
             .minByOrNull { it.used } ?: return
         val id = victim.id ?: return
         chats.remove(id)

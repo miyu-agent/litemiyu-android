@@ -44,7 +44,7 @@ private suspend fun Engine.loadBehind(id: String): Boolean {
     chat.reload = false
     chat.stale = false
     val cwd = info.cwd.ifEmpty { workDir() }
-    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = info.title, cwd = cwd, replaying = true)
+    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = info.title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty())
     chats[id] = chat
     return try {
         val s = c.loadSession(id, cwd)

@@ -122,6 +122,8 @@ fun ChatScreen(
     val core by engine.core.collectAsState()
     val c = LocalLm.current
     var sheet by rememberSaveable { mutableIntStateOf(SHEET_NONE) }
+    // `/model 名字` 对不上时模型面板的搜索里放的字（ChatCommands.kt）
+    var modelQuery by rememberSaveable { mutableStateOf("") }
     val input = rememberTextFieldState()
     // 每个会话各自的一份：列表滚到哪、跟随器的状态（跟着、钉着、停在长回答的第一行、垫着的空白）、展开了哪几段（[SessionViews]，
     // 放在 Application 里：页面重建了也在，docs/02 第二十七节）。列表的位置只有跟随器一个主人（docs/02 第十一节）
@@ -212,12 +214,13 @@ fun ChatScreen(
         if (focus != null && main != null) pages.output(main, focus) else side?.open(SideCard.TASKS)
     }
     // 命令列表：核心报的和应用自己办的合在一张表里；点发送时先认命令（ChatCommands.kt，docs/02 第八节第 7 条）
-    val commands = rememberMenuCommands(s.commands)
+    val commands = rememberMenuCommands(s.commands, core)
     val copier = io.github.miyu_agent.litemiyu.ui.rememberCopier()
     val slashUi = remember(side, onOpenDrawer, onOpenSettings, copier) {
-        SlashUi(onOpenDrawer, onOpenSettings, openSheet = { sheet = it }, openFiles = { side?.open(SideCard.FILES) }, copy = copier)
+        SlashUi(onOpenDrawer, onOpenSettings, openSheet = { sheet = it }, openModels = { q, effort -> modelQuery = q; sheet = if (effort) SHEET_EFFORT else SHEET_MODEL },
+            openFiles = { side?.open(SideCard.FILES) }, copy = copier)
     }
-    val slash = rememberSlashRunner(engine, input, typeAgain, slashUi)
+    val slash = rememberSlashRunner(engine, input, attacher, typeAgain, slashUi)
     CompositionLocalProvider(
         LocalJobs provides jobs,
         LocalPeers provides rememberPeers(engine),
@@ -305,8 +308,8 @@ fun ChatScreen(
                             input.setTextAndPlaceCursorAtEnd(CommandMenu.fill(cmd))
                             typeAgain()
                         },
-                        // 和输入框的框一样宽
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                        // 和输入框的框一样宽；不高过这一格（键盘开着、横屏时矮）
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 6.dp), room = maxHeight,
                     )
                 }
                 // 提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
@@ -322,7 +325,7 @@ fun ChatScreen(
                         onSend = {
                             haptics.press()
                             // 命令先认（ChatCommands.kt）：应用自己办的当场办、不发；附件区不动。编辑一句时不认（照旧整句发）
-                            if (s.editing == null && slash.run(input.text.toString().trim(), commands, s, jobs?.running ?: 0)) return@Composer
+                            if (s.editing == null && slash.run(input.text.toString().trim(), commands, s, jobs?.running ?: 0, turnActions)) return@Composer
                             val files = attacher?.take()
                             val editing = s.editing
                             if (files == null && attacher != null) {
@@ -370,7 +373,7 @@ fun ChatScreen(
                 })
                 // 输入框下面那一行用量（docs/02 第二十节）：点了开这个会话的状态面板；右端后台任务的入口开右侧边栏、滚到「后台任务」；
                 // 键盘弹出时被键盘盖住
-                val compact = remember(engine) { { engine.send("/compact"); Unit } }
+                val compact = remember(slash) { { slash.sendCore("/compact") } }
                 UnderKeyboard {
                     // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；状态面板写的是主会话的名字、工作区，点了不开
                     UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
@@ -383,7 +386,8 @@ fun ChatScreen(
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
 
-    ChatSheets(sheet, s, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE })
+    ChatSheets(sheet, s, modelQuery, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE; modelQuery = "" })
+    SlashDialogs(slash)
     ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles)
 }
 

@@ -21,10 +21,11 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 多选里点了删除：先问一句「删除选中的 N 个会话？」，里面有在跑的（一轮在跑、后台任务在跑，[busy] 个）写明会被停下（派工单要求；
- * miyu-web 一点就删、不问，终端要再按一次 Ctrl+D）。「删除」是红的。
+ * miyu-web 一点就删、不问，终端要再按一次 Ctrl+D）。「删除」是红的。打 `/delete` 删正在看的这一个也用它，[title] 换成问那一个的话
+ * （ChatCommands.kt）。
  */
 @Composable
-internal fun RemoveSessionsDialog(count: Int, busy: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RemoveSessionsDialog(count: Int, busy: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, title: String? = null) {
     val c = LocalLm.current
     val note = when {
         busy == 0 -> null
@@ -34,7 +35,7 @@ internal fun RemoveSessionsDialog(count: Int, busy: Int, onConfirm: () -> Unit, 
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = DialogTags,
-        title = { Text(pluralStringResource(R.plurals.drawer_delete_ask, count, count)) },
+        title = { Text(title ?: pluralStringResource(R.plurals.drawer_delete_ask, count, count)) },
         text = note?.let { { Text(it) } },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.testTag("confirm")) {

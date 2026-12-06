@@ -2,7 +2,6 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +24,6 @@ import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.sendNow
 import io.github.miyu_agent.litemiyu.engine.loopStopsNow
 import io.github.miyu_agent.litemiyu.engine.stopLoop
-import io.github.miyu_agent.litemiyu.engine.withdraw
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import io.github.miyu_agent.litemiyu.ui.side.LocalSide
@@ -95,15 +93,8 @@ fun ChatDock(
             },
             onWithdraw = { q ->
                 haptics.press()
-                // 撤回的字放回输入框：框里已经有字的，撤回的放在前面（它是先打的）。附件放回附件区。
-                scope.launch {
-                    val back = engine.withdraw(q.id) ?: return@launch
-                    val text = back.text
-                    val now = input.text.toString()
-                    if (text.isNotEmpty()) input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) text else "$text\n$now")
-                    attacher?.restore(back.attachments)
-                    typeAgain()
-                }
+                // 撤回的字放回输入框、附件放回附件区（打 `/undo` 时有排着的也走它，ChatCommands.kt）
+                scope.launch { withdrawToInput(engine, q.id, input, attacher, typeAgain) }
             },
             // 看着子代理时不写（同终端、miyu-web：循环是主会话的）
             loop = s.loop.takeIf { s.agent == null },

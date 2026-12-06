@@ -7,7 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.SettingItem
  * 应用自己办的命令（docs/02 第八节第 7 条）：终端里有、核心没经 ACP 报的那几条里，等于手机上已有的一个动作的。不发给核心、
  * 不进时间线、不当成一句话。
  */
-enum class AppRun { STOP, RENAME, NEW, SESSIONS, JUMP, FILES, MODEL, EFFORT, CONFIG, STATUS, COPY }
+enum class AppRun { UNDO, RESTORE, REDO, EDIT, STOP, RENAME, NEW, DELETE, SESSIONS, JUMP, FILES, MODEL, EFFORT, CONFIG, STATUS, COPY, EXPORT }
 
 /**
  * 命令列表里的一条：核心报的（[app] 是 null，照旧当一句话交给核心）或者应用自己办的（[app]）。[inputHint] 有的表示名字后面
@@ -43,11 +43,16 @@ internal data class CatalogRow(val name: String, val core: Boolean = false, val 
 
 object SlashCommands {
     internal val CATALOG = listOf(
+        CatalogRow("undo", app = AppRun.UNDO, aliases = listOf("rewind")),
+        CatalogRow("restore", app = AppRun.RESTORE),
+        CatalogRow("redo", app = AppRun.REDO),
+        CatalogRow("edit", app = AppRun.EDIT),
         CatalogRow("stop", app = AppRun.STOP),
         CatalogRow("clear", core = true),
         CatalogRow("compact", core = true),
         CatalogRow("rename", app = AppRun.RENAME, takesWords = true),
         CatalogRow("new", app = AppRun.NEW, takesWords = true),
+        CatalogRow("delete", app = AppRun.DELETE),
         CatalogRow("sessions", app = AppRun.SESSIONS, aliases = listOf("resume")),
         CatalogRow("jump", app = AppRun.JUMP),
         CatalogRow("files", app = AppRun.FILES),
@@ -56,21 +61,23 @@ object SlashCommands {
         CatalogRow("config", app = AppRun.CONFIG, aliases = listOf("settings")),
         CatalogRow("status", app = AppRun.STATUS),
         CatalogRow("copy", app = AppRun.COPY),
+        CatalogRow("export", app = AppRun.EXPORT),
         CatalogRow("loop", core = true),
     )
 
     /**
      * 列表里的全部（照 miyu-web `model/commands.js` 的 `mergeSpecs`，改成核心为准）：照 [CATALOG] 的次序；核心报的那几条核心报了才列；
      * 应用自己办的，核心哪天也报了同名的一条，就照核心的（交给核心办、用核心的字），不出两条一样的；核心另报的、表里没有的接在最后，
-     * 照核心给的次序。[texts] 是应用自己办的那几条的说明和参数的提示（界面的资源，照终端的原文）。
+     * 照核心给的次序。[texts] 是应用自己办的那几条的说明和参数的提示（界面的资源，照终端的原文）。[has] 是这个核心办不办得了这一条
+     * （撤回、重做、编辑要核心能撤回，恢复要核心能恢复：[available]）；办不了的不列，打出来同没有这条命令。
      */
-    fun merge(core: List<AvailableCommand>, texts: (AppRun) -> Pair<String, String?>): List<MenuCommand> {
+    fun merge(core: List<AvailableCommand>, has: (AppRun) -> Boolean = { true }, texts: (AppRun) -> Pair<String, String?>): List<MenuCommand> {
         val byName = core.associateBy { it.name }
         val listed = CATALOG.mapNotNull { row ->
             val c = byName[row.name]
             when {
                 c != null -> c.toMenu()
-                row.app != null -> texts(row.app).let { (summary, hint) ->
+                row.app != null && has(row.app) -> texts(row.app).let { (summary, hint) ->
                     MenuCommand(row.name, summary, hint, row.aliases, row.app, takesWords = row.takesWords)
                 }
                 else -> null
@@ -81,6 +88,34 @@ object SlashCommands {
     }
 
     private fun AvailableCommand.toMenu() = MenuCommand(name, description, inputHint)
+
+    /**
+     * 核心带的能力够不够办 [run]（同界面上对应的那个按钮看的能力：重做、编辑、撤回上一句看 `undo`，「恢复」看 `restore`，
+     * 「重命名」看 `rename`）。
+     */
+    fun available(run: AppRun, undo: Boolean, restore: Boolean, rename: Boolean): Boolean = when (run) {
+        AppRun.UNDO, AppRun.REDO, AppRun.EDIT -> undo
+        AppRun.RESTORE -> undo && restore
+        AppRun.RENAME -> rename
+        else -> true
+    }
+
+    /**
+     * 核心报的命令（经 `session/prompt` 交给核心的）这一刻怎么交（docs/02 第八节第 7 条第 3 小条）。不在跑的照常交（排着的话停着时不跟着发，
+     * [Engine.send]）。一轮在跑（含应用这头在撤回、重起核心）时照终端（`core/engine.rs`）：`/compact`、`/clear` 拒（`turn_running`，
+     * 不排队，字留在框里）；`/loop off`（`stop`、`clear`）当场停掉循环（终端在引擎线程上当场办；核心能当场停的走
+     * `_litemiyu/session/loop/stop`，[loopStopsNow]），这一轮照跑；`/loop` 开循环的排着，这一轮完了交（终端当场开、头一次落进这一轮，
+     * ACP 上一轮在跑时 `session/prompt` 回「还在忙」，做不到：交核心的清单）。别的（核心以后报的）照排着的话排着。
+     */
+    fun coreLine(text: String, commands: List<AvailableCommand>, running: Boolean, loopStopsNow: Boolean): CoreLine {
+        if (!running || !SlashNotice.isCommand(text, commands)) return CoreLine.SEND
+        val name = typed(text.trim())
+        return when {
+            name == "compact" || name == "clear" -> CoreLine.REFUSE
+            LoopWords.isOff(text) && loopStopsNow -> CoreLine.STOP_LOOP
+            else -> CoreLine.SEND
+        }
+    }
 
     /**
      * 输入框里的字要不要当命令、名字是什么（终端 `commands.rs` 的 `typed`）：「/」开头，名字紧挨着它，英文字母打头，只有英文字母、数字、
@@ -134,6 +169,18 @@ object SlashCommands {
             ?: return if (preset == null) NewWith.OnlyDefault else NewWith.Unknown(words)
         return if (hit.value == preset.value) NewWith.Open else NewWith.OnlyDefault
     }
+}
+
+/** 核心报的命令这一刻怎么交（[SlashCommands.coreLine]）。 */
+enum class CoreLine {
+    /** 照常交给核心（在跑时照排着的话排着）。 */
+    SEND,
+
+    /** 说「回答进行中：请先中断，或者等待回答完成」，字留在框里。 */
+    REFUSE,
+
+    /** 当场停掉循环（[Engine.stopLoop]），这一轮照跑。 */
+    STOP_LOOP,
 }
 
 /** `/new` 怎么办。 */

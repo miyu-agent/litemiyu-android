@@ -23,6 +23,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
@@ -34,13 +35,16 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 命令列表（docs/02 第八节第 7 条，照 miyu-web `styles/dock.css` 的 `.dock-commands` 手机上的样子）：头一行「命令 · N 条」，
  * 一条两行：`/名字 参数的提示`（等宽，参数暗）、下面说明（小一号、暗、折行写全），一行至少 44dp 好点；最多露六条、最高半屏，
  * 多的在里面滚。半透明的面板、一圈细线、浮起来的阴影。点一条交给 [onPick]（填进输入框，焦点留在输入框里）。
+ * [room] 是它上面还有多高（对话区这一格的高：键盘开着、横屏时矮）：整块不高过它，放不下的在里面滚，不盖到顶栏上去。
  */
 @Composable
-fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier) {
+fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier, room: Dp = Dp.Infinity) {
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(14.dp)
-    val maxH = minOf(ROWS * 52, (LocalConfiguration.current.screenHeightDp * 0.46f).toInt()).dp
+    // 头一行和面板的内边距占的高（[CHROME]）让出来，剩下的给列表；最少也露一条
+    val fit = (room - CHROME).coerceAtLeast(52.dp)
+    val maxH = minOf(minOf(ROWS * 52, (LocalConfiguration.current.screenHeightDp * 0.46f).toInt()).dp, fit)
     Column(
         modifier
             .fillMaxWidth()
@@ -81,6 +85,9 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
 }
 
 private const val ROWS = 6
+
+/** 面板的内边距、头一行「命令 · N 条」、浮着离输入框的那一点（ChatScreen 的 bottom 6dp）加起来的高。 */
+private val CHROME = 48.dp
 
 /** 头一行：12sp、暗（miyu-web `.commands-head`）。 */
 private val HeadStyle = TextStyle(fontSize = 12.sp, lineHeight = 16.sp)

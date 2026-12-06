@@ -154,7 +154,7 @@ internal suspend fun Engine.openNew(c: AcpClient, cwd: String) {
         // 核心回了新建以后才报命令；万一先到了（那时还不认这个会话编号），从 commandsSeen 补上；先到的别的东西已经收在 chats 里
         val early = chats[s.sessionId]
         val commands = early?.session?.commands?.takeIf { it.isNotEmpty() }
-            ?: commandsSeen?.takeIf { it.first == s.sessionId }?.second.orEmpty()
+            ?: commandsSeen[s.sessionId].orEmpty()
         val next = chat.session.copy(status = SessionStatus.Open, sessionId = s.sessionId, options = s.configOptions, preset = s.preset, commands = commands)
         if (early != null) {
             early.reload = false
@@ -182,9 +182,10 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     chat.reload = false
     drop(chat)
     chat.transcript.clear()
-    // 用量、命令照这个会话重放来的（核心会再报）。
+    // 用量照这个会话重放来的（核心会再报）。命令先照这个会话上一次报的（已经开在核心那头的再载入一次，核心不再报：[Engine.commandsSeen]），
+    // 核心报了新的再换
     val title = _sessions.value.firstOrNull { it.sessionId == id }?.title ?: chat.session.title
-    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true)
+    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty())
     chats[id] = chat
     view = chat
     touch(chat)

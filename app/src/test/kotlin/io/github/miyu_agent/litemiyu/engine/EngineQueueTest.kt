@@ -275,4 +275,53 @@ class EngineQueueTest {
             assertEquals("丙", peer.expect("session/prompt").text())
         }
     }
+
+    private val commands =
+        """{"sessionUpdate":"available_commands_update","availableCommands":[
+            {"name":"compact","description":"立即压缩上下文","input":{"hint":"给摘要的要求"}},{"name":"clear","description":"清空上下文"}]}"""
+
+    /** 终端一轮在跑时 `/compact`、`/clear` 拒（`turn_running`，h102）：不排进话的队，交回 false（字留在框里）。 */
+    @Test
+    fun compactAndClearAreNotQueuedWhileATurnRuns() = harness { h ->
+        run {
+            val peer = open()
+            peer.update(commands)
+            awaitOpen("commands") { it.commands.size == 2 }
+            val first = runningWithQueue(peer)
+            assertTrue(!engine.send("/compact 只留结论 📌"))
+            assertTrue(!engine.send("/clear"))
+            assertTrue("「/clear 一下这个文件夹」是一句话，照排", engine.send("/clear 一下这个文件夹"))
+            awaitQueue("queued") { q -> q.items.map { it.text } == listOf("/clear 一下这个文件夹") }
+            peer.endTurn(first)
+            assertEquals("/clear 一下这个文件夹", peer.expect("session/prompt").text())
+        }
+    }
+
+    /** 排着的话停着（全部停下以后）时打的核心命令单独交，排着的照旧停着，之后说话时才和那一句并成一句（h102）。 */
+    @Test
+    fun aCommandWhileTheQueueIsHeldGoesAloneAndTheQueueStaysHeld() = harness { h ->
+        run {
+            val peer = open()
+            peer.update(commands)
+            awaitOpen("commands") { it.commands.size == 2 }
+            val first = runningWithQueue(peer, "一", "二🙂")
+            engine.stopEverything(EngineHarness.SID)
+            val all = peer.expect("_litemiyu/session/stop_all")
+            peer.endTurn(first, "cancelled")
+            peer.result(all.get("id"), json("""{"turn":true,"commands":0,"agents":0,"loop":false}"""))
+            awaitQueue("held") { it.held == Hold.STOPPED && it.items.size == 2 }
+            awaitOpen("idle") { !it.running }
+            assertTrue(engine.send("/compact"))
+            val compact = peer.expect("session/prompt")
+            assertEquals("/compact", compact.text())
+            assertEquals("排着的没被并进去", listOf("一", "二🙂"), texts())
+            peer.endTurn(compact)
+            awaitOpen("compacted") { !it.running }
+            // 命令那一轮结束了也不自己发
+            peer.expectNothing()
+            assertEquals(Hold.STOPPED, engine.queue.value.held)
+            assertTrue(engine.send("下一句"))
+            assertEquals("一\n\n二🙂\n\n下一句", peer.expect("session/prompt").text())
+        }
+    }
 }

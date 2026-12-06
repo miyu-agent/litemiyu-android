@@ -49,10 +49,12 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * - 打开时列表滚到当前选中的那一个（miyu-web `model-menu.js` 打开时 `mark` 当前那一行并滚进视野），上面露一行。
  * - 选了模型：核心回来的新模型没有思考程度可选就关面板；有的留着让人选档位（miyu-web 的菜单选了不关，那是电脑上的浮层、
  *   点别处就收；手机上的面板要往下拖才收，2026-12-03 协调者定）。
+ * - 打 `/model 名字` 对不上时 [query] 是写的字：放进搜索里（终端 `app/models.rs` 把字放进列表的搜索），模型少、平时不露搜索框的也露出来；
+ *   打 `/effort` 时 [effortOpen]：思考程度那几档直接展开（终端开的是思考程度的列表）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit) {
+fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit, query: String = "", effortOpen: Boolean = false) {
     val c = LocalLm.current
     val model = s.model ?: return
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -65,7 +67,8 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
             onDismiss()
         }
     }
-    val list = rememberLazyListState(initialFirstVisibleItemIndex = (model.options.indexOfFirst { it.value == model.currentValue } - 1).coerceAtLeast(0))
+    // 带着搜索的字开的（筛过的列表）从头看
+    val list = rememberLazyListState(initialFirstVisibleItemIndex = if (query.isNotEmpty()) 0 else (model.options.indexOfFirst { it.value == model.currentValue } - 1).coerceAtLeast(0))
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = sheetState) {
         Text(
             stringResource(R.string.models) + "  " + model.options.size,
@@ -74,10 +77,10 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
             modifier = Modifier.padding(horizontal = 20.dp),
         )
         // 模型多于 8 个时上面有搜索框，按模型名（显示名、编号）筛。
-        val search = rememberTextFieldState()
-        val query = search.text.toString()
-        val searching = Search.shown(model.options.size)
-        val shown = if (searching) Search.filter(model.options, query) { listOf(it.name, it.value) } else model.options
+        val search = rememberTextFieldState(query)
+        val typed = search.text.toString()
+        val searching = Search.shown(model.options.size) || query.isNotEmpty()
+        val shown = if (searching) Search.filter(model.options, typed) { listOf(it.name, it.value) } else model.options
         if (searching) {
             SearchField(
                 search,
@@ -99,7 +102,7 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
             }
         }
         // 思考程度：一行，点开选（[EffortRow]，照 miyu-web 模型菜单）
-        s.effort?.let { EffortRow(it, onPick) }
+        s.effort?.let { EffortRow(it, onPick, startOpen = effortOpen) }
         Spacer(Modifier.height(16.dp))
     }
 }

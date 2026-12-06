@@ -63,7 +63,7 @@ private val RETRY_HEAD = Regex("^[^\\d]*\\d+/\\d+(：|:\\s?)")
 /** 核心对一个不在内存里的会话发来了东西：先收下（不丢），记着这一份不全，切过去时照常 session/load。 */
 internal fun Engine.adopt(sid: String): Chat {
     val chat = Chat(wallClock)
-    chat.session = OpenSession(status = SessionStatus.Open, sessionId = sid)
+    chat.session = OpenSession(status = SessionStatus.Open, sessionId = sid, commands = commandsSeen[sid].orEmpty())
     chat.reload = true
     chats[sid] = chat
     return chat
