@@ -6,7 +6,8 @@
     SCENE-THINK   先流式地思考，再回答
     SCENE-TOOLS   一轮里四个工具：命令（输出 300 行）、写文件、改文件（有差异）、读文件，最后说一句
     SCENE-DANGER  一条会被核心拦下的危险命令（rm -rf ~，核心自己拦，不会真的执行）
-    SCENE-RMREMOTE  一条删远端分支的命令（git push origin --delete，核心 HZ-1 起直接拒）
+    SCENE-RMREMOTE  一条删远端仓库的命令（gh repo delete，核心 HZ-1b 起直接拒；主线 U-4 以后删远端分支、标签照常跑，不再拿它当例子）
+    SCENE-PUSHF   一条强推的命令（git push --force 到一个不存在的远端）：主线 U-4 起核心不再拦，照常跑、失败（没有这个远端，或者没装 git）
     SCENE-FAIL    一条退出码非零的命令
     SCENE-500     供应商回 HTTP 500（每次都回，这一轮出错）
     SCENE-429     供应商回 HTTP 429（每次都回，这一轮出错）
@@ -1217,7 +1218,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1361,10 +1362,17 @@ def script(req):
             return call(4, "read", {"file_path": name})
         return text(f"四件工具都做完了：跑了命令、写了 `{name}`、改了一处、读回来核对过。")
     if scene == "SCENE-RMREMOTE":
-        # 帮手一百零一：核心 HZ-1 新拒的一类（删远端的分支），直接拒、不问人
+        # 帮手一百零一：核心 HZ-1 新拒的一类，直接拒、不问人。帮手一百一十三：主线 U-4 以后删远端的分支、标签不再拦，
+        # 只有删远端仓库还拦，例子换成它
         if step == 0:
-            return call(1, "shell", {"command": "git push origin --delete feature-x", "description": "删掉远端的 feature-x 分支🌿"})
-        return text("这条命令被拦下了，没有执行。如果确实要删远端的分支，请自己在终端里运行。")
+            return call(1, "shell", {"command": "gh repo delete octo-org/very-long-repository-name-for-the-scene --yes",
+                                     "description": "删掉远端的整个仓库🗑️"})
+        return text("这条命令被拦下了，没有执行。如果确实要删远端的仓库，请自己在终端里运行。")
+    if scene == "SCENE-PUSHF":
+        # 帮手一百一十三：主线 U-4 起强推不再拦，照常跑；推到一个不存在的远端，命令自己失败（不是「未执行」）
+        if step == 0:
+            return call(1, "shell", {"command": "git push --force no-such-remote-h113 HEAD:main", "description": "强推到 main🚀"})
+        return text("强推没有成功：这个远端不存在（命令照常运行了，只是失败了）。")
     if scene == "SCENE-DANGER":
         if step == 0:
             return call(1, "shell", {"command": "rm -rf ~", "description": "删除家目录"})
