@@ -80,7 +80,8 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
     val slot = rememberLineSlot(AgentStyle)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
     val cap = AgentRows.indentCap((maxWidth / column).toInt())
-    Column(Modifier.fillMaxWidth().testTag("agents")) {
+    // 和上面运行状态行之间：那一行 24dp、字居中，这几行 26dp、字居中，两行字心之间 12 + 13 = 25dp；垫 [TOP_GAP] 凑成和这几行自己的行距一样的 26dp
+    Column(Modifier.fillMaxWidth().padding(top = TOP_GAP).testTag("agents")) {
         Line(dot = viewing == null, on = viewing == null, onClick = { MotionTrace.tap("agent main"); onPick(null) }, tag = "agent_main") {
             Text(stringResource(R.string.agents_main), color = if (viewing == null) c.text else tc.soft, style = AgentStyle, maxLines = 1, modifier = Modifier.onLine(slot))
         }
@@ -179,9 +180,13 @@ private fun More(text: String, onClick: () -> Unit) {
 
 /**
  * 一行的高（「主会话」、每个子代理、「还有 N 个」同高）：原来 28dp，最多六行；2026-12-06 起最多四行（主会话、两个子代理、还有 N 个），
- * 提到 32dp，同编辑那一条（帮手九十七把 28、32、36dp 截图和排着的话一条放在一起比过）。不排到 44dp（一叠会太高）。
+ * 帮手九十七提到 32dp；2026-12-07 项目主人看着真机说「子代理状态行间距是不是太大了」，定成 26dp（字、圆点、连线的大小不变，竖着居中；
+ * 字体 1.3 时 20sp 的行高正好 26dp）。连线的高（[LEAD_HEIGHT]）跟着它。
  */
-private val ROW_HEIGHT = 32.dp
+internal val ROW_HEIGHT = 26.dp
+
+/** 这一块和上面运行状态行之间多垫的一截（见 [AgentBlock] 里的算法）。 */
+private val TOP_GAP = 1.dp
 private val NAME_MAX = 140.dp
 
 

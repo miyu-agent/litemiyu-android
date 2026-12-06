@@ -57,8 +57,8 @@ private val DOT_CENTER = 4.5.dp
 /** 横线停在离下一格（孩子的圆）多远。 */
 private val GAP = 5.dp
 
-/** 连线占的高：同一行的高（`AgentBlock` 的 `ROW_HEIGHT`），上下两行的竖线接上。 */
-private val LEAD_HEIGHT = 32.dp
+/** 连线占的高：同一行的高（[ROW_HEIGHT]），上下两行的竖线接上。 */
+private val LEAD_HEIGHT = ROW_HEIGHT
 
 /** 层数记号的字：同状态行（13sp）。 */
 private val LevelStyle = TextStyle(fontSize = 13.sp, lineHeight = 20.sp)
