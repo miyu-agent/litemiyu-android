@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -79,7 +80,8 @@ fun Composer(
                 state = input,
                 textStyle = BodyStyle.copy(color = c.text),
                 cursorBrush = SolidColor(c.accent),
-                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
+                // 矮窗口里最多长到三行（docs/02 第二十八节第 1 条），别的照旧六行
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = if (WindowFit.short()) WindowFit.COMPOSER_LINES_SHORT else WindowFit.COMPOSER_LINES),
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)

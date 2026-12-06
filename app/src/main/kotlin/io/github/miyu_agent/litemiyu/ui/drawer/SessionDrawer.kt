@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import androidx.compose.runtime.rememberCoroutineScope
@@ -155,55 +157,62 @@ fun SessionDrawer(
             onDismiss = { asking = null },
         )
     }
-    ModalDrawerSheet {
-        Text(
-            "LiteMiyu",
-            color = c.accent,
-            fontWeight = FontWeight.Bold,
-            fontSize = 20.sp,
-            modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 16.dp),
-        )
-        NavigationDrawerItem(
-            label = { Text(stringResource(R.string.new_session)) },
-            icon = { Icon(LmIcons.Plus, null) },
-            selected = false,
-            onClick = {
-                armed = null
-                onNew()
-            },
-            modifier = Modifier.padding(horizontal = 12.dp).testTag("new_session"),
-        )
-        val r = removal
-        SessionsHeader(
-            label = when {
-                pick.on -> stringResource(R.string.drawer_selected, pick.ids.size)
-                r != null && slow -> stringResource(R.string.drawer_deleting, r.handled, r.ids.size)
-                else -> stringResource(R.string.sessions_header) + if (listed.isEmpty()) "" else "  " + listed.size
-            },
-            picking = pick.on,
-            canPick = listed.isNotEmpty(),
-            anyPicked = pick.ids.isNotEmpty(),
-            onEnter = {
-                armed = null
-                menuFor = null
-                picking = Picking().enter()
-            },
-            onAll = {
-                haptics.tick()
-                picking = pick.all(shown.map { it.sessionId })
-            },
-            onDelete = { asking = listed.map { it.sessionId }.filter { it in pick.ids } },
-            onExit = { picking = picking.exit() },
-        )
-        if (searching) {
-            SearchField(
-                search,
-                stringResource(R.string.search_sessions),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                tag = "session_search",
-                tapToFocus = true,
+    // 头（标题、新会话、「会话」那一行、搜索）：矮窗口里跟着列表一起滚，列表不被挤成一行（docs/02 第二十八节）；底下设置那一行照旧留着
+    val short = WindowFit.short()
+    val head: @Composable () -> Unit = {
+        Column {
+            Text(
+                "LiteMiyu",
+                color = c.accent,
+                fontWeight = FontWeight.Bold,
+                fontSize = 20.sp,
+                modifier = Modifier.padding(start = 28.dp, top = 24.dp, bottom = 16.dp),
             )
+            NavigationDrawerItem(
+                label = { Text(stringResource(R.string.new_session)) },
+                icon = { Icon(LmIcons.Plus, null) },
+                selected = false,
+                onClick = {
+                    armed = null
+                    onNew()
+                },
+                modifier = Modifier.padding(horizontal = 12.dp).testTag("new_session"),
+            )
+            val r = removal
+            SessionsHeader(
+                label = when {
+                    pick.on -> stringResource(R.string.drawer_selected, pick.ids.size)
+                    r != null && slow -> stringResource(R.string.drawer_deleting, r.handled, r.ids.size)
+                    else -> stringResource(R.string.sessions_header) + if (listed.isEmpty()) "" else "  " + listed.size
+                },
+                picking = pick.on,
+                canPick = listed.isNotEmpty(),
+                anyPicked = pick.ids.isNotEmpty(),
+                onEnter = {
+                    armed = null
+                    menuFor = null
+                    picking = Picking().enter()
+                },
+                onAll = {
+                    haptics.tick()
+                    picking = pick.all(shown.map { it.sessionId })
+                },
+                onDelete = { asking = listed.map { it.sessionId }.filter { it in pick.ids } },
+                onExit = { picking = picking.exit() },
+            )
+            if (searching) {
+                SearchField(
+                    search,
+                    stringResource(R.string.search_sessions),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    tag = "session_search",
+                    tapToFocus = true,
+                )
+            }
         }
+    }
+    ModalDrawerSheet {
+        if (!short) head()
         // 最上面多了会话（新开的、刚有动静的排到最前）时回到顶上：不然列表照旧钉着原来那一行，新的、在跑的被挤到上面看不见
         val listState = rememberLazyListState()
         val top = shown.firstOrNull()?.sessionId
@@ -222,6 +231,7 @@ fun SessionDrawer(
             }
         }
         LazyColumn(Modifier.weight(1f).testTag("session_list"), state = listState) {
+            if (short) item(key = "head") { head() }
             if (listed.isNotEmpty() && shown.isEmpty()) item(key = "no_match") { Box(itemMotion()) { NoMatch() } }
             if (listed.isEmpty()) {
                 // 删光了的那一下：这一行和走掉的几行同时淡进来，不叠在没走完的字上

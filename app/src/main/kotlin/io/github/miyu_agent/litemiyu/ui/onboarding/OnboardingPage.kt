@@ -32,7 +32,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -46,6 +45,7 @@ import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.linux.LinuxHub
 import io.github.miyu_agent.litemiyu.platform.Platform
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.files.FileAccessPanel
@@ -118,7 +118,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
         }
         // 横屏这类矮的窗口里键盘开着时，步骤条先让出地方（帮手九十五：填密钥那一页原来只露出密钥框的一条边）；键盘收了就回来
         val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        if (!(imeOpen && LocalConfiguration.current.screenHeightDp < SHORT_WINDOW_DP)) StepHeader(names, at)
+        if (!(imeOpen && WindowFit.short())) StepHeader(names, at)
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
             // 配色一步不显示了（steps(theme = false)）；万一走到也直接往下。
@@ -146,7 +146,6 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
 }
 
 /** 比这个矮（dp）的窗口算「矮」：手机横屏是 360 上下，竖屏、平板都比它高得多。 */
-private const val SHORT_WINDOW_DP = 480
 
 @Composable
 private fun stepName(step: OnbStep): String = stringResource(

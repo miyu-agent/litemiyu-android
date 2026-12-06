@@ -25,6 +25,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Mono
@@ -60,6 +66,10 @@ internal object AskLook {
     /** 抽屉最高占屏幕的多少（miyu-web `max_vh` 出厂 60%；手机竖屏上一半左右，键盘弹出来时照剩下的高度）。 */
     const val MAX_SHARE = 0.5f
     const val MAX_SHARE_WITH_KEYBOARD = 0.6f
+    const val MAX_SHARE_SHORT = 0.6f
+
+    /** 钉着的问题最多占抽屉最高的多少，再高就跟着选项一起滚。 */
+    const val HEAD_SHARE = 0.35f
 }
 
 /** 选中的淡底（miyu-web `--accent-soft`）。 */
@@ -81,7 +91,14 @@ internal fun DrawerFrame(
 ) {
     val screen = LocalConfiguration.current.screenHeightDp
     val keyboard = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp().value }
-    val max = if (keyboard > 0f) (screen - keyboard) * AskLook.MAX_SHARE_WITH_KEYBOARD else screen * AskLook.MAX_SHARE
+    // 矮窗口（横屏、分屏）里抽屉最高六成：选项至少露出一项半，上面的正文还留两行左右（docs/02 第二十八节第 2 条）
+    val share = if (WindowFit.short()) AskLook.MAX_SHARE_SHORT else AskLook.MAX_SHARE
+    val max = if (keyboard > 0f) (screen - keyboard) * AskLook.MAX_SHARE_WITH_KEYBOARD else screen * share
+    // 钉在上面的问题不超过抽屉的 [AskLook.HEAD_SHARE]：长的问题（横屏、分屏里抽屉矮）跟着选项一起滚，选项不被挤没（docs/02 第二十八节第 2 条）。
+    // 问题在哪一处排都是同样的宽，量到的高不会因为挪了地方变，不来回跳
+    var headPx by remember { mutableIntStateOf(0) }
+    val headScrolls = head != null && headPx > with(LocalDensity.current) { (max.coerceAtLeast(160f) * AskLook.HEAD_SHARE).dp.toPx() }
+    val measuredHead: @Composable () -> Unit = { Box(Modifier.onSizeChanged { headPx = it.height }) { head?.invoke() } }
     Column(
         modifier
             .fillMaxWidth()
@@ -93,13 +110,16 @@ internal fun DrawerFrame(
             .testTag("asking"),
     ) {
         top?.invoke()
-        head?.invoke()
+        if (!headScrolls) measuredHead()
         Column(
             Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .testTag("asking_body"),
-        ) { body() }
+        ) {
+            if (headScrolls) measuredHead()
+            body()
+        }
         Row(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,

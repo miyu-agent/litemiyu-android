@@ -2,10 +2,12 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,17 +16,22 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
@@ -65,6 +72,7 @@ import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -235,10 +243,20 @@ fun ChatScreen(
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
             ) {
-                ChatTopBar(s, menuDot, side, jobs?.running ?: 0, onOpenDrawer, onBack = engine::backToMain)
+                // 矮窗口里键盘开着（横屏打字）：顶栏让出来，输入框上面还看得见两行正文；键盘收了顶栏回来（docs/02 第二十八节第 1 条）。
+                // 只在「键盘开没开」变了的那一下重组，键盘在动时不跟着每一帧重组
+                val density = LocalDensity.current
+                val ime = WindowInsets.ime
+                val imeUp by remember(density, ime) { derivedStateOf { ime.getBottom(density) > 0 } }
+                if (!(imeUp && WindowFit.short())) {
+                    ChatTopBar(s, menuDot, side, jobs?.running ?: 0, onOpenDrawer, onBack = engine::backToMain)
+                }
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
                 // 对话、提示、运行状态行、附件区叠在一格里：命令列表浮在它们上面、贴着输入框，不推正文（docs/02 第八节第 7 条）
-                Box(Modifier.weight(1f)) {
+                BoxWithConstraints(Modifier.weight(1f)) {
+                    // 矮窗口（横屏、分屏、键盘开着）：消息列表至少留三行正文的高，输入框上面那一叠放不下时在它自己的范围里滚
+                    // （docs/02 第二十八节第 1 条；只加这一层，那一叠平常的排法不动）
+                    val stackMax = ChatFit.stackMax(maxHeight, LocalDensity.current)
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) {
                             val status = s.status
@@ -260,6 +278,8 @@ fun ChatScreen(
                                 else -> Unit
                             }
                         }
+                        // 放不下时贴着输入框那一头（附件区、排着的话）露着，往上滚看上面的
+                        Column(Modifier.heightIn(max = stackMax).verticalScroll(rememberScrollState(), reverseScrolling = true).testTag("chat_stack")) {
                         s.error?.let { err ->
                             Text(
                                 err,
@@ -276,6 +296,7 @@ fun ChatScreen(
                             keyboard?.hide()
                         })
                         if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove)
+                        }
                     }
                     CommandOverlay(
                         input,
