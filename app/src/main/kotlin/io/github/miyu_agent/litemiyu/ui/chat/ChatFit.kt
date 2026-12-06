@@ -12,6 +12,13 @@ import io.github.miyu_agent.litemiyu.ui.markdown.MdType
  * 再多就在它自己的范围里滚。
  */
 object ChatFit {
+    /**
+     * 对话那一列（正文、输入区、输入框上面那一叠）最宽多少，再宽居中（docs/02 第二十八节第 5 条）：照 miyu-web 对话那一列出厂的宽
+     * （`chat-width.js` 的 `DEFAULT_WIDTH`，`.timeline`、`.composer-dock` 都是 `min(100%, var(--chat-w, 980px))`）。手机横屏（约 800dp）
+     * 用不到这个上限，平板横屏、折叠屏展开、桌面模式的大窗口里才用到。
+     */
+    val COLUMN_MAX: Dp = 980.dp
+
     /** 三行：横屏键盘开着时看得见正在回答的最后两三行，又不至于让那一叠滚得太早（竖屏的手机上那一叠从来到不了这个上限）。 */
     const val LIST_MIN_LINES = 3
 

@@ -38,44 +38,43 @@ import io.github.miyu_agent.litemiyu.engine.VisionHint
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Pic
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 输入框上面的附件区（docs/02 第七节第 6 条）：图一排缩略图（每张右上角一个叉），文件一个个小条；横着排不下的横向滚。
- * 当前的模型看不了图时下面说一句核心会怎么处理（[hint]）。没有附件时什么都不画。
+ * 当前的模型看不了图时说一句核心会怎么处理（[hint]）：平常在缩略图下面；矮窗口里（横屏、分屏，docs/02 第二十八节第 1 条）缩略图缩到
+ * [THUMB_SHORT]、这一句挪到缩略图右边同一行，附件区只占一行小图的高。没有附件时什么都不画。
  */
 @Composable
 fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) -> Unit, modifier: Modifier = Modifier) {
     if (drafts.isEmpty()) return
     val c = LocalLm.current
-    val open = LocalPictureViewer.current
-    val thumbPx = with(LocalDensity.current) { THUMB.dp.roundToPx() }
+    val compact = WindowFit.short()
     Column(modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp).testTag("attach_tray")) {
         val (pics, files) = drafts.partition {
             (it as? Attacher.Draft.Working)?.picture == true || (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture
         }
+        val unseen: @Composable (Modifier) -> Unit = { m ->
+            Text(
+                // 终端发图时的那一句（file_block.unseen），看图模型转述、只给文件名两种情况是同一句
+                stringResource(R.string.attach_unseen),
+                color = c.warn,
+                style = SmallStyle,
+                modifier = m.testTag("vision_hint"),
+            )
+        }
+        val warn = pics.isNotEmpty() && hint != VisionHint.None
         if (pics.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
-                for (d in pics) {
-                    if (d is Attacher.Draft.Ready) {
-                        Box(Modifier.size(THUMB.dp)) {
-                            val pic = Pic.Path(d.attachment.path)
-                            PictureView(
-                                rememberPicture(pic, thumbPx),
-                                description = stringResource(R.string.attach_picture),
-                                onClick = { open(pic) },
-                                modifier = Modifier.size(THUMB.dp).clip(PicShape).background(c.panel).testTag("tray_picture"),
-                            )
-                            RemoveDot(Modifier.align(Alignment.TopEnd)) { onRemove(d.id) }
-                        }
-                    } else {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier.size(THUMB.dp).clip(PicShape).background(c.panel),
-                        ) { CircularProgressIndicator(strokeWidth = 2.dp, color = c.accent, modifier = Modifier.size(22.dp)) }
-                    }
+            if (compact) {
+                // 小图和那一句各占一半以内：图少时图只占自己的宽，那一句拿剩下的；图多时图那一截横向滚
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Thumbs(pics, THUMB_SHORT, onRemove, Modifier.weight(1f, fill = false))
+                    if (warn) unseen(Modifier.weight(1f).padding(start = 10.dp))
                 }
+            } else {
+                Thumbs(pics, THUMB, onRemove)
             }
         }
         if (files.isNotEmpty()) {
@@ -93,14 +92,35 @@ fun AttachTray(drafts: List<Attacher.Draft>, hint: VisionHint, onRemove: (Long) 
                 }
             }
         }
-        if (pics.isNotEmpty() && hint != VisionHint.None) {
-            Text(
-                // 终端发图时的那一句（file_block.unseen），看图模型转述、只给文件名两种情况是同一句
-                stringResource(R.string.attach_unseen),
-                color = c.warn,
-                style = SmallStyle,
-                modifier = Modifier.padding(top = 6.dp, start = 4.dp).testTag("vision_hint"),
-            )
+        if (warn && !compact) unseen(Modifier.padding(top = 6.dp, start = 4.dp))
+    }
+}
+
+/** 一排缩略图（边长 [size] dp），排不下横向滚；还在处理的是一个转圈的方块。 */
+@Composable
+private fun Thumbs(pics: List<Attacher.Draft>, size: Int, onRemove: (Long) -> Unit, modifier: Modifier = Modifier) {
+    val c = LocalLm.current
+    val open = LocalPictureViewer.current
+    val px = with(LocalDensity.current) { size.dp.roundToPx() }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.horizontalScroll(rememberScrollState())) {
+        for (d in pics) {
+            if (d is Attacher.Draft.Ready) {
+                Box(Modifier.size(size.dp)) {
+                    val pic = Pic.Path(d.attachment.path)
+                    PictureView(
+                        rememberPicture(pic, px),
+                        description = stringResource(R.string.attach_picture),
+                        onClick = { open(pic) },
+                        modifier = Modifier.size(size.dp).clip(PicShape).background(c.panel).testTag("tray_picture"),
+                    )
+                    RemoveDot(Modifier.align(Alignment.TopEnd)) { onRemove(d.id) }
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.size(size.dp).clip(PicShape).background(c.panel),
+                ) { CircularProgressIndicator(strokeWidth = 2.dp, color = c.accent, modifier = Modifier.size(22.dp)) }
+            }
         }
     }
 }
@@ -197,3 +217,6 @@ private fun RemoveDot(modifier: Modifier, onClick: () -> Unit) {
 }
 
 private const val THUMB = 72
+
+/** 矮窗口里的缩略图：一行小图，叉（触摸 30dp）还放得下。 */
+private const val THUMB_SHORT = 48

@@ -24,6 +24,7 @@ import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -133,10 +134,12 @@ fun PromptField(text: String, onChange: (String) -> Unit, enabled: Boolean, modi
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .height(PROMPT_HEIGHT)
+            // 矮窗口（横屏、分屏）里矮一截：框、下面「保存」那一排和上面的说明一屏放得下（docs/02 第二十八节第 4 条）
+            .height(if (WindowFit.short()) PROMPT_HEIGHT_SHORT else PROMPT_HEIGHT)
             .testTag("prompt_input"),
     )
 }
 
 /** 提示词的框多高：约 8 行。 */
 private val PROMPT_HEIGHT = 220.dp
+private val PROMPT_HEIGHT_SHORT = 140.dp

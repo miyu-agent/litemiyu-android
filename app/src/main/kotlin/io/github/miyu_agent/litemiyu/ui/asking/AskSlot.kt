@@ -31,7 +31,7 @@ import io.github.miyu_agent.litemiyu.ui.chat.MotionTrace
  * 键盘开着时抽屉出来，键盘收、抽屉长是同一段，正文照变完以后的视口走，不先跟着键盘落、再被抽屉顶回去（docs/02 第十一节第 19 条）。
  */
 @Composable
-fun AskSlot(pending: Pending?, composer: @Composable () -> Unit, drawer: @Composable (Pending) -> Unit) {
+fun AskSlot(pending: Pending?, composer: @Composable () -> Unit, drawer: @Composable (Pending) -> Unit, modifier: Modifier = Modifier) {
     val motion = Motion.on()
     val owner = remember { Any() }
     // 两样各自排出来多高（换上来的那一样就是这一格要走到的高）
@@ -40,7 +40,7 @@ fun AskSlot(pending: Pending?, composer: @Composable () -> Unit, drawer: @Compos
     val target = pending?.id
     AnimatedContent(
         targetState = pending,
-        modifier = Modifier.layout { m, c ->
+        modifier = modifier.layout { m, c ->
             val p = m.measure(c)
             val to = full[target]
             DockMotion.setGrowing(owner, if (to != null) to - p.height else 0)

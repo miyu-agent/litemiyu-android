@@ -109,12 +109,17 @@ private const val ROW_DP = 32
 
 /** 挑钉哪一句（纯函数，测试用）。 */
 internal object PinnedPick {
+    /** 视口至少要有钉着的那一条的几倍高才钉。 */
+    const val MIN_VIEW_COVERS = 3
     /**
      * [rows] 是列表看得见的几行（倒着排：offset 从视口下沿量到这一行的下沿），[view] 视口多高，[shown] 列表画的时候往下挪了多少，
      * [cover] 是顶上那一条盖住多高。视口最上面那一行（下沿在 [cover] 以下的最上面一行）往前最近的一句你说的话，整句都在 [cover] 以上的交回它；
      * 那一行本身就是你说的话、那句话的下沿还露在 [cover] 以下、找不到的交回 null。
+     * 视口矮到不足 [MIN_VIEW_COVERS] 条那么高（横屏、分屏里键盘开着，docs/02 第二十八节第 1 条）也不钉：钉着的那一条会盖掉视口的一半，
+     * 让给正文多露一两行。
      */
     fun pick(items: List<ChatItem>, rows: List<LazyListItemInfo>, view: Int, shown: Float, cover: Float): ChatItem.User? {
+        if (view < cover * MIN_VIEW_COVERS) return null
         val at = HashMap<Any, Int>(items.size * 2)
         items.forEachIndexed { i, it -> at[it.key] = i }
         var top: Int? = null

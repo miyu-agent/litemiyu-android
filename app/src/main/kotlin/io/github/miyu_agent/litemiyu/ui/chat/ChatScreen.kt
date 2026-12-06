@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -73,6 +73,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalUriHandler
 import io.github.miyu_agent.litemiyu.ui.media.FileActions
 import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
@@ -98,7 +99,7 @@ import io.github.miyu_agent.litemiyu.ui.side.SideCard
 /**
  * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框（两行，docs/02 第二十节）、输入框下面那一行用量；换模型、
  * 这个会话的状态（点用量那一行）两个底部面板，右侧边栏（后台任务、文件修改，docs/02 第十八节）和从它点进去的后台命令输出页。
- * 内容限宽 720dp 居中（横屏、平板）。
+ * 内容限宽 [ChatFit.COLUMN_MAX]（980dp，照 miyu-web）居中（平板、大窗口）。
  */
 @Composable
 fun ChatScreen(
@@ -234,7 +235,7 @@ fun ChatScreen(
         ) {
             Column(
                 Modifier
-                    .widthIn(max = 720.dp)
+                    .widthIn(max = ChatFit.COLUMN_MAX)
                     .fillMaxSize(),
             ) {
                 // 矮窗口里键盘开着（横屏打字）：顶栏让出来，输入框上面还看得见两行正文；键盘收了顶栏回来（docs/02 第二十八节第 1 条）。
@@ -272,8 +273,12 @@ fun ChatScreen(
                                 else -> Unit
                             }
                         }
-                        // 放不下时贴着输入框那一头（附件区、排着的话）露着，往上滚看上面的
-                        Column(Modifier.heightIn(max = stackMax).verticalScroll(rememberScrollState(), reverseScrolling = true).testTag("chat_stack")) {
+                        // 放不下时在自己的范围里滚。平常贴着输入框那一头（附件区、排着的话）露着，往上滚看上面的；矮窗口里停在上头，
+                        // 运行状态行（「立即发送」、循环那一格）先看得见，附件区缩成一行小图跟在下面（[AttachTray]，docs/02 第二十八节第 1 条）
+                        // 换了矮不矮（转屏、分屏拖动）从那一头重新开始：两种的滚动值方向相反
+                        val shortStack = WindowFit.short()
+                        val stackScroll = remember(shortStack) { ScrollState(0) }
+                        Column(Modifier.heightIn(max = stackMax).verticalScroll(stackScroll, reverseScrolling = !shortStack).testTag("chat_stack")) {
                         s.error?.let { err ->
                             Text(
                                 err,
@@ -361,7 +366,12 @@ fun ChatScreen(
                         onQuestion = { id, content -> haptics.press(); engine.answerQuestion(id, content) },
                         onStop = { haptics.press(); engine.cancel() },
                     )
-                })
+                },
+                    // 画在用量那一行上面（docs/02 第二十八节第 9 条）：用量那一行 32dp、能点，Compose 给读屏的触摸范围照 48dp 往上下各伸 8dp，
+                    // 它画在后面就被当成盖住了这一格最下面 8dp，读屏、uiautomator 拿到的抽屉、「取消」「提交」、发送键的框都少 8dp（帮手九十九量到 42dp）。
+                    // 这一格在上面以后它伸出来的那一截让给这一格；排版、位置不变，手指点到的照旧是直接点中的那一个
+                    modifier = Modifier.zIndex(1f),
+                )
                 // 输入框下面那一行用量（docs/02 第二十节）：点了开这个会话的状态面板；右端后台任务的入口开右侧边栏、滚到「后台任务」；
                 // 键盘弹出时被键盘盖住
                 val compact = remember(slash) { { slash.sendCore("/compact") } }

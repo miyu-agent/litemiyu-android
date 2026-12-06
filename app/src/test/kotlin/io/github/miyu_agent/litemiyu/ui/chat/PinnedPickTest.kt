@@ -54,4 +54,13 @@ class PinnedPickTest {
         val rows = listOf(row("f1", 1050, 40), row("u2", 990, 60), row("t2.0", 0, 990))
         assertEquals("u2", PinnedPick.pick(items, rows, 1000, 0f, 100f)?.key)
     }
+
+    @Test
+    fun aViewportTooShortForThePinKeepsAllOfItForText() {
+        // 横屏键盘开着：视口只有 250（顶上那一条 100 的两倍半），u1 早就整句在上面了也不钉，正文多露出来；够三条高（300）照常钉
+        val rows = listOf(row("u1", 750, 60), row("t1.0", 0, 750))
+        assertNull(PinnedPick.pick(items, rows, 250, 0f, 100f))
+        val tall = listOf(row("u1", 800, 60), row("t1.0", 0, 800))
+        assertEquals("u1", PinnedPick.pick(items, tall, 300, 0f, 100f)?.key)
+    }
 }
