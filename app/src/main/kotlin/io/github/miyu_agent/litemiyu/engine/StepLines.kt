@@ -149,14 +149,25 @@ object StepLines {
      * 取最后 [PEEK_CHARS] 个（不把整段思考重新处理一遍）。
      * 截掉了前面的打头写「…」；截在一个英文词中间的，那半个词不要。
      */
-    fun peek(text: String): String {
-        val raw = if (text.length > PEEK_CHARS * 4) text.substring(text.length - PEEK_CHARS * 4) else text
+    fun peek(text: String): String = peekTail(text, PEEK_CHARS).text
+
+    /** 窥视的一截：[text] 是字，[cut] 是前面还有没放进来的（看的那一截被截过，或者处理完比要的长）。 */
+    data class Peek(val text: String, val cut: Boolean)
+
+    /**
+     * 同 [peek]，只要末尾 [chars] 个字（看末尾 [chars] 的四倍个字）：界面只排够填满那一格的一截（`PeekCut`），放不下时再要长一倍的。
+     * [chars] 是 [PEEK_CHARS] 时和 [peek] 一样。
+     */
+    fun peekTail(text: String, chars: Int): Peek {
+        val n = chars.coerceIn(1, PEEK_CHARS)
+        val clipped = text.length > n * 4
+        val raw = if (clipped) text.substring(text.length - n * 4) else text
         val flat = plainMarkdown(raw).replace(SPACES, " ").trim()
-        if (flat.length <= PEEK_CHARS) return flat
-        val from = flat.length - PEEK_CHARS + 1
+        if (flat.length <= n) return Peek(flat, clipped)
+        val from = flat.length - n + 1
         var tail = flat.substring(from)
         if (isWord(flat[from - 1]) && tail.isNotEmpty() && isWord(tail[0])) tail = tail.replace(LEADING_WORD, "")
-        return "…$tail"
+        return Peek("…$tail", true)
     }
 
     private fun isWord(c: Char): Boolean = c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_'

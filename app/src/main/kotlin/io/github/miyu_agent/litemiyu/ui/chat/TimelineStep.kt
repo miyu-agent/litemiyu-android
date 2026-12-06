@@ -234,16 +234,27 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
     }
 }
 
-/** 窥视（正在想的字的最后一小段）：读最新的字（[liveText]），新字来了只有这一小块重组，不带着那一行。 */
+/**
+ * 窥视（正在想的字的最后一小段）：读最新的字（[liveText]），新字来了只有这一小块重组，不带着那一行。
+ * 只要末尾够填满那一格的那一截（[StepLines.peekTail]，个数照这一格的宽算，[PeekFit]），不是每一拍都把末尾 640 个字处理一遍、排 160 个字
+ * （帮手一百一十一，docs/02 第八节第 1 条）；第一次还不知道多宽时照原来要 160 个。
+ */
 @Composable
 private fun RowScope.LivePeek(step: Step, color: Color, slot: LineSlot) {
     val text = liveText(step)
     // 量多会话来回切换时窥视的字是不是当场最新的（帮手九十七）：每次组合时字有多长
     MotionTrace.frame { "PK n=${text.length}" }
-    val peek = remember(text) { StepLines.peek(text) }
-    if (peek.isNotEmpty()) {
+    val em = with(LocalDensity.current) { Tl.Soft.fontSize.toPx() }
+    val chars = remember { mutableIntStateOf(StepLines.PEEK_CHARS) }
+    val room = remember { intArrayOf(-1) }
+    val peek = remember(text, chars.intValue) { StepLines.peekTail(text, chars.intValue) }
+    if (peek.text.isNotEmpty()) {
         Sep(color, slot)
-        PeekTail(peek, color, Modifier.weight(1f, fill = false).alignByBaseline().onLine(slot))
+        PeekTail(peek.text, color, Modifier.weight(1f, fill = false).alignByBaseline().onLine(slot)) { max, width ->
+            val n = PeekFit.next(chars.intValue, max, room[0], width, peek.cut, em)
+            room[0] = max
+            if (n != chars.intValue) chars.intValue = n
+        }
     }
 }
 

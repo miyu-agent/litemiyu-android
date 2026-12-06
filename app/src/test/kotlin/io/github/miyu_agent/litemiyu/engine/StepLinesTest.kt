@@ -98,6 +98,25 @@ class StepLinesTest {
     }
 
     @Test
+    fun peekTailTakesOnlyTheEndAndSaysWhetherMoreIsBefore() {
+        // 整段放得下：同 peek，前面没有别的
+        assertEquals(StepLines.Peek("先想一下🙂", false), StepLines.peekTail("**先想一下**🙂", 20))
+        // 要 6 个：「…」加末尾 5 个，前面还有
+        val p = StepLines.peekTail("第一段很长很长的思考。\n\n第二段结尾🙂", 6)
+        assertTrue(p.cut)
+        assertEquals("…段结尾🙂", p.text)
+        // 看的那一截被截过（只看末尾 4 倍个字），处理完不长也算前面还有
+        val marks = "`".repeat(30) + "尾"
+        val q = StepLines.peekTail(marks, 4)
+        assertTrue(q.cut)
+        assertEquals("尾", q.text)
+        // 要的个数照 PEEK_CHARS 封顶：和 peek 一样
+        val long = "word ".repeat(100) + "结尾🙂"
+        assertEquals(StepLines.peek(long), StepLines.peekTail(long, 1000).text)
+        assertEquals(StepLines.peek(long), StepLines.peekTail(long, StepLines.PEEK_CHARS).text)
+    }
+
+    @Test
     fun otherToolsUseTheTerminalNamesOrTheCoreTitle() {
         val history = StepLines.of(step("history", StepKind.OTHER, arg = "上次的 bug"), cwd)
         assertEquals(StepName.HISTORY, history.name)
