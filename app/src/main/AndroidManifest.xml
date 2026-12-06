@@ -44,9 +44,13 @@
              screenLayout）；系统字体大小、显示大小、粗体字（fontScale、density、fontWeightAdjustment）；接上、拔掉实体键盘（keyboard、
              keyboardHidden、navigation）。重建会丢掉页面上人留下的东西（往上翻着的位置、展开的段、开着的面板、填了一半的答案），
              重画不闪、不重放进场动画。没列的（mcc、mnc、换主题包之类）照旧重建：每个会话滚到哪、展开了哪几段放在 Application 里
-             （SessionViews），表单用 rememberSaveable。 -->
+             （SessionViews），表单用 rememberSaveable。
+             launchMode singleTask：别的应用分享进来时交给 LiteMiyu 自己那个任务里已有的这一页（onNewIntent），字接在正在看的会话的
+             输入框里已有的字后面（docs/02 第七节第 6 条「别的路」）；不这样的话会在对方应用的任务里另起一页，输入框是空的另一个，
+             原来那一页里打了一半的字接不上，最近任务里也多出一个 LiteMiyu。分享给的读权限跟着收下它的这一页，它一直在。 -->
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTask"
             android:configChanges="uiMode|locale|layoutDirection|orientation|screenSize|smallestScreenSize|screenLayout|fontScale|density|fontWeightAdjustment|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
@@ -54,12 +58,19 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- 别的应用分享来的字、图片、文件：放进输入框和附件区，不自动发（docs/02 第七节第 6 条）。 -->
+            <!-- 别的应用分享来的字、图片、文件：放进输入框和附件区，不自动发（docs/02 第七节第 6 条「别的路」）。只列收得了的类型：
+                 字（text/*：分享的字进输入框，文本文件拷进工作目录）、图片（image/*：应用编得了的进附件区当图，SVG 之类当文件）、
+                 平常的文件（application/*、audio/*、video/*：拷进会话工作目录的「附件」，让 AI 用自己的工具读）。不列 message/*、
+                 multipart/* 这些不是一个文件的。几样混在一起分享时别的应用交 */*，照样匹配得上这几条。 -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="*/*" />
+                <data android:mimeType="text/*" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
         <!-- 交文件给别的应用（「用别的应用打开」「分享」）、给相机一个写照片的地方：只给读写授权的那一次，不导出。

@@ -1,0 +1,91 @@
+package io.github.miyu_agent.litemiyu.media
+
+import io.github.miyu_agent.litemiyu.media.Incoming.Piece
+import io.github.miyu_agent.litemiyu.media.Incoming.Source
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 粘贴、输入法送图、拖进来的东西怎么落；分享、拖进来的字怎么接在输入框后面。 */
+class IncomingTest {
+    @Test
+    fun picturesGoToTheTrayAndOtherAddressesAreCopiedAsFiles() {
+        val plan = Incoming.plan(
+            Source.PASTE,
+            listOf(
+                Piece("content://a/截图 😀.png", "image/png", null),
+                Piece("content://a/报告.pdf", "application/pdf", null),
+                Piece("content://a/表情.gif", "image/gif", null),
+                Piece("content://a/图.svg", "image/svg+xml", null),
+            ),
+        )
+        assertEquals(listOf("content://a/截图 😀.png", "content://a/表情.gif"), plan.pictures)
+        assertEquals(listOf("content://a/报告.pdf", "content://a/图.svg"), plan.files)
+        assertNull(plan.append)
+        assertFalse(plan.leaveText)
+    }
+
+    @Test
+    fun withAnAddressTheTextThatCameAlongIsDroppedLikeTheTerminal() {
+        // 终端：剪贴板里有图的不再读字；miyu-web：粘的是文件的 preventDefault，字不粘
+        for (source in Source.entries) {
+            val plan = Incoming.plan(source, listOf(Piece("content://x/1.jpg", "image/jpeg", null), Piece(null, null, "图片的说明 🙂")))
+            assertEquals(listOf("content://x/1.jpg"), plan.pictures)
+            assertNull(plan.append)
+            assertFalse(plan.leaveText)
+        }
+    }
+
+    @Test
+    fun pastedAndTypedTextIsLeftToTheTextField() {
+        for (source in listOf(Source.PASTE, Source.KEYBOARD)) {
+            val plan = Incoming.plan(source, listOf(Piece<String>(null, null, "一段中文 和 emoji 😀")))
+            assertTrue(plan.leaveText)
+            assertTrue(plan.pictures.isEmpty() && plan.files.isEmpty())
+            assertNull(plan.append)
+        }
+    }
+
+    @Test
+    fun droppedTextIsAppendedAfterWhatIsInTheBox() {
+        val plan = Incoming.plan(Source.DROP, listOf(Piece<String>(null, null, "第一段"), Piece(null, null, "  "), Piece(null, null, "第二段 😀")))
+        assertFalse(plan.leaveText)
+        assertEquals("第一段\n第二段 😀", plan.append)
+        val empty = Incoming.plan(Source.DROP, listOf(Piece<String>(null, null, " ")))
+        assertNull(empty.append)
+        assertFalse(empty.leaveText)
+    }
+
+    @Test
+    fun picturesAreWhatTheAppCanDecodeOnThisVersion() {
+        for (m in listOf("image/png", "image/jpeg", "IMAGE/JPEG", "image/gif", "image/webp", "image/bmp", "image/png; charset=binary")) {
+            assertTrue(m, Incoming.isPicture(m, 24))
+        }
+        assertFalse(Incoming.isPicture("image/heic", 27))
+        assertTrue(Incoming.isPicture("image/heic", 28))
+        assertFalse(Incoming.isPicture("image/avif", 30))
+        assertTrue(Incoming.isPicture("image/avif", 31))
+        for (m in listOf(null, "image/svg+xml", "image/tiff", "image/*", "video/mp4", "text/plain", "application/octet-stream")) {
+            assertFalse(m.toString(), Incoming.isPicture(m, 37))
+        }
+    }
+
+    @Test
+    fun aMissingTypeIsGuessedOnlyWhenTheDescriptionHasOneNonTextType() {
+        assertEquals("image/gif", Incoming.fallbackType(listOf("image/gif")))
+        assertEquals("image/png", Incoming.fallbackType(listOf("text/plain", "image/png", "image/png")))
+        assertNull(Incoming.fallbackType(listOf("image/png", "application/pdf")))
+        assertNull(Incoming.fallbackType(listOf("text/plain")))
+        assertNull(Incoming.fallbackType(emptyList()))
+    }
+
+    @Test
+    fun appendedTextStartsOnItsOwnLine() {
+        assertEquals("分享的字 😀", Incoming.appendText("", "分享的字 😀"))
+        assertEquals("分享的字", Incoming.appendText("  \n", "分享的字"))
+        assertEquals("原来的\n分享的字", Incoming.appendText("原来的", "分享的字"))
+        assertEquals("原来的\n分享的字", Incoming.appendText("原来的\n", "分享的字"))
+    }
+}

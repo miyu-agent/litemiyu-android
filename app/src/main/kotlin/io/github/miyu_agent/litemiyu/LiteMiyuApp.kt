@@ -35,8 +35,11 @@ import io.github.miyu_agent.litemiyu.ui.chat.SessionViews
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import io.github.miyu_agent.litemiyu.engine.backToMain
 
 /** 持有 [Engine]（进程里只有一个，不随页面重建）、[Platform]（文件权限、工作目录、通知）和一轮在跑时的 [WorkKeeper]。 */
 class LiteMiyuApp : Application() {
@@ -69,15 +72,26 @@ class LiteMiyuApp : Application() {
         engine.switchTo(sessionId)
     }
 
-    /** 别的应用分享来的：回到对话页；字交给输入框（[Attacher.offerText]），图、文件进附件区（拷进当前会话的工作目录）。 */
+    /**
+     * 别的应用分享来的（docs/02 第七节第 6 条「别的路」）：落到正在看的会话的输入框（应用没开着的，开到上次的会话，同平常打开）。
+     * 字接在输入框里已有的字后面（[Attacher.offerText]），图、文件进附件区（[Attacher.addIncoming]：图当场拷进应用自己的缓存再编，
+     * 文件拷进这个会话的工作目录的「附件」），都不自己发出去。首次引导没走完的先走引导，东西留在附件区、输入框的那一份里，走完回到
+     * 对话页就在。看着子代理的对话的回到主会话（子代理那一页没有输入框）。在主线程上调。
+     */
     fun receiveShare(shared: Shared) {
-        navigator.home()
+        if (!navigator.has(Page.Onboarding)) navigator.home()
+        engine.backToMain()
         val a = platform.attacher
         shared.text?.let(a::offerText)
-        if (shared.pictures.isNotEmpty()) a.addPictures(shared.pictures)
-        if (shared.files.isNotEmpty()) {
-            val cwd = engine.open.value.cwd.ifEmpty { platform.workDirs.defaultDir().path }
-            a.addFiles(shared.files, cwd)
+        // 图当场打开、拷（不用工作目录）
+        if (shared.pictures.isNotEmpty()) a.addIncoming(shared.pictures, emptyList(), "")
+        if (shared.files.isEmpty()) return
+        // 文件拷进会话的工作目录：刚起来的应用还没开好会话（不知道工作目录）时等一会儿，等不到的照新会话的默认目录
+        main.launch {
+            val cwd = engine.open.value.cwd.ifEmpty {
+                withTimeoutOrNull(SHARE_WAIT_MS) { engine.open.first { it.cwd.isNotEmpty() }.cwd } ?: platform.workDirs.defaultDir().path
+            }
+            a.addIncoming(emptyList(), shared.files, cwd)
         }
     }
 
@@ -149,5 +163,8 @@ class LiteMiyuApp : Application() {
 
     companion object {
         const val TAG = "LiteMiyu"
+
+        /** 分享来的文件等会话开好（知道工作目录）最多等多久。 */
+        private const val SHARE_WAIT_MS = 8_000L
     }
 }

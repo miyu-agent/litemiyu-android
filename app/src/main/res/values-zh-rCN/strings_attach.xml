@@ -48,4 +48,6 @@
     <string name="attach_core_unshrinkable">消息未发送：有一张图片某一边超过 2000 像素，且无法缩小。请先缩小到每边 2000 像素以内。</string>
     <string name="attach_core_not_image">消息未发送：有一个附件不是支持的图片（PNG、JPEG、GIF、WebP）。</string>
     <string name="attach_core_unreadable">消息未发送：有一个附件无法读取。</string>
+    <!-- 照 miyu-web 附件包的 drop_here -->
+    <string name="attach_drop_here">把文件拖到这里</string>
 </resources>

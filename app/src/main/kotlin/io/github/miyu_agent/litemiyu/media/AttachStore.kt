@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 
 /**
  * 附件落到哪：应用缓存下的 `attach/`（[root]）里，`pending/` 放编好的图（还没发、发出去以后还显示着的），`camera/` 放相机拍的原图
@@ -18,9 +19,12 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
     val camera = File(root, "camera")
     val web = File(root, "web")
 
-    /** 应用起来时：上次留下的图（没发的、发过的、相机的、网上的）都清掉。只删这几个目录里的文件，不删目录本身。 */
+    /** 粘贴、输入法、拖进来、分享进来的图的原样拷贝（编好以后删掉，[spool]）。 */
+    val incoming = File(root, "incoming")
+
+    /** 应用起来时：上次留下的图（没发的、发过的、相机的、网上的、拷进来还没编的）都清掉。只删这几个目录里的文件，不删目录本身。 */
     fun clearLeftovers() {
-        for (dir in listOf(pending, camera, web)) {
+        for (dir in listOf(pending, camera, web, incoming)) {
             dir.mkdirs()
             dir.listFiles()?.forEach { if (it.isFile) it.delete() }
         }
@@ -34,6 +38,22 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
         val open = ImageCodec.opener(resolver, uri)
         val p = ImageCodec.prepare(open, File(pending, "pic-$id"), uri.toString(), size) { mime -> ImageCheck.complete(resolver, uri, open, mime) }
         return Attachment.Picture(id, p.file.path, p.mimeType, p.width, p.height, p.file.length())
+    }
+
+    /** 打开别的应用给的地址（读权限只在这一下有效的，当场打开，[spool] 在后台读完）。 */
+    fun open(uri: Uri): InputStream = resolver.openInputStream(uri) ?: throw IOException("cannot open $uri")
+
+    /** 把 [input] 原样拷进 `incoming/` 下面一个新文件（读完关掉）；拷到一半出错的删掉。 */
+    fun spool(id: Long, input: InputStream): File {
+        incoming.mkdirs()
+        val f = File(incoming, "in-$id")
+        try {
+            input.use { i -> FileOutputStream(f).use { o -> i.copyTo(o, 64 * 1024) } }
+        } catch (e: IOException) {
+            f.delete()
+            throw e
+        }
+        return f
     }
 
     /** 相机要一个文件来写：`camera/` 下面一个新的。 */

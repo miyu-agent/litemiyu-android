@@ -51,4 +51,6 @@
     <string name="attach_core_unshrinkable">The message was not sent: an image has a side over 2000 pixels and can\'t be scaled down. Scale it down to 2000 pixels per side or less first.</string>
     <string name="attach_core_not_image">The message was not sent: an attachment is not a supported image (PNG, JPEG, GIF, or WebP).</string>
     <string name="attach_core_unreadable">The message was not sent: an attachment could not be read.</string>
+    <!-- 照 miyu-web 附件包的 drop_here -->
+    <string name="attach_drop_here">Drop files here</string>
 </resources>

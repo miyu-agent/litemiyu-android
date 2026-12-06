@@ -7,7 +7,7 @@ import androidx.core.content.IntentCompat
 
 /**
  * 别的应用经系统的分享菜单交来的（ACTION_SEND、ACTION_SEND_MULTIPLE）：字（EXTRA_TEXT，带标题的接在前面）、图片、别的文件。
- * 是不是图片照内容提供者说的类型（没说的照 intent 的类型）。
+ * 是不是图片照内容提供者说的类型（没说的照 intent 的类型），只认应用编得了的（[Incoming.isPicture]），别的类型（SVG 之类）当文件。
  */
 data class Shared(val text: String?, val pictures: List<Uri>, val files: List<Uri>) {
     companion object {
@@ -25,7 +25,7 @@ data class Shared(val text: String?, val pictures: List<Uri>, val files: List<Ur
                 } catch (_: SecurityException) {
                     null
                 } ?: intent.type
-                if (type?.startsWith("image/") == true) pictures += u else files += u
+                if (Incoming.isPicture(type, android.os.Build.VERSION.SDK_INT)) pictures += u else files += u
             }
             // 同一次交来的只处理一回（Activity 重建时 intent 还在）。
             intent.action = null

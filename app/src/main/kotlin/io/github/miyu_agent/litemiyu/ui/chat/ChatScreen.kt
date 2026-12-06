@@ -74,8 +74,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.miyu_agent.litemiyu.ui.media.FileActions
 import io.github.miyu_agent.litemiyu.ui.media.LocalFileUriHandler
 import io.github.miyu_agent.litemiyu.engine.Attachment
@@ -83,6 +81,8 @@ import io.github.miyu_agent.litemiyu.engine.VisionHint
 import io.github.miyu_agent.litemiyu.engine.providerOf
 import io.github.miyu_agent.litemiyu.engine.send
 import io.github.miyu_agent.litemiyu.media.Attacher
+import io.github.miyu_agent.litemiyu.ui.media.DropHint
+import io.github.miyu_agent.litemiyu.ui.media.rememberAttachReceiver
 import io.github.miyu_agent.litemiyu.media.Pic
 import io.github.miyu_agent.litemiyu.ui.media.AttachNotices
 import io.github.miyu_agent.litemiyu.ui.media.AttachPlus
@@ -176,18 +176,8 @@ fun ChatScreen(
         attacher?.let { a -> MdImages(s.cwd, listOfNotNull(s.cwd, sharedRoot), a.web, a::loadWeb) }
     }
     val context = LocalContext.current
-    // 别的应用分享来的字：接在输入框里已有的字后面（不发）。
-    // 分享来的时候会新起一个 Activity 盖在原来的上面：只有在前台的那一个拿走这段字（底下停着的那一个也还在组合）。
-    val sharedText by (attacher?.text ?: emptyText).collectAsState()
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val lifeState by lifecycle.currentStateFlow.collectAsState()
-    val resumed = lifeState.isAtLeast(Lifecycle.State.RESUMED)
-    LaunchedEffect(sharedText, resumed) {
-        if (!resumed) return@LaunchedEffect
-        val t = attacher?.takeText() ?: return@LaunchedEffect
-        val now = input.text.toString()
-        input.setTextAndPlaceCursorAtEnd(if (now.isBlank()) t else "$now\n$t")
-    }
+    // 别的应用分享来的字，粘贴、输入法送的图、拖进来的（docs/02 第七节第 6 条「别的路」）：整页一个入口，落到附件区（[AttachReceiver]）
+    val receiver = attacher?.let { rememberAttachReceiver(it, input, s.cwd) }
     // 正文里点了本机的文件：出「用别的应用打开」「分享」；别的地址照旧交给系统。
     var fileActions by remember { mutableStateOf<String?>(null) }
     val platformUris = LocalUriHandler.current
@@ -238,7 +228,8 @@ fun ChatScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 // 底边不在这里让：键盘和导航条由最下面那一块（[UnderKeyboard]）让，键盘弹出时盖住输入框下面那一行
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .then(receiver?.modifier ?: Modifier),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -380,6 +371,8 @@ fun ChatScreen(
                         jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
                 }
             }
+            // 拖着图、文件悬在对话页上时盖一层「把文件拖到这里」
+            receiver?.let { DropHint(it.hovering) }
         }
     }
     viewing?.let { ImageViewer(it) { viewing = null } }
@@ -391,5 +384,4 @@ fun ChatScreen(
     ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles)
 }
 
-private val emptyText = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 private val emptyDrafts = kotlinx.coroutines.flow.MutableStateFlow<List<Attacher.Draft>>(emptyList())

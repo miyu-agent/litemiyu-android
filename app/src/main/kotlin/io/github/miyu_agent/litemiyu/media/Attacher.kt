@@ -98,6 +98,53 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         }
     }
 
+    /**
+     * 粘贴、输入法送的图、拖进来、分享进来的（[Incoming]）：别的应用给的读权限只在这一下有效（输入法送的图，权限跟着输入法交来的那个
+     * 对象，它被回收就没了；剪贴板里换了别的东西也就没了），图当场打开（在调的这个线程上）、拷进应用自己的缓存（[AttachStore.spool]）
+     * 再编，编好删掉拷的那份（同相机）。文件照「文件」那一条拷进 [cwd] 下的 `附件/`。张数、大小的上限，不是图、读不了的说法都同「＋」。
+     */
+    fun addIncoming(pictures: List<Uri>, files: List<Uri>, cwd: String) {
+        for (uri in pictures) {
+            if (count(picture = true) >= AttachRules.MAX_PICTURES) {
+                _problem.value = Problem("", Why.TOO_MANY)
+                break
+            }
+            val name = store.describe(uri).first
+            val input = try {
+                store.open(uri)
+            } catch (e: IOException) {
+                fail(-1, name, Why.UNREADABLE, e)
+                continue
+            } catch (e: SecurityException) {
+                fail(-1, name, Why.UNREADABLE, e)
+                continue
+            }
+            val id = ids.getAndIncrement()
+            _drafts.update { it + Draft.Working(id, name, true) }
+            scope.launch {
+                val copy = try {
+                    store.spool(id, input)
+                } catch (e: IOException) {
+                    fail(id, name, Why.UNREADABLE, e)
+                    return@launch
+                }
+                val done = try {
+                    store.picture(id, Uri.fromFile(copy))
+                } catch (e: ImageCodec.NotImage) {
+                    fail(id, name, Why.NOT_IMAGE, e)
+                    return@launch
+                } catch (e: IOException) {
+                    fail(id, name, Why.UNREADABLE, e)
+                    return@launch
+                } finally {
+                    copy.delete()
+                }
+                finish(id, done)
+            }
+        }
+        if (files.isNotEmpty()) addFiles(files, cwd)
+    }
+
     /** 相机要写的文件（[cameraDone] 时交回来）。 */
     fun cameraFile(): File = store.cameraFile(ids.getAndIncrement())
 

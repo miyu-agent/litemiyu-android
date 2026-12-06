@@ -36,6 +36,17 @@ object MediaIcons {
         arcToRelative(1.5f, 1.5f, 0f, true, true, 3f, 0f)
     }
 
+    /** 文件加号：折了一个角的纸，中间一个加号（拖着文件悬在对话页上时，同 miyu-web 的 `file-plus`）。 */
+    val FilePlus = icon("file_plus") {
+        moveTo(14f, 3f); lineTo(7f, 3f)
+        arcToRelative(1f, 1f, 0f, false, false, -1f, 1f); lineTo(6f, 20f)
+        arcToRelative(1f, 1f, 0f, false, false, 1f, 1f); lineTo(17f, 21f)
+        arcToRelative(1f, 1f, 0f, false, false, 1f, -1f); lineTo(18f, 7f); close()
+        moveTo(14f, 3f); lineTo(14f, 7f); lineTo(18f, 7f)
+        moveTo(12f, 11f); lineTo(12f, 17f)
+        moveTo(9f, 14f); lineTo(15f, 14f)
+    }
+
     /** 相机。 */
     val Camera = icon("camera") {
         moveTo(4f, 8f); lineTo(4f, 18f)

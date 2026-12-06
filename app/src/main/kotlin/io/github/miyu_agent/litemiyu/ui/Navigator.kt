@@ -74,6 +74,9 @@ class Navigator {
         return true
     }
 
+    /** 栈里有没有 [page]（首次引导开着时，它上面还可能压着选目录之类的页）。 */
+    fun has(page: Page): Boolean = page in stack
+
     /** 退回对话页。 */
     fun home() {
         while (stack.size > 1) stack.removeAt(stack.size - 1)
