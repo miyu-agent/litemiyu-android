@@ -1,16 +1,17 @@
 package io.github.miyu_agent.litemiyu.engine
 
 /**
- * 答完以后留在正文里的记录（照 miyu-web `packages/asking/model.js` 的 `report`、`report.js`）：回答了的一道一行「短名：回答」，
- * 没答的写「未回答」，有补充的另起一行；没答成的（取消、打断这一轮：那一步失败了）一行「提问已取消」。
+ * 答完以后留在正文里的记录：回答了的每一问是问题的原文和下面的「→ 回答」（2026-12-07 项目主人：「提问，选择了回答之后显示的不是问题和
+ * 回答」，终端同一天 DR-2 改成这样；原来照 miyu-web `packages/asking/report.js` 一道一行「短名：回答」，模型给了短名 `header` 的就看不到
+ * 问题了），没答的写「未回答」，有补充的另起一行；没答成的（取消、打断这一轮：那一步失败了）一行「提问已取消」。
  */
 sealed interface AskRecord {
     data class Answered(val rows: List<AskRow>) : AskRecord
     data object Cancelled : AskRecord
 }
 
-/** 一道：[label] 是短名（题头，没有的是问题）；[answer] 是回答，没答的是 null；[note] 是补充。 */
-data class AskRow(val label: String, val answer: String?, val note: String?)
+/** 一问：[question] 是问题的原文（短名 `header` 不用）；[answer] 是回答，没答的是 null；[note] 是补充。 */
+data class AskRow(val question: String, val answer: String?, val note: String?)
 
 object AskRecords {
     /** ask_user 的结果里一道的回答（lm2-core `resources/software/basesystem/ask_user/`）。 */
@@ -47,12 +48,12 @@ object AskRecords {
             if (at >= 0) from = at + prefix(q.question).length
         }
         return asked.mapIndexed { k, q ->
-            val label = q.header ?: q.question
+            val question = q.question
             val at = starts[k]
-            if (at < 0) return@mapIndexed AskRow(label, null, null)
+            if (at < 0) return@mapIndexed AskRow(question, null, null)
             val begin = at + prefix(q.question).length
             val end = starts.drop(k + 1).firstOrNull { it >= 0 }?.let { it - 1 } ?: text.length
-            val r = row(label, text.substring(begin, end.coerceAtLeast(begin)))
+            val r = row(question, text.substring(begin, end.coerceAtLeast(begin)))
             r.copy(answer = r.answer?.let { plain(q, it) })
         }
     }
@@ -66,7 +67,7 @@ object AskRecords {
 
     private fun prefix(question: String) = "\"$question\" = "
 
-    private fun row(label: String, raw: String): AskRow {
+    private fun row(question: String, raw: String): AskRow {
         var answer = raw.trimEnd('\n')
         var note: String? = null
         val n = answer.lastIndexOf(NOTE_OPEN)
@@ -75,6 +76,6 @@ object AskRecords {
             answer = answer.substring(0, n)
         }
         answer = ATTACHED.replace(answer, "")
-        return AskRow(label, answer.takeIf { it.isNotBlank() && it != NO_ANSWER }, note)
+        return AskRow(question, answer.takeIf { it.isNotBlank() && it != NO_ANSWER }, note)
     }
 }

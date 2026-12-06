@@ -63,8 +63,9 @@ class AskRecordsTest {
         val rows = AskRecords.rows(asked, output)
         assertEquals(
             listOf(
-                AskRow("数据库", "SQLite, 以后可能换成 PostgreSQL", null),
-                AskRow("功能", null, null),
+                // 有短名（header）的也是问题的原文（2026-12-07 项目主人：答完以后要看得到问题），多行的问题、回答照原样
+                AskRow("用哪种数据库？🗄", "SQLite, 以后可能换成 PostgreSQL", null),
+                AskRow("要哪些功能？", null, null),
                 AskRow("为什么？\n说说原因", "因为快🚀\n第二行", "补一句"),
             ),
             rows,
@@ -72,6 +73,26 @@ class AskRecordsTest {
         // 没有参数的照每一行认
         val loose = AskRecords.rows(null, "\"颜色？\" = 红\n\"名字？\" = (no answer)\nGo on with these answers in mind.\n")
         assertEquals(listOf(AskRow("颜色？", "红", null), AskRow("名字？", null, null)), loose)
+    }
+
+    @Test
+    fun recordsShowTheQuestionNotTheHeader() {
+        val asked = AskQuestions.fromRawInput(raw)!!
+        // 两问：有短名的、多行回答带补充的；一问没答
+        val output = "\"用哪种数据库？🗄\" = 自己写的第一行\n第二行😀 (note: 先用着)\n" +
+            "\"要哪些功能？\" = (no answer)\n" +
+            "\"为什么？\n说说原因\" = 快\n" +
+            "Go on with these answers in mind.\n"
+        val rows = AskRecords.rows(asked, output)
+        assertEquals(listOf("用哪种数据库？🗄", "要哪些功能？", "为什么？\n说说原因"), rows.map { it.question })
+        assertTrue("短名不进记录", rows.none { it.question == "数据库" || it.question == "功能" })
+        assertEquals("自己写的第一行\n第二行😀", rows[0].answer)
+        assertEquals("先用着", rows[0].note)
+        assertNull("没答的", rows[1].answer)
+        assertEquals("快", rows[2].answer)
+        // 只问一问的
+        val one = AskRecords.rows(asked.take(1), "\"用哪种数据库？🗄\" = PostgreSQL\nGo on with these answers in mind.\n")
+        assertEquals(listOf(AskRow("用哪种数据库？🗄", "PostgreSQL", null)), one)
     }
 
     @Test

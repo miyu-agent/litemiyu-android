@@ -86,6 +86,19 @@ class ExportTest {
     }
 
     @Test
+    fun answeredQuestionsAreTheQuestionAndTheAnswer() {
+        val asked = listOf(
+            ChatItem.User("u1", "问我", 0),
+            ChatItem.Asked("a1", AskRecord.Answered(listOf(
+                AskRow("用哪种数据库？🗄\n说说你的考虑", "自己写的\n第二行", "补一句"),
+                AskRow("给项目起个名字", null, null),
+            ))),
+        )
+        val md = Export.markdown("提问", "x", asked, Export.Options(), words)
+        assertTrue(md, md.contains("- 用哪种数据库？🗄 说说你的考虑 → 自己写的 第二行\n- 给项目起个名字 → —\n"))
+    }
+
+    @Test
     fun fileNamesFollowTheTitle() {
         assertEquals("旅行 计划 🧳", Export.fileBase("旅行/计划:🧳", "01a23cdb-8461-78ae-aef4-ced5d0b2d3dc"))
         assertEquals("litemiyu-session-d0b2d3dc", Export.fileBase(null, "01a23cdb-8461-78ae-aef4-ced5d0b2d3dc"))

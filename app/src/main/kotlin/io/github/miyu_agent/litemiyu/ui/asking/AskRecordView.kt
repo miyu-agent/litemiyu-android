@@ -16,10 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
@@ -32,9 +29,11 @@ import io.github.miyu_agent.litemiyu.ui.chat.tlColors
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 答完以后正文里的记录（miyu-web `packages/asking/report.js`）：当成时间线的一步、不要卡片（2026-10-24 项目主人），和时间线同一套字和
- * 图标那一列：一道一行「短名：回答」，第一行前面一个 `message-circle`，回答是正文色，没答的红色「未回答」，有补充的下面暗色一行。
- * 没答成的（取消、打断）暗色一行「● 提问已取消」。
+ * 答完以后正文里的记录（原来照 miyu-web `packages/asking/report.js`）：当成时间线的一步、不要卡片（2026-10-24 项目主人），和时间线同一套字和
+ * 图标那一列。每一问先写问题的原文（暗色，照宽度折行，不截断），下面一行「→ 回答」（正文色、中等粗细）；短名 `header` 不画
+ * （2026-12-07 项目主人：「提问，选择了回答之后显示的不是问题和回答」，终端同一天 DR-2）。「→ 」单独一格，回答在右边一格里：自己写的
+ * 几行照原样分行，折下来的行和「→」后面的字对齐。没答的「→ 未回答」红色，有补充的在回答下面暗色一行。几问之间空 [GAP]；第一问前面
+ * 一个 `message-circle`。没答成的（取消、打断）暗色一行「● 提问已取消」。
  */
 @Composable
 fun AskRecordView(item: ChatItem.Asked) {
@@ -48,29 +47,26 @@ fun AskRecordView(item: ChatItem.Asked) {
     ) {
         when (val r = item.record) {
             is AskRecord.Answered -> {
-                val colon = stringResource(R.string.ask_label_sep)
                 val missing = stringResource(R.string.ask_unanswered)
                 r.rows.forEachIndexed { i, row ->
-                    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(vertical = 1.dp)) {
+                    Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = if (i == 0) 1.dp else GAP, bottom = 1.dp)) {
                         Box(Modifier.width(Tl.Col).height(19.dp), contentAlignment = Alignment.Center) {
                             if (i == 0) Icon(TlIcons.Sessions, null, tint = tc.soft, modifier = Modifier.size(Tl.Icon))
                         }
                         Spacer(Modifier.width(Tl.Gap + 4.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(
-                                buildAnnotatedString {
-                                    append(row.label + colon)
-                                    if (row.answer != null) {
-                                        withStyle(SpanStyle(color = tc.text, fontWeight = FontWeight.Medium)) { append(row.answer) }
-                                    } else {
-                                        withStyle(SpanStyle(color = c.error, fontWeight = FontWeight.Normal)) { append(missing) }
+                            Text(row.question, style = Tl.Soft, color = tc.soft, modifier = Modifier.testTag("asked_q_$i"))
+                            Row {
+                                val said = row.answer
+                                val answer = if (said != null) Tl.Soft.copy(fontWeight = FontWeight.Medium) else Tl.Soft
+                                val color = if (said != null) tc.text else c.error
+                                Text(ARROW, style = answer, color = color)
+                                Column(Modifier.weight(1f)) {
+                                    Text(said ?: missing, style = answer, color = color, modifier = Modifier.testTag("asked_a_$i"))
+                                    row.note?.let {
+                                        Text(stringResource(R.string.ask_notes_line, it), style = Tl.Soft.copy(fontSize = 12.sp, lineHeight = 17.sp), color = tc.soft)
                                     }
-                                },
-                                style = Tl.Base,
-                                color = tc.soft,
-                            )
-                            row.note?.let {
-                                Text(stringResource(R.string.ask_notes_line, it), style = Tl.Soft.copy(fontSize = 12.sp, lineHeight = 17.sp), color = tc.soft)
+                                }
                             }
                         }
                     }
@@ -87,3 +83,9 @@ fun AskRecordView(item: ChatItem.Asked) {
         }
     }
 }
+
+/** 回答前面那一格（终端 DR-2 的 `answered_line`「→ {answer}」）。 */
+private const val ARROW = "→ "
+
+/** 几问之间的空。 */
+private val GAP = 6.dp

@@ -74,7 +74,8 @@ object Export {
                     val r = item.record
                     if (r is AskRecord.Answered) for (row in r.rows) {
                         steps = true
-                        out.append("- ").append(oneLine(row.label)).append("：").append(row.answer?.let(::oneLine) ?: "—").append('\n')
+                        // 问题的原文和回答（同正文里画的，2026-12-07 起不写短名）
+                        out.append("- ").append(oneLine(row.question)).append(" → ").append(row.answer?.let(::oneLine) ?: "—").append('\n')
                     }
                 }
                 is ChatItem.Footer -> {
