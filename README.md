@@ -1,13 +1,13 @@
 # LiteMiyu Android
 
-A lightweight agent harness for Android, built on the [LiteMiyu](https://github.com/miyu-agent/litemiyu) core with a native interface. It reads and writes files on the phone and runs commands with the shell that ships with Android, without Node.js or a bundled Linux distribution.
+运行在 Android 手机上的轻量 Agent Harness（智能体框架）。它使用 [LiteMiyu](https://github.com/miyu-agent/litemiyu) 的核心，配上原生界面，能读写手机上的文件，并且用 Android 自带的 shell 运行命令，不需要 Node.js，也不需要附带一套 Linux 发行版。
 
-[简体中文](README.zh-CN.md)
+[English](README.en.md)
 
-## Status
+## 状态
 
-In development. There is no release yet. The design and the work plan are in [docs/00-设计.md](docs/00-设计.md) (Chinese).
+开发中，还没有发布版本。设计和施工单见 [docs/00-设计.md](docs/00-设计.md)。
 
-## License
+## 许可证
 
-AGPL-3.0-only. See [LICENSE](LICENSE).
+AGPL-3.0-only，全文见 [LICENSE](LICENSE)。
