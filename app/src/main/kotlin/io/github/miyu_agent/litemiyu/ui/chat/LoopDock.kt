@@ -77,7 +77,7 @@ internal fun LoopPill(loop: LoopState, onClick: () -> Unit) {
             .widthIn(max = PILL_MAX)
             // 触摸的范围不小于 44dp、这一行看着的高不变（[touchAtLeast]，往上伸进这一叠上沿的空和列表底下的空，[DOCK_TOUCH_UP]）
             .touchAtLeast(up = DOCK_TOUCH_UP)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button) { MotionTrace.tap("loop"); onClick() }
             .semantics { contentDescription = label }
             .touchContent(DOCK_TOUCH_UP)
             .padding(start = 8.dp, end = 2.dp)
