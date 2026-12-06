@@ -182,8 +182,8 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     chat.reload = false
     drop(chat)
     chat.transcript.clear()
-    // 用量照这个会话重放来的（核心会再报）。命令先照这个会话上一次报的（已经开在核心那头的再载入一次，核心不再报：[Engine.commandsSeen]），
-    // 核心报了新的再换
+    // 用量照这个会话重放来的（核心会再报）。命令先照这个会话上一次报的（[Engine.commandsSeen]），核心报了新的再换：原来已经开在核心
+    // 那头的再载入一次核心不再报；核心 9ea3000 起（AD-73）回请求以后补报一次、和开会话时逐字一样，这一份只管补报到以前命令列表不空
     val title = _sessions.value.firstOrNull { it.sessionId == id }?.title ?: chat.session.title
     chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty())
     chats[id] = chat

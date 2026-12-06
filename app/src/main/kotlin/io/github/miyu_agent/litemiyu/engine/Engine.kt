@@ -182,8 +182,8 @@ class Engine(
 
     /**
      * 每个会话最近一次核心报的可用命令（会话编号 → 命令；只在 [scope] 的线程上读写）。[openNew] 拿到会话编号以前就到了的不丢；
-     * 核心对已经开在这条连接上的会话再载入一次时只重放、不再报命令（核心 `cli/acp/session.rs` 的 `again`），载入（[load]）、
-     * 收下核心发来的会话（[adopt]）时照这里放回去，收到新的才换。
+     * 核心对已经开在这条连接上的会话再载入一次（核心 `cli/acp/session.rs` 的 `again`）原来只重放、不再报命令，9ea3000 起（AD-73）
+     * 回请求以后补报一次；载入（[load]）、收下核心发来的会话（[adopt]）时照这里放回去，收到新的才换（补报到以前列表不空，留着无害）。
      */
     internal val commandsSeen = HashMap<String, List<AvailableCommand>>()
 
