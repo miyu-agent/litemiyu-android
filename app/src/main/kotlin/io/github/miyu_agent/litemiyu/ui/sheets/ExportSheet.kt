@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -83,7 +84,7 @@ fun ExportSheet(engine: Engine, sessionId: String, onDismiss: () -> Unit) {
             working = null
         }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(stringResource(R.string.export_title), color = c.accent, fontWeight = FontWeight.Bold, style = BodyStyle)
             Spacer(Modifier.size(12.dp))

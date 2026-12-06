@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,6 +58,8 @@ fun PinnedSaid(items: List<ChatItem>, follower: Follower, onJump: (String) -> Un
             PinnedPick.pick(now, info.visibleItemsInfo, view, follower.shown.floatValue, heightPx)
         }
     }
+    // 量的时候（[MotionTrace]）记一行钉没钉：核对钉和不钉来回变的那一帧正文动没动（docs/02 第二十八节第 1 条）
+    if (MotionTrace.on) LaunchedEffect(said?.key) { MotionTrace.log("PINNED ${said?.key?.takeLast(10)}") }
     val opened = LocalJustOpened.current.value
     val motion = Motion.on() && !opened
     AnimatedVisibility(
@@ -118,6 +121,12 @@ internal object PinnedPick {
      * 视口矮到不足 [MIN_VIEW_COVERS] 条那么高（横屏、分屏里键盘开着，docs/02 第二十八节第 1 条）也不钉：钉着的那一条会盖掉视口的一半，
      * 让给正文多露一两行。
      */
+    /**
+     * 长回答停在开头时第一行上面让出多少（[Follower.pinMarginPx]）：视口 [view] 高过钉着那一条 [cover] 的 [MIN_VIEW_COVERS] 倍才让 [cover]，
+     * 矮到不钉时不让（不然停住的那段正文第一行落到视口外面）。
+     */
+    fun margin(view: Int, cover: Float): Float = if (view < cover * MIN_VIEW_COVERS) 0f else cover
+
     fun pick(items: List<ChatItem>, rows: List<LazyListItemInfo>, view: Int, shown: Float, cover: Float): ChatItem.User? {
         if (view < cover * MIN_VIEW_COVERS) return null
         val at = HashMap<Any, Int>(items.size * 2)

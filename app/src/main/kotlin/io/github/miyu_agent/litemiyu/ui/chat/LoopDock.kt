@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -120,7 +121,7 @@ internal fun LoopSheet(loop: LoopState, afterTurn: Boolean, onStop: () -> Unit, 
         }
         now = System.currentTimeMillis()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags.testTag("loop_sheet"), sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
+    ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags.testTag("loop_sheet"), sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(LmIcons.Clock, null, tint = c.accent, modifier = Modifier.size(16.dp))

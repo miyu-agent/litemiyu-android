@@ -63,4 +63,13 @@ class PinnedPickTest {
         val tall = listOf(row("u1", 800, 60), row("t1.0", 0, 800))
         assertEquals("u1", PinnedPick.pick(items, tall, 300, 0f, 100f)?.key)
     }
+
+    @Test
+    fun aShortViewportLeavesNoRoomAboveAStoppedReply() {
+        // 横屏键盘开着视口 114 像素、钉着那一条 126：停住的长回答第一行不往下让（让了就落在视口外面）；够三条高照常让
+        assertEquals(0f, PinnedPick.margin(114, 126f), 0f)
+        assertEquals(0f, PinnedPick.margin(377, 126f), 0f)
+        assertEquals(126f, PinnedPick.margin(378, 126f), 0f)
+        assertEquals(126f, PinnedPick.margin(1300, 126f), 0f)
+    }
 }

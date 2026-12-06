@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.side
 
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,7 @@ fun StatusSheet(
         withFrameNanos { }
         parts.indexOf(StatusPart.JUMPS).takeIf { it >= 0 }?.let { list.scrollToItem(it) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags.testTag("status_sheet"), sheetState = sheetState) {
+    ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags.testTag("status_sheet"), sheetState = sheetState) {
         LazyColumn(state = list, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("status_list")) {
             for (p in parts) {
                 item(key = p.name) {

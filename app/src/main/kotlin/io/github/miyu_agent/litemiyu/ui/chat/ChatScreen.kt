@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.key
@@ -239,11 +237,8 @@ fun ChatScreen(
                     .fillMaxSize(),
             ) {
                 // 矮窗口里键盘开着（横屏打字）：顶栏让出来，输入框上面还看得见两行正文；键盘收了顶栏回来（docs/02 第二十八节第 1 条）。
-                // 只在「键盘开没开」变了的那一下重组，键盘在动时不跟着每一帧重组
-                val density = LocalDensity.current
-                val ime = WindowInsets.ime
-                val imeUp by remember(density, ime) { derivedStateOf { ime.getBottom(density) > 0 } }
-                if (!(imeUp && WindowFit.short())) {
+                // 跟着键盘一起收、一起回来（[KeyboardYield]），正文不一下子跳上去
+                KeyboardYield(WindowFit.short()) {
                     ChatTopBar(s, menuDot, side, jobs?.running ?: 0, onOpenDrawer, onBack = engine::backToMain)
                 }
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
@@ -305,7 +300,7 @@ fun ChatScreen(
                             typeAgain()
                         },
                         // 和输入框的框一样宽；不高过这一格（键盘开着、横屏时矮）
-                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 6.dp), room = maxHeight,
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp), room = maxHeight,
                     )
                 }
                 // 提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着

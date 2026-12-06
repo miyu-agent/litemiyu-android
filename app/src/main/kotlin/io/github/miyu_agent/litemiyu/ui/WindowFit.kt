@@ -1,5 +1,12 @@
 package io.github.miyu_agent.litemiyu.ui
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration
 
@@ -15,4 +22,12 @@ object WindowFit {
 
     @Composable
     fun short(): Boolean = LocalConfiguration.current.screenHeightDp < SHORT_WINDOW_DP
+
+    /**
+     * 底部面板（换模型、这个会话的状态、循环的详情、导出）里的内容让开的系统边：M3 默认（`BottomSheetDefaults.modalWindowInsets`）只让上下，
+     * 横屏时面板铺满整个宽，头一列的字、单选的圈伸到刘海底下，右端的字被侧边的三键导航条盖住。这里左右连刘海、导航条一起让，底色照旧铺到边。
+     */
+    @OptIn(ExperimentalMaterial3Api::class)
+    val sheetInsets: WindowInsets
+        @Composable get() = BottomSheetDefaults.modalWindowInsets.union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
 }

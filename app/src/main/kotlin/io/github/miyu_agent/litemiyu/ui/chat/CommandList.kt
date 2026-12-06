@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -13,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -42,18 +45,22 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(14.dp)
-    // 头一行和面板的内边距占的高（[CHROME]）让出来，剩下的给列表。连两条都放不下时（横屏、键盘开着：对话区只剩一两行字的高）
-    // 头一行「命令 · N 条」不要了、内边距收小，让出来的都给列表（打字照样筛）
+    // 头一行和面板的内边距占的高（[CHROME]）让出来，剩下的给列表。连两条都放不下时（横屏、键盘开着：对话区只剩一两行字的高，
+    // docs/02 第二十八节第 10 条）头一行「命令 · N 条」不要了、内边距收小、一条收成一行（名字后面接说明，放不下的省略），每条 44dp，
+    // 从输入框上沿一直长到这一格的顶（顶栏这时已经让出来），多的在里面滚，打字照样筛，筛到只剩一两条时跟着变矮
     val tight = room < CHROME + 104.dp
-    val fit = if (tight) (room - 10.dp).coerceAtLeast(44.dp) else room - CHROME
+    // 收紧时不高过这一格（再高就伸进状态栏）：一条都放不全时露一截、能滚
+    val fit = if (tight) (room - TIGHT_CHROME).coerceAtLeast(0.dp) else room - CHROME
     val maxH = minOf(minOf(ROWS * 52, (LocalConfiguration.current.screenHeightDp * 0.46f).toInt()).dp, fit)
     Column(
         modifier
+            // 离输入框的那一点：平常 6dp，收紧时 2dp
+            .padding(bottom = if (tight) 2.dp else 6.dp)
             .fillMaxWidth()
             .shadow(8.dp, shape)
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), shape)
             .border(1.dp, c.faint.copy(alpha = 0.35f), shape)
-            .padding(if (tight) 2.dp else 6.dp)
+            .padding(if (tight) TIGHT_PAD else 6.dp)
             .testTag("commands"),
     ) {
         if (!tight) {
@@ -70,17 +77,33 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
                     append("/" + cmd.name)
                     cmd.inputHint?.let { withStyle(SpanStyle(color = c.faint)) { append(" $it") } }
                 }
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .clickable(role = Role.Button) { onPick(cmd) }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                        .testTag("command_${cmd.name}"),
-                ) {
-                    Text(name, color = c.text, style = MonoStyle)
-                    if (cmd.description.isNotBlank()) {
-                        Text(cmd.description, color = tc.soft, style = SummaryStyle, modifier = Modifier.padding(top = 1.dp))
+                val row = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ROW_MIN)
+                    .clickable(role = Role.Button) { onPick(cmd) }
+                    .padding(horizontal = 10.dp, vertical = if (tight) 0.dp else 6.dp)
+                    .testTag("command_${cmd.name}")
+                if (tight) {
+                    // 一行：名字（等宽）后面接暗色的说明，放不下的省略
+                    Row(row, verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = c.text, style = MonoStyle, maxLines = 1, softWrap = false)
+                        if (cmd.description.isNotBlank()) {
+                            Text(
+                                cmd.description,
+                                color = tc.soft,
+                                style = SummaryStyle,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 10.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Column(row) {
+                        Text(name, color = c.text, style = MonoStyle)
+                        if (cmd.description.isNotBlank()) {
+                            Text(cmd.description, color = tc.soft, style = SummaryStyle, modifier = Modifier.padding(top = 1.dp))
+                        }
                     }
                 }
             }
@@ -90,7 +113,14 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
 
 private const val ROWS = 6
 
-/** 面板的内边距、头一行「命令 · N 条」、浮着离输入框的那一点（ChatScreen 的 bottom 6dp）加起来的高。 */
+/** 一条的高至少这么多（触摸范围，docs/02 第四节）。 */
+private val ROW_MIN = 44.dp
+
+/** 收紧时面板的内边距（只留那一圈细线）；连上下两圈和离输入框的 2dp 一共 [TIGHT_CHROME]。 */
+private val TIGHT_PAD = 1.dp
+private val TIGHT_CHROME = 4.dp
+
+/** 面板的内边距、头一行「命令 · N 条」、浮着离输入框的那一点（bottom 6dp）加起来的高。 */
 private val CHROME = 48.dp
 
 /** 头一行：12sp、暗（miyu-web `.commands-head`）。 */

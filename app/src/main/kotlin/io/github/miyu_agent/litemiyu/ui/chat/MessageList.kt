@@ -36,6 +36,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -117,7 +118,9 @@ fun MessageList(
         }
     }
     follower.marginPx = with(LocalDensity.current) { Follower.PIN_MARGIN_DP.dp.toPx() }
-    follower.pinMarginPx = with(LocalDensity.current) { PINNED_DP.dp.toPx() }
+    // 长回答停在开头时第一行上面让出钉着那一条的高；视口矮到不钉（[PinnedPick.MIN_VIEW_COVERS]，横屏、分屏里键盘开着）时不让：
+    // 不然 42dp 比整个视口还高，停住的那段正文第一行落在视口外面。照停住那一刻的视口定，停住以后键盘开合不再挪它（docs/02 第二十八节第 1 条）
+    val pinnedPx = with(LocalDensity.current) { PINNED_DP.dp.toPx() }
     // 在写的那段正文（最后连着的几块回答的第一块）：长过视口时停在它的第一行（Follower 第 3 条）
     follower.reply = replyStart(items)
     // 开始下一步了（最底下换成在进行的一段时间线）：停住着的回到底下接着跟
@@ -129,7 +132,7 @@ fun MessageList(
         !(last is ChatItem.Answer && last.live) && !(last is ChatItem.Steps && last.live)
     }
     val pinner = remember(follower) { Pinner(follower) }
-    Box(modifier.fillMaxSize().clipToBounds()) {
+    Box(modifier.fillMaxSize().clipToBounds().onSizeChanged { follower.pinMarginPx = PinnedPick.margin(it.height, pinnedPx) }) {
         CompositionLocalProvider(LocalPinner provides pinner) {
             LazyColumn(
                 state = state,

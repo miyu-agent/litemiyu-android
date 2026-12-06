@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.settings.DialogTags
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.miyu_agent.litemiyu.ui.settings.PickRow
@@ -69,7 +70,7 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
     }
     // 带着搜索的字开的（筛过的列表）从头看
     val list = rememberLazyListState(initialFirstVisibleItemIndex = if (query.isNotEmpty()) 0 else (model.options.indexOfFirst { it.value == model.currentValue } - 1).coerceAtLeast(0))
-    ModalBottomSheet(onDismissRequest = onDismiss, modifier = DialogTags, sheetState = sheetState) {
+    ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags, sheetState = sheetState) {
         Text(
             stringResource(R.string.models) + "  " + model.options.size,
             color = c.dim,
