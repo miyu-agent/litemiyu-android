@@ -83,6 +83,13 @@ object Reveal {
      */
     fun heldFor(use: Int, reserved: Int): Int = minOf(use.coerceAtLeast(0), reserved.coerceAtLeast(0))
 
+    /**
+     * 不在最底下的一行在长（[mid]：最底下那一行以上长出来的，像素）、跟着最新的时：[Follower.absorb] 算完还要藏到下沿外面、再滑上来的 [glide]
+     * 里，这一截当场露（第十一节第 23 条）：最底下那一行不动，上面的跟着长同向往上，不把它下面的行先推下去、再滑回来。最底下那一行自己在长、
+     * 底下新来一行的（流式的字、新的一步）照第 2 条藏着滑上来；长出来的先填垫着的空白（不满一屏靠上，底下的行往空白里走，不回头）。
+     */
+    fun midShown(mid: Float, glide: Float): Float = if (mid >= 0.5f && glide > 0f) minOf(mid, glide) else 0f
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

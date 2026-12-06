@@ -187,4 +187,16 @@ class RevealTest {
         assertEquals(0, Reveal.heldFor(40, 0))
         assertEquals(0, Reveal.heldFor(-3, 10))
     }
+
+    @Test
+    fun `不在最底下的一行在长：要藏着再滑上来的那一截当场露，最底下那一行不动`() {
+        // 帮手一百 AGENTS3：收尾行在叫醒那一行上面长，原来长出来的全藏到下沿外面（glide），叫醒那一行先往下约 150 再滑上来
+        assertEquals(40f, Reveal.midShown(40f, 150f))
+        // 藏着的里面还有底下新来的（流式的字）：只露在中间长的那一截，剩下的照旧滑上来
+        assertEquals(150f, Reveal.midShown(400f, 150f))
+        // 最底下那一行自己在长（mid 是 0）、长出来的填进了垫着的空白（glide 不是正的）：不管
+        assertEquals(0f, Reveal.midShown(0f, 150f))
+        assertEquals(0f, Reveal.midShown(40f, 0f))
+        assertEquals(0f, Reveal.midShown(-30f, 150f))
+    }
 }

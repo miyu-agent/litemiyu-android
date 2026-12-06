@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
  * 先露藏着的、再照规矩垫或者跟着输入区落（docs/02 第十一节第 5、18、19 条），内容自己变了的 [own] 交给 [absorb]。
  * [view] 视口多高、[dv] 这一帧视口变了多少、[l] 键盘还要走多少、[kb] 这一帧视口的变化是不是键盘的、[dd] 那一叠里各样这一次变了多少。
  */
-internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: Float, dd: Map<Any, Int>, items: List<LazyListItemInfo>) {
+internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: Float, dd: Map<Any, Int>, items: List<LazyListItemInfo>, mid: Float = 0f) {
     // 视口变高的那一截怎么分（垫、跟着输入区落）照这一帧内容自己变以前的样子判：basePad、fitPad 是照这一帧排完的算的，同一帧底下
     // 长出来的已经把最老的那一行顶上去了，再拿它判，长出来的那截就算了两次（判成落、又交给 absorb 藏着再滑上来）。帮手八十五、九十二：
     // 短内容一轮很快结束，键盘最后一截（视口 +97）和回答长出来（+101）在同一帧，你的那句话一帧往下 97 再约 1 秒滑回来
@@ -110,4 +110,12 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
     if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)
     baseFresh = false
+    // 长出来的不在最底下（[mid]：最底下那一行以上的行在长，一轮结束时上一轮的收尾行和刚出来的叫醒那一行下面同时……）：填不进垫着的空白、
+    // 要藏到下沿外面再滑上来的那一截，当场露（最底下那一行不动，上面的跟着长同向往上）。藏起来等于把它下面的行先推下去、再滑上来
+    // （帮手一百：AGENTS3 收尾时叫醒那一行先往下约 150 再往上；docs/02 第十一节第 23 条）
+    val now = Reveal.midShown(mid, glide)
+    if (now > 0f) {
+        glide -= now
+        MotionTrace.frame { "G mid=${mid.roundToInt()} show=${now.roundToInt()} glide=${glide.roundToInt()}" }
+    }
 }
