@@ -30,12 +30,19 @@ import io.github.miyu_agent.litemiyu.engine.Step
 import io.github.miyu_agent.litemiyu.engine.StepKind
 import io.github.miyu_agent.litemiyu.engine.StepLines
 import io.github.miyu_agent.litemiyu.engine.Subject
+import io.github.miyu_agent.litemiyu.markdown.code.ColorText
+import io.github.miyu_agent.litemiyu.markdown.code.CodeLanguages
+import io.github.miyu_agent.litemiyu.markdown.code.Language
+import io.github.miyu_agent.litemiyu.ui.markdown.annotate
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.AnnotatedString
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 点开一步看到的细节（miyu-web `.tl-body` 和 `words.js` 的 `details`）：一块很淡的底、圆角，里面一段一段，每段一个小标签
  * （「参数」「结果」）和等宽的字，段之间一条细线。命令的全文写进「参数」；写入、编辑是差异卡片，做成了不写结果；
  * 被核心拦下的写为什么；读图片、结果里带图的在这里出图（那一行下面不再接小图）。
+ * 命令照 shell 上色、读文件的结果照文件的扩展名上色（docs/02 第七节第 2 条；只给行号后面的原文上色）；别的输出照原样。
  */
 @Composable
 fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
@@ -46,7 +53,7 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     // 命令本身（那一行下面不再写头几行，docs/02 第八节第 1 条，项目主人 2026-12-05）：点开看到命令和已经出来的输出
     val command = step.command?.trimEnd()?.takeIf { it.isNotEmpty() && step.kind == StepKind.COMMAND }
     if (command != null) {
-        sections += { Section(stringResource(R.string.tl_args), command, tc.text) }
+        sections += { Section(stringResource(R.string.tl_args), command, tc.text, lang = CodeLanguages.find("bash")) }
     }
     step.refusal?.let { why -> sections += { Section(stringResource(R.string.tl_result), stringResource(R.string.not_run, why), c.error, mono = false) } }
     val diffs = step.diffs.takeIf { it.isNotEmpty() && step.kind == StepKind.EDIT }
@@ -55,7 +62,8 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     }
     val output = step.text.trimEnd()
     if (output.isNotEmpty() && step.refusal == null && (diffs == null || failed)) {
-        sections += { Section(stringResource(R.string.tl_result), output, if (failed) c.error else tc.text) }
+        val lang = step.path?.takeIf { step.kind == StepKind.READ && !failed }?.let { CodeLanguages.forPath(it) }
+        sections += { Section(stringResource(R.string.tl_result), output, if (failed) c.error else tc.text, lang = lang, numbered = true) }
     }
     val pics = step.shownPictures()
     if (pics.isNotEmpty()) {
@@ -75,20 +83,30 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** 细节里的一段：小标签和字。[lang] 不是 null 的照它上色（[numbered]：字是读文件的结果，每行先是行号和制表符）。 */
 @Composable
-private fun Section(label: String, text: String, color: Color, mono: Boolean = true) {
+private fun Section(label: String, text: String, color: Color, mono: Boolean = true, lang: Language? = null, numbered: Boolean = false) {
     val tc = tlColors()
+    val ink = LocalLm.current.syntax
+    val shown = remember(text, lang, numbered, ink) {
+        when {
+            lang == null -> AnnotatedString(text)
+            numbered -> ColorText.numbered(lang, text).annotate(text, ink)
+            else -> ColorText.whole(lang, text).annotate(text, ink)
+        }
+    }
     Column {
         Text(label.uppercase(), color = tc.faint, style = Tl.Label, modifier = Modifier.padding(bottom = 3.dp))
         Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
-            SelectionContainer { Text(text, color = color, style = if (mono) Tl.Pre else Tl.Soft) }
+            SelectionContainer { Text(shown, color = color, style = if (mono) Tl.Pre else Tl.Soft) }
         }
     }
 }
 
 /**
  * 差异卡片（miyu-web `diffCard`）：头一行「修改」「新建」、路径、`+N −N`；下面一行一行，加的绿底 `+`、删的红底 `−`。
- * 横着放不下的折行；长的限高，在卡片里滚（[limitHeight] 为假时不限）。
+ * 横着放不下的折行；长的限高，在卡片里滚（[limitHeight] 为假时不限）。代码照文件的扩展名上色（[ColorText.diffLines]），
+ * 加删行的底色照旧，认不出的照原样。
  */
 @Composable
 internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean = true) {
@@ -99,6 +117,19 @@ internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean
         Subject.WorkDir -> d.path
         is Subject.Text -> r.text
     }
+    val spans = remember(d) {
+        CodeLanguages.forPath(d.path)?.let { lang ->
+            val sides = IntArray(d.lines.size) { k ->
+                when (d.lines[k].kind) {
+                    DiffKind.ADDED -> ColorText.NEW
+                    DiffKind.REMOVED -> ColorText.OLD
+                    DiffKind.SAME -> ColorText.BOTH
+                }
+            }
+            ColorText.diffLines(lang, d.lines.map { it.text }, sides)
+        }
+    }
+    val ink = c.syntax
     Column(Modifier.fillMaxWidth().background(c.panel, RoundedCornerShape(8.dp))) {
         Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 7.dp)) {
             Text(
@@ -119,7 +150,7 @@ internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean
         }
         // 整屏的文件修改页（「这个会话」里点一个文件，ui/sheets/FileDiffPage.kt）不限高：页面自己滚
         Column((if (limitHeight) Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()) else Modifier).padding(bottom = 4.dp)) {
-            for (line in d.lines) {
+            for ((k, line) in d.lines.withIndex()) {
                 val (mark, fg, bg) = when (line.kind) {
                     DiffKind.ADDED -> Triple("+", c.added, c.added.copy(alpha = 0.13f))
                     DiffKind.REMOVED -> Triple("−", c.removed, c.removed.copy(alpha = 0.12f))
@@ -128,7 +159,7 @@ internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean
                 Row(Modifier.fillMaxWidth().background(bg)) {
                     Text(mark, color = fg, style = Tl.Pre, modifier = Modifier.width(22.dp).padding(start = 8.dp))
                     Text(
-                        line.text,
+                        spans?.get(k)?.annotate(line.text, ink) ?: AnnotatedString(line.text),
                         color = if (line.kind == DiffKind.SAME) tc.soft else tc.text,
                         style = Tl.Pre,
                         modifier = Modifier.padding(end = 12.dp),

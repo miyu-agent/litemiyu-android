@@ -3,9 +3,12 @@ package io.github.miyu_agent.litemiyu.ui.theme
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontStyle
+import io.github.miyu_agent.litemiyu.markdown.code.Tok
 
 /**
- * Material 的配色里没有的那几样：增删的颜色和底色、错误、警告、成功、暗色的字、代码和链接的颜色。
+ * Material 的配色里没有的那几样：增删的颜色和底色、错误、警告、成功、暗色的字、代码和链接的颜色、代码着色（[syntax]）。
  * 「简洁」的从 [Simple] 来（[Roles.toSimpleLm]），壁纸的颜色生成的从 [Schemes] 来（[Roles.toLm]）。
  */
 @Immutable
@@ -26,7 +29,16 @@ data class LmColors(
     val link: Color,
     val heading: Color,
     val tableHead: Color,
+    val syntax: SyntaxColors,
 )
+
+/** 代码着色每一种 [Tok] 的样子（下标是 Tok 的值）：颜色是 [roles]（[Syntax]），注释斜体（同 miyu-web `.tok-c`）。 */
+@Immutable
+class SyntaxColors(val roles: SyntaxRoles, sem: Semantic) {
+    val styles: Array<SpanStyle> = Array(Tok.COUNT) { k ->
+        SpanStyle(color = Color(roles.ofTok(k, sem)), fontStyle = if (k == Tok.COMMENT) FontStyle.Italic else null)
+    }
+}
 
 val LocalLm = staticCompositionLocalOf { Simple.roles(SimpleAccent.DEFAULT, dark = false).toSimpleLm() }
 
@@ -155,7 +167,7 @@ object Simple {
  * 「简洁」那一套里 LiteMiyu 自己要的那几样：同 miyu-web 默认主题，标题、代码的字用正文色，表头用次要的字，链接用强调色
  * （灰阶加一个强调色，不另起颜色）。
  */
-fun Roles.toSimpleLm(): LmColors = LmColors(
+fun Roles.toSimpleLm(dark: Boolean = Tones.tone(background) < 50): LmColors = LmColors(
     accent = Color(primary),
     text = Color(onSurface),
     dim = Color(onSurfaceVariant),
@@ -172,4 +184,5 @@ fun Roles.toSimpleLm(): LmColors = LmColors(
     link = Color(primary),
     heading = Color(onSurface),
     tableHead = Color(onSurfaceVariant),
+    syntax = SyntaxColors(Syntax.simple(this, dark), sem),
 )

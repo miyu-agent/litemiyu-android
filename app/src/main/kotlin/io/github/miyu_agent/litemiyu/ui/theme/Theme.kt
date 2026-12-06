@@ -38,8 +38,8 @@ class ThemeColors(val scheme: ColorScheme, val lm: LmColors)
 
 /** [choice] 在 [dark] 明暗下的配色。 */
 fun themeColors(choice: PaletteChoice, dark: Boolean): ThemeColors = when (choice) {
-    is PaletteChoice.Simple -> Simple.roles(choice.accent, dark).let { ThemeColors(it.toScheme(dark), it.toSimpleLm()) }
-    is PaletteChoice.Generated -> Schemes.fromSeed(choice.seed, dark).let { ThemeColors(it.toScheme(dark), it.toLm()) }
+    is PaletteChoice.Simple -> Simple.roles(choice.accent, dark).let { ThemeColors(it.toScheme(dark), it.toSimpleLm(dark)) }
+    is PaletteChoice.Generated -> Schemes.fromSeed(choice.seed, dark).let { ThemeColors(it.toScheme(dark), it.toLm(choice.seed, dark)) }
 }
 
 private fun c(argb: Int) = Color(argb)
@@ -123,8 +123,8 @@ fun Roles.toScheme(dark: Boolean): ColorScheme = if (dark) {
     )
 }
 
-/** 生成的一套里 LiteMiyu 自己要的那几样。 */
-fun Roles.toLm(): LmColors = LmColors(
+/** 种子 [seed] 生成的一套里 LiteMiyu 自己要的那几样。 */
+fun Roles.toLm(seed: Int, dark: Boolean): LmColors = LmColors(
     accent = c(primary),
     text = c(onSurface),
     dim = c(onSurfaceVariant),
@@ -141,4 +141,5 @@ fun Roles.toLm(): LmColors = LmColors(
     link = c(primary),
     heading = c(primary),
     tableHead = c(primary),
+    syntax = SyntaxColors(Syntax.generated(seed, this, dark), sem),
 )

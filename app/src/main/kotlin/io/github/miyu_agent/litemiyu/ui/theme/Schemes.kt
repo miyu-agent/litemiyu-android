@@ -42,17 +42,23 @@ object Schemes {
     /** 种子在 [dark] 明暗下的主色（和 [fromSeed] 的 primary 一样；外观页「壁纸的颜色」旁边的色块用，不用生成整套）。 */
     fun primaryOf(seed: Int, dark: Boolean): Int = primaryPalette(seed).tone(if (dark) 80.0 else 40.0)
 
+    /** 种子 [seed] 生成的几条色调盘用的色相（看不出色相的灰用偏冷的 265°）。 */
+    fun hueOf(seed: Int): Double = Tones.oklch(seed).let { if (it.c < GRAY_CHROMA) GRAY_HUE else it.h }
+
+    /** 中性变体色调盘的彩度（代码着色的注释、运算符也从它取，[Syntax.generated]）。 */
+    fun neutralVariantChroma(seed: Int): Double = Tones.oklch(seed).c.let { if (it < GRAY_CHROMA) 0.006 else if (it < MUTED_CHROMA) 0.008 else 0.02 }
+
     /** 种子 [seed] 在 [dark] 明暗下的一整套配色。 */
     fun fromSeed(seed: Int, dark: Boolean): Roles {
         val lch = Tones.oklch(seed)
         val muted = lch.c < MUTED_CHROMA
         val gray = lch.c < GRAY_CHROMA
-        val hue = if (gray) GRAY_HUE else lch.h
+        val hue = hueOf(seed)
         val p = primaryPalette(seed)
         val s = Palette(hue, if (muted) 0.015 else 0.045)
         val t = Palette((hue + 60) % 360, if (muted) 0.025 else 0.07)
         val n = Palette(hue, if (gray) 0.0 else if (muted) 0.004 else 0.012)
-        val nv = Palette(hue, if (gray) 0.006 else if (muted) 0.008 else 0.02)
+        val nv = Palette(hue, neutralVariantChroma(seed))
         return if (dark) dark(p, s, t, n, nv) else light(p, s, t, n, nv)
     }
 

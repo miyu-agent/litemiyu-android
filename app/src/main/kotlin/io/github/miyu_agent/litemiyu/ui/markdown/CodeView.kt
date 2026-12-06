@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -21,13 +22,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.markdown.MdBlock
+import io.github.miyu_agent.litemiyu.markdown.code.CodeColorings
+import io.github.miyu_agent.litemiyu.markdown.code.CodeLanguages
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.rememberCopier
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 代码块：写了语言的，上面一行语言名和复制键，下面等宽、横向可滚、长的限高；没写语言的不要那一行，复制键浮在右上角（垫着代码块的底色，
- * 第一行很长时盖住那一截字，不和字叠在一起）。不做语法高亮。
+ * 第一行很长时盖住那一截字，不和字叠在一起）。
+ *
+ * 写了终端认得的语言的上色（docs/02 第七节第 2 条，[io.github.miyu_agent.litemiyu.markdown.code]）：流式时这一块一直在长，
+ * [CodeColorings] 找到它上一次的那一份、只分新来的行；没写语言、不认得的照原样单色。
  */
 @Composable
 fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
@@ -56,6 +62,13 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
                 Icon(LmIcons.Copy, stringResource(R.string.copy), tint = c.dim, modifier = Modifier.size(18.dp))
             }
         }
-        MonoBox(code.text, c.text, Modifier.padding(start = MdType.current.codePadH.dp, end = MdType.current.codePadH.dp, bottom = MdType.current.codePadV.dp), style = CodeStyle)
+        val box = Modifier.padding(start = MdType.current.codePadH.dp, end = MdType.current.codePadH.dp, bottom = MdType.current.codePadV.dp)
+        val lang = remember(language) { CodeLanguages.find(language) }
+        if (lang == null) {
+            MonoBox(code.text, c.text, box, style = CodeStyle)
+        } else {
+            val colored = remember(lang, code.text) { CodeColorings.of(lang, code.text.removeSuffix("\n")) }
+            CodeBox(colored, c.text, box, style = CodeStyle)
+        }
     }
 }

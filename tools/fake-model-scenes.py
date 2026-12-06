@@ -33,6 +33,11 @@
     SCENE-CMD1    只有一条命令（有短标题）的一轮
     SCENE-WEB     用自带的技能 web：从系统提示里技能的列表找到 web 的 SKILL.md、读它、跑一次 web.sh search，最后复述输出的头一行
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
+    SCENE-HL      十几种语言的代码块各一块（代码着色，帮手一百零六）：转义的引号、跨行的注释和三引号、中文和表情、很长的一行，
+                  另有没写语言的、写了不认识的语言的各一块
+    SCENE-HLSLOW  同 SCENE-HL，慢慢出（约 30 秒），截流到一半的样子
+    SCENE-HL1K    一块一千行的 Python 代码块，流式地出（约 30 秒）：量着色的流式开销、出完时的内存
+    SCENE-HLFILES 时间线里的代码：写一个 .py、写一个 .rs 再改它（差异）、读那个 .py、跑一条带参数和变量的命令，最后说一句
     SCENE-HOLDQ / SCENE-HOLDCMD / SCENE-HOLDTHINK  量在跑时开销用：说一句后 40 秒不出字；跑一条 sleep 25 的命令；慢慢想约 45 秒
     SCENE-ROLLTHINK  慢慢想约 40 秒，每一行的字都不一样（带行号），录屏看在想的窗口滚得匀不匀用
     SCENE-GLYPH-<类>  照真模型的节奏想约 40 秒（每秒约 100 个字），平常的字里隔一小段夹一串要换字体才画得出的字（类：MATH「λ⁴ ∝ ≥ ∑」、
@@ -468,6 +473,205 @@ BURN_COMMAND = "timeout 120 sh -c 'while :; do :; done'; echo burned 120s, exit 
 
 FILES_A = "命令写的🙂.txt"
 FILES_B = "文件工具写的📝.txt"
+
+
+HL_ANSWER = """十几种语言各一块 🎨
+
+```python
+@dataclass
+class 配置:
+    \"\"\"说明：跨行的三引号 🙂
+    第二行还在字符串里 # 不是注释
+    \"\"\"
+    name: str = "带 \\"转义\\" 的字符串"
+    count: int = 0x1F  # 行尾注释
+    def total(self, items: list[int]) -> int:
+        return sum(i * 2 for i in items if i > 0) or None
+```
+
+```kotlin
+/**
+ * 多行的块注释
+ * 第二行 🎉
+ */
+@Composable
+fun Greeting(名字: String, times: Int = 3): String {
+    val text = "你好，$名字 🙂 \\"引号\\""
+    return if (times > 0) text.repeat(times) else MAX_SIZE.toString()
+}
+```
+
+```rust
+#[derive(Debug, Clone)]
+pub struct Point<T> { x: T, y: T }
+impl Point<f64> {
+    fn dist(&self) -> f64 { (self.x * self.x + self.y * self.y).sqrt() } // 距离
+}
+fn main() { println!("{:?} 🚀", Point { x: 1.5, y: -2.0 }); }
+```
+
+```js
+// 行注释：中文和表情 😀
+const url = `https://example.com/${path}?q=${encodeURIComponent('it\\'s')}`;
+export async function load(id) { return await fetch(url).then((r) => r.json()); }
+```
+
+```ts
+interface User { id: number; name: string; tags?: string[] }
+const users: User[] = [{ id: 1, name: "小明", tags: ["管理员"] }];
+```
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	defer fmt.Println(`原样的字符串`, nil, 3.14)
+}
+```
+
+```c
+#include <stdio.h>
+#define MAX 10
+int main(void) { /* 块注释 */ printf("%d\\n", MAX); return 0; }
+```
+
+```bash
+#!/bin/bash
+export LANG=zh_CN.UTF-8
+for f in "$HOME"/项目/*.kt; do grep -rn --include='*.kt' "TODO" "$f" | head -n 5; done # 找 TODO
+```
+
+```json
+{"name": "litemiyu", "version": "2026.12.1", "debug": false, "tags": ["安卓", "🙂"], "size": 6.3}
+```
+
+```yaml
+name: 构建
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest   # 注释
+    steps:
+      - uses: actions/checkout@v4
+```
+
+```toml
+[package]
+name = "lm2"
+edition = "2021"
+```
+
+```sql
+SELECT name, COUNT(*) AS n FROM users WHERE created_at > '2026-01-01' GROUP BY name; -- 每个名字几个
+```
+
+```html
+<div class="card" data-id="7"><!-- 注释 --><p>你好 🙂</p></div>
+```
+
+```css
+.card { color: #333; margin: 0 auto; } /* 卡片 */
+```
+
+```diff
+--- a/app.py
++++ b/app.py
+@@ -1,2 +1,2 @@
+-print("旧的")
++print("新的 ✅")
+```
+
+很长的一行：
+
+```python
+DATA = {"key_0": "value 🙂 0", "key_1": "value 🙂 1", "key_2": "value 🙂 2", "key_3": "value 🙂 3", "key_4": "value 🙂 4", "key_5": "value 🙂 5"}
+```
+
+没写语言的、写了不认识的语言的：
+
+```
+$ ./gradlew assembleRelease --max-workers=4
+BUILD SUCCESSFUL in 1m 2s
+```
+
+```brainfuck
+++++++++[>++++[>++>+++<<-]>+<<-]>>.
+```
+"""
+
+
+def hl_thousand():
+    """一千行的 Python 代码块：函数、注释、字符串、三引号文档，行长短不一。"""
+    out = ["一千行的代码块：\n\n```python\n"]
+    for k in range(1, 1001):
+        m = k % 10
+        if m == 1:
+            out.append(f"def step_{k}(items: list[str], limit: int = {k}) -> dict:\n")
+        elif m == 2:
+            out.append(f'    """第 {k} 行的文档 🙂"""\n')
+        elif m == 3:
+            out.append(f"    # 注释：处理第 {k} 批，最多 {{limit}} 个\n")
+        elif m == 4:
+            out.append(f'    result = {{"name": "批次 {k}", "count": len(items), "ok": True}}\n')
+        elif m == 5:
+            out.append("    for i, item in enumerate(items[:limit]):\n")
+        elif m == 6:
+            out.append(f'        if item.startswith("#") or i > 0x{k:X}:\n')
+        elif m == 7:
+            out.append(f"            continue  # 跳过 {k}\n")
+        elif m == 8:
+            out.append(f"        result[item] = i * {k} + 3.14\n")
+        elif m == 9:
+            out.append("    return result\n")
+        else:
+            out.append("\n")
+    out.append("```\n\n写完了 ✅\n")
+    return "".join(out)
+
+
+HL_PY = (
+    '"""演示的模块 🙂\n'
+    "第二行说明\n"
+    '"""\n'
+    "import os\n"
+    "\n"
+    "# 读配置\n"
+    'def load(path: str = "~/配置.toml") -> dict:\n'
+    "    with open(os.path.expanduser(path)) as f:\n"
+    '        return {"text": f.read(), "size": 42}\n'
+)
+
+HL_RS = (
+    "/* 演示\n"
+    "   块注释 */\n"
+    "fn main() {\n"
+    '    let name = "世界";\n'
+    '    println!("你好，{} 🎉", name);\n'
+    "}\n"
+)
+
+
+def hl_files_scene(step, words=""):
+    """时间线里的代码：写 .py、写 .rs、改 .rs、读 .py、跑一条命令。`SCENE-HLFILES-<名字>` 写进 hl<名字>/（重来一遍不撞上一次的文件）。"""
+    import re
+    m = re.search(r"SCENE-HLFILES-(\w+)", words)
+    d = "hl" + (m.group(1) if m else "")
+    if step == 0:
+        return call(1, "write", {"file_path": f"{d}/app.py", "content": HL_PY})
+    if step == 1:
+        return call(2, "write", {"file_path": f"{d}/main.rs", "content": HL_RS})
+    if step == 2:
+        return call(3, "edit", {"file_path": f"{d}/main.rs", "edits": [
+            {"old_string": '    let name = "世界";\n',
+             "new_string": '    // 换成一个参数\n    let name = std::env::args().nth(1).unwrap_or("世界".into());\n'}]})
+    if step == 3:
+        return call(4, "read", {"file_path": f"{d}/app.py"})
+    if step == 4:
+        return call(5, "shell", {"command": f"cd {d} && grep -rn --include='*.py' \"def \" . | head -n 5; echo \"$PWD 完成 🎉\" # 看一眼",
+                                 "description": "找函数"})
+    return text("写了 `hl/app.py`、`hl/main.rs`，改了一处，读过一遍✅")
 
 
 def files_scene(step):
@@ -1013,7 +1217,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1095,6 +1299,14 @@ def script(req):
         return prep_scene(msgs, step)
     if scene == "SCENE-WAIT":
         return [(delta({"role": "assistant"}), 30)] + text("等了好久才开口🐢")
+    if scene == "SCENE-HL":
+        return stream_text(HL_ANSWER, piece=24, gap=0.02) + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-HLSLOW":
+        return stream_text(HL_ANSWER, piece=5, gap=0.06) + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-HL1K":
+        return stream_text(hl_thousand(), piece=24, gap=0.02) + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-HLFILES":
+        return hl_files_scene(step, words)
     if scene == "SCENE-CODE":
         return text("`date` 的输出：\n\n```\nThu Dec  3 18:17:24 JST 2026\n```\n\n第一行很长的一段：\n\n```\n"
                     "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/io/github/example/App.kt:42: warning: unused variable 🙂\n"
