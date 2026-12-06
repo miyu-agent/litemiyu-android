@@ -25,6 +25,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
@@ -81,7 +82,12 @@ fun StatusSheet(
         }
     }
     val current = remember(f.said, topAt) { SideLists.current(f.said, topAt) }
-    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    // 先开到半屏（M3 的 partially expanded，同别的底部面板一样上面露着遮罩、点了就关），往上拖到满（2026-12-07，原来一开就顶到状态栏）。
+    // 从加号菜单「跳转消息」开的直接开到满：那一段在最后，半屏时它落在屏幕下面看不见（帮手一百一十一在模拟器上看过）
+    val sheetState = rememberBottomSheetState(
+        SheetValue.Hidden,
+        if (jumps) setOf(SheetValue.Hidden, SheetValue.Expanded) else setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded),
+    )
     val scope = rememberCoroutineScope()
     // 先把面板收下去再做（换页、跳过去不和面板的过渡一起动）
     val after: (() -> Unit) -> Unit = { then -> scope.launch { sheetState.hide(); onDismiss(); then() } }
@@ -113,7 +119,7 @@ fun StatusSheet(
         parts.indexOf(StatusPart.JUMPS).takeIf { it >= 0 }?.let { list.scrollToItem(it) }
     }
     ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags.testTag("status_sheet"), sheetState = sheetState) {
-        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).testTag("status_list")) {
+        LazyColumn(state = list, modifier = Modifier.fillMaxWidth().leaveTop().padding(bottom = 16.dp).testTag("status_list")) {
             for (p in parts) {
                 item(key = p.name) {
                     Column(Modifier.padding(start = 20.dp, end = 12.dp)) {
@@ -135,4 +141,19 @@ fun StatusSheet(
             }
         }
     }
+}
+
+/**
+ * 满开时里面这一列最高多少（不算把手）：同换模型的面板最高的时候（标题 19dp、搜索框 60dp、列表最多 420dp、思考程度那一行 48dp、上下的空，
+ * 约 576dp；帮手一百一十一在模拟器上照它的各段量的），满开时两个面板顶到同一个高度，上面露着同样一截遮罩（点了就关）。
+ * 屏幕矮（横屏、分屏）到放不下时，顶上至少留 [MIN_SCRIM] 的遮罩。
+ */
+private val MAX_LIST = 576.dp
+private val MIN_SCRIM = 56.dp
+
+/** 量的时候最高 [MAX_LIST]，并且比面板能给的高至少矮 [MIN_SCRIM]；内容少的照内容。 */
+private fun Modifier.leaveTop(): Modifier = layout { m, c ->
+    val cap = if (c.hasBoundedHeight) minOf(MAX_LIST.roundToPx(), c.maxHeight - MIN_SCRIM.roundToPx()).coerceAtLeast(0) else MAX_LIST.roundToPx()
+    val p = m.measure(c.copy(minHeight = c.minHeight.coerceAtMost(cap), maxHeight = cap))
+    layout(p.width, p.height) { p.place(0, 0) }
 }
