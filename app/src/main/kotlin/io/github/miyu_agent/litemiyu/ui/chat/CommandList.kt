@@ -42,8 +42,10 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(14.dp)
-    // 头一行和面板的内边距占的高（[CHROME]）让出来，剩下的给列表；最少也露一条
-    val fit = (room - CHROME).coerceAtLeast(52.dp)
+    // 头一行和面板的内边距占的高（[CHROME]）让出来，剩下的给列表。连两条都放不下时（横屏、键盘开着：对话区只剩一两行字的高）
+    // 头一行「命令 · N 条」不要了、内边距收小，让出来的都给列表（打字照样筛）
+    val tight = room < CHROME + 104.dp
+    val fit = if (tight) (room - 10.dp).coerceAtLeast(44.dp) else room - CHROME
     val maxH = minOf(minOf(ROWS * 52, (LocalConfiguration.current.screenHeightDp * 0.46f).toInt()).dp, fit)
     Column(
         modifier
@@ -51,15 +53,17 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
             .shadow(8.dp, shape)
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), shape)
             .border(1.dp, c.faint.copy(alpha = 0.35f), shape)
-            .padding(6.dp)
+            .padding(if (tight) 2.dp else 6.dp)
             .testTag("commands"),
     ) {
-        Text(
-            stringResource(R.string.commands_header, commands.size),
-            color = c.faint,
-            style = HeadStyle,
-            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp),
-        )
+        if (!tight) {
+            Text(
+                stringResource(R.string.commands_header, commands.size),
+                color = c.faint,
+                style = HeadStyle,
+                modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 6.dp),
+            )
+        }
         Column(Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState())) {
             for (cmd in commands) {
                 val name = buildAnnotatedString {
