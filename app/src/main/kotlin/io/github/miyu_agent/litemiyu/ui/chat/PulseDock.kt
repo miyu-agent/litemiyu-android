@@ -20,7 +20,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -51,6 +50,7 @@ import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Hold
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.Pulse
+import io.github.miyu_agent.litemiyu.engine.PulseTurns
 import io.github.miyu_agent.litemiyu.engine.PulseWords
 import io.github.miyu_agent.litemiyu.engine.Queued
 import io.github.miyu_agent.litemiyu.engine.RetryState
@@ -256,29 +256,27 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     }
     // 这一轮开始的时刻照 Engine 记的（切到别的会话再切回来、页面重建都不从 0 数）；没有的照第一次出现时
     val start = remember(startedAt) { startedAt ?: System.currentTimeMillis() }
-    val pulse = remember(start) { Pulse(System.nanoTime()) }
+    // 换词的状态、等人回答的那几段照这一轮留着（[PulseTurns]）：切回来、页面重建以后接着用，词不换、等过的照旧不算
+    val turn = remember(start) { PulseTurns.shared.of(start) { System.nanoTime() } }
+    val pulse = turn.pulse
     // 新来的一步、一步做完（换词看它）跟着表的拍子看（[beats]），不在 Engine 交字的那一刻多出一次重组的检查
     val liveState = live.beats()
     val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
     val beatNow by rememberUpdatedState(beat)
     val wordsNow by rememberUpdatedState(words)
     val waiting = asking.collectAsState().value.isNotEmpty()
-    // 等人的那几段不算用时：记下等了多久、从什么时候开始等
-    var waited by remember(start) { mutableLongStateOf(0L) }
-    var waitingSince by remember(start) { mutableStateOf<Long?>(null) }
-    LaunchedEffect(waiting) {
+    // 等人的那几段不算用时：记下等了多久、从什么时候开始等（记在 [turn] 里）
+    LaunchedEffect(turn, waiting) {
         val now = System.currentTimeMillis()
-        if (waiting) {
-            waitingSince = now
-        } else {
-            waitingSince?.let { waited += now - it }
-            waitingSince = null
-        }
+        if (waiting) turn.startWaiting(now) else turn.stopWaiting(now)
     }
-    // 写出来的词、用时、这个词什么时候换上的（流光照它从头扫）：只在变了时写，组合跟着字变，不跟着表走
-    var word by remember { mutableStateOf("") }
-    var clock by remember { mutableStateOf(TlTime.job(0)) }
-    var since by remember { mutableStateOf<Long?>(null) }
+    // 写出来的词、用时、这个词什么时候换上的（流光照它从头扫）：只在变了时写，组合跟着字变，不跟着表走。
+    // 第一次组合就照现在算好（切回一个在跑的会话、页面重建时这一行重新组合）：原来初值是空的词和「0s」，等下一拍才写真的，
+    // 切回来那一帧先画「0s」再跳到真的用时（帮手一百 2026-12-06）
+    val firstAt = remember { System.currentTimeMillis() }
+    var word by remember { mutableStateOf(pulse.wordAfter(start, firstAt - start - turn.waited, beat, firstAt, words)) }
+    var clock by remember { mutableStateOf(TlTime.job(firstAt - start - turn.waited)) }
+    var since by remember { mutableStateOf(pulse.shown) }
     // 重试（miyu-web `pulse/line.js` 的 `retryLine`）：还在等的倒数，到点以后写「重试 3/8：原话」
     val retryNow by rememberUpdatedState(retry)
     var retryWait by remember { mutableStateOf<String?>(null) }
@@ -290,7 +288,7 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val now = System.currentTimeMillis()
-                val ran = now - start - waited
+                val ran = now - start - turn.waited
                 val w = pulse.wordAfter(start, ran, beatNow, now, wordsNow)
                 val shownAt = pulse.shown
                 val t = TlTime.job(ran)
