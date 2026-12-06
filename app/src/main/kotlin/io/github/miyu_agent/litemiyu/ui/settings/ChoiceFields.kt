@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
@@ -175,7 +176,7 @@ fun <T> CheckRows(options: List<Pick<T>>, on: Set<T>, enabled: Boolean, tag: Str
     }
 }
 
-/** 两三样互斥、每样一两个字（外观的明暗、导出时工具怎么写）：Material 3 的分段按钮，选中的那一段打勾、垫底色。 */
+/** 两三样互斥、每样一两个字（外观的明暗、导出时工具怎么写）：Material 3 的分段按钮，选中的那一段垫底色。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> Segments(options: List<Pick<T>>, selected: T, enabled: Boolean, tag: String, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
@@ -186,7 +187,10 @@ fun <T> Segments(options: List<Pick<T>>, selected: T, enabled: Boolean, tag: Str
                 onClick = { if (o.value != selected) onPick(o.value) },
                 shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
                 enabled = enabled,
-                label = { Text(o.label, maxLines = 1) },
+                // 不画勾：选中的那一段垫底色已经看得出；省下的地方给字（英文「Follow system」在三分之一宽里画勾就放不下）。
+                // 再放不下（字体 1.3）折成两行，不截字
+                icon = {},
+                label = { Text(o.label, maxLines = 2, textAlign = TextAlign.Center) },
                 modifier = Modifier.heightIn(min = 48.dp).testTag("${tag}_${o.value.toString().lowercase()}"),
             )
         }
