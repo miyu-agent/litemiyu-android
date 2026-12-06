@@ -8,9 +8,12 @@
 #   ANDROID_NDK_HOME  NDK 的位置（必须有，用 r30 验过）。
 #   CORE_OUT          输出目录，默认是这个仓库下的 build/core-out。下面是 <abi>/liblitemiyu.so，全部编好以后写 READY（提交号）。
 #   CORE_API          最低的 API 级别，默认 24（和应用的 minSdk 一致）。
+#   CARGO_HOME        cargo 的家，没设的是 $HOME/.cargo（依赖的源码在它的 registry/src 下面，要去掉的前缀从这里来）。
 #   ALLOW_DIRTY=1     核心的检出有没提交的改动也编（READY 里提交号后面标 -dirty）。默认不许，免得提交号对不上内容。
 #
-# 每个 ABI 做的事：用 NDK 的 clang 当链接器编 release（`-z max-page-size=16384`），llvm-strip 去符号，
+# 每个 ABI 做的事：用 NDK 的 clang 当链接器编 release（`-z max-page-size=16384`），依赖和标准库的源码路径去掉编的人的家目录
+# （`--remap-path-prefix`，不去的话崩溃时打的位置、`strings` 里都带着 `~/.cargo/registry/…`、`~/.rustup/…`），
+# 再用 llvm-strip 去符号（profile 的 `strip = true` 交叉编到 Android 时留着 `.symtab`，所以这一遍要有），
 # 清掉动态段里的 DF_1_PIE（Android 7.x 的链接器不认，每次起核心都在标准错误多一句警告，tools/clear-df1-pie.py），
 # 再核对：ELF 类型是 DYN、解释器是系统的链接器、NEEDED 只有系统库、64 位的 LOAD 段对齐 16384、FLAGS_1 里没有 PIE。
 # 任何一步不对就停下，输出目录里不留这个 ABI 的半成品。
@@ -45,6 +48,22 @@ if [ -n "$(git -C "$core" status --porcelain --untracked-files=no)" ]; then
     commit="$commit-dirty"
 fi
 echo "核心：$core，提交 $commit，最低 API $api，输出 $out"
+
+# 源码路径里要去掉的本机前缀：cargo 的家里 registry/src 下每个索引目录一条，加上标准库源码（rust-src）的目录，
+# 写成 `--remap-path-prefix=<目录>/=` 供 RUSTFLAGS 用。在核心的检出里问 rustc（工具链照检出的 rust-toolchain.toml 选）。
+remap_flags() {
+    local flags="" d sysroot std
+    for d in "${CARGO_HOME:-$HOME/.cargo}"/registry/src/*/; do
+        [ -d "$d" ] || continue
+        flags="$flags --remap-path-prefix=${d%/}/="
+    done
+    sysroot=$(cd "$core" && rustc --print sysroot) || die "rustc --print sysroot 没成"
+    std=$sysroot/lib/rustlib/src/rust
+    [ -d "$std/library" ] || die "工具链里没有标准库的源码（$std）：要装 rust-src 组件"
+    echo "$flags --remap-path-prefix=$std/= "
+}
+remap=$(remap_flags)
+case $remap in *[![:graph:][:space:]]*) die "路径里有不能放进 RUSTFLAGS 的字符" ;; esac
 
 # 一个 ABI 对应的 Rust 三元组和 NDK 里 clang 的前缀。
 triple_of() {
@@ -90,13 +109,17 @@ for abi in "${abis[@]}"; do
     echo "== $abi（$triple）"
     # 在检出里跑 cargo：工具链照检出的 rust-toolchain.toml 选（从别的目录用 --manifest-path 会落到默认的工具链上）。
     (cd "$core" && env "CARGO_TARGET_${up}_LINKER=$cc" \
-        "CARGO_TARGET_${up}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384" \
+        "CARGO_TARGET_${up}_RUSTFLAGS=-C link-arg=-Wl,-z,max-page-size=16384 $remap" \
         "CC_${low}=$cc" "AR_${low}=$bin/llvm-ar" \
         cargo build --release -p lm2 --target "$triple")
     built=$core/target/$triple/release/litemiyu
     mkdir -p "$out/$abi"
     tmp=$out/$abi/liblitemiyu.so.part
     "$bin/llvm-strip" --strip-all -o "$tmp" "$built"
+    # 去净了再核对一遍：.symtab 或 .debug_* 还在就停。
+    if "$readelf" -SW "$tmp" | grep -qE '[[:space:]]\.(symtab|debug_[a-z_]*)[[:space:]]'; then
+        rm -f "$tmp"; die "$abi 去符号以后还有 .symtab 或 .debug_*"
+    fi
     python3 -I "$here/clear-df1-pie.py" "$tmp"
     if ! check "$tmp" "$bits"; then
         rm -f "$tmp"
