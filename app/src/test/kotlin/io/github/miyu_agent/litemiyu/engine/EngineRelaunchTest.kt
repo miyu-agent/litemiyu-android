@@ -67,7 +67,7 @@ class EngineRelaunchTest {
         assertEquals(SessionStatus.Open, after.status)
         // 一直是「已连接」，不出「正在启动」；页面上没有哪一刻是「正在载入」、没有哪一刻是空的
         assertTrue("$cores", cores.all { it is CoreStatus.Ready })
-        assertTrue(opens.none { it.replaying || it.status != SessionStatus.Open || it.items.isEmpty() })
+        assertNeverBlank(opens)
         second.result(prompt.get("id"), json("""{"stopReason":"end_turn"}"""))
     }
 

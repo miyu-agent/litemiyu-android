@@ -48,6 +48,8 @@ private suspend fun Engine.loadBehind(id: String): Boolean {
     chats[id] = chat
     return try {
         val s = c.loadSession(id, cwd)
+        // 重放的通知都进了这一份再说「载入好了」（回答比通知先被处理到时导出会缺内容，同 [reloadInPlace]）
+        c.caughtUp()
         chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset, replaying = false)
         markChanged()
         true

@@ -2,12 +2,14 @@ package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.FakePeer
 import io.github.miyu_agent.litemiyu.acp.Implementation
+import io.github.miyu_agent.litemiyu.acp.LineTransport
 import io.github.miyu_agent.litemiyu.acp.json
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -31,7 +33,7 @@ class EngineHarness(
         launcher = { _ ->
             val p = checkNotNull(peers.poll(5, TimeUnit.SECONDS)) { "no peer queued" }
             opened += p
-            p.transport
+            Tapped(p.transport) { line -> onWrite?.invoke(line) }
         },
         workDir = { defaultDir },
         resolveDir = { if (it == LINKED) OTHER else it },
@@ -58,6 +60,20 @@ class EngineHarness(
     /** 会话列表（核心回 session/list 时用）。 */
     @Volatile
     var sessionList: JSONArray = JSONArray()
+
+    /** 客户端要写的每一行（在写的那条线程上、写出去以前交给它；测试拿它在某一行写出的那一刻做事，例如 [holdEngine]）。 */
+    @Volatile
+    var onWrite: ((String) -> Unit)? = null
+
+    /**
+     * 往 Engine 的那一条线程塞一件卡住的事：它前面排着的照常跑，它后面排进来的都等着，直到交回的那一把放开（最多等 10 秒）。
+     * 测试拿它造「Engine 的线程被占着时别的线程已经把事情做完了」的先后（[EngineReplayOrderTest]）。
+     */
+    fun holdEngine(): CountDownLatch {
+        val latch = CountDownLatch(1)
+        executor.execute { latch.await(10, TimeUnit.SECONDS) }
+        return latch
+    }
 
     /** 下一次起核心时用 [peer]。 */
     fun queue(peer: FakePeer) = peers.put(peer)
@@ -193,4 +209,16 @@ object Walk {
 /** 一条测试：起一个 [EngineHarness]，跑完关掉。测试函数要返回 Unit（JUnit 4），所以不直接用 use 的返回值。 */
 fun harness(settingsVersion: Int? = 1, body: EngineHarness.(EngineHarness) -> Unit) {
     EngineHarness(settingsVersion).use { it.body(it) }
+}
+
+/** 包一层的传输：要写的每一行先交给 [tap]（[EngineHarness.onWrite]），再写出去：对端读到这一行时 [tap] 一定已经做完了。 */
+private class Tapped(private val inner: LineTransport, private val tap: (String) -> Unit) : LineTransport {
+    override fun readLine(): String? = inner.readLine()
+
+    override fun writeLine(line: String) {
+        tap(line)
+        inner.writeLine(line)
+    }
+
+    override fun close() = inner.close()
 }
