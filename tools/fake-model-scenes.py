@@ -6,6 +6,7 @@
     SCENE-THINK   先流式地思考，再回答
     SCENE-TOOLS   一轮里四个工具：命令（输出 300 行）、写文件、改文件（有差异）、读文件，最后说一句
     SCENE-DANGER  一条会被核心拦下的危险命令（rm -rf ~，核心自己拦，不会真的执行）
+    SCENE-RMREMOTE  一条删远端分支的命令（git push origin --delete，核心 HZ-1 起直接拒）
     SCENE-FAIL    一条退出码非零的命令
     SCENE-500     供应商回 HTTP 500（每次都回，这一轮出错）
     SCENE-429     供应商回 HTTP 429（每次都回，这一轮出错）
@@ -55,6 +56,9 @@
     SCENE-AGENTS7 同时派七个子代理（看状态行「还有 N 个」）：各自慢慢说约 25 秒
     SCENE-AGENTS3 派三个子代理（约 6、12、18 秒做完），这一轮还在跑、40 秒不出字（状态行的行数单独变）
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）
+    SCENE-TREE    子代理再派（帮手一百零一，核心 jobs = 2 的树）：派「团建队长🧭」，它再派两个（「调研场地🏞️」「订餐🍱」），调研场地又派一个
+                  （「查交通🚌」）并起一条后台命令（「孙的后台🌰」），各自慢慢说约 60～90 秒；SCENE-TREEL 同样，名字很长（带很长的绝对路径）
+    SCENE-DEEP    一层层派到第五层（连主会话）：每一层派下一层，第 4 层子代理（核心 DP-1：它没有 subagent 工具）只慢慢说约 90 秒
     SCENE-SEND-<会话编号的开头>  给那个会话发一句话（send_message；对方闲着的会自己开一轮），发完说一句
     SCENE-WATCH-<会话编号的开头> 订「对方空了告诉我」（send_message 的 notify_when_idle）
     SCENE-JOBCHATTY  起一条不停出输出的后台命令（每 0.5 秒一行、约 60 秒，每行带很长的路径）
@@ -277,6 +281,56 @@ def wake_scene(scene, step):
                                    "reason": "CI 大约需要一分钟⏳"})
     return stream_text("看了一眼，还没好。\n", gap=0.03) + call(
         1, "schedule_wakeup", {"delay_seconds": 60, "prompt": "接着盯着 CI🔁", "reason": "再等一分钟⏳"})
+
+
+TREE_NAMES = {
+    "A": ("团建队长🧭", "团建队长🧭 统筹 /storage/emulated/0/LiteMiyu/projects/demo/团建活动方案与预算的整体安排"),
+    "B": ("调研场地🏞️", "调研场地🏞️ 对比 /storage/emulated/0/LiteMiyu/projects/demo/venues 下面每一个候选场地的交通和价格"),
+    "C": ("订餐🍱", "订餐🍱 按 /storage/emulated/0/LiteMiyu/projects/demo/people.csv 里每个人的口味和忌口整理午餐的订单"),
+    "D": ("查交通🚌", "查交通🚌 从 /storage/emulated/0/LiteMiyu/projects/demo/office.txt 的公司地址出发到每个场地的公交和地铁"),
+}
+
+
+def tree_scene(words, step):
+    """帮手一百零一：子代理再派（孙辈），看状态行、右侧边栏的树。记号在交代的最后一行：主会话 SCENE-TREE，团建队长 SCENE-TRA，
+    调研场地 SCENE-TRB（后面带 L 的是长名字那一套）。查交通、订餐照 SCENE-SUBT 慢慢说。"""
+    m = re.search(r"SCENE-(TREE|TRA|TRB)(L?)", words.rstrip().splitlines()[-1])
+    who, long = m.group(1), m.group(2)
+    name = lambda k: TREE_NAMES[k][1 if long else 0]
+    if who == "TREE":
+        if step == 0:
+            return stream_text("这件事分几块，我派一个子代理统筹。\n", gap=0.03) + call(
+                1, "subagent", {"description": name("A"), "prompt": f"统筹团建：场地、订餐分给两个子代理去做。\nSCENE-TRA{long}"})
+        return text("派出去了，做完会报回来⏳")
+    if who == "TRA":
+        if step == 0:
+            return stream_text("我把场地和订餐分给两个子代理。\n", piece=3, gap=0.1) + calls([
+                ("subagent", {"description": name("B"), "prompt": f"调研场地，交通另派一个子代理查。\nSCENE-TRB{long}"}),
+                ("subagent", {"description": name("C"), "prompt": "订餐。\nSCENE-SUBT-70"}),
+            ])
+        return stream_text("等两个子代理的结果，我先把预算表的格子排好📊……" * 6, piece=2, gap=0.5) + [(delta({}, "stop", True), 0)]
+    if step == 0:
+        return stream_text("交通另派一个子代理查，我起一条命令先把场地列表抓下来。\n", piece=3, gap=0.1) + calls([
+            ("subagent", {"description": name("D"), "prompt": "查交通。\nSCENE-SUBT-60"}),
+            ("shell", {"command": "sleep 75; echo 孙完成🌰", "run_in_background": True, "description": "孙的后台🌰"}),
+        ])
+    return stream_text("我逐个场地对比交通和价格🏞️……" * 8, piece=2, gap=0.5) + [(delta({}, "stop", True), 0)]
+
+
+def deep_scene(words, step):
+    """帮手一百零一：一层层派到第五层（连主会话）。记号 SCENE-DEEP（主会话）、SCENE-DEEP-<k>（第 k 层子代理）。第 4 层子代理没有 subagent
+    工具（核心 DP-1），只慢慢说。"""
+    m = re.search(r"SCENE-DEEP(?:-(\d+))?", words.rstrip().splitlines()[-1])
+    k = int(m.group(1) or 0)
+    if k == 0:
+        if step == 0:
+            return stream_text("我派一个子代理，让它一层层往下派。\n", gap=0.03) + call(
+                1, "subagent", {"description": "第1层🪆", "prompt": "往下派一层。\nSCENE-DEEP-1"})
+        return text("派出去了⏳")
+    if k < 4 and step == 0:
+        return stream_text(f"第{k}层：再往下派一层。\n", piece=3, gap=0.1) + call(
+            1, "subagent", {"description": f"第{k + 1}层🪆", "prompt": f"往下派一层。\nSCENE-DEEP-{k + 1}"})
+    return stream_text(f"第{k}层在慢慢做🪆……" * (30 - 4 * k), piece=2, gap=0.5) + [(delta({}, "stop", True), 0)]
 
 
 def jobsub_scene(step):
@@ -928,7 +982,8 @@ def scene_and_step(msgs):
     pacing = "schedule_wakeup to continue the loop." in words
     words = re.sub(r"\n[^\n]*schedule_wakeup to continue the loop\.[^\n]*", "", words)
     # AI 自己定节奏的循环到点交进来的是 AI 上一次定的那句（不带记号）：照 SCENE-PACE 演（接着定下一次），循环一直开着
-    if pacing and "SCENE-" not in words.rstrip().splitlines()[-1]:
+    # 帮手一百零一：环境变量 FAKE_NOPACE=1 时不这样演，照平常回一句、不定下一次（看核心 LP-1 在 25 分钟后再来）
+    if pacing and "SCENE-" not in words.rstrip().splitlines()[-1] and os.environ.get("FAKE_NOPACE") != "1":
         words = words.rstrip() + "\nSCENE-PACE"
     lines = words.rstrip().splitlines() or [""]
     last_line = lines[-1]
@@ -951,10 +1006,14 @@ def scene_and_step(msgs):
         return "SCENE-SUBT", steps, words
     if "SCENE-STOPALL" in last_line:
         return "SCENE-STOPALL", steps, words
+    if re.search(r"SCENE-(TREE|TRA|TRB)", last_line):
+        return "SCENE-TREE", steps, words
+    if "SCENE-DEEP" in last_line:
+        return "SCENE-DEEP", steps, words
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -994,6 +1053,10 @@ def script(req):
         return stopall_scene(step)
     if scene == "SCENE-JOBSUB":
         return jobsub_scene(step)
+    if scene == "SCENE-TREE":
+        return tree_scene(words, step)
+    if scene == "SCENE-DEEP":
+        return deep_scene(words, step)
     if scene in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
     if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
@@ -1085,6 +1148,11 @@ def script(req):
         if step == 3:
             return call(4, "read", {"file_path": name})
         return text(f"四件工具都做完了：跑了命令、写了 `{name}`、改了一处、读回来核对过。")
+    if scene == "SCENE-RMREMOTE":
+        # 帮手一百零一：核心 HZ-1 新拒的一类（删远端的分支），直接拒、不问人
+        if step == 0:
+            return call(1, "shell", {"command": "git push origin --delete feature-x", "description": "删掉远端的 feature-x 分支🌿"})
+        return text("这条命令被拦下了，没有执行。如果确实要删远端的分支，请自己在终端里运行。")
     if scene == "SCENE-DANGER":
         if step == 0:
             return call(1, "shell", {"command": "rm -rf ~", "description": "删除家目录"})

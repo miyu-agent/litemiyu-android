@@ -126,6 +126,42 @@ class EngineAgentsTest {
         assertTrue((stopped.items.last() as ChatItem.Footer).elapsedMs != null)
     }
 
+    /** 孙辈（核心 jobs = 2）：列表里带 parent。 */
+    private fun grand(job: String, parent: String, session: String, title: String, status: String, working: Boolean = true, state: String = "running") =
+        agent(job, session, title, status, working, state).replace("\"kind\":\"agent\"", "\"kind\":\"agent\",\"parent\":\"$parent\"")
+
+    @Test
+    fun aGrandchildIsViewedByItsOwnIdAndEndsWhenItsParentIsStopped() = harness { _ ->
+        extraCaps = mapOf("jobs" to 2, "agents" to 1)
+        val peer = open()
+        peer.jobs(agent("j1", child, "队长🧭", "思考中"), grand("j1.1", "j1", child2, "查交通🚌", "执行命令 · sleep 3"))
+        await("listed", read = { engine.jobs.value }) { l -> l.jobs.any { it.parent == "j1" } }
+        // 切进孙辈：方法照旧给父会话的 sessionId、孙辈的编号；推来的是孙辈自己的子会话编号
+        engine.viewAgent("j1.1")
+        val ask = peer.expect("_litemiyu/session/agents/view")
+        assertEquals(sid, ask.getJSONObject("params").getString("sessionId"))
+        assertEquals("j1.1", ask.getJSONObject("params").getString("job"))
+        awaitOpen("opening") { it.agent?.job == "j1.1" && it.sessionId == child2 }
+        peer.update("""{"_meta":{"litemiyu":{"turn":1}},"content":{"text":"查一下去公司的公交🚌","type":"text"},"sessionUpdate":"user_message_chunk"}""", child2)
+        peer.result(ask.get("id"), json("""{"fork":false,"job":"j1.1","running":true,"session":"$child2","tag":"子代理 · 查交通🚌"}"""))
+        val s = awaitOpen("viewing") { it.status == SessionStatus.Open && !it.replaying && it.agent?.tag == "子代理 · 查交通🚌" }
+        assertTrue(s.running)
+        assertTrue(texts(s.items).startsWith("U:查一下去公司的公交🚌"))
+        // 停中间一层（j1）：核心把下面几层照它结束的原因写（stopped），孙辈这一轮收成「已中断」
+        peer.jobs(
+            agent("j1", child, "队长🧭", "已停止", working = false, state = "stopped"),
+            grand("j1.1", "j1", child2, "查交通🚌", "已停止", working = false, state = "stopped"),
+        )
+        val stopped = awaitOpen("stopped") { !it.running && it.items.lastOrNull() is ChatItem.Footer }
+        assertEquals(TurnOutcome.Cancelled, (stopped.items.last() as ChatItem.Footer).outcome)
+        // 回主会话（终端 TR-1 点「主会话」回的是主会话，不是上一级）
+        engine.backToMain()
+        val un = peer.expect("_litemiyu/session/agents/unview")
+        assertEquals("j1.1", un.getJSONObject("params").getString("job"))
+        peer.result(un.get("id"), json("""{"job":"j1.1","viewing":false}"""))
+        awaitOpen("back") { it.agent == null && it.sessionId == sid }
+    }
+
     @Test
     fun twoSubagentsAndSwitchingSessionsKeepThingsApart() = harness { _ ->
         val peer = openWithAgents()

@@ -152,7 +152,8 @@ private fun SideBody(side: SideState, engine: Engine, onOutput: (String, String)
     val owner = v.main ?: return
     val tree = remember(owner, list) { SideTasks.tree(owner, list) }
     val rows = remember(tree, side.collapsed, side.expanded, side.doneOpen) { SideTasks.rows(tree, side.collapsed, side.expanded, side.doneOpen) }
-    val running = list.running
+    // 「N 个运行中」连孙辈一起数（miyu-web `counts`）
+    val running = SideTasks.runningOf(tree)
     val stopAll = JobsView.stopAllShown(v.running, list, v.loop != null)
     // 停下了的不再灰着；全部停止等这一轮、任务都停完（这一轮停下是在列表以外的，一起看），最多等 STOP_WAIT_MS（miyu-web `stopAll` 的 `cap`）
     LaunchedEffect(tree, v.running, side.stoppingAllSince) {

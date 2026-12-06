@@ -171,15 +171,17 @@ internal fun RowScope.CardCount(text: String, color: Color = LocalLm.current.fai
 
 /**
  * 收起来的、展开了的那一行（miyu-web `foldRow`：「(N)」「收起」「✓ 已完成（N）」）：小图标加暗字，点了展开、收回。[icon] 那一格的颜色 [tint]。
+ * [lines] 是挂在树里那一层的连线（[treeLines]，miyu-web 这两种行也画）。
  */
 @Composable
-internal fun FoldRow(text: String, icon: @Composable () -> Unit, tag: String, indent: Dp = 0.dp, onClick: () -> Unit) {
+internal fun FoldRow(text: String, icon: @Composable () -> Unit, tag: String, indent: Dp = 0.dp, lines: Modifier = Modifier, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = CardRow)
+            .then(lines)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = 12.dp + indent, end = 10.dp)
             .testTag(tag),

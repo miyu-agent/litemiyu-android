@@ -28,7 +28,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 顶栏右边开右侧边栏的按钮（miyu-web 仪表盘的右栏开关 `.dash-toggle`，图标 `panel-right`）：关着、有东西在跑时按钮上一个转圈的小环
  * （miyu-web `badgeOf` 的 `running`、`.dash-badge.is-running`：一圈淡的强调色，上面一段强调色在转，0.9 秒一圈）。尺寸照 miyu-web 的比例
  * 放大（16px 的图标上 8px 的环，这里 24dp 的图标上 12dp），位置同它（环心压在图标的矩形右上角：矩形缩成 4..20 以后偏移跟着从 4dp 改成 3dp）。[running] 是主会话里在跑的后台任务几个
- * （核心列表的 `running`，和卡片头上「N 个运行中」、用量那一行的入口同一个数）。转圈走共用的那一块表（每秒 20 拍），只在画的时候读。
+ * （连孙辈，[io.github.miyu_agent.litemiyu.acp.JobList.runningAll]，和卡片头上「N 个运行中」同一个数）。转圈走共用的那一块表（每秒 20 拍），只在画的时候读。
  */
 @Composable
 fun SideToggle(side: SideState?, enabled: Boolean, running: Int) {

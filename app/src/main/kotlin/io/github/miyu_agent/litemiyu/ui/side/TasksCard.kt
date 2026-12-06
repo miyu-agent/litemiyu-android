@@ -94,19 +94,24 @@ internal fun TasksCardBody(
                 icon = { if (r.running) TlSpinner(LocalLm.current.accent, 12.dp) else Icon(SideIcons.Check, null, tint = LocalLm.current.good, modifier = Modifier.size(12.dp)) },
                 tag = "side_tasks_more",
                 indent = INDENT * r.depth,
+                lines = Modifier.treeLines(r.guides, r.depth, last = true, LocalLm.current.faint.copy(alpha = LINE_ALPHA)),
             ) { state.expanded = state.expanded + r.parent }
             is SideTasks.Row.Less -> FoldRow(
                 stringResource(R.string.side_collapse),
                 icon = { Icon(SideIcons.ChevronUp, null, tint = LocalLm.current.faint, modifier = Modifier.size(12.dp)) },
                 tag = "side_tasks_less",
                 indent = INDENT * r.depth,
+                lines = Modifier.treeLines(r.guides, r.depth, last = true, LocalLm.current.faint.copy(alpha = LINE_ALPHA)),
             ) { state.expanded = state.expanded - r.parent }
         }
     }
 }
 
 /** 一层缩进（miyu-web 22px）。 */
-private val INDENT = 22.dp
+private val INDENT = INDENT_STEP
+
+/** 连线的颜色：暗字色的 55%（miyu-web `.dash-guide` 是 `--line-strong` 的 55%）。 */
+private const val LINE_ALPHA = 0.55f
 
 /** 一行任务。 */
 @Composable
@@ -125,6 +130,7 @@ private fun TaskRow(r: SideTasks.Row.Task, viewing: String?, stopping: Boolean, 
             .fillMaxWidth()
             .heightIn(min = CardRow)
             .background(if (current) c.accent.copy(alpha = 0.10f) else Color.Transparent)
+            .treeLines(r.guides, r.depth, r.last, c.faint.copy(alpha = LINE_ALPHA))
             .clickable(role = Role.Button, onClickLabel = stringResource(if (agent) R.string.side_enter_agent else R.string.side_open_output)) { on.open(job) }
             .padding(start = 12.dp + INDENT * r.depth, end = if (job.running) 0.dp else 10.dp)
             .testTag("side_task_${job.job}"),

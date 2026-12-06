@@ -8,6 +8,24 @@ import org.json.JSONObject
 /** 后台命令还是子代理。 */
 enum class JobKind { COMMAND, AGENT }
 
+/** 任务编号（`j2`、`j2.1`）照一段一段的数比（miyu-web `compareJobs`、核心列表的次序）；不是 `j数.数` 写法的照字比。 */
+object JobIds {
+    fun compare(a: String, b: String): Int {
+        val pa = parts(a)
+        val pb = parts(b)
+        if (pa == null || pb == null) return a.compareTo(b)
+        for (i in 0 until maxOf(pa.size, pb.size)) {
+            if (i >= pa.size) return -1
+            if (i >= pb.size) return 1
+            if (pa[i] != pb[i]) return pa[i].compareTo(pb[i])
+        }
+        return 0
+    }
+
+    private fun parts(id: String): List<Long>? =
+        if (id.length < 2 || id[0] != 'j') null else id.substring(1).split('.').map { it.toLongOrNull() ?: return null }
+}
+
 /** 列表里一项的状态（`state`）。认不得的当 [STOPPED]（结束了、不是出错）。 */
 enum class JobState {
     RUNNING, DONE, FAILED, STOPPED;
@@ -49,6 +67,11 @@ data class Job(
      */
     val status: String? = null,
     val tokens: Long = 0,
+    /**
+     * 派它的那个子代理的任务编号（核心 `jobs = 2` 起，docs/01 文末「核心变基到主线 613fb25 以后的变化」第 4 条）：子代理再派的（孙辈）也在这个会话的
+     * 列表里，挂在它的上一级下面；这个会话自己派的、旧的核心（`jobs = 1`，没有这一格）是 null。
+     */
+    val parent: String? = null,
 ) {
     val running: Boolean get() = state == JobState.RUNNING
 
@@ -80,6 +103,7 @@ data class Job(
                 tools = activity?.arr("tools")?.strings().orEmpty(),
                 status = o.str("status"),
                 tokens = activity?.long("tokens") ?: 0,
+                parent = o.str("parent"),
             )
         }
     }
@@ -90,8 +114,11 @@ data class Job(
  * 在跑的全部列，结束的最多列最近 50 个，再早的个数是 [omitted]。
  */
 data class JobList(val commands: Int, val agents: Int, val jobs: List<Job>, val omitted: Int) {
-    /** 在跑的一共几个（会话列表上的标记、「在不在忙」看它）。 */
+    /** 在跑的一共几个（会话列表上的标记、「在不在忙」看它）：核心照旧只数这个会话自己派的。 */
     val running: Int get() = commands + agents
+
+    /** 连孙辈一起在跑的几个（右侧边栏「N 个运行中」、开关上的转圈；核心 `jobs = 2` 起孙辈也在 [jobs] 里，旧的核心和 [running] 一样）。 */
+    val runningAll: Int get() = jobs.count { it.running }
 
     companion object {
         val EMPTY = JobList(0, 0, emptyList(), 0)

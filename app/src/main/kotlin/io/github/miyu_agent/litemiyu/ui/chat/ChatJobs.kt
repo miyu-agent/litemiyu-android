@@ -33,7 +33,8 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
     val on = (core as? CoreStatus.Ready)?.jobs == true
     // 列表每变一次（子代理的状态一轮里变好几次）不重组整个对话页：只读这里用的两样，变了才重组
     val listState = engine.jobs.collectAsState()
-    val running by remember { derivedStateOf { listState.value.running } }
+    // 连孙辈一起在跑的几个（顶栏右侧边栏开关上的转圈、/stop 有没有可停的；同右侧边栏卡片头上「N 个运行中」）
+    val running by remember { derivedStateOf { listState.value.runningAll } }
     val badge by remember { derivedStateOf { JobsView.badge(listState.value) } }
     val scope = rememberCoroutineScope()
     val open by rememberUpdatedState(onOpen)

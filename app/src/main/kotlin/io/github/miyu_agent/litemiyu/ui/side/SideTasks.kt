@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.side
 
 import io.github.miyu_agent.litemiyu.acp.Job
+import io.github.miyu_agent.litemiyu.acp.JobIds
 import io.github.miyu_agent.litemiyu.acp.JobList
 
 /**
@@ -8,11 +9,11 @@ import io.github.miyu_agent.litemiyu.acp.JobList
  * `stoppable`、`rowsOf`）和 `src/lib/jobs.js`（`tasksFromStatus`、`compareJobs`）：任务怎么挂成树、怎么摊成一行行（做完的顶层收成「已完成（N）」，
  * 同一层兄弟太多收成「(N)」）、右上角开关上的提醒点。
  *
- * 核心经 ACP 只给这个会话自己派的（子代理再派的孙辈不在父会话的列表里，子会话也不是开在这条连接上的会话，取不到它自己的列表；docs/01
- * 第十一、十五节），所以现在的树只有一层，[Node.kids] 一直是空的；照 miyu-web 留着这一层，核心以后给了就能挂上。
+ * 核心 `jobs = 2` 起子代理再派的（孙辈）也在父会话的列表里，每一项带 `parent`（派它的子代理的任务编号；docs/01 文末「核心变基到主线 613fb25
+ * 以后的变化」第 4 条），照它挂成树（miyu-web 照每个子会话的状态往下挂，核心这里一份列表全给了）。旧的核心没有 `parent`，树只有一层。
  */
 object SideTasks {
-    /** 一个任务连它下面挂着的。[key] 是「派它的会话:编号」（同 miyu-web），停它照 [owner]。 */
+    /** 一个任务连它下面挂着的。[key] 是「派它的会话:编号」（同 miyu-web），停它照 [owner]（孙辈也是主会话：方法的 `sessionId` 照旧是父会话的）。 */
     data class Node(val job: Job, val owner: String, val kids: List<Node> = emptyList()) {
         val key: String get() = "$owner:${job.job}"
     }
@@ -20,43 +21,41 @@ object SideTasks {
     /** 它和它下面的都结束了（收进「已完成」照这个：子代理做完了、它起的后台命令还在跑的不算，miyu-web `settled`）。 */
     fun settled(n: Node): Boolean = !n.job.running && n.kids.all(::settled)
 
+    /** 防着列表里出了环一直往下挂：再深的不挂（同状态行）。 */
+    private const val DEEPEST = 64
+
     /**
-     * 一棵树（miyu-web `taskTree` + `tasksFromStatus`）：在跑的在前，结束的在后，各照编号从新到旧（`j2` 在 `j2.1` 前面，`j2.9` 在 `j10` 前面）。
-     * [owner] 是派它们的会话（正在看的主会话）。
+     * 一棵树（miyu-web `taskTree` + `tasksFromStatus`）：每一层在跑的在前，结束的在后，各照编号从新到旧（`j2` 在 `j2.1` 前面，`j2.9` 在 `j10` 前面）；
+     * 照 `parent` 挂到上一级下面，上一级不在列表里的（旧的核心、上一级已经被挤出列表）挂在最上面一层。[owner] 是派它们的会话（正在看的主会话）。
      */
     fun tree(owner: String, list: JobList): List<Node> {
         val newer = Comparator<Job> { a, b -> compareJobs(b.job, a.job) }
-        val (running, ended) = list.jobs.partition { it.running }
-        return (running.sortedWith(newer) + ended.sortedWith(newer)).map { Node(it, owner) }
-    }
-
-    /** 任务编号照一段一段的数比（miyu-web `compareJobs`）；不是 `j数.数` 写法的照字比。 */
-    fun compareJobs(a: String, b: String): Int {
-        val pa = parts(a)
-        val pb = parts(b)
-        if (pa == null || pb == null) return a.compareTo(b)
-        for (i in 0 until maxOf(pa.size, pb.size)) {
-            if (i >= pa.size) return -1
-            if (i >= pb.size) return 1
-            if (pa[i] != pb[i]) return pa[i].compareTo(pb[i])
+        val ids = list.jobs.mapTo(HashSet()) { it.job }
+        val kids = list.jobs.groupBy { j -> j.parent?.takeIf { it in ids && it != j.job } }
+        fun level(parent: String?, depth: Int): List<Node> {
+            if (depth > DEEPEST) return emptyList()
+            val (running, ended) = kids[parent].orEmpty().partition { it.running }
+            return (running.sortedWith(newer) + ended.sortedWith(newer)).map { Node(it, owner, level(it.job, depth + 1)) }
         }
-        return 0
+        return level(null, 0)
     }
 
-    private fun parts(id: String): List<Long>? =
-        if (id.length < 2 || id[0] != 'j') null else id.substring(1).split('.').map { it.toLongOrNull() ?: return null }
+    /** 任务编号照一段一段的数比（miyu-web `compareJobs`，[JobIds.compare]）。 */
+    fun compareJobs(a: String, b: String): Int = JobIds.compare(a, b)
 
     /** 整棵树摊平。 */
     fun flat(tree: List<Node>): List<Node> = tree.flatMap { listOf(it) + flat(it.kids) }
 
     /**
-     * 右上角开关上的提醒点（miyu-web `badgeOf`）：开着的不画；有在跑的转圈。[running] 是核心列表里在跑的个数（[JobList.running]，卡片头上
-     * 「N 个运行中」、用量那一行的入口同一个数；miyu-web 的 `counts` 连子任务一起数，核心不给孙辈，就是这一个数）。等人的橙点、新展示的
-     * 圆点核心没有对应的东西。
+     * 右上角开关上的提醒点（miyu-web `badgeOf`）：开着的不画；有在跑的转圈。[running] 是连孙辈在跑的个数（[runningOf]，卡片头上「N 个运行中」同一个数，
+     * miyu-web `counts`）。等人的橙点、新展示的圆点核心没有对应的东西（子代理不能问人）。
      */
     enum class Badge { RUNNING }
 
     fun badge(running: Int, open: Boolean): Badge? = if (!open && running > 0) Badge.RUNNING else null
+
+    /** 连子任务一起在跑的几个（miyu-web `counts` 的 `running`）。 */
+    fun runningOf(tree: List<Node>): Int = flat(tree).count { it.job.running }
 
     /** 全部停止停哪几个：停一个子代理连它派的一起停，它下面的不再单停（miyu-web `stoppable`）。 */
     fun stoppable(tree: List<Node>): List<Node> = tree.flatMap { if (it.job.running) listOf(it) else stoppable(it.kids) }
