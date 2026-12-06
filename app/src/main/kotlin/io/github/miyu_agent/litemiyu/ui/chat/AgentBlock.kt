@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,7 +46,9 @@ import kotlinx.coroutines.delay
  * 子代理的状态行（docs/02 第二十一节，照终端 `lm2-ui` 的 `ui/agents.rs`、`docs/zh/guide/agents.md`「子代理」）：在输入框上面那一叠里，
  * 运行状态行下面、排着的话上面。`● 主会话` 一行，每个子代理一行 `○ 名字  正在做什么  token · 用时`；正在看的那一个实心圆、字照常的颜色，
  * 别的暗。名字对齐成一列（照列着的全部算宽，终端同样；手机上最多占四成），正在做什么是核心照终端写好的字（[io.github.miyu_agent.litemiyu.acp.Job.status]）。
- * 点一行切进去看它的对话，点「主会话」回来（[onPick]，null 是主会话）。子代理最多画两行（项目主人 2026-12-06，[AgentRows.shown]），
+ * 子代理再派的（孙辈，核心 `jobs = 2` 起）照终端 TR-1 画成树（[AgentRows.listed]）：孩子挂在父亲下面，名字前面 `├`、`└` 和父亲的圆同一列，
+ * 父亲后面还有弟弟的往下画 `│`（[TreeLead]）；缩进最多三层（窄的、字大的更少，[AgentRows.indentCap]），更深的圆前面写层数。
+ * 点一行切进去看它的对话（哪一层都行），点「主会话」回来（[onPick]，null 是主会话）。子代理最多画两行（项目主人 2026-12-06，[AgentRows.shown]），
  * 多的写一行「还有 N 个」（终端的字），点了开右侧边栏的「后台任务」卡（[onMore]，同输入框下面那一行里后台任务的入口）。
  *
  * 用时每秒走一次（只有在跑的时候；这一块自己的一个表，只改那一格的字），页面不在前台时不走。整块出来、收回去是这一叠里的一个
@@ -57,6 +61,8 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
     val c = LocalLm.current
     val tc = tlColors()
     val shown = AgentRows.shown(rows)
+    // 树最多缩进几层（终端 `indent_cap`：窗口每 12 列给一层）：终端的一列是一个汉字宽的一半，这里算状态行字号的一半（13sp 的一半，跟着字体放大）
+    val column = with(LocalDensity.current) { (AgentStyle.fontSize / 2).toDp() }
     // 在跑的才走表：一秒一次，只在这一块里
     val anyRunning = rows.any { it.job.running }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -74,6 +80,8 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
     val lines = rememberDockRows<AgentRows.Row>()
     // 一行里的几段字放进同一个定死的格子（[onLine]）：子代理说的话里有要换字体的字时这一行不上下动（docs/02 第四节）
     val slot = rememberLineSlot(AgentStyle)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val cap = AgentRows.indentCap((maxWidth / column).toInt())
     Column(Modifier.fillMaxWidth().testTag("agents")) {
         Line(dot = viewing == null, on = viewing == null, onClick = { MotionTrace.tap("agent main"); onPick(null) }, tag = "agent_main") {
             Text(stringResource(R.string.agents_main), color = if (viewing == null) c.text else tc.soft, style = AgentStyle, maxLines = 1, modifier = Modifier.onLine(slot))
@@ -82,9 +90,11 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
             key(r.key) { Unfold(r.visible, "dock-agent-${r.key}", grow = r.enter, onGone = { lines.gone(r.key) }) {
                 val row = r.item
                 val job = row.job
-                Line(dot = row.viewing, on = row.viewing, onClick = { MotionTrace.tap("agent #$i ${job.job}"); onPick(job.job) }, tag = "agent_${job.job}") {
+                val lead = AgentRows.lead(row, cap)
+                Line(dot = row.viewing, on = row.viewing, onClick = { MotionTrace.tap("agent #$i ${job.job}"); onPick(job.job) }, tag = "agent_${job.job}", lead = lead) {
                     val color = if (row.viewing) c.text else tc.soft
-                    // 名字（fork 出来的前面一个分叉记号，同终端）最多占这一行的四成，放不下截短
+                    // 名字（fork 出来的前面一个分叉记号，同终端）最多 [NAME_MAX]，放不下截短；缩进不从名字里扣，挤的是后面「正在做什么」那一格（终端也是名字
+                    // 先放、「正在做什么」照剩下的截，帮手一百零一在字体 1.3 下看过：扣名字时第三层只剩三个字）
                     Text(
                         (if (job.fork) "⑂ " else "") + job.title,
                         color = color,
@@ -117,6 +127,7 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
         val moreN = lastShown(shown.more > 0, shown.more)
         Unfold(shown.more > 0, "dock-agents-more") { More(stringResource(R.string.agents_more, moreN)) { MotionTrace.tap("agents more"); onMore() } }
     }
+    }
 }
 
 /**
@@ -124,7 +135,7 @@ internal fun AgentBlock(rows: List<AgentRows.Row>, viewing: String?, onPick: (St
  * 伸出去叠上的那一截只能归一行，等于每一行往上错一截，帮手九十二），离得近的那一行先接由 Compose 的最小触摸范围管。
  */
 @Composable
-private fun Line(dot: Boolean, on: Boolean, onClick: () -> Unit, tag: String, content: @Composable () -> Unit) {
+private fun Line(dot: Boolean, on: Boolean, onClick: () -> Unit, tag: String, lead: AgentRows.Lead? = null, content: @Composable () -> Unit) {
     val c = LocalLm.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -134,6 +145,7 @@ private fun Line(dot: Boolean, on: Boolean, onClick: () -> Unit, tag: String, co
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(tag),
     ) {
+        lead?.let { TreeLead(it) }
         // 圆点自己画（终端 `●`、`○`）：字的「○」在中文的字体里是全角的，字体 1.3 时比这一格还宽、贴到名字上（帮手九十七截图看到）
         val dotColor = if (on) c.text else c.faint
         Canvas(Modifier.width(18.dp).height(DOT)) {

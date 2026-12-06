@@ -1,37 +1,104 @@
 package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.Job
+import io.github.miyu_agent.litemiyu.acp.JobIds
 import io.github.miyu_agent.litemiyu.acp.JobKind
 import io.github.miyu_agent.litemiyu.acp.JobList
 
 /**
  * 子代理的状态行列哪几个、画哪几个（纯函数，docs/02 第二十一节）。照终端 `lm2-ui`：
- * - 列哪几个（`jobs.rs` 的 `listed`）：在跑的子代理，加上正在看的那一个（做完了也留着，写它怎么结束的），照开始的先后；做完、没在看的当场不列。
- * - 画哪几个（项目主人 2026-12-06：「子代理状态行修改为最多显示 2 行，如果超过 2 个，点击还有 x 个的时候会打开右侧边栏」）：最多 [MOST] 个，
- *   照终端的窗口（`ui/agents/window.rs`）从头画起、留最前面的；正在看的那一个总画着（终端「要摆进窗口里的」），不在前 [MOST] 个里的顶掉最后一个。
- *   没画的写「还有 N 个」（终端的字），点了开右侧边栏的「后台任务」卡（不再像终端那样翻页，所以也没有「上面还有 N 个」）。
+ * - 列哪几个、什么次序（TR-1，`jobs/tree.rs` 的 `tree`）：子代理照 `parent` 画成一棵树（核心 `jobs = 2` 起孙辈也在列表里），主会话派的一层在最上面，
+ *   每个子代理下面接着它自己派的，深度优先压平成一列，同一层照开始的先后（编号一段一段的数）。列：在跑的；正在看的那个和它往上的各辈（做完了也留着，
+ *   写它怎么结束的）；下面还有列着的孩子的。别的当场不列。后台命令不进这棵树（终端同样）。旧的核心没有 `parent`，就是一层。
+ * - 画哪几个（项目主人 2026-12-06：「子代理状态行修改为最多显示 2 行，如果超过 2 个，点击还有 x 个的时候会打开右侧边栏」）：最多 [MOST] 行，
+ *   照树的先后取最前面的；正在看的那一个总画着（终端「要摆进窗口里的」），不在前 [MOST] 行里的顶掉最后一行。没画的在跑的写「还有 N 个」（终端的字，
+ *   连孙辈），点了开右侧边栏的「后台任务」卡（不再像终端那样翻页，所以也没有「上面还有 N 个」）。
+ * - 连线（`ui/agents.rs` 的 `branch_lead`）：[Row.depth] 第几层（主会话派的是 1），[Row.guides] 从第 2 层到父亲那一层每一个祖先后面还有没有弟弟
+ *   （有的那一列往下画 `│`），[Row.last] 是父亲列着的孩子里最后一个（`└`，不是的 `├`）。连线照整棵树算，画的时候只取其中几行（同终端的窗口）。
  */
 object AgentRows {
     /** 最多画几个子代理（项目主人 2026-12-06；终端 `layout.agent_rows` 是 5）。「主会话」那一行不算在里面。 */
     const val MOST = 2
 
-    /** 状态行上的一个子代理。[viewing] 是正在看它。 */
-    data class Row(val job: Job, val viewing: Boolean)
+    /** 缩进最多几层（终端 `indent_cap`：窗口每 12 列给一层，至少 1 层、至多 3 层）。 */
+    const val INDENT_MAX = 3
 
-    fun listed(list: JobList, viewing: String?): List<Row> =
-        list.jobs.filter { it.kind == JobKind.AGENT && (it.running || it.job == viewing) }.map { Row(it, it.job == viewing) }
+    /** 终端一层缩进是几列（`indent_cap` 的 12）。 */
+    private const val COLUMNS_PER_LEVEL = 12
 
-    /** 画的几个 [rows]（照列着的先后）和没画的有几个 [more]（写「还有 N 个」）。 */
+    /** 防着列表里出了环（孩子又是祖先的）一直往下走：再深的不列（终端 `DEEPEST`）。 */
+    private const val DEEPEST = 64
+
+    /** 状态行上的一个子代理。[viewing] 是正在看它；[depth]、[guides]、[last] 是树的连线（见上）。 */
+    data class Row(
+        val job: Job,
+        val viewing: Boolean,
+        val depth: Int = 1,
+        val guides: List<Boolean> = emptyList(),
+        val last: Boolean = true,
+    )
+
+    /** 照树压平的一列（终端 `Jobs::tree`）。[viewing] 是正在看的子代理的任务编号。 */
+    fun listed(list: JobList, viewing: String?): List<Row> {
+        val agents = list.jobs.filter { it.kind == JobKind.AGENT }
+        val byId = agents.associateBy { it.job }
+        // 正在看的那个和它往上的各辈
+        val path = HashSet<String>()
+        var at = viewing?.let(byId::get)
+        while (at != null && path.size <= DEEPEST && path.add(at.job)) at = at.parent?.let(byId::get)
+        // 上一级不在列表里的（旧的核心、上一级已经被核心挤出列表）当成主会话派的
+        val kids = agents.groupBy { a -> a.parent?.takeIf { it in byId && it != a.job } }
+            .mapValues { (_, v) -> v.sortedWith { a, b -> JobIds.compare(a.job, b.job) } }
+        val keptMemo = HashMap<String, Boolean>()
+        fun kept(job: Job, depth: Int): Boolean = keptMemo.getOrPut(job.job) {
+            job.running || job.job in path ||
+                depth < DEEPEST && kids[job.job].orEmpty().any { kept(it, depth + 1) }
+        }
+        val out = ArrayList<Row>()
+        fun grow(parent: String?, depth: Int, guides: List<Boolean>) {
+            if (depth > DEEPEST) return
+            val shown = kids[parent].orEmpty().filter { kept(it, depth) }
+            shown.forEachIndexed { i, job ->
+                val last = i == shown.lastIndex
+                out += Row(job, job.job == viewing, depth, guides, last)
+                // 第 1 层前面没有线：它的孩子从第 2 层起才记要不要往下画 `│`
+                grow(job.job, depth + 1, if (depth > 1) guides + !last else guides)
+            }
+        }
+        grow(null, 1, emptyList())
+        return out
+    }
+
+    /** 画的几行 [rows]（照树的先后）和没画的在跑的有几个 [more]（写「还有 N 个」，连孙辈）。 */
     data class Shown(val rows: List<Row>, val more: Int)
 
-    /** 列着的 [rows] 里画哪几个：前 [most] 个；正在看的不在里面的，前 [most] - 1 个加上它（照列着的先后）。 */
+    /** 列着的 [rows] 里画哪几行：前 [most] 行；正在看的不在里面的，前 [most] - 1 行加上它（照列着的先后）。 */
     fun shown(rows: List<Row>, most: Int = MOST): Shown {
         if (rows.size <= most) return Shown(rows, 0)
-        if (most <= 0) return Shown(emptyList(), rows.size)
+        if (most <= 0) return Shown(emptyList(), rows.count { it.job.running })
         val head = rows.subList(0, most)
         val viewed = rows.firstOrNull { it.viewing }
         val picked = if (viewed == null || viewed in head) head else head.subList(0, most - 1) + viewed
-        return Shown(picked, rows.size - picked.size)
+        return Shown(picked, rows.count { it.job.running && it !in picked })
+    }
+
+    /** 缩进最多几层（终端 `indent_cap`）：这一行能放 [columns] 个字宽（一个字宽同终端的一列）时，每 12 列给一层，至少 1 层、至多 3 层。 */
+    fun indentCap(columns: Int): Int = (columns / COLUMNS_PER_LEVEL).coerceIn(1, INDENT_MAX)
+
+    /**
+     * 名字前面画什么（终端 `branch_lead`）：[guides] 是前面那几格各画不画 `│`（第 1 层是空的），[last] 决定最后一格是 `└` 还是 `├`（第 1 层
+     * 没有这一格，[elbow] 是 false），[level] 是深过 [cap] 层时圆前面写的层数（`5›`），不深的是 null。
+     */
+    data class Lead(val guides: List<Boolean>, val elbow: Boolean, val last: Boolean, val level: Int?) {
+        /** 一共几格（每格同圆点那一格宽）。 */
+        val units: Int get() = guides.size + if (elbow) 1 else 0
+    }
+
+    fun lead(row: Row, cap: Int): Lead {
+        if (row.depth <= 1) return Lead(emptyList(), elbow = false, last = row.last, level = null)
+        val units = row.depth - 1
+        val shown = if (units > cap) cap - 1 else units - 1
+        return Lead(row.guides.take(shown), elbow = true, last = row.last, level = row.depth.takeIf { units > cap })
     }
 
     /**

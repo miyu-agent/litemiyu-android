@@ -4,6 +4,7 @@ import io.github.miyu_agent.litemiyu.acp.Job
 import io.github.miyu_agent.litemiyu.acp.JobList
 import io.github.miyu_agent.litemiyu.acp.json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -69,6 +70,93 @@ class AgentRowsTest {
         assertEquals(listOf("j1", "j4"), fourth.rows.map { it.job.job })
         assertEquals(listOf(false, true), fourth.rows.map { it.viewing })
         assertEquals(3, fourth.more)
+    }
+
+    /** 孙辈（核心 `jobs = 2`）：照 `parent` 挂上去，`j1.2.1` 这样的编号。 */
+    private fun kid(id: String, parent: String?, state: String = "running") = job(id, state, title = "子代理$id🌰").copy(parent = parent)
+
+    @Test
+    fun theParentIsReadAndOldCoresHaveNone() {
+        val grand = Job.parse(json(
+            """{"job":"j1.2.1","kind":"command","title":"孙的后台🌰","command":"sleep 10; echo 孙完成🌰","state":"running","label":"（运行中 2s）","startedAt":1,"parent":"j1.2"}""",
+        ))!!
+        assertEquals("j1.2", grand.parent)
+        val top = Job.parse(json("""{"job":"j1","kind":"agent","title":"队长","state":"running","label":"","parent":null}"""))!!
+        assertEquals(null, top.parent)
+        // 旧的核心（jobs = 1）没有这一格
+        assertEquals(null, job("j1").parent)
+    }
+
+    @Test
+    fun grandchildrenHangUnderTheirParentDepthFirst() {
+        // 终端 TR-1 的示意：团建队长下面调研场地（再派查交通）、订餐；另一个子代理
+        val list = JobList(0, 2, listOf(
+            kid("j1", null), kid("j1.1", "j1"), kid("j1.1.1", "j1.1"), kid("j1.2", "j1"), kid("j2", null), cmd.copy(parent = "j1"),
+        ), 0)
+        val rows = AgentRows.listed(list, "j1.2")
+        assertEquals(listOf("j1", "j1.1", "j1.1.1", "j1.2", "j2"), rows.map { it.job.job })
+        assertEquals(listOf(1, 2, 3, 2, 1), rows.map { it.depth })
+        assertEquals(listOf(false, false, true, true, true), rows.map { it.last })
+        // 查交通前面那一格：调研场地后面还有弟弟（订餐），往下画 │
+        assertEquals(listOf(true), rows[2].guides)
+        assertEquals(listOf(false, false, false, true, false), rows.map { it.viewing })
+        // 连线（branch_lead）：第 1 层没有；调研场地 ├；查交通 │ └；订餐 └
+        val cap = 3
+        assertEquals(AgentRows.Lead(emptyList(), elbow = false, last = false, level = null), AgentRows.lead(rows[0], cap))
+        assertEquals(AgentRows.Lead(emptyList(), elbow = true, last = false, level = null), AgentRows.lead(rows[1], cap))
+        assertEquals(AgentRows.Lead(listOf(true), elbow = true, last = true, level = null), AgentRows.lead(rows[2], cap))
+        assertEquals(AgentRows.Lead(emptyList(), elbow = true, last = true, level = null), AgentRows.lead(rows[3], cap))
+    }
+
+    @Test
+    fun endedOnesStayOnlyOnTheViewedPathOrAboveARunningKid() {
+        // j1 做完了但它派的 j1.1 还在跑：j1 留着（下面有列着的孩子）；j2 做完了、下面也都完了：不列
+        val list = JobList(0, 1, listOf(kid("j1", null, "done"), kid("j1.1", "j1"), kid("j2", null, "done"), kid("j2.1", "j2", "done")), 0)
+        assertEquals(listOf("j1", "j1.1"), AgentRows.listed(list, null).map { it.job.job })
+        // 切进做完的孙辈 j2.1：它和它往上的各辈都留着
+        assertEquals(listOf("j1", "j1.1", "j2", "j2.1"), AgentRows.listed(list, "j2.1").map { it.job.job })
+        // 上一级不在列表里（被核心挤出了）的挂到最上面一层，不丢
+        val orphan = JobList(0, 1, listOf(kid("j3.1", "j3")), 0)
+        assertEquals(listOf(1), AgentRows.listed(orphan, null).map { it.depth })
+    }
+
+    @Test
+    fun deeperThanTheCapWritesTheLevel() {
+        // 一层层派到第五层（主会话派的是第 1 层）：缩进最多 3 层，第 5 层圆前面写「5›」
+        val chain = listOf("j1", "j1.1", "j1.1.1", "j1.1.1.1", "j1.1.1.1.1")
+        val list = JobList(0, 1, chain.mapIndexed { i, id -> kid(id, chain.getOrNull(i - 1)) }, 0)
+        val rows = AgentRows.listed(list, null)
+        assertEquals(listOf(1, 2, 3, 4, 5), rows.map { it.depth })
+        val leads = rows.map { AgentRows.lead(it, 3) }
+        assertEquals(listOf(0, 1, 2, 3, 3), leads.map { it.units })
+        assertEquals(listOf(null, null, null, null, 5), leads.map { it.level })
+        // 每一层都是独子：前面的格子都不画 │
+        assertTrue(leads.all { l -> l.guides.none { it } })
+        // 窄的（缩进只给 2 层）：第 4 层起写层数
+        assertEquals(listOf(null, null, null, 4, 5), rows.map { AgentRows.lead(it, 2).level })
+        // 缩进上限：每 12 列一层，1～3 层
+        assertEquals(1, AgentRows.indentCap(5))
+        assertEquals(2, AgentRows.indentCap(28))
+        assertEquals(3, AgentRows.indentCap(36))
+        assertEquals(3, AgentRows.indentCap(200))
+    }
+
+    @Test
+    fun twoRowsInTreeOrderAndMoreCountsRunningGrandchildren() {
+        // 子代理再派两个、其中一个再派一个：树的先后 j1、j1.1、j1.1.1、j1.2；画前两行，「还有 2 个」（连孙辈）
+        val list = JobList(0, 1, listOf(kid("j1", null), kid("j1.1", "j1"), kid("j1.1.1", "j1.1"), kid("j1.2", "j1")), 0)
+        val two = AgentRows.shown(AgentRows.listed(list, null))
+        assertEquals(listOf("j1", "j1.1"), two.rows.map { it.job.job })
+        assertEquals(2, two.more)
+        // 正在看孙辈 j1.1.1：顶掉第二行
+        val viewed = AgentRows.shown(AgentRows.listed(list, "j1.1.1"))
+        assertEquals(listOf("j1", "j1.1.1"), viewed.rows.map { it.job.job })
+        assertEquals(2, viewed.more)
+        // 没画的里面做完的（正在看的那条路上的上一级）不算进「还有 N 个」
+        val endedMid = JobList(0, 1, listOf(kid("j1", null), kid("j1.1", "j1", "done"), kid("j1.1.1", "j1.1", "done"), kid("j2", null)), 0)
+        val s = AgentRows.shown(AgentRows.listed(endedMid, "j1.1.1"))
+        assertEquals(listOf("j1", "j1.1.1"), s.rows.map { it.job.job })
+        assertEquals(1, s.more)
     }
 
     @Test
