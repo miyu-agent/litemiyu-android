@@ -175,4 +175,16 @@ class RevealTest {
         assertEquals(30, Reveal.growNeed(80, 50))
         assertEquals(80, Reveal.growNeed(80, -5))
     }
+
+    @Test
+    fun `在长的那一样吃掉给它留着的空白不记账，只记本来就垫着的`() {
+        // 帮手一百 b3 的 trace-rl2-b3-1：键盘在收时排着的那一条在长，给它留了 103（G … pad=103），它接着长吃掉 84、18：都是留着的，账上 0；
+        // 原来记成 102，撤回时垫回 102、底下空一截
+        assertEquals(84, Reveal.heldFor(84, 103))
+        assertEquals(18, Reveal.heldFor(18, 19))
+        // 留着的不够：多吃的那一截是本来就垫着的，照常记账
+        assertEquals(19, Reveal.heldFor(40, 19))
+        assertEquals(0, Reveal.heldFor(40, 0))
+        assertEquals(0, Reveal.heldFor(-3, 10))
+    }
 }

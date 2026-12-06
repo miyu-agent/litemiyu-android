@@ -75,6 +75,14 @@ object Reveal {
      */
     fun growNeed(growing: Int, padGoal: Int): Int = (growing - padGoal.coerceAtLeast(0)).coerceAtLeast(0)
 
+    /**
+     * 视口变矮吃掉的 [use] 里有多少是给在长的那一样留着的（[Follower.growPad]：上面 [fall]、[baseGrow]、[fitRest] 因为它多垫的）。留着的那一截
+     * 不是本来就垫着的空白，是正文本该跟着输入区落回去的地方：在长的那一样吃掉它等于把正文顶上去，不记在谁的账上，它收回去时正文跟着输入区
+     * 落回（第 18 条），不垫回。原来记了账：一轮在跑、内容长过一屏、排一句话（那一条长出来的同时键盘在收），那一条记下吃掉 102，撤回时照账
+     * 垫回，底下空 75～104 像素（帮手一百实测，ME-3 带来的；MA-7 时没有留着的这一截，正文先落、再被那一条顶上去，账上是 0）。
+     */
+    fun heldFor(use: Int, reserved: Int): Int = minOf(use.coerceAtLeast(0), reserved.coerceAtLeast(0))
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

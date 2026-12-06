@@ -211,6 +211,7 @@ internal fun Follower.stopMotion() {
 internal fun Follower.forgetPushed() {
     ateKb = 0
     ateDock = 0
+    growPad = 0
     DockMotion.ledger.forgetAte()
 }
 

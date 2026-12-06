@@ -135,6 +135,8 @@ class Follower(val state: LazyListState) {
      */
     internal var ateKb = 0
     internal var ateDock = 0
+    /** 垫着的空白里给在长、还没长完的那一样（[DockMotion.growing]）留着的那一截（[Reveal.heldFor]）：它吃掉的不记账。 */
+    internal var growPad = 0
     internal var sentUntil = 0L
     internal var lastIme = 0
     /** 键盘这一趟是在收（上一次在动时看的，键盘停下的那一帧也照它）。 */

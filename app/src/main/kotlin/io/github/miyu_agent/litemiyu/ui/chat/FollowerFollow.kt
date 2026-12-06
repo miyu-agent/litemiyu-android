@@ -31,7 +31,13 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         // （是跟着键盘长出来的运行状态行、输入框上面那一叠），记在那一叠的账上：原来记在键盘上，下一次键盘收起时多垫回这么多，
         // 正文停在比原来高的地方、下面多空一截（帮手六十二那张表「一轮在跑、键盘」消失后差 -19～-27，帮手八十二逐帧查到）
         // 那一叠的：记在这一次长出来的那一样上（它收回去时才垫回，[DockLedger]），分不出是谁的（输入框多了一行）记在 ateDock
-        if (Reveal.keyboardAte(kb, imeClosing)) ateKb += use else ateDock += DockMotion.ledger.eat(use, dd)
+        // 给在长的那一样留着的那一截（[growPad]）不是本来就垫着的空白：它是视口变高时正文本该跟着输入区落回的地方，在长的那一样长出来
+        // 吃掉它等于把正文顶上去，不记账（它收回去时正文跟着输入区落回，不垫回）。原来记了：一轮在跑、内容长过一屏、排一句话（那一条长出来、
+        // 同时键盘在收）记下吃掉 102，撤回时照账垫回 102，正文停在高一截的地方、底下空 75～104 像素（帮手一百实测、帮手一百一十二查清）
+        val held = Reveal.heldFor(use, growPad)
+        growPad -= held
+        val real = use - held
+        if (Reveal.keyboardAte(kb, imeClosing)) ateKb += real else ateDock += DockMotion.ledger.eat(real, dd)
         // 键盘在收（视口在变高）的时候输入框上面那一叠跟着键盘的进度长出来（发出去那一下运行状态行出来）：吃不掉的不往上推正文，
         // 藏到下沿外面（还没滑上来的），由接着变高的视口露出来。同一帧里先排一遍那一叠长了、视口矮了几像素，再排一遍键盘下去了、
         // 视口高了一截；原来矮的那几像素每帧把正文往上推一点、高的那截只抵还没滑上来的，键盘收完时正文被顶上去 50 多像素，之后再落回（h77）
@@ -51,6 +57,8 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     // 顶上去的那一截正文跟着输入区落回原来的位置（什么都不做就是跟着底边走）。原来一轮在跑时视口变高一律垫成空白（h48 为
     // 发送时键盘收起加的），点掉被系统暂停的提示条以后正文停在被顶上去的地方、下面空着一块（h62 量到一轮在跑时空 304 像素）
     var back = 0
+    // 不算在长的那一样时落回多少（[growPad] 照两者的差记：多垫的那一截是给它留的）
+    var back0 = 0
     val settling = releaseAt >= 0 || release != null
     if (dv > 0 && motion) {
         val room = dv - g.roundToInt()
@@ -58,6 +66,7 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         val ate = if (mine) ateKb else ateDock + DockMotion.ledger.owed(dd)
         val sending = System.nanoTime() < sentUntil
         back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal, more)
+        back0 = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal, 0)
         if (mine) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
         if (back > 0 || more > 0) MotionTrace.frame { "G back=$back kb=$mine ate=$ate more=$more" }
     }
@@ -69,7 +78,9 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         // 一轮刚结束（settling）不这样落：这时收尾行在长、回答可能一次给完，照现在的内容判「放得下」，先落下去、等收尾行长出来
         // 又滑上去（帮手八十二：真机上内容比一屏长一点、一轮结束时正文先往下 26 像素、停 0.33 秒再往上 40）。都垫上，
         // 收起走完以后照最后的样子一起收（第 2 条的 release），放得下的那时再落到靠上的位置
+        val rest0 = Reveal.fitRest(if (running || settling) dv - g.roundToInt() - back0 else 0, fit, padGoal, glide, settling, 0)
         rest = Reveal.fitRest(rest, fit, padGoal, glide, settling, more)
+        growPad += (rest - rest0).coerceAtLeast(0)
         if (rest > 0) {
             padGoal += rest
             bridge -= rest
@@ -89,8 +100,13 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     val all = if (bp > 0 && dv > 0) dv - g.roundToInt() - back else 0
     // 在跑、刚结束时被顶上去的最老的那一行也只垫到顶上、多的落回（h74：原来全垫，停在上面 5～26 像素 1.5 秒）；照 padGoal 算（同一帧收尾行长高吃掉的不算两次）
     val grow = Reveal.baseGrow(all, bp, if (idle) pad else padGoal, more)
+    val all0 = if (bp > 0 && dv > 0) dv - g.roundToInt() - back0 else 0
+    growPad += (grow - Reveal.baseGrow(all0, bp, if (idle) pad else padGoal, 0)).coerceAtLeast(0)
     if (bp > 0 && (g > 0f || all > 0)) MotionTrace.frame { "G dv=$dv glide=${g.roundToInt()} base b=$basePad bp=$bp own=${own.roundToInt()} p=$pad pg=$padGoal all=$all grow=$grow more=$more" }
     val ext = own - grow
+    // 留着的不超过垫着的（内容自己长出来先填了、收空白收掉了），在长的都长完了剩下的就是普通的空白
+    growPad = if (DockMotion.growing() > 0) growPad.coerceIn(0, padGoal.coerceAtLeast(0)) else 0
+    if (growPad > 0) MotionTrace.frame { "G grow-pad=$growPad" }
     // 刚清空（[toTop]）：内容没变也对一次账，那一行马上顶上去
     if (abs(ext) >= 0.5f || baseFresh) absorb(ext, view, items)
     baseFresh = false
