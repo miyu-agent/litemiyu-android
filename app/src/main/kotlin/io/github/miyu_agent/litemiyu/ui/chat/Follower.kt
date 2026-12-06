@@ -104,6 +104,10 @@ class Follower(val state: LazyListState) {
     internal var release: Release? = null
     internal var releaseAt = -1L
     internal var pinUntil = 0L
+    /** 点开、收起的过渡还在不在走（[pinFor]、[pinHeld]）；钉的时候最多到哪（纳秒）、上一次对账时它在不在走。 */
+    internal var pinMoving: (() -> Boolean)? = null
+    internal var pinCap = 0L
+    internal var pinWasMoving = false
     internal var pinning = false
     internal var running = false
     internal var lastNanos = -1L
@@ -288,7 +292,7 @@ class Follower(val state: LazyListState) {
         MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()} kb=$kb ak=$ateKb ad=$ateDock al=${DockMotion.ledger.total()}" }
         // 人的手在滚（列表自己的拖、甩，或者里面一块交给列表的，[touching]）：钉、补位都不和它抢，这一帧列表挪的全是人滚的
         val touched = touching()
-        if (System.nanoTime() < pinUntil && !touched) {
+        if (pinHeld(System.nanoTime()) && !touched) {
             // 点开、收起（[pinFor]，网页 `toggled` 的 `hold`）：被点的那一行不动，就是它上面的都不动，照最上面那一行钉住。跟着、在底下的
             // 先拿垫的空白（变高的吃掉、变矮的垫上，同网页 hold 时 spacer 照 `padFor` 变）：不满一屏的往下长、往上收，上面一个像素不动；
             // 垫的不够的才滚（离开底，收完照在不在底下定跟不跟）。原来交给 [Pinner] 滚列表：垫着空白时它把列表滚离了底，钉的时间又

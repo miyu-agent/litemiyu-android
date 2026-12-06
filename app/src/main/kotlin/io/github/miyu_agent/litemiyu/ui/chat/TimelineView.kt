@@ -68,11 +68,17 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
     val finished = !item.live
     val userOpen = open[item.key]
     val expanded = userOpen ?: false
-    val fold = { open[item.key] = !expanded }
     val still = reducedMotion()
     val ms = if (still) 0 else Tl.FOLD_MS
     val shown = remember(item.key) { MutableTransitionState(expanded) }
     shown.targetState = expanded
+    // 点打头那一行、摘要那一行、只有一步的思考的全文：都是展开、收起这一段，钉住被点的那一行到这个过渡走完（[PinHold]）。原来摘要那一行、
+    // 打头那一行各自钉、全文那一处（StepView 的 foldSegment）没钉
+    val pin = rememberPinTarget()
+    val fold = {
+        pin.pin(shown)
+        open[item.key] = !expanded
+    }
     TraceTransition("fold-${item.key}", "这一段的高度", shown)
     // 等人回答、确认时停在那一步：不转圈（等多久转多久没有意义），共用的表也就停了
     val awaiting = LocalAwaiting.current
@@ -126,20 +132,10 @@ private fun Head(item: ChatItem.Steps, expanded: Boolean, awaiting: Boolean, cwd
             val line = remember(step, cwd) { StepLines.of(step, cwd) }
             val desc = stringResource(R.string.expand_steps)
             StepRow(step, line, spinning = !awaiting && step.unfinished(), held = awaiting && step.unfinished(), opened = false, canOpen = true,
-                toggle = rememberHeadToggle(fold), modifier = m, clickLabel = desc)
+                toggle = fold, modifier = m, clickLabel = desc)
         } else {
             Summary(item, expanded, m, onToggle = fold)
         }
-    }
-}
-
-/** 点打头那一行：钉住它（展开、收起时它不动），再展开、收起这一段。 */
-@Composable
-private fun rememberHeadToggle(fold: () -> Unit): () -> Unit {
-    val pin = rememberPinTarget()
-    return {
-        pin.pin()
-        fold()
     }
 }
 
@@ -157,7 +153,6 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, modifier: Modifier,
     val words = summaryWords(line)
     val title = line.cells.first().takeIf { it.kind == Kind.TITLE }?.text
     val rest = remember(words, line, c, title) { restOf(words, line, c, title != null) }
-    val pin = rememberPinTarget()
     // 这一段只有放到后台的那一步（命令、子代理）：点收起那一行直接打开后台面板、定位到它派出的任务（同点那一步，docs/02 第十六节）
     val jobs = LocalJobs.current
     val toJob = item.steps.singleOrNull()?.takeIf { jobs != null && it.background && it.status == StepStatus.DONE }
@@ -170,7 +165,6 @@ private fun Summary(item: ChatItem.Steps, expanded: Boolean, modifier: Modifier,
                 if (toJob != null && jobs != null) {
                     jobs.open(null, toJob.id)
                 } else {
-                    pin.pin()
                     onToggle()
                 }
             }

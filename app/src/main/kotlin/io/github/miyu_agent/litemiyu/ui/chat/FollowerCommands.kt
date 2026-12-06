@@ -73,10 +73,15 @@ private const val KEEP_FOR_NS = 15_000_000_000L
 
 /**
  * 点开、收起：被点的那一行钉在原地（[measured] 里照最上面那一行钉，跟着的先拿垫的空白），[ms] 毫秒（乘动画时长系数，和展开、收起的
- * 动画一样长）以后照在不在底下定跟不跟（网页 `toggled`）。还没滑完的定在原处（同人拖了一下），不一下跳过去。
+ * 动画一样长）以后照在不在底下定跟不跟（网页 `toggled`）。[moving] 是展开、收起的过渡还没走完：它在走就一直钉、走完再钉一小会儿
+ * （[PinHold]；机器忙时点完以后第一帧卡了很久，过渡比点的那一刻晚开始）。还没滑完的定在原处（同人拖了一下），不一下跳过去。
  */
-fun Follower.pinFor(ms: Long) {
-    pinUntil = System.nanoTime() + (ms * scale).toLong() * 1_000_000L
+fun Follower.pinFor(ms: Long, moving: (() -> Boolean)? = null) {
+    val now = System.nanoTime()
+    pinUntil = now + (ms * scale).toLong() * 1_000_000L
+    pinCap = pinUntil + (PIN_CAP_MS * scale).toLong() * 1_000_000L
+    pinMoving = moving
+    pinWasMoving = false
     MotionTrace.frame { "PIN ms=$ms scale=$scale" }
     pinning = true
     bridge += glide
@@ -86,6 +91,26 @@ fun Follower.pinFor(ms: Long) {
     write()
     wake.trySend(Unit)
 }
+
+/** 这一次对账照不照点开、收起钉着算（[pinFor]、[PinHold]）：过渡还在走的把钉的时候往后挪。 */
+internal fun Follower.pinHeld(now: Long): Boolean {
+    val m = pinMoving
+    if (m != null) {
+        val moving = now < pinCap && m()
+        val until = PinHold.until(now, pinUntil, pinCap, moving, pinWasMoving, (PIN_TAIL_MS * scale).toLong() * 1_000_000L)
+        if (until != pinUntil) MotionTrace.frame { "PINX moving=$moving left=${(until - now) / 1_000_000}ms" }
+        pinUntil = until
+        pinWasMoving = moving
+        if (now >= pinUntil) pinMoving = null
+    }
+    return now < pinUntil
+}
+
+/** 展开、收起的过渡走完以后再钉多久（毫秒，乘动画时长系数）。 */
+private const val PIN_TAIL_MS = 200L
+
+/** 过渡一直不走完（那一块离开了组合）时最多多钉多久（毫秒，乘动画时长系数）。 */
+private const val PIN_CAP_MS = 3000L
 
 /**
  * 最新的那一行的下沿在视口下沿以下多远（像素，不算底下垫的空白；miyu-web `chat.js` 的 `distanceToBottom`）。「回到底部」照它
@@ -162,6 +187,7 @@ fun Follower.detach() {
     imeClosing = false
     ime = null
     pinUntil = 0L
+    pinMoving = null
     dragFrom = null
     // 手势中途离开（里面那一块不在了，收不到惯性走完）：这一次手势作废
     hand.lift()

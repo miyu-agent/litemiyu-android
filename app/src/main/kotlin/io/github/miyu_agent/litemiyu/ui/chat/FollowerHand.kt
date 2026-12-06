@@ -63,6 +63,8 @@ internal fun Follower.leave() {
     follow = false
     pinKey = null
     pinUntil = 0L
+    // 过渡还在走也放开：不清的话下一次对账 [pinHeld] 照「过渡还在走」又把钉续上（[PinHold]，最多 3 秒乘动画时长系数），人拖的被钉回
+    pinMoving = null
     pinning = false
     forgetPushed()
     if (dragFrom == null) dragFrom = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset

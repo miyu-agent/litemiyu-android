@@ -3,6 +3,7 @@ package io.github.miyu_agent.litemiyu.ui.chat
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.miyu_agent.litemiyu.media.shownPictures
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -91,6 +92,8 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val canOpen = toJobs || peer != null || if (thought) step.text.isNotBlank() else hasDetail(step)
     val spinning = place.spinning
     val opened = !toJobs && peer == null && (place.bare || (open[key] ?: place.lead))
+    val shown = remember(key) { MutableTransitionState(opened) }
+    shown.targetState = opened
     val pin = rememberPinTarget()
     val toggle: () -> Unit = {
         if (peer != null) {
@@ -100,7 +103,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
         } else if (place.bare) {
             foldSegment()
         } else if (canOpen) {
-            pin.pin()
+            pin.pin(shown)
             open[key] = !opened
         }
     }
@@ -136,7 +139,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
         }
         StepRow(step, line, spinning, place.held, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
         AnimatedVisibility(
-            opened,
+            shown,
             enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
                 fadeIn(tween(if (still) 0 else Tl.STEP_MS)),
             exit = shrinkVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), shrinkTowards = Alignment.Top) +
