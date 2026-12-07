@@ -40,6 +40,9 @@
     <string name="preset_missing">gone</string>
     <!-- 已经没有的那一项旁边的按钮：终端「Enter removes」 -->
     <string name="preset_remove_missing">Remove</string>
+    <!-- 预设页的「全开/全关」按钮：核心给的字是终端快捷键的说明，应用自己写；有没开的就全开，都开着才全关 -->
+    <string name="preset_all_on">Turn all on</string>
+    <string name="preset_all_off">Turn all off</string>
     <!-- 页底删除的按钮（终端 hints「d delete」；同「Remove this provider」的写法） -->
     <string name="preset_delete">Delete this preset</string>
     <!-- 自带的两个只读：读屏读一项开着、关着 -->

@@ -26,6 +26,18 @@ class PresetEditWireTest {
     )
 
     @Test
+    fun theAllButtonSaysWhatItDoesNext() {
+        // 有一项没开：按下去是全开；已经没有的那项（开着、也不算）不管
+        val t = PresetTree.parse(tree)
+        assertFalse(t.allOn)
+        val features = t.features.map { if (it.missing) it.copy(on = false) else it.copy(on = true) }
+        assertTrue(t.copy(features = features).allOn)
+        // 一项都没有（或者只剩已经没有的）：算没都开，按钮写「全部开启」
+        assertFalse(t.copy(features = emptyList()).allOn)
+        assertFalse(t.copy(features = t.features.filter { it.missing }).allOn)
+    }
+
+    @Test
     fun aPresetsPageAsTheCoreDrawsIt() {
         val t = PresetTree.parse(tree)
         assertEquals(Preset("只读📖", "只读📖", builtin = false, default = true), t.preset)

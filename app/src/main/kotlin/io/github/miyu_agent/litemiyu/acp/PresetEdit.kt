@@ -62,6 +62,12 @@ data class PresetTree(
     /** 第 [group] 组的各项，照核心给的先后。 */
     fun of(group: Int): List<PresetFeature> = features.filter { it.group == group }
 
+    /**
+     * 现在有的各项是不是都开着（已经没有的那几项不管）：按钮点下去，有没开的就全开，都开着才全关（核心 `presets/all` 的规矩），
+     * 按钮的字照这个写「全部开启」或「全部关闭」。一项都没有时算「没都开」。
+     */
+    val allOn: Boolean get() = features.filter { !it.missing }.let { l -> l.isNotEmpty() && l.all { it.on } }
+
     companion object {
         fun parse(o: JSONObject): PresetTree {
             val words = o.obj("words") ?: JSONObject()

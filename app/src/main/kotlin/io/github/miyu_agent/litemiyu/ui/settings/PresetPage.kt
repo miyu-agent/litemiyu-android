@@ -61,9 +61,9 @@ fun PresetPage(id: String, engine: Engine, settings: SettingsHub, nav: Navigator
             val editable = !tree.preset.builtin
             val idle = st.busy == null
             item(key = "name") { PresetNameRow(tree.nameRow, tree.preset.name, onClick = if (editable && idle) hub::askRename else null) }
-            if (editable && tree.toggleAll.isNotBlank()) item(key = "all") {
+            if (editable) item(key = "all") {
                 ActionRow {
-                    BusyButton(tree.toggleAll, busy = st.busy == PresetPage.ALL, enabled = idle, tag = "preset_all") { hub.toggleAll() }
+                    BusyButton(stringResource(if (tree.allOn) R.string.preset_all_off else R.string.preset_all_on), busy = st.busy == PresetPage.ALL, enabled = idle, tag = "preset_all") { hub.toggleAll() }
                 }
             }
             for (g in tree.groups) {

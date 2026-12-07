@@ -23,6 +23,9 @@
     <string name="preset_new">新建預設集</string>
     <string name="preset_missing">已不存在</string>
     <string name="preset_remove_missing">移除</string>
+    <!-- 预设页的「全开/全关」按钮：核心给的字是终端快捷键的说明，应用自己写；有没开的就全开，都开着才全关 -->
+    <string name="preset_all_on">全部開啟</string>
+    <string name="preset_all_off">全部關閉</string>
     <string name="preset_delete">刪除這個預設集</string>
     <string name="preset_state_on">開啟</string>
     <string name="preset_state_off">關閉</string>
