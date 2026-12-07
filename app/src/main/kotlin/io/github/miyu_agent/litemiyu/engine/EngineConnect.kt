@@ -50,7 +50,11 @@ internal suspend fun Engine.connect(resume: String?, last: String? = null, quiet
     peersOn = caps.peersVersion != null
     loopVersion = caps.loopVersion ?: 0
     replayMarks = caps.replayMarksVersion != null
-    _core.value = CoreStatus.Ready(init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null, jobsOn, caps.linuxVersion != null, caps.skillsVersion != null)
+    presets.version = caps.presetsVersion ?: 0
+    _core.value = CoreStatus.Ready(
+        init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null,
+        jobsOn, caps.linuxVersion != null, caps.skillsVersion != null, presets = caps.presetsVersion ?: 0, mcp = caps.mcpVersion != null, ignored = caps.ignoredVersion != null,
+    )
     settings.connected(settingsVersion, caps.modelsVersion)
     _connections.value++
     val cwd = view.session.cwd.ifEmpty { workDir() }

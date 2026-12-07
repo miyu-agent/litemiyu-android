@@ -27,7 +27,7 @@ class SlashCommandsTest {
         }
     }
     private val order = listOf(
-        "undo", "restore", "redo", "edit", "stop", "clear", "compact", "rename", "new", "delete", "sessions", "jump", "files", "model", "effort",
+        "undo", "restore", "redo", "edit", "stop", "clear", "compact", "rename", "new", "preset", "delete", "sessions", "jump", "files", "model", "effort",
         "config", "status", "copy", "export", "loop",
     )
     private fun cmd(name: String) = all.first { it.name == name }
@@ -97,7 +97,7 @@ class SlashCommandsTest {
         assertEquals(order, CommandMenu.match("/", all)?.map { it.name })
         assertEquals(listOf("new", "undo", "rename", "sessions", "config"), CommandMenu.match("/n", all)?.map { it.name })
         assertEquals("照表里的次序", listOf("clear", "compact", "config", "copy"), CommandMenu.match("/c", all)?.map { it.name })
-        assertEquals("名字开头的在前、含着的在后", listOf("edit", "effort", "export", "restore", "redo", "clear", "rename", "new", "delete", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
+        assertEquals("名字开头的在前、含着的在后", listOf("edit", "effort", "export", "restore", "redo", "clear", "rename", "new", "preset", "delete", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
         assertEquals("/model ", CommandMenu.fill(cmd("model")))
         assertNull("打全了：可以直接发", CommandMenu.match("/stop", all))
         assertEquals("不带参数的提示：填进去就能发", "/new", CommandMenu.fill(cmd("new")))

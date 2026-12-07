@@ -1,0 +1,22 @@
+package io.github.miyu_agent.litemiyu.engine
+
+/**
+ * 设置首页里核心给的那几页之后的几项（照终端主菜单 `settings/mod.rs` 的 `layout`：……提示词、预设、MCP、技能），和最下面被忽略的配置项。
+ * 每一样核心带了能力号才列（旧的核心照原来：没有预设、MCP，最下面什么都不画）。
+ */
+object MenuPlan {
+    enum class Extra { PRESETS, MCP, SKILLS }
+
+    /**
+     * [presets] 是握手的 `presets` 能力号；[mcp] 是核心带不带 `mcp`，[mcpEmpty] 是 MCP 服务的列表是不是空的（一个服务、一行写错的都没有；
+     * 还没取到是 null）：同终端，配置里没有 MCP 服务的不列 MCP（取到以前也不列）。
+     */
+    fun extras(presets: Int, mcp: Boolean, mcpEmpty: Boolean?, skills: Boolean): List<Extra> = listOfNotNull(
+        Extra.PRESETS.takeIf { presets >= 1 },
+        Extra.MCP.takeIf { mcp && mcpEmpty == false },
+        Extra.SKILLS.takeIf { skills },
+    )
+
+    /** 最下面红字的几行（核心带 `ignored` 才有；没有的一行都不画、不占地方）。 */
+    fun ignored(capable: Boolean, lines: List<String>): List<String> = if (capable) lines.filter { it.isNotBlank() } else emptyList()
+}

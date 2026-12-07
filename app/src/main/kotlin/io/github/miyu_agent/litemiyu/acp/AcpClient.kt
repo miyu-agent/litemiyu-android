@@ -59,9 +59,13 @@ class AcpClient(
         return decode("initialize") { InitializeResult.parse(resultObject("initialize", result)) }
     }
 
-    /** 新建会话。[cwd] 得是设备上已经在的绝对路径。核心回答以后另发一条 available_commands_update。 */
-    suspend fun newSession(cwd: String, mcpServers: JSONArray = JSONArray()): OpenedSession {
+    /**
+     * 新建会话。[cwd] 得是设备上已经在的绝对路径。核心回答以后另发一条 available_commands_update。[preset] 给了的用这个预设（`_meta.litemiyu.preset`，
+     * 核心带 `presets` 能力号时才给，docs/01 第二十五节；没有这个预设回 -32602、`unknown_preset`，什么都不建）。
+     */
+    suspend fun newSession(cwd: String, mcpServers: JSONArray = JSONArray(), preset: String? = null): OpenedSession {
         val params = JSONObject().put("cwd", cwd).put("mcpServers", mcpServers)
+        if (preset != null) params.put("_meta", JSONObject().put("litemiyu", JSONObject().put("preset", preset)))
         return decode("session/new") {
             val o = resultObject("session/new", rpc.request("session/new", params))
             OpenedSession(need(o.str("sessionId"), "sessionId"), ConfigOption.parseList(o.arr("configOptions")), o)
@@ -261,6 +265,12 @@ class AcpClient(
                     val sid = p?.str("sessionId")
                     // `loop` 是 null 的是没有了；形状不对的也当没有（[LoopState.parse]）
                     if (sid != null && p.has("loop")) AcpEvent.Loop(sid, LoopState.parse(p.optJSONObject("loop"))) else AcpEvent.UnknownNotification(method, params)
+                }
+                PresetsApi.NOTE -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    val preset = p?.obj("preset")?.let(SessionPreset::parse)
+                    if (sid != null && preset != null) AcpEvent.PresetChanged(sid, preset, p.str("said")?.takeIf { it.isNotBlank() }) else AcpEvent.UnknownNotification(method, params)
                 }
                 LoopApi.NOTICE -> {
                     val p = params as? JSONObject

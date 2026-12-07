@@ -239,8 +239,11 @@ data class SettingItem(
 
 data class SettingChoice(val value: String, val label: String)
 
-/** settings/list 的回答。配置文件读不懂时 [broken] 是原因。 */
-data class SettingsList(val items: List<SettingItem>, val broken: String?)
+/**
+ * settings/list 的回答。配置文件读不懂时 [broken] 是原因。[ignored] 是被忽略的配置项，一行一句（同终端设置主菜单最下面那几行，核心带
+ * `ignored` 能力号时才有，docs/01 第二十八节）；没有的、旧的核心是空表。
+ */
+data class SettingsList(val items: List<SettingItem>, val broken: String?, val ignored: List<String> = emptyList())
 
 /** 提示词。[builtin] 为真表示用户没有自己的提示词文件，[text] 是内置的那一份。 */
 data class PromptText(val text: String, val builtin: Boolean)

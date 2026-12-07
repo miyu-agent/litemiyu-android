@@ -68,6 +68,9 @@ internal fun SessionPart(f: SideFacts, on: SideActions) {
             TextButton(onClick = { renaming = true }, modifier = Modifier.testTag("side_rename")) { Text(stringResource(R.string.rename)) }
         }
         TextButton(onClick = { on.export(id) }, modifier = Modifier.testTag("side_export")) { Text(stringResource(R.string.export_menu)) }
+        on.presets?.let { open ->
+            TextButton(onClick = open, modifier = Modifier.testTag("side_presets")) { Text(stringResource(R.string.preset_switch_entry)) }
+        }
     }
     val rename = on.rename
     if (renaming && rename != null) {
@@ -165,4 +168,6 @@ class SideActions(
     val pickDir: () -> Unit,
     val grantFiles: () -> Unit,
     val jump: (key: String) -> Unit,
+    /** 「切换预设」（核心能在会话里换预设时才有）：开换预设的面板。 */
+    val presets: (() -> Unit)? = null,
 )

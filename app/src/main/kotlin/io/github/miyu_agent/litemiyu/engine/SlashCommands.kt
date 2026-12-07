@@ -7,7 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.SettingItem
  * 应用自己办的命令（docs/02 第八节第 7 条）：终端里有、核心没经 ACP 报的那几条里，等于手机上已有的一个动作的。不发给核心、
  * 不进时间线、不当成一句话。
  */
-enum class AppRun { UNDO, RESTORE, REDO, EDIT, STOP, RENAME, NEW, DELETE, SESSIONS, JUMP, FILES, MODEL, EFFORT, CONFIG, STATUS, COPY, EXPORT }
+enum class AppRun { UNDO, RESTORE, REDO, EDIT, STOP, RENAME, NEW, DELETE, SESSIONS, JUMP, FILES, MODEL, EFFORT, CONFIG, STATUS, COPY, EXPORT, PRESET }
 
 /**
  * 命令列表里的一条：核心报的（[app] 是 null，照旧当一句话交给核心）或者应用自己办的（[app]）。[inputHint] 有的表示名字后面
@@ -52,6 +52,7 @@ object SlashCommands {
         CatalogRow("compact", core = true),
         CatalogRow("rename", app = AppRun.RENAME, takesWords = true),
         CatalogRow("new", app = AppRun.NEW, takesWords = true),
+        CatalogRow("preset", app = AppRun.PRESET, takesWords = true),
         CatalogRow("delete", app = AppRun.DELETE),
         CatalogRow("sessions", app = AppRun.SESSIONS, aliases = listOf("resume")),
         CatalogRow("jump", app = AppRun.JUMP),
@@ -91,13 +92,24 @@ object SlashCommands {
 
     /**
      * 核心带的能力够不够办 [run]（同界面上对应的那个按钮看的能力：重做、编辑、撤回上一句看 `undo`，「恢复」看 `restore`，
-     * 「重命名」看 `rename`）。
+     * 「重命名」看 `rename`，`/preset` 要核心能在会话里换预设：[presets] 是握手的 `presets` 能力号，2 起）。
      */
-    fun available(run: AppRun, undo: Boolean, restore: Boolean, rename: Boolean): Boolean = when (run) {
+    fun available(run: AppRun, undo: Boolean, restore: Boolean, rename: Boolean, presets: Int = 0): Boolean = when (run) {
         AppRun.UNDO, AppRun.REDO, AppRun.EDIT -> undo
         AppRun.RESTORE -> undo && restore
         AppRun.RENAME -> rename
+        AppRun.PRESET -> presets >= io.github.miyu_agent.litemiyu.acp.PresetsApi.SWITCH_VERSION
         else -> true
+    }
+
+    /**
+     * `/preset 名字`（终端 `app/named.rs`）：照名字比，自带的两个也照给人看的名字比，比法同 [OptionPick.norm]（不分大小写，标点、空白、表情不算）。
+     * 只对上一个的交回它（照终端的回车办：切换并设为默认）；对上多个、都对不上的交回 null（开列表）。
+     */
+    fun presetNamed(words: String, list: io.github.miyu_agent.litemiyu.acp.PresetList): io.github.miyu_agent.litemiyu.acp.Preset? {
+        val w = OptionPick.norm(words)
+        if (w.isEmpty()) return null
+        return list.presets.filter { OptionPick.norm(it.id) == w || OptionPick.norm(it.name) == w }.singleOrNull()
     }
 
     /**

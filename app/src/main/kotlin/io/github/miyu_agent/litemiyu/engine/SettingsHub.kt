@@ -79,7 +79,7 @@ class SettingsHub(
     /** 读一般设置。 */
     fun loadItems() = run(Op.LOAD, null) { api ->
         val list = api.list()
-        update { it.copy(items = list.items, itemsBroken = list.broken) }
+        update { it.copy(items = list.items, itemsBroken = list.broken, ignored = list.ignored) }
     }
 
     /** 读提示词。 */

@@ -30,6 +30,12 @@ sealed interface CoreStatus {
         val linux: Boolean = false,
         /** 核心能列技能、开关技能（`_meta.litemiyu.skills`，docs/01 第二十一节）：设置里「技能」那一页看它。 */
         val skills: Boolean = false,
+        /** 预设的能力号（`_meta.litemiyu.presets`，docs/01 第二十五、二十六节；旧的核心 0）：1 起设置里「预设」那一页、`/new <预设名>`，2 起会话里换。 */
+        val presets: Int = 0,
+        /** 核心能列、开关 MCP 服务（`_meta.litemiyu.mcp`，docs/01 第二十七节）：设置里「MCP」那一页看它。 */
+        val mcp: Boolean = false,
+        /** `settings/list` 带被忽略的配置项（`_meta.litemiyu.ignored`，docs/01 第二十八节）：设置首页最下面那几行看它。 */
+        val ignored: Boolean = false,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */

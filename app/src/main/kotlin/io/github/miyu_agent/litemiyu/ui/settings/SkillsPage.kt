@@ -76,7 +76,7 @@ fun SkillsPage(engine: Engine, nav: Navigator) {
                 SkillRow(s, busy = state.busy == s.name, enabled = state.busy == null) { on -> hub.set(s.name, on) }
             }
             itemsIndexed(list.broken, key = { i, _ -> "b_$i" }) { _, b ->
-                Text(b, color = c.warn, style = SmallStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("skill_broken"))
+                Text(b, color = c.error, style = SmallStyle, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag("skill_broken"))
             }
             item(key = "own") { Hint(stringResource(R.string.skills_own), modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)) }
         }

@@ -64,6 +64,7 @@ fun StatusSheet(
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
     onDismiss: () -> Unit,
+    onPresets: (() -> Unit)? = null,
 ) {
     val factsFlow = remember(engine) { engine.open.map(SideFacts::of).distinctUntilChanged().flowOn(Dispatchers.Default) }
     val f by factsFlow.collectAsState(remember(engine) { SideFacts.of(engine.open.value) })
@@ -92,7 +93,7 @@ fun StatusSheet(
     // 先把面板收下去再做（换页、跳过去不和面板的过渡一起动）
     val after: (() -> Unit) -> Unit = { then -> scope.launch { sheetState.hide(); onDismiss(); then() } }
     val actions = LocalSessionActions.current
-    val on = remember(actions) {
+    val on = remember(actions, onPresets != null) {
         SideActions(
             rename = actions?.rename,
             export = { id -> actions?.export?.invoke(id) },
@@ -100,6 +101,7 @@ fun StatusSheet(
             pickDir = { after(onPickDir) },
             grantFiles = { after(onGrantFiles) },
             jump = { key -> after { onJump(key) } },
+            presets = onPresets?.let { open -> { after(open) } },
         )
     }
     var allSaid by remember { mutableStateOf(false) }

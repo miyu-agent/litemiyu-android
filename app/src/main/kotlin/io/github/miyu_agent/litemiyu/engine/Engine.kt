@@ -7,6 +7,7 @@ import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import io.github.miyu_agent.litemiyu.acp.SessionUpdate
+import io.github.miyu_agent.litemiyu.acp.slashResultOf
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -150,6 +151,9 @@ class Engine(
     /** 正在看的会话的这一轮在后台被系统暂停过（同一个会话只提示一次）；看过了调 [dismissFreeze]。 */
     val freeze: StateFlow<FreezeNote?> = _freeze.asStateFlow()
 
+    /** 会话中换预设（EnginePresets.kt）：在办的、要问的、要弹的话，和核心的能力号。 */
+    val presets = PresetFlows()
+
     /** 设置页的那一半（供应商、默认模型、一般设置、提示词）。写过设置，开着的会话就都「过期」了（[Chat.stale]）。 */
     val settings = SettingsHub(scope, { client }, log).also { it.onWritten = { chats.values.forEach { c -> c.stale = true }; view.stale = true } }
 
@@ -269,6 +273,8 @@ class Engine(
                 (event.update as? SessionUpdate.AvailableCommandsUpdate)?.let { commandsSeen[event.sessionId] = it.commands }
                 val chat = target(event.sessionId) ?: return
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
+                // `/compact` 的结果（「压缩并切换」照它决定换不换预设，EnginePresets.kt）
+                (event.update as? SessionUpdate.AgentMessageChunk)?.let { u -> slashResultOf(u.raw)?.let { chat.lastSlash = it } }
                 val changed = Updates.apply(event.update, chat.transcript, replayMarks, { _jobNotes.tryEmit(JobNote.Said(it)) }, wallClock)
                 if (changed != null) {
                     val before = chat.session.title
@@ -285,6 +291,7 @@ class Engine(
             is AcpEvent.Jobs -> jobsArrived(event)
             is AcpEvent.Loop -> loopChanged(event)
             is AcpEvent.Notice -> coreNotice(event)
+            is AcpEvent.PresetChanged -> presetChanged(event)
             is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
@@ -308,6 +315,7 @@ class Engine(
         turnEnded(chat, outcome)
         client?.let { c -> scope.launch { refreshTitle(c) } }
         afterTurn(chat, outcome)
+        presetAfterTurn(chat, outcome)
     }
 
     /** 内存里的每一份（正在看的那一份还没拿到编号时也算）。 */

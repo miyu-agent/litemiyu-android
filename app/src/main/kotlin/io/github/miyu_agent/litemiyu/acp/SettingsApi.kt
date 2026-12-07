@@ -74,7 +74,7 @@ class SettingsApi internal constructor(private val client: AcpClient) {
 
     /** 应用里能改的一般设置。 */
     suspend fun list(): SettingsList = call("_litemiyu/settings/list", JSONObject()) {
-        SettingsList(need(it.arr("items"), "items").objects().mapNotNull(SettingItem::parse), it.str("broken"))
+        SettingsList(need(it.arr("items"), "items").objects().mapNotNull(SettingItem::parse), it.str("broken"), it.arr("ignored")?.strings().orEmpty())
     }
 
     /**
@@ -141,6 +141,12 @@ enum class SettingsReason(val wire: String) {
 
     /** 模型这一层：删的不是手动加的模型。 */
     NOT_CUSTOM("not_custom"),
+
+    /** 预设：没有这个预设（开会话指定的、会话里换的）。 */
+    UNKNOWN_PRESET("unknown_preset"),
+
+    /** MCP：配置里没有这个服务。 */
+    UNKNOWN_SERVER("unknown_server"),
     OTHER(""),
     ;
 

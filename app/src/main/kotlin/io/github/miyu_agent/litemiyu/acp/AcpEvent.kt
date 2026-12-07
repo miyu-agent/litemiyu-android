@@ -34,6 +34,9 @@ sealed interface AcpEvent {
     /** 一个会话的后台命令、子代理的列表变了（`_litemiyu/session/jobs`，docs/01 第十一节）：整份列表。 */
     data class Jobs(val sessionId: String, val note: JobsNote) : AcpEvent
 
+    /** 会话换了预设（`_litemiyu/session/preset` 的通知，docs/01 第二十六节）：[preset] 是换成的，[said] 是正文那一行旁白。 */
+    data class PresetChanged(val sessionId: String, val preset: SessionPreset, val said: String?) : AcpEvent
+
     /** 一个会话的循环、定时触发变了（`_litemiyu/session/loop`，docs/01 第二十节）：[loop] 是 null 的没有了。 */
     data class Loop(val sessionId: String, val loop: LoopState?) : AcpEvent
 

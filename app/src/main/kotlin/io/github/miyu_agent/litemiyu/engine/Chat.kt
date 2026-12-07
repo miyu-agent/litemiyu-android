@@ -64,6 +64,12 @@ internal class Chat(wallClock: () -> Long) {
     /** 最近一次被看、被用的先后（收掉最久没用的那几份）。 */
     var used = 0L
 
+    /** 选了「压缩并切换」、等 `/compact` 那一轮结束再换的预设（EnginePresets.kt）。 */
+    var presetPlan: PresetPlan? = null
+
+    /** 最近一次 `/compact`、`/clear` 的结果标记（`notice`）：「压缩并切换」照它看压没压成。 */
+    var lastSlash: io.github.miyu_agent.litemiyu.acp.SlashResult? = null
+
     val id: String? get() = session.sessionId
 }
 

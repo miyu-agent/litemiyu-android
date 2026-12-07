@@ -25,6 +25,8 @@ import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
 import io.github.miyu_agent.litemiyu.ui.settings.LinuxPage
 import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
 import io.github.miyu_agent.litemiyu.ui.settings.SkillsPage
+import io.github.miyu_agent.litemiyu.ui.settings.PresetsPage
+import io.github.miyu_agent.litemiyu.ui.settings.McpPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProvidersPage
 import io.github.miyu_agent.litemiyu.ui.settings.SettingsMenu
@@ -38,7 +40,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.Chat -> Unit
         Page.Settings -> {
             val core by engine.core.collectAsState()
-            SettingsMenu(state, hub, nav, platform, skills = (core as? CoreStatus.Ready)?.skills == true)
+            SettingsMenu(state, hub, nav, platform, engine, core as? CoreStatus.Ready)
         }
         Page.Providers -> ProvidersPage(state, hub, nav)
         Page.AddProvider -> AddProviderPage(state, hub, nav)
@@ -49,6 +51,8 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.General -> GeneralPage(state, hub, nav)
         Page.Prompt -> PromptPage(state, hub, nav)
         Page.Skills -> SkillsPage(engine, nav)
+        Page.Presets -> PresetsPage(engine, state, hub, nav)
+        Page.Mcp -> McpPage(engine, nav)
         Page.Appearance -> AppearancePage(platform, nav)
         Page.About -> {
             val core by engine.core.collectAsState()

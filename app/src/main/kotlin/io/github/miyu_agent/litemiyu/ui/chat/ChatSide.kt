@@ -19,6 +19,9 @@ import io.github.miyu_agent.litemiyu.ui.side.JobOutputPage
 import io.github.miyu_agent.litemiyu.ui.side.SidePanel
 import io.github.miyu_agent.litemiyu.ui.side.SideState
 import io.github.miyu_agent.litemiyu.ui.side.StatusSheet
+import io.github.miyu_agent.litemiyu.acp.PresetsApi
+import io.github.miyu_agent.litemiyu.ui.sheets.PresetDialogs
+import io.github.miyu_agent.litemiyu.ui.sheets.PresetSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -80,8 +83,12 @@ internal fun ChatSide(
             onPickDir = onPickDir,
             onGrantFiles = onGrantFiles,
             onDismiss = { setSheet(SHEET_NONE) },
+            onPresets = { setSheet(SHEET_PRESET) }.takeIf { engine.presets.version >= PresetsApi.SWITCH_VERSION },
         )
     }
+    // 换预设（`/preset`、「这个会话」里的「切换预设」，docs/02 第三十节）：看着子代理时不开；要问的那一句、弹的话不论面板开没开都在
+    if (sheet == SHEET_PRESET && s.agent == null) PresetSheet(engine, s.preset?.id, s.sessionId, onDismiss = { setSheet(SHEET_NONE) })
+    PresetDialogs(engine)
     // 从侧边栏点子代理切进去看、再回到这个主会话：侧边栏开回来（miyu-web 进子代理时这一栏一直留着，回来还是开着的）；切到别的会话就不开了
     if (side != null) {
         LaunchedEffect(s.agent == null, s.sessionId) {

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 预设、MCP 服务（docs/02 第三十节）。照终端的字：resources/tui/settings/en.json 的 presets、extras，resources/tui/text/en.json 的 presets，commands.json。 -->
+<resources>
+    <!-- 终端 presets.entry[0] / text presets.title -->
+    <string name="presets_title">Presets</string>
+    <!-- 主菜单里预设那一项的说明：终端 presets.entry[1] 是「Create, edit, delete」，手机上没有这三样，自己写的 -->
+    <string name="presets_note">Your presets and the default one</string>
+    <!-- 终端 extras.mcp -->
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_note">MCP server status, on/off</string>
+    <!-- 终端 extras.empty[1] -->
+    <string name="mcp_empty">No MCP servers yet</string>
+    <!-- 终端文档 skills-mcp.md「查看和开关」，同 skills_effect 的写法 -->
+    <string name="mcp_effect">Changes apply to all sessions from their next turn. An MCP server must be on both here and in the session\'s preset to be used.</string>
+    <!-- commands.json /new、/preset 的 argument -->
+    <string name="cmd_preset_arg">[&lt;preset&gt;]</string>
+    <!-- commands.json /new 的 summary 整句（核心能开会话时指定预设时用） -->
+    <string name="cmd_new_preset">Start a new session, optionally with a preset</string>
+    <!-- commands.json /preset 的 summary 是「Choose, create and edit presets」，手机上没有新建、编辑，只留前半 -->
+    <string name="cmd_preset">Choose a preset</string>
+    <!-- 「这个会话」里开换预设的面板（终端没有这个按钮，只有 /preset） -->
+    <string name="preset_switch_entry">Switch preset</string>
+    <!-- 面板下面的两个按钮：终端 /preset 的回车和 s（hint「Enter default · s switch」、回执 default_set_switched） -->
+    <string name="preset_switch_default">Switch and set as default</string>
+    <string name="preset_switch_only">Switch only</string>
+    <string name="preset_set_default">Set as default</string>
+    <!-- 一轮在跑时核心等这一轮结束才换（终端里请求排在在跑的那一轮后面，不另说；手机上自己写的） -->
+    <string name="preset_wait_turn">Switches after this turn ends</string>
+    <!-- 终端 presets.default_set_switched、default_set -->
+    <string name="preset_default_switched">Switched and set as default: %1$s</string>
+    <string name="preset_default_set">Default preset: %1$s</string>
+    <!-- 终端 presets.ask_choices 的前两个（核心给了字的用核心的；这两条只在核心没给时用） -->
+    <string name="preset_ask_confirm">Confirm</string>
+    <string name="preset_ask_compact">Compact and switch</string>
+</resources>

@@ -28,6 +28,12 @@ sealed interface Page {
     /** 技能：列表和开关（docs/02 第二十四节）。 */
     data object Skills : Page
 
+    /** 预设：列表、设默认（docs/02 第三十节）。 */
+    data object Presets : Page
+
+    /** MCP 服务：列表和开关（docs/02 第三十节）。 */
+    data object Mcp : Page
+
     /** 外观：配色来源、明暗。 */
     data object Appearance : Page
     data object About : Page

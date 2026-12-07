@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="presets_title">预设</string>
+    <string name="presets_note">各个预设和默认预设</string>
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_note">MCP 服务的状态、开关</string>
+    <string name="mcp_empty">还没有 MCP 服务</string>
+    <string name="mcp_effect">开关对全部会话生效，从下一轮开始。一个 MCP 服务要在这里和会话的预设里都打开才可用。</string>
+    <string name="cmd_preset_arg">[&lt;预设名&gt;]</string>
+    <string name="cmd_new_preset">开一个新会话，可以指定预设</string>
+    <string name="cmd_preset">选择预设</string>
+    <string name="preset_switch_entry">切换预设</string>
+    <string name="preset_switch_default">切换并设为默认</string>
+    <string name="preset_switch_only">只切换</string>
+    <string name="preset_set_default">设为默认</string>
+    <string name="preset_wait_turn">这一轮结束以后切换</string>
+    <string name="preset_default_switched">已切换并设为默认：%1$s</string>
+    <string name="preset_default_set">默认预设：%1$s</string>
+    <string name="preset_ask_confirm">确认</string>
+    <string name="preset_ask_compact">压缩并切换</string>
+</resources>

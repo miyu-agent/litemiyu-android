@@ -30,6 +30,32 @@ fun Engine.newSession(cwd: String? = null) {
 }
 
 /**
+ * `/new <预设名>`（核心带 `presets` 时，docs/01 第二十五节；照终端 `/new`）：在默认的工作目录里开一个用预设 [preset] 的新会话，不改默认预设。
+ * 先问核心开不开得成：没有这个预设（`-32602`）的把核心的话交给 [onRefused]，不开、不离开正在看的会话（终端「没有预设「…」」弹一句、不开）；
+ * 开成了的同 [newSession] 换过去。正在看的就是这个预设的空会话、目录也一样时不另开。
+ */
+fun Engine.newSessionWith(preset: String, onRefused: (String) -> Unit) {
+    scope.launch {
+        val c = client ?: return@launch
+        val dir = workDir()
+        val s = view.session
+        if (s.status == SessionStatus.Open && !s.running && s.untouched(view.transcript.isEmpty) && s.cwd == dir && s.preset?.id == preset) return@launch
+        val opened = try {
+            c.newSession(dir, preset = preset)
+        } catch (e: RpcException) {
+            if (e.code == RpcException.INVALID_PARAMS) return@launch onRefused(e.message.orEmpty())
+            null
+        } catch (e: Exception) {
+            null
+        }
+        leave(c, view)
+        // 开不成的（别的原因）照 [openNew] 的办法再开一次，写出核心的话
+        openNew(c, dir, preset, ready = opened)
+        trim()
+    }
+}
+
+/**
  * 默认的工作目录变了（文件权限给了或者收回了）：正在看的会话还是空的（没说过话、没在跑）并且就在旧的默认目录 [from] 里，
  * 就换成新的默认目录里的新会话。人自己选过目录的、说过话的会话不动。
  */
@@ -141,8 +167,8 @@ internal suspend fun Engine.openFirst(c: AcpClient, cwd: String, last: String? =
     if (empty == null || view.session.status is SessionStatus.LoadFailed) openNew(c, cwd)
 }
 
-/** 新开一个会话，开好了就是正在看的。 */
-internal suspend fun Engine.openNew(c: AcpClient, cwd: String) {
+/** 新开一个会话，开好了就是正在看的。[preset] 是指定的预设（`/new <预设名>`）；[ready] 是已经开好了的（[newSessionWith] 先问过核心）。 */
+internal suspend fun Engine.openNew(c: AcpClient, cwd: String, preset: String? = null, ready: io.github.miyu_agent.litemiyu.acp.OpenedSession? = null) {
     val chat = Chat(wallClock)
     chat.session = OpenSession(status = SessionStatus.Opening, cwd = cwd)
     view = chat
@@ -150,7 +176,7 @@ internal suspend fun Engine.openNew(c: AcpClient, cwd: String) {
     publishView()
     var opened = chat
     chat.session = try {
-        val s = c.newSession(cwd)
+        val s = ready ?: c.newSession(cwd, preset = preset)
         // 核心回了新建以后才报命令；万一先到了（那时还不认这个会话编号），从 commandsSeen 补上；先到的别的东西已经收在 chats 里
         val early = chats[s.sessionId]
         val commands = early?.session?.commands?.takeIf { it.isNotEmpty() }

@@ -26,6 +26,8 @@ data class SettingsState(
     val items: List<SettingItem>? = null,
     /** `settings/list` 说配置文件读不懂的原因。 */
     val itemsBroken: String? = null,
+    /** 被忽略的配置项（`settings/list` 的 `ignored`，一行一句，核心带 `ignored` 时才有；设置首页最下面红字列出来）。 */
+    val ignored: List<String> = emptyList(),
     val prompt: PromptText? = null,
     /** 在跑的操作；跑着的时候别的操作都不接（按钮显示「忙」）。 */
     val busy: Busy? = null,

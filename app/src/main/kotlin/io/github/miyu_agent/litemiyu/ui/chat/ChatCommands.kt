@@ -42,6 +42,9 @@ import io.github.miyu_agent.litemiyu.engine.stopEverything
 import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.engine.undoLast
 import io.github.miyu_agent.litemiyu.engine.withdraw
+import io.github.miyu_agent.litemiyu.engine.newSessionWith
+import io.github.miyu_agent.litemiyu.engine.switchPreset
+import io.github.miyu_agent.litemiyu.acp.presets
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.ui.drawer.RemoveSessionsDialog
 import io.github.miyu_agent.litemiyu.ui.sheets.LocalSessionActions
@@ -63,11 +66,16 @@ fun rememberMenuCommands(core: List<AvailableCommand>, status: CoreStatus): List
     val undo = ready?.undo == true
     val restore = ready?.restore == true
     val rename = ready?.rename == true
-    return remember(core, lang, undo, restore, rename) {
-        SlashCommands.merge(core, has = { SlashCommands.available(it, undo, restore, rename) }) { run ->
-            res.getString(summaryOf(run)) to when (run) {
+    // 核心能开会话时指定预设（`presets` ≥ 1）：`/new` 的说明换回终端整句、带参数的提示（docs/01 第二十五节）
+    val presets = ready?.presets ?: 0
+    return remember(core, lang, undo, restore, rename, presets) {
+        SlashCommands.merge(core, has = { SlashCommands.available(it, undo, restore, rename, presets) }) { run ->
+            val summary = if (run == AppRun.NEW && presets >= 1) R.string.cmd_new_preset else summaryOf(run)
+            res.getString(summary) to when (run) {
                 AppRun.MODEL -> res.getString(R.string.cmd_model_arg)
                 AppRun.EFFORT -> res.getString(R.string.cmd_effort_arg)
+                AppRun.NEW -> if (presets >= 1) res.getString(R.string.cmd_preset_arg) else null
+                AppRun.PRESET -> res.getString(R.string.cmd_preset_arg)
                 else -> null
             }
         }
@@ -92,6 +100,7 @@ private fun summaryOf(run: AppRun): Int = when (run) {
     AppRun.STATUS -> R.string.cmd_status
     AppRun.COPY -> R.string.cmd_copy
     AppRun.EXPORT -> R.string.cmd_export
+    AppRun.PRESET -> R.string.cmd_preset
 }
 
 /**
@@ -144,6 +153,7 @@ class SlashRunner(
                 when (app) {
                     AppRun.STOP -> stop(s, jobsRunning)
                     AppRun.NEW -> new(line.words)
+                    AppRun.PRESET -> preset(line.words)
                     AppRun.UNDO, AppRun.RESTORE, AppRun.REDO, AppRun.EDIT, AppRun.DELETE, AppRun.EXPORT -> turn(app, s, jobsRunning, turns)
                     // 下面这几条都等于对话页上已有的一个入口，一轮在跑时也当场开（同终端）
                     AppRun.RENAME -> s.sessionId?.let { engine.rename(it, OptionPick.retitle(line.words)) }
@@ -241,6 +251,8 @@ class SlashRunner(
      */
     private fun new(words: String?) {
         if (words == null) return engine.newSession()
+        // 核心能开会话时指定预设：交给核心，不认识的预设照核心的话说（终端「没有预设「…」」）
+        if (engine.presets.version >= 1) return engine.newSessionWith(words) { said -> scope.launch { say(said) } }
         scope.launch {
             val st = engine.settings.state.value
             val items = st.items ?: run {
@@ -252,6 +264,19 @@ class SlashRunner(
                 is NewWith.Unknown -> say(context.getString(R.string.cmd_no_preset, r.name))
                 NewWith.OnlyDefault -> say(context.getString(R.string.cmd_new_default_only), long = true)
             }
+        }
+    }
+
+    /**
+     * `/preset`（核心能在会话里换预设时才有，docs/02 第三十节）：没写字的开预设的面板；写了名字的照终端 `/preset 名字`（`app/named.rs`）：只对上一个的
+     * 照回车办（切换并设为默认，终端 `ARGUMENT_SETS_DEFAULT`），对上多个、都对不上、取不到列表的开面板。
+     */
+    private fun preset(words: String?) {
+        if (words == null) return ui.openSheet(SHEET_PRESET)
+        scope.launch {
+            val list = engine.client?.let { c -> runCatching { c.presets() }.getOrNull() }
+            val hit = list?.let { SlashCommands.presetNamed(words, it) }
+            if (hit != null) engine.switchPreset(hit.id, default = true) else ui.openSheet(SHEET_PRESET)
         }
     }
 

@@ -28,3 +28,6 @@ internal const val SHEET_MODEL = 1
 internal const val SHEET_EFFORT = 2
 internal const val SHEET_STATUS = 6
 internal const val SHEET_STATUS_JUMPS = 7
+
+/** 换预设的面板（`/preset`、「这个会话」里的「切换预设」，ChatSide 画）。 */
+internal const val SHEET_PRESET = 8
