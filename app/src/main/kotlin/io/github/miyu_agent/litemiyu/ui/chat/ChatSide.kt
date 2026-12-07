@@ -87,7 +87,7 @@ internal fun ChatSide(
         )
     }
     // 换预设（`/preset`、「这个会话」里的「切换预设」，docs/02 第三十节）：看着子代理时不开；要问的那一句、弹的话不论面板开没开都在
-    if (sheet == SHEET_PRESET && s.agent == null) PresetSheet(engine, s.preset?.id, s.sessionId, onDismiss = { setSheet(SHEET_NONE) })
+    if (sheet == SHEET_PRESET && s.agent == null) PresetSheet(engine, s.preset?.id, s.sessionId, onDismiss = { setSheet(SHEET_NONE) }, currentState = s.preset?.state)
     PresetDialogs(engine)
     // 从侧边栏点子代理切进去看、再回到这个主会话：侧边栏开回来（miyu-web 进子代理时这一栏一直留着，回来还是开着的）；切到别的会话就不开了
     if (side != null) {

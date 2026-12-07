@@ -272,6 +272,13 @@ class AcpClient(
                     val preset = p?.obj("preset")?.let(SessionPreset::parse)
                     if (sid != null && preset != null) AcpEvent.PresetChanged(sid, preset, p.str("said")?.takeIf { it.isNotBlank() }) else AcpEvent.UnknownNotification(method, params)
                 }
+                // 钉着的预设在设置里被改了、被删了（docs/01 第二十九节第 7 小节）：只换「这个会话」里那一行，正文里不画（said 一律 null）
+                PresetsApi.STATE -> {
+                    val p = params as? JSONObject
+                    val sid = p?.str("sessionId")
+                    val preset = p?.obj("preset")?.let(SessionPreset::parse)
+                    if (sid != null && preset != null) AcpEvent.PresetChanged(sid, preset, said = null) else AcpEvent.UnknownNotification(method, params)
+                }
                 LoopApi.NOTICE -> {
                     val p = params as? JSONObject
                     val sid = p?.str("sessionId")

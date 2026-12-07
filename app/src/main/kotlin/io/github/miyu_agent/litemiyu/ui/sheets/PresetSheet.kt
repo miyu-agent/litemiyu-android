@@ -56,7 +56,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PresetSheet(engine: Engine, current: String?, sessionId: String?, onDismiss: () -> Unit) {
+fun PresetSheet(engine: Engine, current: String?, sessionId: String?, onDismiss: () -> Unit, currentState: String? = null) {
     val c = LocalLm.current
     val hub = remember(engine) { PresetsHub(engine.scope) { engine.client } }
     val state by hub.state.collectAsState()
@@ -94,7 +94,8 @@ fun PresetSheet(engine: Engine, current: String?, sessionId: String?, onDismiss:
                     ) { picked = p.id }
                 }
             }
-            PresetButtons(list, picked, current, mine?.default, onSwitch = { default ->
+            // 这个会话钉着的那一份在设置里被改过、删过（`state` 不是 same）：再选一次同名的就是换成现在的内容（同终端），照别的预设给按钮
+            PresetButtons(list, picked, current.takeIf { currentState == null || currentState == SAME }, mine?.default, onSwitch = { default ->
                 val id = picked ?: return@PresetButtons
                 sentAt = answered
                 engine.switchPreset(id, default)
@@ -162,3 +163,6 @@ fun PresetDialogs(engine: Engine) {
         },
     )
 }
+
+/** 会话钉着的预设和配置里的一样（`_meta.litemiyu.preset.state`）。 */
+private const val SAME = "same"
