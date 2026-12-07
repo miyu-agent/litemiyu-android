@@ -3,22 +3,22 @@
 <resources>
     <!-- 应用自己办的命令（docs/02 第八节第 7 条）。说明照终端的清单 resources/tui/commands.json 的 summary（核心 49f8d6d），
          回执、出错的话照终端 resources/tui/text/zh.json；出处写在英文那一份上。 -->
-    <string name="cmd_stop">停止這個會話中所有正在執行的任務</string>
-    <string name="cmd_new">開一個新會話</string>
+    <string name="cmd_stop">停止這個對話中所有正在執行的任務</string>
+    <string name="cmd_new">開一個新對話</string>
     <string name="cmd_unknown">命令不存在</string>
     <string name="cmd_nothing_to_stop">沒有執行中的任務</string>
     <string name="cmd_no_preset">沒有預設集「%1$s」</string>
-    <string name="cmd_new_default_only">手機上新開的會話使用預設預設集。要用別的預設集，請在設定裡修改預設預設集。</string>
-    <string name="cmd_rename">重新命名會話；只輸入 /rename 時由 AI 重新生成標題，/rename - 清除標題</string>
-    <string name="cmd_sessions">列出會話並切換</string>
-    <string name="cmd_jump">列出你在這個會話裡發過的訊息並跳轉</string>
-    <string name="cmd_files">檢視這個會話修改過的檔案和差異</string>
+    <string name="cmd_new_default_only">手機上新開的對話使用預設預設集。要用別的預設集，請在設定裡修改預設預設集。</string>
+    <string name="cmd_rename">重新命名對話；只輸入 /rename 時由 AI 重新生成標題，/rename - 清除標題</string>
+    <string name="cmd_sessions">列出對話並切換</string>
+    <string name="cmd_jump">列出你在這個對話裡發過的訊息並跳轉</string>
+    <string name="cmd_files">檢視這個對話修改過的檔案和差異</string>
     <string name="cmd_model">更換模型，同時設為預設</string>
     <string name="cmd_model_arg">[&lt;模型名&gt;]</string>
     <string name="cmd_effort">更改思考程度</string>
     <string name="cmd_effort_arg">[&lt;檔位&gt;]</string>
     <string name="cmd_config">開啟設定：供應商、模型</string>
-    <string name="cmd_status">檢視這個會話的狀態：模型、上下文、用量</string>
+    <string name="cmd_status">檢視這個對話的狀態：模型、上下文、用量</string>
     <string name="cmd_copy">複製上一輪的回答</string>
     <string name="cmd_copied">已複製 %1$d 個字元</string>
     <string name="cmd_nothing_to_copy">沒有可複製的回答</string>
@@ -26,14 +26,14 @@
     <string name="cmd_restore">恢復剛才撤回的內容</string>
     <string name="cmd_redo">重新執行這一輪</string>
     <string name="cmd_edit">編輯上一條訊息並重新發送</string>
-    <string name="cmd_delete">刪除目前會話</string>
-    <string name="cmd_export">匯出這個會話</string>
+    <string name="cmd_delete">刪除目前對話</string>
+    <string name="cmd_export">匯出這個對話</string>
     <string name="cmd_turn_running">回答進行中：請先中斷，或者等待回答完成</string>
     <string name="cmd_nothing_to_revert">沒有可撤回的回合</string>
     <string name="cmd_nothing_to_unrevert">沒有可恢復的撤回</string>
     <string name="cmd_not_redoable">無法重做</string>
-    <string name="cmd_nothing_to_delete">沒有可刪除的會話</string>
-    <string name="cmd_nothing_to_export">還沒有會話可以匯出</string>
+    <string name="cmd_nothing_to_delete">沒有可刪除的對話</string>
+    <string name="cmd_nothing_to_export">還沒有對話可以匯出</string>
     <string name="cmd_deleted">已刪除「%1$s」</string>
-    <string name="cmd_delete_ask">刪除會話「%1$s」？</string>
+    <string name="cmd_delete_ask">刪除對話「%1$s」？</string>
 </resources>

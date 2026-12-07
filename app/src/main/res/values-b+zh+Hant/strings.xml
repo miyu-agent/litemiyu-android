@@ -4,9 +4,9 @@
 <resources>
     <string name="app_name">LiteMiyu</string>
 
-    <string name="open_drawer">開啟會話列表</string>
-    <string name="new_session">新會話</string>
-    <string name="untitled">未命名會話</string>
+    <string name="open_drawer">開啟對話列表</string>
+    <string name="new_session">新對話</string>
+    <string name="untitled">未命名對話</string>
 
     <string name="input_hint">給 LiteMiyu 發訊息</string>
     <string name="send">傳送</string>
@@ -25,10 +25,10 @@
     <string name="cancel">取消</string>
     <string name="no_model">還沒有可用的模型</string>
     <string name="go_to_settings">去設定</string>
-    <string name="opening_session">正在開啟會話…</string>
-    <string name="open_failed">無法開啟會話：%1$s</string>
-    <string name="load_retrying">會話暫時無法讀取，%1$d 秒後自動重試</string>
-    <string name="load_gave_up">會話暫時無法讀取，請稍後重試</string>
+    <string name="opening_session">正在開啟對話…</string>
+    <string name="open_failed">無法開啟對話：%1$s</string>
+    <string name="load_retrying">對話暫時無法讀取，%1$d 秒後自動重試</string>
+    <string name="load_gave_up">對話暫時無法讀取，請稍後重試</string>
     <string name="core_starting">正在啟動 LiteMiyu…</string>
     <string name="core_exited_code">LiteMiyu 的核心已退出（退出碼 %1$d）</string>
     <string name="core_exited">LiteMiyu 的核心已退出</string>
@@ -60,7 +60,7 @@
     <string name="spent">花費 %1$s</string>
     <string name="changed_files">檔案修改</string>
     <string name="jump_to">跳轉訊息</string>
-    <string name="no_messages">這個會話裡還沒有你發過的訊息</string>
+    <string name="no_messages">這個對話裡還沒有你發過的訊息</string>
 
     <string name="models">模型</string>
     <string name="effort">思考程度</string>
@@ -76,9 +76,9 @@
     <string name="skip">跳過</string>
 
     <!-- 会话抽屉 -->
-    <string name="sessions_header">會話</string>
-    <string name="no_sessions">還沒有會話</string>
-    <string name="current_session">目前會話</string>
+    <string name="sessions_header">對話</string>
+    <string name="no_sessions">還沒有對話</string>
+    <string name="current_session">目前對話</string>
     <string name="delete_confirm">再點一次刪除</string>
     <string name="delete_running_confirm">再點一次停止並刪除</string>
     <string name="mark_running">執行中</string>
@@ -86,7 +86,7 @@
     <string name="mark_waiting">等你回應</string>
     <string name="mark_unseen">做完了，還沒看</string>
     <string name="mark_unseen_failed">出錯了，還沒看</string>
-    <string name="menu_attention">別的會話有事</string>
+    <string name="menu_attention">別的對話有事</string>
     <string name="other_done">回答完了</string>
     <string name="other_failed">出錯了</string>
     <string name="other_waiting">等你回應</string>
@@ -97,7 +97,7 @@
     <string name="clear_search">清空搜尋</string>
     <string name="search_empty">沒有符合的</string>
     <string name="search_models">搜尋模型</string>
-    <string name="search_sessions">搜尋會話</string>
+    <string name="search_sessions">搜尋對話</string>
     <string name="no_model_why">LiteMiyu 要接上一家模型供應商才能回答。在設定裡新增供應商、選好預設的對話模型就可以開始了。</string>
     <string name="details">詳情</string>
     <string name="hide_details">收起詳情</string>

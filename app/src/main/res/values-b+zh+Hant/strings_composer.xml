@@ -6,7 +6,7 @@
     <string name="tip_model">點模型名可以換模型</string>
     <string name="tip_timeline">點時間線展開每一步</string>
     <string name="tip_copy">長按訊息可以複製</string>
-    <string name="tip_drawer">向右滑開啟會話列表</string>
+    <string name="tip_drawer">向右滑開啟對話列表</string>
     <string name="tip_usage">點輸入框下面的用量檢視明細</string>
     <string name="tip_commands">/ 開啟命令列表</string>
     <string name="tip_undo">/undo 撤回上一輪</string>

@@ -13,12 +13,12 @@
     <string name="step_jobs">背景任務</string>
     <string name="step_message">留言</string>
     <string name="step_load_tools">載入工具</string>
-    <string name="step_sessions">列出會話</string>
+    <string name="step_sessions">列出對話</string>
     <string name="step_usage">查用量</string>
     <string name="step_ask">提問</string>
     <string name="step_packages">檢視套件</string>
     <string name="step_package">管理套件</string>
-    <string name="step_send_message">跨會話訊息</string>
+    <string name="step_send_message">跨對話訊息</string>
     <string name="step_schedule">定時觸發</string>
     <string name="step_not_run">未執行</string>
     <string name="step_show_detail">檢視詳情</string>
@@ -48,7 +48,7 @@
         <item quantity="other">給 %d 個子代理留言</item>
     </plurals>
     <plurals name="tl_messaged_sessions">
-        <item quantity="other">給 %d 個會話留言</item>
+        <item quantity="other">給 %d 個對話留言</item>
     </plurals>
     <plurals name="tl_agents">
         <item quantity="other">%d 個子代理</item>

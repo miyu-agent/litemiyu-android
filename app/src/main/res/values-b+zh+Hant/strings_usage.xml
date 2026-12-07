@@ -10,7 +10,7 @@
     <string name="turn_details">檢視這一輪的明細</string>
     <string name="copy_answer">複製這一輪的回答</string>
     <string name="copied">已複製</string>
-    <string name="session_usage_open">檢視這個會話的用量</string>
+    <string name="session_usage_open">檢視這個對話的用量</string>
     <!-- 输入框下面那一行（docs/02 第二十节）：带文字的写法，缓存放不下时缩短；叫法照终端 side.hit、side.total -->
     <string name="usage_total">累計 %1$s</string>
     <string name="usage_hit_full">快取命中 %1$s%%</string>

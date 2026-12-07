@@ -17,13 +17,13 @@
          enter、open_output、follow、no_output；empty 去掉了 LiteMiyu 没有的待办、展示文件） -->
     <string name="side_files">檔案修改</string>
     <string name="side_files_count">%1$d 個檔案</string>
-    <string name="side_files_empty">這個會話還沒有改過檔案</string>
+    <string name="side_files_empty">這個對話還沒有改過檔案</string>
     <string name="side_done_tasks">已完成（%1$d）</string>
     <string name="side_stopping_all">停止中</string>
     <string name="side_collapse">收起</string>
     <string name="side_expand">展開</string>
-    <string name="side_empty">這個會話還沒有背景任務和檔案修改</string>
-    <string name="side_enter_agent">開啟這個子代理的會話</string>
+    <string name="side_empty">這個對話還沒有背景任務和檔案修改</string>
+    <string name="side_enter_agent">開啟這個子代理的對話</string>
     <string name="side_open_output">看輸出</string>
     <string name="side_follow">跟著最新的</string>
     <string name="side_no_output">（暫無輸出）</string>

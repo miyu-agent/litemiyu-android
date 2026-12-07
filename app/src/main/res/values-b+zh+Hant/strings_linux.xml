@@ -8,7 +8,7 @@
     <string name="linux_page_sub">AI 的命令可以在一個 Linux 發行版裡執行，用 python3、git 和套件管理器裝別的開發工具。</string>
     <string name="linux_recommended">推薦</string>
     <string name="linux_sizes">下載 %1$s · 裝好約 %2$s</string>
-    <string name="linux_no_abi">沒有適合這臺手機（%1$s）的版本</string>
+    <string name="linux_no_abi">沒有適合這台手機（%1$s）的版本</string>
     <string name="linux_with_tools">同時裝好 Python 和 git</string>
     <string name="linux_with_tools_note">python3、pip、venv、git、curl，裝好以後多佔約 %1$s</string>
     <string name="linux_free">手機還剩 %1$s</string>
@@ -40,7 +40,7 @@
     <string name="linux_fail_no_space">沒裝成：空間不夠。清理一些檔案以後重試。</string>
     <string name="linux_fail_unpack">沒裝成：解壓縮出錯。重試會重新解壓縮。</string>
     <string name="linux_fail_cancelled">已取消。</string>
-    <string name="linux_fail_unavailable">沒裝成：這個發行版沒有適合這臺手機的版本。</string>
+    <string name="linux_fail_unavailable">沒裝成：這個發行版沒有適合這台手機的版本。</string>
     <string name="linux_fail_format">沒裝成：這一版的 LiteMiyu 解不開這個發行版的包。</string>
     <string name="linux_tools_fail_network">%1$s 已裝好，但是 Python 和 git 沒裝上：連不上套件來源。檢查網路以後重試。</string>
     <string name="linux_tools_fail_no_space">%1$s 已裝好，但是 Python 和 git 沒裝上：空間不夠。清理一些檔案以後重試。</string>
@@ -86,7 +86,7 @@
     <string name="license_proot_source_note">PRoot 和 talloc 的原始碼網址、版本和檢查碼；合在一起的程式按 GNU 通用公共授權條款 3.0 提供（原文在下一項）</string>
     <string name="license_gpl3">GNU 通用公共授權條款 3.0</string>
     <string name="license_gpl3_note">PRoot 和 talloc 合在一起的程式使用的授權條款的原文</string>
-    <string name="license_distros_note">Linux 發行版（Ubuntu、Debian、Alpine）不隨應用分發：你選了以後從各自的官方網址下載，裡面的套件各有各的授權條款。</string>
+    <string name="license_distros_note">Linux 發行版（Ubuntu、Debian、Alpine）不隨應用程式分發：你選了以後從各自的官方網址下載，裡面的套件各有各的授權條款。</string>
     <string name="linux_tools_missing">Python 和 git 沒裝上</string>
     <!-- 失败、卡住时的说明和按钮（h68）：「跳过」「重试」并排；下了多少留着 -->
     <string name="linux_stage_cancelled">已取消</string>

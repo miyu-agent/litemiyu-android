@@ -15,21 +15,23 @@
     <string name="jobs_keep">繼續執行</string>
     <string name="jobs_stop_all">全部停止</string>
     <string name="jobs_stop_all_title">全部停止？</string>
-    <string name="jobs_stop_all_effect">停止這個會話裡所有正在進行的東西：目前這一輪、背景命令和子代理。停下的任務會在你下一次說話時一起告訴 AI。</string>
-    <string name="jobs_stop_all_effect_loop">停止這個會話裡所有正在進行的東西：目前這一輪、背景命令、子代理，和迴圈、定時觸發。停下的任務會在你下一次說話時一起告訴 AI。</string>
+    <string name="jobs_stop_all_effect">停止這個對話裡所有正在進行的東西：目前這一輪、背景命令和子代理。停下的任務會在你下一次說話時一起告訴 AI。</string>
+    <string name="jobs_stop_all_effect_loop">停止這個對話裡所有正在進行的東西：目前這一輪、背景命令、子代理，和循環、定時觸發。停下的任務會在你下一次說話時一起告訴 AI。</string>
     <string name="interrupted_jobs">背景仍有 %1$d 個任務在執行</string>
     <string name="woke_report">背景任務的回報</string>
     <!-- 子代理的状态行、切进去看（docs/02 第二十一节）：照终端 jobs.main、more、more_above、child_tag -->
-    <string name="agents_main">主會話</string>
+    <string name="agents_main">主對話</string>
     <string name="agents_more">還有 %d 個</string>
     <!-- 收着的子代理名字后面：它直接派的、还在跑的有几个（终端 TR-2 写死的「（+N）」，全角括号，中英文一样） -->
     <string name="agents_folded">（+%d）</string>
     <string name="agents_tag">子代理 · %s</string>
-    <string name="agents_to_main">回到主會話</string>
-    <string name="agents_back">回到主會話</string>
+    <string name="agents_to_main">回到主對話</string>
+    <string name="agents_back">回到主對話</string>
     <string name="agents_read_only">子代理的對話只能檢視</string>
+    <!-- 核心 agents ≥ 2：不能往里说话的子代理（停了、叫不起来、以前的运行里派的），同核心 session_stopped 那一句（docs/01 第三十节） -->
+    <string name="agents_stopped">這個子代理已經停了，不能再往裡說話</string>
     <!-- 别的会话发来的话（docs/02 第二十二节） -->
-    <string name="peer_open">切到這個會話</string>
-    <string name="peer_gone">這個會話已經不在了。</string>
+    <string name="peer_open">切到這個對話</string>
+    <string name="peer_gone">這個對話已經不在了。</string>
     <string name="peer_mail">有留著的訊息</string>
 </resources>

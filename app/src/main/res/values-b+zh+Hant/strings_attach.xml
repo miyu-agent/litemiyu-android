@@ -17,7 +17,7 @@
     <string name="attach_too_many">一條訊息最多帶 9 張圖片和 9 個檔案。</string>
     <!-- 照 miyu-web too_long_attached：「这段话太长，已转成附件 {name}，按回车发送」 -->
     <string name="attach_text_to_file">這段文字太長，已轉成附件 %1$s</string>
-    <string name="attach_no_camera">這臺裝置上沒有相機應用。</string>
+    <string name="attach_no_camera">這台裝置上沒有相機應用程式。</string>
     <string name="attach_large_title">要複製這個大檔案嗎？</string>
     <string name="attach_large_body">%1$s 有 %2$s，會複製到工作目錄下的「附件」資料夾裡。</string>
     <string name="attach_large_copy">複製</string>
@@ -34,11 +34,11 @@
     </plurals>
     <string name="attach_close">關閉</string>
     <string name="attach_file_actions">檔案操作</string>
-    <string name="attach_open_with">用其他應用開啟</string>
+    <string name="attach_open_with">用其他應用程式開啟</string>
     <string name="attach_share">分享</string>
     <string name="attach_file_missing">這個檔案已經不存在了。</string>
-    <string name="attach_cannot_share_here">這個位置的檔案不能交給其他應用。</string>
-    <string name="attach_no_app">沒有能開啟這個檔案的應用。</string>
+    <string name="attach_cannot_share_here">這個位置的檔案不能交給其他應用程式。</string>
+    <string name="attach_no_app">沒有能開啟這個檔案的應用程式。</string>
     <string name="attach_image_unreadable">圖片無法顯示：%1$s</string>
     <string name="attach_web_tap">圖片 · 點選載入</string>
     <string name="attach_web_load">載入圖片</string>

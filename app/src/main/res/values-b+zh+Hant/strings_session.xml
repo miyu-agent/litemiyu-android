@@ -3,22 +3,22 @@
 <!-- 会话的菜单、改名、导出、「这个会话」面板。字的来处：miyu-web resources/text/*.json 的 sidebar、export、status_box；
      终端 resources/tui/text/*.json 的 rename、status，resources/tui/cli/*.json 的 session.you、session.reply。 -->
 <resources>
-    <string name="session_menu">會話操作</string>
-    <string name="copy_session_id">複製會話編號</string>
+    <string name="session_menu">對話操作</string>
+    <string name="copy_session_id">複製對話編號</string>
     <string name="rename">重新命名</string>
     <string name="export_menu">匯出…</string>
     <string name="session_delete">刪除</string>
     <string name="rename_retitle">重新生成標題</string>
     <string name="rename_clear_ask">清除標題？</string>
-    <string name="rename_clear_text">會話列表裡改回顯示第一句話。</string>
+    <string name="rename_clear_text">對話列表裡改回顯示第一句話。</string>
     <string name="rename_clear">清除</string>
     <string name="rename_done">已改名：%1$s</string>
     <string name="rename_removed">已清除標題</string>
     <string name="rename_retitling">正在重新生成標題…</string>
     <string name="rename_queued">這一輪還在回答，回答完以後改名</string>
-    <string name="session_id_copied">已複製會話編號</string>
+    <string name="session_id_copied">已複製對話編號</string>
 
-    <string name="export_title">匯出會話</string>
+    <string name="export_title">匯出對話</string>
     <string name="export_thinking">帶思考</string>
     <string name="export_tools">工具</string>
     <string name="export_tools_line">一行</string>

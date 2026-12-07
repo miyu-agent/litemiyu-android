@@ -5,7 +5,7 @@
 <resources>
     <!-- 设置页共用 -->
     <string name="settings_waiting_core">正在等待 LiteMiyu 的核心啟動…</string>
-    <string name="settings_unsupported">這個版本的 LiteMiyu 核心不支援在應用裡修改設定。</string>
+    <string name="settings_unsupported">這個版本的 LiteMiyu 核心不支援在應用程式裡修改設定。</string>
     <string name="settings_broken">設定檔讀不懂，設定現在只能檢視：%1$s</string>
     <string name="loading">正在載入…</string>
     <string name="saving">正在儲存…</string>
@@ -21,9 +21,9 @@
     <string name="menu_providers">供應商和模型</string>
     <string name="menu_providers_note">供應商、預設模型</string>
     <string name="menu_general">通用</string>
-    <string name="menu_general_note">語言、新會話、壓縮、使用者提示詞</string>
+    <string name="menu_general_note">語言、新對話、壓縮、使用者提示詞</string>
     <string name="menu_prompt">提示詞</string>
-    <string name="menu_prompt_note">每個會話開頭交給模型的一段話</string>
+    <string name="menu_prompt_note">每個對話開頭交給模型的一段話</string>
     <string name="menu_about">關於</string>
     <string name="menu_about_note">版本、開源授權、原始碼</string>
 
@@ -121,12 +121,12 @@
     <string name="max_length">最多 %1$d 個字</string>
 
     <!-- 提示词 -->
-    <string name="prompt_description">每個會話開頭交給模型的一段話。修改以後，新會話開始使用。</string>
+    <string name="prompt_description">每個對話開頭交給模型的一段話。修改以後，新對話開始使用。</string>
     <string name="prompt_builtin">提示詞沒有改過，現在用的就是內建的那一份。</string>
     <string name="prompt_builtin_empty">提示詞沒有改過，內建的那一份是空的（不新增任何內容）。</string>
     <string name="prompt_placeholder">寫下希望 AI 遵守的規則</string>
     <string name="reset_builtin">恢復內建</string>
-    <string name="prompt_saved">提示詞已儲存，新會話開始使用。</string>
+    <string name="prompt_saved">提示詞已儲存，新對話開始使用。</string>
     <string name="prompt_reset_ask">恢復成內建的提示詞？</string>
     <string name="prompt_reset_ask_note">你改過的內容會被去掉，以後跟著內建的那一份走。</string>
     <string name="unsaved_title">放棄沒有儲存的改動？</string>
@@ -135,14 +135,14 @@
     <string name="keep_editing">繼續編輯</string>
 
     <!-- 关于 -->
-    <string name="about_text">一個輕量的 AI 助手。這個應用在手機上執行 LiteMiyu 的核心。</string>
-    <string name="app_version">應用的版本</string>
+    <string name="about_text">一個輕量的 AI 助手。這個應用程式在手機上執行 LiteMiyu 的核心。</string>
+    <string name="app_version">應用程式的版本</string>
     <string name="core_version">核心的版本</string>
     <string name="core_version_unknown">核心還沒有啟動</string>
     <string name="source_code">原始碼</string>
     <string name="source_code_note">LiteMiyu Android 版以 GNU AGPL 3.0 授權釋出，你可以在這個網址取得完整的原始碼。</string>
     <string name="licenses">開源授權</string>
-    <string name="licenses_note">這個應用、LiteMiyu 的核心和它們帶的軟體</string>
+    <string name="licenses_note">這個應用程式、LiteMiyu 的核心和它們帶的軟體</string>
     <string name="license_app">LiteMiyu Android 版</string>
     <string name="license_app_note">GNU Affero 通用公共授權條款 3.0（僅此版本）</string>
     <string name="license_core">核心帶的第三方軟體</string>
@@ -151,10 +151,10 @@
     <string name="license_webpki_note">版本 %1$s，核心在 Android 上使用的 Mozilla 根憑證。CDLA-Permissive-2.0</string>
     <string name="license_lucide_note">對話時間線和訊息下面按鈕的圖示，和 miyu-web 用的同一套。ISC</string>
     <string name="license_lucide">Lucide</string>
-    <string name="license_deps">應用用到的函式庫</string>
+    <string name="license_deps">應用程式用到的函式庫</string>
     <string name="license_deps_note">Jetpack Compose、Kotlin 協程、Kotlin 標準函式庫和它們依賴的函式庫</string>
     <string name="license_apache">Apache 授權條款 2.0</string>
-    <string name="license_apache_note">應用用到的函式庫所用的授權條款的原文</string>
+    <string name="license_apache_note">應用程式用到的函式庫所用的授權條款的原文</string>
 
     <!-- 首次引导 -->
     <string name="onboarding_title">歡迎使用 LiteMiyu</string>
@@ -202,6 +202,6 @@
     <string name="onb_begin">開始</string>
     <!-- 应用这头认出来的失败（h68）：不给人看英文的异常名 -->
     <string name="settings_core_gone">LiteMiyu 的核心退出了，這一步沒有做完。回到對話頁重新啟動核心以後再試。</string>
-    <string name="settings_bad_reply">LiteMiyu 的核心給的回答這一版的應用讀不懂。再試一次；一直這樣的話請更新應用。</string>
+    <string name="settings_bad_reply">LiteMiyu 的核心給的回答這一版的應用程式讀不懂。再試一次；一直這樣的話請更新應用程式。</string>
     <string name="test_cancelled">已停下。可以再提交一次。</string>
 </resources>
