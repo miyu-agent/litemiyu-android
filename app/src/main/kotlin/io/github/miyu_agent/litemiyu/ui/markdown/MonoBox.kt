@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -26,8 +25,11 @@ val MonoStyle = TextStyle(fontFamily = Mono, fontSize = 13.sp, lineHeight = 18.s
 @Composable
 fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle) {
     val lines = remember(text) { text.removeSuffix("\n").split('\n') }
+    // 滚到哪儿记在回答那一项上（[ScrollKeep]）：正文出完时这一块被重新建，位置不回到开头
+    val key = keepKey("mono", text)
+    val across = rememberKeptScroll(key)
     if (lines.size <= LAZY_LINES) {
-        Box(modifier.horizontalScroll(rememberScrollState())) {
+        Box(modifier.horizontalScroll(across)) {
             Text(text.removeSuffix("\n"), style = style, color = color, softWrap = false)
         }
     } else {
@@ -36,7 +38,8 @@ fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight
             modifier
                 .fillMaxWidth()
                 .heightIn(max = maxHeight.dp)
-                .horizontalScroll(rememberScrollState()),
+                .horizontalScroll(across),
+            state = rememberKeptList(key),
         ) {
             items(lines.size) { k -> Text(lines[k], style = style, color = color, softWrap = false) }
         }

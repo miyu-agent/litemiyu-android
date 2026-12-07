@@ -48,9 +48,11 @@ import io.github.miyu_agent.litemiyu.engine.Compacting
 import io.github.miyu_agent.litemiyu.engine.Restorable
 import io.github.miyu_agent.litemiyu.ui.asking.AskRecordView
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.markdown.LocalScrollKeep
 import io.github.miyu_agent.litemiyu.ui.markdown.LocalStreaming
 import io.github.miyu_agent.litemiyu.ui.Motion
 import io.github.miyu_agent.litemiyu.ui.markdown.MarkdownBlock
+import io.github.miyu_agent.litemiyu.ui.markdown.ScrollKeep
 import io.github.miyu_agent.litemiyu.ui.markdown.blockSpacing
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.flow.StateFlow
@@ -300,10 +302,14 @@ private fun ItemView(
                 .padding(start = 16.dp, end = 16.dp, top = top, bottom = bottom)
             // 正在长的那一块不放进 SelectionContainer：可选中的字每次排版都要多做一遍选区的登记和位置的跟踪，流式时
             // 每 50 毫秒一次；长完了再包上，可以长按复制。
-            if (item.live) {
-                LiveAnswer(item, live, m)
-            } else {
-                SelectionContainer(m) { MarkdownBlock(item.block) }
+            // 代码块、表格滚到哪儿记在这一项上：长完的那一刻换成包了 SelectionContainer 的那一份、块被重新建，位置不回到开头
+            val keep = remember(item.key) { ScrollKeep() }
+            CompositionLocalProvider(LocalScrollKeep provides keep) {
+                if (item.live) {
+                    LiveAnswer(item, live, m)
+                } else {
+                    SelectionContainer(m) { MarkdownBlock(item.block) }
+                }
             }
         }
         is ChatItem.Steps -> StepsAt(item, live, cwd, open)

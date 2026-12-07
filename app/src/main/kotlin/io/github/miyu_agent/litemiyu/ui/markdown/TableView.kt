@@ -4,7 +4,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -19,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.markdown.Align
 import io.github.miyu_agent.litemiyu.markdown.MdBlock
+import io.github.miyu_agent.litemiyu.markdown.plainText
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -35,7 +35,9 @@ fun TableView(table: MdBlock.Table, modifier: Modifier = Modifier) {
     val grid = remember { Grid() }
     BoxWithConstraints(modifier) {
         val room = constraints.maxWidth
-        Box(Modifier.horizontalScroll(rememberScrollState())) {
+        // 横着滚到哪儿记在回答那一项上（[ScrollKeep]）：正文出完时这一块被重新建，位置不回到开头
+        val key = remember(table.header) { keepKey("table", table.header.joinToString("|") { it.plainText() }) }
+        Box(Modifier.horizontalScroll(rememberKeptScroll(key))) {
             Layout(
                 modifier = Modifier.drawBehind {
                     // 线的粗细、颜色、画不画竖线，表头垫不垫底，照 [MdType]（docs/02 第四节「正文的排版」）
