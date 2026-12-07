@@ -4,6 +4,8 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -72,6 +74,36 @@ class FollowerHandTest {
         assertEquals(0f, f.bridge)
         // 人拖的头一下放开了点开时的钉（网页 leave 清 hold）
         assertEquals(0L, f.pinUntil)
+    }
+
+    @Test
+    fun `钉着、展开的过渡还在走，人一拖就放开，下一次对账不再照过渡续上`() {
+        val f = follower()
+        // 点开一步，展开的过渡一直在走（机器忙时过渡晚开始，MS-1 照它把钉往后挪）
+        f.pinFor(Tl.FOLD_MS + 200L) { true }
+        assertTrue(f.pinHeld(System.nanoTime()))
+        f.hand.drag(System.nanoTime())
+        f.leave()
+        // 不清 pinMoving 的话这里照「过渡还在走」又续上 200 毫秒，人拖的被钉回
+        assertFalse("人一拖，钉就放开", f.pinHeld(System.nanoTime()))
+        f.resync(layout(300))
+        f.hand.lift()
+        f.measured(layout(300))
+        assertEquals(0f, f.scrollAsk)
+        assertEquals(0f, f.bridge)
+    }
+
+    @Test
+    fun `人滚了列表没重排，最上面看得见的那一行也照人滚到的记`() {
+        val f = follower()
+        // 参照：展开的那一段（比视口高）的上沿离视口下沿 2500
+        assertEquals("t1.0", f.reflow.topKey)
+        assertEquals(2500f, f.reflow.topEdge)
+        // 人甩到一半、最后几帧没重排：HandScroll 记下人滚到哪，往上翻着转屏时照这一行放（MS-4）
+        f.hand.drag(System.nanoTime())
+        f.resync(layout(653))
+        assertEquals("t1.0", f.reflow.topKey)
+        assertEquals(3153f, f.reflow.topEdge)
     }
 
     companion object {

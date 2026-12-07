@@ -98,4 +98,7 @@ internal fun Follower.handOff() {
 internal fun Follower.resync(info: LazyListLayoutInfo = state.layoutInfo) {
     lastEdges.clear()
     for (it in info.visibleItemsInfo) lastEdges[it.key] = it.edge() - unseen
+    // 最上面看得见的那一行也照人滚到的记（转屏、改字体时照它放回去，第十一节第 21 条）。[placed] 原来管这件事，可是这里先把参照记成了
+    // 滚过的，它看到「没挪」就不记了：人甩的最后几帧没重排时 [noteTop] 停在甩到一半，往上翻着转屏又会丢位置（MS-4 修的那一处）
+    if (lastView > 0) noteTop(info.visibleItemsInfo, lastView)
 }
