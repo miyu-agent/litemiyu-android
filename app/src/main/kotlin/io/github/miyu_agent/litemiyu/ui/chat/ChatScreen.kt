@@ -97,7 +97,7 @@ import io.github.miyu_agent.litemiyu.ui.side.SideCard
 /**
  * 对话页（docs/02 第三节的 1）：顶栏、核心退出的提示、消息列表、输入框（两行，docs/02 第二十节）、输入框下面那一行用量；换模型、
  * 这个会话的状态（点用量那一行）两个底部面板，右侧边栏（后台任务、文件修改，docs/02 第十八节）和从它点进去的后台命令输出页。
- * 内容限宽 [ChatFit.COLUMN_MAX]（980dp，照 miyu-web）居中（平板、大窗口）。
+ * 对话那一列限宽 [ChatFit.columnMax]（一行约 45 个汉字）居中（平板、大窗口），顶栏铺满整宽。
  */
 @Composable
 fun ChatScreen(
@@ -231,22 +231,24 @@ fun ChatScreen(
                 .then(receiver?.modifier ?: Modifier),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                Modifier
-                    .widthIn(max = ChatFit.COLUMN_MAX)
-                    .fillMaxSize(),
-            ) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // 矮窗口里键盘开着（横屏打字）：顶栏让出来，输入框上面还看得见两行正文；键盘收了顶栏回来（docs/02 第二十八节第 1 条）。
-                // 跟着键盘一起收、一起回来（[KeyboardYield]），正文不一下子跳上去
+                // 跟着键盘一起收、一起回来（[KeyboardYield]），正文不一下子跳上去。顶栏铺满整宽，下面那一列（正文到用量那一行）照可读性限宽居中（[ChatFit.columnMax]，第 5 条）
                 KeyboardYield(WindowFit.short()) {
                     ChatTopBar(s, menuDot, side, jobs?.running ?: 0, onOpenDrawer, onBack = engine::backToMain)
                 }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .widthIn(max = ChatFit.columnMax(LocalDensity.current))
+                        .fillMaxWidth(),
+                ) {
                 CoreBanner(core, onRestart = engine::restart, onHelp = onBackgroundHelp)
                 // 对话、提示、运行状态行、附件区叠在一格里：命令列表浮在它们上面、贴着输入框，不推正文（docs/02 第八节第 7 条）
                 BoxWithConstraints(Modifier.weight(1f)) {
                     // 矮窗口（横屏、分屏、键盘开着）：消息列表至少留三行正文的高，输入框上面那一叠放不下时在它自己的范围里滚
                     // （docs/02 第二十八节第 1 条；只加这一层，那一叠平常的排法不动）
-                    val stackMax = ChatFit.stackMax(maxHeight, LocalDensity.current)
+                    val stackMax = ChatFit.stackMax(maxHeight, LocalDensity.current, tray = WindowFit.short() && drafts.isNotEmpty())
                     Column(Modifier.fillMaxSize()) {
                         Box(Modifier.weight(1f)) {
                             val status = s.status
@@ -273,6 +275,8 @@ fun ChatScreen(
                         // 换了矮不矮（转屏、分屏拖动）从那一头重新开始：两种的滚动值方向相反
                         val shortStack = WindowFit.short()
                         val stackScroll = remember(shortStack) { ScrollState(0) }
+                        // 矮窗口里贴了图、文件：那一叠滚到底，附件区露出来（[RevealTray]）
+                        val revealTray = revealTray(shortStack && drafts.isNotEmpty(), drafts.size, stackMax)
                         Column(Modifier.heightIn(max = stackMax).verticalScroll(stackScroll, reverseScrolling = !shortStack).testTag("chat_stack")) {
                         s.error?.let { err ->
                             Text(
@@ -289,7 +293,7 @@ fun ChatScreen(
                             focusManager.clearFocus()
                             keyboard?.hide()
                         })
-                        if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove)
+                        if (attacher != null) AttachTray(drafts, visionHint, onRemove = attacher::remove, modifier = revealTray)
                         }
                     }
                     CommandOverlay(
@@ -372,8 +376,12 @@ fun ChatScreen(
                 val compact = remember(slash) { { slash.sendCore("/compact") } }
                 UnderKeyboard {
                     // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；状态面板写的是主会话的名字、工作区，点了不开
-                    UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
-                        jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
+                    // 矮窗口里提问的抽屉开着时这一行让出来（[UsageYield]，docs/02 第二十八节第 6 条）
+                    UsageYield(WindowFit.short() && pending.isNotEmpty()) {
+                        UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
+                            jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
+                    }
+                }
                 }
             }
             // 拖着图、文件悬在对话页上时盖一层「把文件拖到这里」

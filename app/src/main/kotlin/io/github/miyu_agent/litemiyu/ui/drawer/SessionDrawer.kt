@@ -216,7 +216,9 @@ fun SessionDrawer(
         // 最上面多了会话（新开的、刚有动静的排到最前）时回到顶上：不然列表照旧钉着原来那一行，新的、在跑的被挤到上面看不见
         val listState = rememberLazyListState()
         val top = shown.firstOrNull()?.sessionId
-        LaunchedEffect(top) { listState.scrollToItem(0) }
+        // 转屏、分屏拖动让「矮不矮」变了也回到顶上：矮窗口里头是列表的第一项，列表认着第一行可见的那一项（照 key），头插进来以后
+        // 原来的第一个会话还在顶上，头（新会话、「会话」那一行）被挤出去，打开抽屉看不见「新会话」
+        LaunchedEffect(top, short) { listState.scrollToItem(0) }
         val order = shown.map { it.sessionId }
         // 删掉的几行一起淡出、下面的同时补上来，换了先后的滑过去（miyu-web `item-out` 0.26 秒、`slide`）；系统「移除动画」时直接到位
         val itemMotion: androidx.compose.foundation.lazy.LazyItemScope.() -> Modifier = {

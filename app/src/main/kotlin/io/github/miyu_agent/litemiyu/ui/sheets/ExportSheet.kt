@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
@@ -85,7 +87,8 @@ fun ExportSheet(engine: Engine, sessionId: String, onDismiss: () -> Unit) {
         }
     }
     ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))) {
-        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+        // 矮窗口里面板放不下时自己能滚（页底「复制」「分享」够得着；docs/02 第二十八节第 8 条）
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(stringResource(R.string.export_title), color = c.accent, fontWeight = FontWeight.Bold, style = BodyStyle)
             Spacer(Modifier.size(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

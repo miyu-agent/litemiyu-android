@@ -48,6 +48,8 @@ import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.WindowFit
+import io.github.miyu_agent.litemiyu.ui.chat.KeyboardYield
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -77,6 +79,8 @@ fun SettingsPage(
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+            // 矮窗口里键盘开着时顶栏让出来（同对话页，docs/02 第二十八节第 7 条）：正在填的那一格才露得全；键盘收了回来，系统的返回键照旧
+            KeyboardYield(WindowFit.short()) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 if (backArrow) {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
@@ -98,6 +102,7 @@ fun SettingsPage(
                     modifier = Modifier.weight(1f).onLine(rememberLineSlot(titleStyle)),
                 )
                 actions()
+            }
             }
             val body = Modifier.fillMaxWidth().weight(1f)
             Column(if (scroll) body.verticalScroll(rememberScrollState()) else body, content = content)

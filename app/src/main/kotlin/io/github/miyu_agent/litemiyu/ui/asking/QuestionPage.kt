@@ -160,8 +160,15 @@ private fun NotesRow(s: AskState, drafts: Map<String, String>, editing: Edit?, a
 @Composable
 internal fun QuestionHead(text: String) {
     val c = LocalLm.current
-    // 照这种字量出四行有多高（字体放大时 sp 换 dp 不一定是线性的，不自己乘）。矮窗口里两行：抽屉只有六成高，问题钉着两行、
-    // 选项露出一项半（docs/02 第二十八节第 2 条）
+    // 矮窗口里问题不钉着（[DrawerFrame]），在外面那一块和选项一起滚：自己不封顶、不另套滚动（docs/02 第二十八节第 6 条）；
+    // 键盘开着时照旧钉着、最多两行（[QUESTION_LINES_SHORT]）
+    if (WindowFit.short() && LocalHeadScrolls.current) {
+        Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp).testTag("ask_question")) {
+            Text(text, style = AskLook.Question, color = c.text)
+        }
+        return
+    }
+    // 照这种字量出四行有多高（字体放大时 sp 换 dp 不一定是线性的，不自己乘）
     val measurer = rememberTextMeasurer()
     val n = if (WindowFit.short()) QUESTION_LINES_SHORT else QUESTION_LINES
     val lines = remember(measurer, n) { List(n) { "国" }.joinToString("\n") }
@@ -181,7 +188,7 @@ internal fun QuestionHead(text: String) {
 /** 问题钉在上面时最高几行（再长在这一块里滚）。 */
 private const val QUESTION_LINES = 4
 
-/** 矮窗口里问题钉在上面时最高几行。 */
+/** 矮窗口里键盘开着、问题钉在上面时最高几行。 */
 private const val QUESTION_LINES_SHORT = 2
 
 /** 「确认」页（两道题及以上）：一道一行「短名：回答」，没答的红色「未回答」；「提交」在右下角（没答的那道交空的）。 */

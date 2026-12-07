@@ -118,7 +118,11 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
         }
         // 横屏这类矮的窗口里键盘开着时，步骤条先让出地方（帮手九十五：填密钥那一页原来只露出密钥框的一条边）；键盘收了就回来
         val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        if (!(imeOpen && WindowFit.short())) StepHeader(names, at)
+        val short = WindowFit.short()
+        // 矮窗口里步骤条跟着内容一起滚（[LocalStepHeader]，1080×900 的窗口里钉着它正文只剩两行高），键盘开着时让出来
+        val header: @Composable () -> Unit = { StepHeader(names, at) }
+        if (!short) header()
+        androidx.compose.runtime.CompositionLocalProvider(LocalStepHeader provides header.takeIf { short && !imeOpen }) {
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
             // 配色一步不显示了（steps(theme = false)）；万一走到也直接往下。
@@ -141,6 +145,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             OnbStep.DONE -> StepScaffold(StepButtons(onSkip = null, onNext = next, nextLabel = R.string.start_using)) {
                 DoneStep(state, hub, linux)
             }
+        }
         }
     }
 }
@@ -179,7 +184,13 @@ data class StepButtons(
 @Composable
 fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val body = Modifier.weight(1f).fillMaxWidth()
-    Column(if (scroll) body.verticalScroll(rememberScrollState()) else body, content = content)
+    // 矮窗口里步骤条在这一步的滚动区最上面（[LocalStepHeader]）；这一步自己管滚动时（scroll = false）钉在上面
+    val header = LocalStepHeader.current
+    if (header != null && !scroll) header()
+    Column(if (scroll) body.verticalScroll(rememberScrollState()) else body) {
+        if (header != null && scroll) header()
+        content()
+    }
     // 两个按钮都没有的（这一步的按钮在内容里，例如 Linux 环境没装成的卡片上的「跳过」「重试」）：不画空着的一排
     if (buttons.onSkip == null && buttons.onNext == null) return
     Row(

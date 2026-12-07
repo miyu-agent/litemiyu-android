@@ -90,7 +90,9 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
                 tag = "model_search",
             )
         }
-        LazyColumn(Modifier.heightIn(max = 420.dp).padding(top = 4.dp), state = list) {
+        // 矮窗口里面板整个只有两百多 dp：列表自己在剩下的高里滚，下面「思考程度」那一行先留出位置（不然它被列表挤到面板外面，够不着）；
+        // 窗口高的时候列表照旧按内容高、最高 420dp（docs/02 第二十八节第 8 条）
+        LazyColumn(Modifier.weight(1f, fill = false).heightIn(max = 420.dp).padding(top = 4.dp), state = list) {
             if (shown.isEmpty()) item { NoMatch() }
             items(shown, key = { it.value }) { o ->
                 val current = o.value == model.currentValue

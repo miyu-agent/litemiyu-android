@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.ui.WindowFit
+import io.github.miyu_agent.litemiyu.ui.chat.USAGE_LINE
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.Mono
@@ -72,6 +74,9 @@ internal object AskLook {
     const val HEAD_SHARE = 0.35f
 }
 
+/** 问题现在是不是在抽屉的滚动区里（跟着选项一起滚，[DrawerFrame] 定）：矮窗口里是，这时问题自己不封顶、不另套滚动。 */
+internal val LocalHeadScrolls = androidx.compose.runtime.compositionLocalOf { false }
+
 /** 选中的淡底（miyu-web `--accent-soft`）。 */
 @Composable
 internal fun accentSoft(): Color = LocalLm.current.accent.copy(alpha = 0.14f)
@@ -91,14 +96,20 @@ internal fun DrawerFrame(
 ) {
     val screen = LocalConfiguration.current.screenHeightDp
     val keyboard = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp().value }
-    // 矮窗口（横屏、分屏）里抽屉最高六成：选项至少露出一项半，上面的正文还留两行左右（docs/02 第二十八节第 2 条）
+    // 矮窗口（横屏、分屏）里抽屉最高六成，问题跟着选项滚，输入框下面那一行用量让出来（docs/02 第二十八节第 2、6 条）
     val share = if (WindowFit.short()) AskLook.MAX_SHARE_SHORT else AskLook.MAX_SHARE
-    val max = DrawerHeight.max(screen.toFloat(), keyboard, share, AskLook.MAX_SHARE_WITH_KEYBOARD)
+    // 矮窗口里用量那一行让出来的高也给抽屉（[io.github.miyu_agent.litemiyu.ui.chat.UsageYield]）；有键盘时这一行同样让着，所以两种都加，键盘收放时上限连续（[DrawerHeight]）
+    val yielded = if (WindowFit.short()) USAGE_LINE.value else 0f
+    val max = DrawerHeight.max(screen.toFloat(), keyboard, share, AskLook.MAX_SHARE_WITH_KEYBOARD) + yielded
     // 钉在上面的问题不超过抽屉的 [AskLook.HEAD_SHARE]：长的问题（横屏、分屏里抽屉矮）跟着选项一起滚，选项不被挤没（docs/02 第二十八节第 2 条）。
     // 问题在哪一处排都是同样的宽，量到的高不会因为挪了地方变，不来回跳
     var headPx by remember { mutableIntStateOf(0) }
-    val headScrolls = head != null && headPx > with(LocalDensity.current) { (max.coerceAtLeast(160f) * AskLook.HEAD_SHARE).dp.toPx() }
-    val measuredHead: @Composable () -> Unit = { Box(Modifier.onSizeChanged { headPx = it.height }) { head?.invoke() } }
+    // 矮窗口里抽屉只有一百多 dp：问题不钉着，跟着选项一起滚（docs/02 第二十八节第 6 条）。键盘开着时（正在写字）还是钉着、最多两行：
+    // 不然写字的框排在长问题下面，被键盘盖住看不见
+    val headScrolls = head != null && ((WindowFit.short() && keyboard <= 0f) || headPx > with(LocalDensity.current) { (max.coerceAtLeast(160f) * AskLook.HEAD_SHARE).dp.toPx() })
+    val measuredHead: @Composable () -> Unit = {
+        Box(Modifier.onSizeChanged { headPx = it.height }) { CompositionLocalProvider(LocalHeadScrolls provides headScrolls) { head?.invoke() } }
+    }
     Column(
         modifier
             .fillMaxWidth()

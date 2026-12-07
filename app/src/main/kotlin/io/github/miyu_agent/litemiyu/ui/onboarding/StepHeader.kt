@@ -38,6 +38,12 @@ import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
+ * 矮窗口里（docs/02 第二十八节第 7 条）步骤条不钉在上面，跟着这一步的内容一起滚：[StepScaffold] 在滚动区的最上面画它。
+ * 不是矮窗口、或键盘开着（让出来）时是 null。
+ */
+val LocalStepHeader = androidx.compose.runtime.compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
  * 首次引导上面的进度（docs/02 第七节第 5 条，照终端的做法写着每一步的名字、现在在哪一步）。
  * 放得下时一排：每一步一个小圆（做过的是勾、这一步是实心的序号、没到的是空心的序号）加名字；放不下（手机竖着的宽度，
  * 六步的中文名字就放不下）时是一条分成几段的进度条，下面一行「第几步，共几步 · 这一步的名字」。
