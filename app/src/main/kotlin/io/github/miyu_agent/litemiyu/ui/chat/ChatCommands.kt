@@ -33,6 +33,8 @@ import io.github.miyu_agent.litemiyu.engine.SlashTurns
 import io.github.miyu_agent.litemiyu.engine.TurnPlan
 import io.github.miyu_agent.litemiyu.engine.deleteSessions
 import io.github.miyu_agent.litemiyu.engine.loopStopsNow
+import io.github.miyu_agent.litemiyu.engine.loopStartsNow
+import io.github.miyu_agent.litemiyu.engine.startLoopNow
 import io.github.miyu_agent.litemiyu.engine.newSession
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.rename
@@ -180,7 +182,7 @@ class SlashRunner(
      * 字留在框里；`/loop off` 当场停掉循环（同输入框上面那一格的「停止循环」，回执照核心的那一句弹）。交回真的是这里办了。
      */
     private fun core(text: String, s: OpenSession, fromInput: Boolean): Boolean =
-        when (SlashCommands.coreLine(text, s.commands, s.running || s.reverting, engine.loopStopsNow)) {
+        when (SlashCommands.coreLine(text, s.commands, s.running || s.reverting, engine.loopStopsNow, engine.loopStartsNow)) {
             CoreLine.SEND -> false
             CoreLine.REFUSE -> {
                 say(refusal(Refusal.TURN_RUNNING))
@@ -190,6 +192,12 @@ class SlashRunner(
             CoreLine.STOP_LOOP -> {
                 if (fromInput) input.clearText()
                 s.sessionId?.let { engine.stopLoop(it, evenIfNone = true) }
+                true
+            }
+            // 一轮在跑时 `/loop <要说的话>`：当场开（同终端），你敲的那一句当场进正文，回执照 `/loop` 的回执弹
+            CoreLine.START_LOOP -> {
+                if (fromInput) input.clearText()
+                s.sessionId?.let { engine.startLoopNow(it, text.trim()) }
                 true
             }
         }

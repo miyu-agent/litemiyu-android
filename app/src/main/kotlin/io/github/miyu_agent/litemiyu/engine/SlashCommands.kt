@@ -119,12 +119,13 @@ object SlashCommands {
      * `_litemiyu/session/loop/stop`，[loopStopsNow]），这一轮照跑；`/loop` 开循环的排着，这一轮完了交（终端当场开、头一次落进这一轮，
      * ACP 上一轮在跑时 `session/prompt` 回「还在忙」，做不到：交核心的清单）。别的（核心以后报的）照排着的话排着。
      */
-    fun coreLine(text: String, commands: List<AvailableCommand>, running: Boolean, loopStopsNow: Boolean): CoreLine {
+    fun coreLine(text: String, commands: List<AvailableCommand>, running: Boolean, loopStopsNow: Boolean, loopStartsNow: Boolean = false): CoreLine {
         if (!running || !SlashNotice.isCommand(text, commands)) return CoreLine.SEND
         val name = typed(text.trim())
         return when {
             name == "compact" || name == "clear" -> CoreLine.REFUSE
             LoopWords.isOff(text) && loopStopsNow -> CoreLine.STOP_LOOP
+            LoopWords.isLoop(text) && !LoopWords.isOff(text) && loopStartsNow -> CoreLine.START_LOOP
             else -> CoreLine.SEND
         }
     }
@@ -193,6 +194,12 @@ enum class CoreLine {
 
     /** 当场停掉循环（[Engine.stopLoop]），这一轮照跑。 */
     STOP_LOOP,
+
+    /**
+     * 当场开循环（[Engine.startLoopNow]，核心 `loop` ≥ 3；终端在跑时敲 `/loop` 当场开），这一轮照跑；旧的核心没有这一样，照排着的话排着
+     * 等这一轮完了交（[SEND]）。
+     */
+    START_LOOP,
 }
 
 /** `/new` 怎么办。 */

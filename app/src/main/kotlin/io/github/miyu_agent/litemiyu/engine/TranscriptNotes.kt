@@ -68,6 +68,15 @@ internal fun Transcript.loopReceipt(started: Boolean) {
 }
 
 /**
+ * 一轮在跑时当场开循环（docs/01 第三十一节）：你敲的 `/loop …` 当场画进正文，接在这一轮已经出的后面（同终端：敲下去当场出现在正文里），
+ * 这一轮接下来的输出接在它后面。不另开一轮：这一轮的用时、收尾行、时间线照这一轮开始时的算（[Engine.startLoopNow]）。
+ */
+internal fun Transcript.typedInTurn(text: String) {
+    closeLive()
+    items.add(ChatItem.User("u$turn.typed${items.size}", text, 0))
+}
+
+/**
  * 往子代理说的、排着的那一句被它这一次请求带上了（核心推来原话，[Engine.heardByAgent]）：画成你说的话。它这一轮还在跑（[inTurn]）的接在这一轮
  * 已经出的后面、不另开一轮（同 [typedInTurn]：它下一次请求带上了，这一轮接着出的接在后面）；不在跑的开它的下一轮。和上一句是同一次带上的
  * （[after] 是上一句的行、中间还没有它的输出）并进那一个气泡，中间空一行（同主会话排着的几句一起发）。交回这一句所在的行。

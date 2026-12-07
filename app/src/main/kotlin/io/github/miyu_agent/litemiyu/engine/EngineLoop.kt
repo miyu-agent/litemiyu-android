@@ -2,6 +2,9 @@ package io.github.miyu_agent.litemiyu.engine
 
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.LoopApi
+import io.github.miyu_agent.litemiyu.acp.RpcException
+import io.github.miyu_agent.litemiyu.acp.notRunning
+import io.github.miyu_agent.litemiyu.acp.startLoop
 import io.github.miyu_agent.litemiyu.acp.stopLoop
 import kotlinx.coroutines.launch
 
@@ -81,3 +84,39 @@ fun Engine.stopLoop(sessionId: String, evenIfNone: Boolean = false) {
 
 /** 核心能当场停循环（[stopLoop] 不等这一轮结束）：详情里「这一轮结束以后停止」那一句只在不能时写。 */
 val Engine.loopStopsNow: Boolean get() = loopVersion >= LoopApi.STOP_VERSION
+
+/** 核心能在一轮在跑时当场开循环（[startLoopNow]，`loop` ≥ 3）；旧的核心照排着的话排着，这一轮完了交。 */
+val Engine.loopStartsNow: Boolean get() = loopVersion >= LoopApi.START_VERSION
+
+/**
+ * 一轮在跑时打的 `/loop <要说的话>`（[text] 是整句）：当场开（`_litemiyu/session/loop/start`，docs/01 第三十一节；同终端在跑时敲 `/loop`，
+ * `core/engine/looping.rs` 的 `land`）。你敲的那一句当场画进正文（同终端：敲下去当场出现在正文里；这一轮接下来的输出接在它后面，同重开以后
+ * 重放的样子），回执照 `/loop` 的回执弹一下（docs/02 第二十三节：不进正文），循环那一格照状态通知出来。这一轮还有下一次请求的那一次带上它；
+ * 没有的，这一轮完了核心接着开叫醒的一轮（`causes` 是空的，[woke] 不另画打头那一行）。
+ * 核心说这时已经没有在跑的一轮了（`not_running`：正好这一轮完了）：照闲着的做法发 `/loop …`（应用这头还当它在跑的，排着、这一轮收尾时交）。
+ * 别的错（读不懂、这个会话用不了循环）弹核心的话。
+ */
+fun Engine.startLoopNow(sessionId: String, text: String) {
+    scope.launch {
+        val chat = chatOf(sessionId) ?: return@launch
+        val id = chat.id ?: return@launch
+        val c = client ?: return@launch
+        try {
+            val got = c.startLoop(id, text.removePrefix("/loop").trim())
+            if (chat.session.running) {
+                // 你敲的那一句进正文：接在这一轮已经出的后面（这一轮的用时、收尾行照这一轮开始的时刻算）
+                chat.transcript.typedInTurn(text)
+                if (chat === shown()) throttle.flushNow()
+            }
+            if (got.said.isNotEmpty()) _jobNotes.tryEmit(JobNote.Said(got.said))
+        } catch (e: RpcException) {
+            if (!e.notRunning) return@launch run { _jobNotes.tryEmit(JobNote.Failed(e.message ?: e.javaClass.simpleName)) }
+            if (!chat.session.running && !chat.session.reverting) startTurn(chat, text) else {
+                queues.add(id, text, emptyList())
+                showQueue()
+            }
+        } catch (e: Exception) {
+            _jobNotes.tryEmit(JobNote.Failed(e.message ?: e.javaClass.simpleName))
+        }
+    }
+}

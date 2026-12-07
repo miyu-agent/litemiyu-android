@@ -59,10 +59,35 @@ object LoopApi {
 
     /** 有 [STOP] 的能力号。 */
     const val STOP_VERSION = 2
+
+    /** 一轮在跑时当场开循环（能力号 `loop` ≥ 3 的核心才有，只在 Android 的核心里有；docs/01 第三十一节）：同终端在跑时敲 `/loop`。 */
+    const val START = "_litemiyu/session/loop/start"
+
+    /** 有 [START] 的能力号。 */
+    const val START_VERSION = 3
 }
 
 /** `_litemiyu/session/loop/stop` 的回答：停掉了没有（本来没有的是 false），和核心的回执（照核心的语言，同 `/loop off` 的那一句）。 */
 data class LoopStopResult(val stopped: Boolean, val said: String)
+
+/**
+ * `_litemiyu/session/loop/start` 的回答：回执那一句 [said]（同 `/loop` 回执的字），[result] 是 `started`、`stopped`、`none`（同那一条的
+ * `_meta.litemiyu.notice.result`）。
+ */
+data class LoopStartResult(val said: String, val result: String?)
+
+/**
+ * 一轮在跑时当场开循环：[words] 是 `/loop` 后面的字（`5m 看看 CI`、`看看 CI`、空字、`off`）。核心当场办、不等这一轮；读不懂、会话闲着
+ * （`not_running`）、这个会话用不了循环（`loop_unavailable`）抛 [RpcException]。
+ */
+suspend fun AcpClient.startLoop(sessionId: String, words: String): LoopStartResult {
+    val o = decode(LoopApi.START) { resultObject(LoopApi.START, call(LoopApi.START, JSONObject().put("sessionId", sessionId).put("words", words))) }
+    return LoopStartResult(o.str("said").orEmpty(), o.obj("notice")?.str("result"))
+}
+
+/** 当场开循环时这个会话正好没有在跑的一轮了（`-32600`，`data.reason` 是 `not_running`）：照闲着的做法发 `/loop …`。 */
+val RpcException.notRunning: Boolean
+    get() = dataString("reason") == "not_running"
 
 suspend fun AcpClient.stopLoop(sessionId: String): LoopStopResult {
     val o = decode(LoopApi.STOP) { resultObject(LoopApi.STOP, call(LoopApi.STOP, JSONObject().put("sessionId", sessionId))) }

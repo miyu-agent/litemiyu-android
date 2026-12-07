@@ -17,6 +17,9 @@ internal fun Engine.woke(event: AcpEvent.Woke) {
     if (note.started) {
         // 你说的那一句已经发出去、核心排着它（一次只排一句）时，叫醒的一轮的内容接在那一句后面画；不另开一轮
         if (chat.session.running) return
+        // 原因是空的（一轮在跑时当场开的循环，这一轮没有下一次请求、完了接着开一轮答它，docs/01 第三十一节）：你敲的那一句已经在正文里，
+        // 不另画打头那一行
+        if (note.causes.isEmpty()) chat.transcript.newTurn(wallClock()) else
         chat.transcript.wokeTurn(WokeLines.lines(note.causes), WokeLines.jobs(note.causes), sessions = WokeLines.sessions(note.causes), fulls = WokeLines.fulls(note.causes))
         chat.wokeTurn = note.turn
         chat.spoke = true
