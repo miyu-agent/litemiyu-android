@@ -97,7 +97,9 @@ private fun Section(label: String, text: String, color: Color, mono: Boolean = t
     }
     Column {
         Text(label.uppercase(), color = tc.faint, style = Tl.Label, modifier = Modifier.padding(bottom = 3.dp))
-        Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+        // 滚的这一块和外面那块淡底一样宽（fillMaxWidth）：原来只有字那么宽，命令的输出一行很短时手指落在右边的空白里，碰不到它，
+        // 拖的是外面的列表，300 行只看得到前 16 行（帮手一百二十二）
+        Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
             SelectionContainer { Text(shown, color = color, style = if (mono) Tl.Pre else Tl.Soft) }
         }
     }

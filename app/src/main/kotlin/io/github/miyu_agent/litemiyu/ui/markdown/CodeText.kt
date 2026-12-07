@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.markdown
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -29,8 +30,10 @@ fun CodeBox(code: Colored, color: Color, modifier: Modifier = Modifier, maxHeigh
             Text(code.annotated(0, code.lineCount, ink), style = style, color = color, softWrap = false)
         }
     } else {
+        // 竖着滚的这一块占满代码块的宽（fillMaxWidth）：不然它只有最长那一行那么宽，行都短时手指落在右边空白里碰不到它（帮手一百二十二）
         LazyColumn(
             modifier
+                .fillMaxWidth()
                 .heightIn(max = maxHeight.dp)
                 .horizontalScroll(rememberScrollState()),
         ) {

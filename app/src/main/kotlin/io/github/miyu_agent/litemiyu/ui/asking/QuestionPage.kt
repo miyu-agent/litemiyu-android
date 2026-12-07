@@ -189,7 +189,7 @@ internal fun QuestionHead(text: String) {
             .heightIn(max = max)
             .testTag("ask_question"),
     ) {
-        Box(Modifier.verticalScroll(scroll)) { Text(text, style = AskLook.Question, color = c.text) }
+        Box(Modifier.fillMaxWidth().verticalScroll(scroll)) { Text(text, style = AskLook.Question, color = c.text) }
         // 下面还有没读到的：下沿淡出一小截，提示这一块能往下滚
         if (scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp).background(brush))
     }
