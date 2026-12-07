@@ -85,8 +85,6 @@ fun ChatDock(
             // （EngineAgentTalk.kt），不能撤回（约定没有），「立即发送」是打断它这一轮（核心接着开一轮说排着的，同终端两下 Esc）
             queue = s.agent?.let { MessageQueue(it.queued) } ?: queue,
             withdrawable = s.agent == null,
-            // 在和谁说话（终端写在输入框上边框的右边：暗色「子代理 · 名字」）：只在能往里说话时写，放在循环那一格的位置
-            talkTo = s.agent?.takeIf { it.talkable }?.let { it.tag.ifEmpty { stringResource(R.string.agents_tag, it.title) } },
             agents = agents,
             viewingAgent = viewing,
             onPickAgent = { job ->

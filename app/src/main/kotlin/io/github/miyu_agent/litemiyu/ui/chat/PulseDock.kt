@@ -7,7 +7,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -92,15 +91,13 @@ fun PulseDock(
     loop: io.github.miyu_agent.litemiyu.acp.LoopState? = null,
     onLoop: () -> Unit = {},
     withdrawable: Boolean = true,
-    talkTo: String? = null,
 ) {
     // 正在编辑一句（[Editor]）：最下面一行「正在编辑这一句 · 取消」，同排着的话一家；发出去时这一叠接着变成运行状态行，不收起再出来。
     // 子代理的状态行（[AgentBlock]，docs/02 第二十一节）在运行状态行下面、排着的话上面，和它们是一叠、一起出来收回
     // 开着循环（docs/02 第二十三节）：运行状态行那一行右边一格（终端 loop_tag、miyu-web loop-tag.js），没在跑时那一行只有它
-    // 切进子代理、能往它说话时（[talkTo]）：那一行右边暗色写在和谁说话，同循环那一格的位置，没在跑时那一行只有它
-    val shown = running || !queue.isEmpty || editing || agents.isNotEmpty() || loop != null || talkTo != null
+    val shown = running || !queue.isEmpty || editing || agents.isNotEmpty() || loop != null
     // 收回去的那一段照收之前最后的样子画：不然里面的行先没了，整叠一下矮一截再收（h48 量到每一轮结束时输入区上沿一帧跳 72 像素）
-    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents, loop, talkTo))
+    val face = lastShown(shown, DockFace(running, queue, editing, startedAt, retry, agents, loop))
     // 出来、收回去照一段收起的时长和曲线；发送时键盘在收，跟着键盘的进度走（[Unfold]，docs/02 第十一节）
     val traced = if (MotionTrace.on) Modifier.onGloballyPositioned { MotionTrace.pulseHeight = it.size.height } else Modifier
     Unfold(shown, "dock", Modifier.testTag("pulse").then(traced)) {
@@ -108,7 +105,7 @@ fun PulseDock(
         Column(Modifier.fillMaxWidth().padding(start = 30.dp, end = 16.dp, top = 6.dp, bottom = 6.dp)) {
             // 这一叠里的每一样（第一行、子代理那一块、每一条排着的话、编辑那一条）出来、收回去都是同一个过渡（[Unfold]），不一帧变完：
             // 这一叠的总高度怎么变都一帧一帧地变，正文那一头由跟随器照「底下被占掉多少」跟（docs/02 第十一节第 20 条）
-            val first = face.running || face.queue.held != null || face.loop != null || face.talkTo != null
+            val first = face.running || face.queue.held != null || face.loop != null
             val top = lastShown(first, face)
             // zIndex：这一行里能点的那几格（循环那一格、「立即发送」）触摸的范围往下伸进下一行时它们先接到（[touchAtLeast]）
             Unfold(first, "dock-first", Modifier.zIndex(1f)) { FirstRow(top, items, live, asking, onLoop, onSendNow) }
@@ -141,8 +138,7 @@ private fun FirstRow(
 ) {
     val held = face.queue.held
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
-        // 写着在和哪个子代理说话时运行状态行先排、不让（用时不被挤掉），那一格拿剩下的
-        Box(if (face.talkTo != null) Modifier else Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
             when {
                 face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
                 // 全部停下以后停着的（[Hold.STOPPED]）不另写一句：这一轮上面已经写着停下了，排着的和「发送」照旧露着（帮手九十六）
@@ -157,7 +153,6 @@ private fun FirstRow(
             }
         }
         face.loop?.let { LoopPill(it, onLoop) }
-        face.talkTo?.let { TalkTag(it, Modifier.weight(1f)) }
         if (!face.queue.isEmpty && (face.running || held != null)) {
             Text(
                 stringResource(if (face.running) R.string.send_now else R.string.send),
@@ -184,25 +179,7 @@ private data class DockFace(
     val retry: RetryState?,
     val agents: List<AgentRows.Row>,
     val loop: io.github.miyu_agent.litemiyu.acp.LoopState?,
-    val talkTo: String?,
 )
-
-/**
- * 在和哪个子代理说话：暗色一行（终端输入框上边框右边的「子代理 · 名字」，`ui/input_box.rs`），靠右；运行状态行、「立即发送」先排，
- * 这一格拿剩下的宽，放不下的截掉末尾。
- */
-@Composable
-private fun TalkTag(tag: String, modifier: Modifier) {
-    Text(
-        tag,
-        color = LocalLm.current.faint,
-        style = QueueStyle,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        textAlign = TextAlign.End,
-        modifier = modifier.padding(start = 12.dp).onLine(rememberLineSlot(QueueStyle)).testTag("talk_to"),
-    )
-}
 
 /** 正在编辑一句：「✎ 正在编辑这一句」，右边「取消」（同「立即发送」的样子）。终端输入框上沿「编辑上一条 · Esc 取消」。 */
 @Composable
