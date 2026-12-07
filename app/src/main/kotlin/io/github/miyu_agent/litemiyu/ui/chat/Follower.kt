@@ -331,7 +331,7 @@ class Follower(val state: LazyListState) {
         val dd = DockMotion.ledger.step()
         if (follow && atBottom()) {
             // 最底下那一行（上一帧也在的、最低的那一行）以上长出来的：它下面的不该被推下去（[followFrame] 的 mid）
-            followFrame(view, dv, l, kb, movedTop - hidden - seen, dd, items, movedLow?.let { movedTop - it } ?: 0f)
+            followFrame(view, dv, l, kb, movedTop - hidden - seen, dd, items, Reveal.midOf(movedTop, movedLow))
         } else {
             // 钉着：看着的那几行不动（最底下看得见的那一行的上沿），键盘弹出、收起也一样
             val ext = (movedLow ?: movedTop) - hidden - seen - dv

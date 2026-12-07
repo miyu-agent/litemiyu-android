@@ -208,4 +208,18 @@ class RevealTest {
         assertFalse(Reveal.settledForRelease(shrinking = 0, growing = 0, keyboardLeft = 400))
         assertTrue(Reveal.settledForRelease(shrinking = 0, growing = 0, keyboardLeft = 0))
     }
+
+    @Test
+    fun `最底下那一行以上长出来的才算在中间长：收尾行在叫醒那一行上面长`() {
+        // 帮手一百 AGENTS3（trace-ag-b1-a3-long-3 t=2721250 前后）：上一轮的收尾行在叫醒那一行上面一帧长 15～24，叫醒那一行（最底下）没动
+        assertEquals(24f, Reveal.midOf(movedTop = 24f, movedLow = 0f))
+        // 同一帧最底下那一行也长了 10（这一轮的收尾行）：中间长的只有 24，最底下的 10 照旧藏着滑上来
+        assertEquals(24f, Reveal.midOf(movedTop = 34f, movedLow = 10f))
+        // 只有最底下那一行在长（流式的字）、底下新来一行：不算中间
+        assertEquals(0f, Reveal.midOf(movedTop = 57f, movedLow = 57f))
+        // 上一帧的行这一帧都不在了：不算
+        assertEquals(0f, Reveal.midOf(movedTop = 57f, movedLow = null))
+        // 合起来：中间长的 24 里要藏的当场露，最底下那一行长的照旧藏着
+        assertEquals(24f, Reveal.midShown(Reveal.midOf(34f, 10f), glide = 34f))
+    }
 }

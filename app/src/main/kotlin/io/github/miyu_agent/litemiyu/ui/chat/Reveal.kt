@@ -88,6 +88,12 @@ object Reveal {
      * 里，这一截当场露（第十一节第 23 条）：最底下那一行不动，上面的跟着长同向往上，不把它下面的行先推下去、再滑回来。最底下那一行自己在长、
      * 底下新来一行的（流式的字、新的一步）照第 2 条藏着滑上来；长出来的先填垫着的空白（不满一屏靠上，底下的行往空白里走，不回头）。
      */
+    /**
+     * 最底下那一行（上一帧也在的、最低的那一行）以上长出来多少：最上面那一行挪了 [movedTop]，最底下那一行挪了 [movedLow]（倒着排，从视口下沿量：
+     * 最底下那一行自己长、底下新来一行，两者一起挪；它以上的行在长，只有最上面那一行挪）。没有可比的最底下那一行是 0。
+     */
+    fun midOf(movedTop: Float, movedLow: Float?): Float = movedLow?.let { movedTop - it } ?: 0f
+
     fun midShown(mid: Float, glide: Float): Float = if (mid >= 0.5f && glide > 0f) minOf(mid, glide) else 0f
 
     /**
