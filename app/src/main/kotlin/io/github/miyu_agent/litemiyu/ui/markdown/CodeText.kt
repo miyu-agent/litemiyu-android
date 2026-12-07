@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.markdown
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,15 +19,15 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import io.github.miyu_agent.litemiyu.ui.theme.SyntaxColors
 
 /**
- * 着了色的代码（[Colored]）：同 [MonoBox]（横向可滚、不折行；多于 [LAZY_LINES] 行的限高、只排看得见的几行），字是原文，
+ * 着了色的代码（[Colored]）：同 [MonoBox]（横向可滚、不折行；多于 [LAZY_LINES] 行的限高、只排看得见的几行；[shared] 同它），字是原文，
  * 颜色是叠在上面的样子（选中复制、读屏拿到的都是原文）。没认出来的字用 [color]。
  */
 @Composable
-fun CodeBox(code: Colored, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle) {
+fun CodeBox(code: Colored, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle, shared: ScrollState? = null) {
     val ink = LocalLm.current.syntax
-    // 滚到哪儿记在回答那一项上（[ScrollKeep]）：正文出完时这一块被重新建，位置不回到开头
-    val key = keepKey("code", code.text)
-    val across = rememberKeptScroll(key)
+    // 滚到哪儿记在回答那一项上（[ScrollKeep]）：正文出完时这一块被重新建，位置不回到开头；[shared] 同 [MonoBox]
+    val key = keepKey(CODE_KEY, code.text)
+    val across = shared ?: rememberKeptScroll(key)
     if (code.lineCount <= LAZY_LINES) {
         Box(modifier.horizontalScroll(across)) {
             Text(code.annotated(0, code.lineCount, ink), style = style, color = color, softWrap = false)

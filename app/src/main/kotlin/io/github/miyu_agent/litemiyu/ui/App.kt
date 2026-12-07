@@ -83,6 +83,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
     // 右侧边栏（docs/02 第十八节）：对话页顶栏的按钮、状态行的圆环、加号菜单打开，对话区里往左滑也能拉开（[drawerSwipeGate]）
     val side = rememberSideState()
     val scope = rememberCoroutineScope()
+    // 代码块、表格滚到头了接着拖：往左的交给右侧边栏、往右的交给会话列表（[SwipeHandoff]，docs/02 第十八节「横着拖归谁」）
+    val handoff = remember(side) { SwipeHandoff(side) { scope.launch { drawer.open() } } }
     val sessions by engine.sessions.collectAsState()
     // 只取这一层要的三样：流式时会话的状态一直在变，这一层不跟着重组。
     val openFlow = remember(engine) {
@@ -207,7 +209,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
                 ) { shown ->
                     if (shown == Page.Chat) {
                         saved.SaveableStateProvider("chat") {
-                            Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen && !side.target, side = side)) {
+                            Box(Modifier.drawerSwipeGate(enabled = !drawer.isOpen && !side.target, side = side, handoff = handoff)) {
                                 ChatScreen(
                                     engine,
                                     onOpenDrawer = { scope.launch { drawer.open() } },

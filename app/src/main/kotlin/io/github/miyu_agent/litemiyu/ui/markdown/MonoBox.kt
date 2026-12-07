@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.markdown
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,14 +21,14 @@ val MonoStyle = TextStyle(fontFamily = Mono, fontSize = 13.sp, lineHeight = 18.s
 
 /**
  * 一段等宽的字：横向可滚，不折行。行数多于 [LAZY_LINES] 的限高（[maxHeight]）、里面竖着滚，只排看得见的那几行，
- * 不把几千行一次排出来；短的照原样排。
+ * 不把几千行一次排出来；短的照原样排。[shared] 是外面那一层给的横着滚的状态（整块都能拖的代码块，[CodeView]），没给的自己取。
  */
 @Composable
-fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle) {
+fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight: Int = 280, style: TextStyle = MonoStyle, shared: ScrollState? = null) {
     val lines = remember(text) { text.removeSuffix("\n").split('\n') }
     // 滚到哪儿记在回答那一项上（[ScrollKeep]）：正文出完时这一块被重新建，位置不回到开头
-    val key = keepKey("mono", text)
-    val across = rememberKeptScroll(key)
+    val key = keepKey(MONO_KEY, text)
+    val across = shared ?: rememberKeptScroll(key)
     if (lines.size <= LAZY_LINES) {
         Box(modifier.horizontalScroll(across)) {
             Text(text.removeSuffix("\n"), style = style, color = color, softWrap = false)
@@ -47,3 +48,7 @@ fun MonoBox(text: String, color: Color, modifier: Modifier = Modifier, maxHeight
 }
 
 const val LAZY_LINES = 30
+
+/** 代码块、等宽的字记滚动位置用的名字的头（[keepKey]）。 */
+internal const val MONO_KEY = "mono"
+internal const val CODE_KEY = "code"

@@ -149,6 +149,9 @@ object SideSwipe {
     }
 }
 
+/** 松手时照速度定开合的门槛：同 M3 抽屉（400dp 每秒）。 */
+internal val SwipeVelocity = 400.dp
+
 /** 侧边栏宽多宽：同左边的抽屉（`ModalDrawerSheet` 最宽 360dp，屏幕窄的照屏幕）。 */
 internal val SideMaxWidth = 360.dp
 
@@ -165,7 +168,7 @@ fun rememberSideState(): SideState {
     val context = LocalContext.current
     val side = remember(scope) { SideState(scope, context.getSharedPreferences("ui", Context.MODE_PRIVATE)) }
     side.spec = MaterialTheme.motionScheme.defaultSpatialSpec()
-    side.velocityPx = with(LocalDensity.current) { 400.dp.toPx() }
+    side.velocityPx = with(LocalDensity.current) { SwipeVelocity.toPx() }
     return side
 }
 
