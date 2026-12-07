@@ -23,6 +23,7 @@
     SCENE-ASKTEXT 一道没有选项的题（只能自己写）
     SCENE-ASKBIG  一道选项很多（9 项）、问题和说明都很长、有两项带文字画的单选
     SCENE-ASK3    三道题一起问：单选（带推荐）、多选、没有选项，题头都写了
+    SCENE-ASKNH   四道题一起问，都没有写题头（header）：一道很长的单选（带推荐），后面是 SCENE-ASK 的三道；看「确认」页和答完以后的记录没有短名时画什么（帮手一百一十五）
     SCENE-BURN    一条占满一个 CPU 两分钟的命令（核心起的孙进程，查后台的幻影进程限制）
     SCENE-IMAGES  复述这一句收到了什么：几张图（类型、字节数、宽高）、看不了图时核心换成的占位那一句、内嵌的文件和给的路径
     SCENE-PICS    图片的一轮：命令在工作目录里生成一张 PNG 图表（绝对路径）、读工具读它（核心不发图，只给路径）、
@@ -1218,7 +1219,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1391,9 +1392,10 @@ def script(req):
                                      "description": "建项目的目录"})
         return text("好的，用你选的方式。项目的目录已经建好了：\n\n- `todo-cli/src/main.py`\n- `todo-cli/README.md`\n\n你的回答：\n\n```\n"
                     + said(msgs[-3])[:600] + "\n```")
-    if scene in ("SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK3"):
+    if scene in ("SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK3", "SCENE-ASKNH"):
         if step == 0:
-            asked = {"SCENE-ASKMULTI": ASK_MULTI, "SCENE-ASKTEXT": ASK_TEXT, "SCENE-ASKBIG": ASK_BIG,
+            asked = {"SCENE-ASKNH": {"questions": [{k: v for k, v in q.items() if k != "header"} for q in ASK_ONE["questions"] + QUESTIONS["questions"]]},
+                     "SCENE-ASKMULTI": ASK_MULTI, "SCENE-ASKTEXT": ASK_TEXT, "SCENE-ASKBIG": ASK_BIG,
                      "SCENE-ASK3": {"questions": ASK_ONE["questions"] + ASK_MULTI["questions"] + ASK_TEXT["questions"]}}[scene]
             return call(1, "ask_user", asked)
         return text("收到，照你的回答来做。\n\n```\n" + said(last)[:800] + "\n```")
