@@ -53,6 +53,14 @@ internal class Reflow {
          * 最上面那一条重排以后上沿离视口上沿该多远：变以前是 [was]（负的是有一截在视口上面）、高 [oldSize]，现在高 [newSize]（没排出来是
          * null）。整个在视口里的照原来的像素；有一截在上面的照露出来的比例（不然变矮以后整个跑到视口上面去）。
          */
+        /** 每一行这一次挪了多少（[moved]，上一次也看得见的那几行）：都一样（差不到 1 像素）的是整体挪了位置（滚），交回挪了多少；不一样的、没有的交回 null。 */
+        fun shift(moved: List<Float>): Float? {
+            if (moved.isEmpty()) return null
+            val lo = moved.min()
+            val hi = moved.max()
+            return if (hi - lo < 1f) moved.first() else null
+        }
+
         fun keepAt(was: Float, oldSize: Int, newSize: Int?): Float =
             if (was < 0f && newSize != null && oldSize > 0) was * newSize / oldSize else was
     }

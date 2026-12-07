@@ -23,6 +23,10 @@ suspend fun Follower.drive() = coroutineScope {
         }
     }
     launch {
+        // 列表只挪了位置、没重排（滚得少、甩的最后几帧：LazyList 不叫排版，[measured] 不跑）：对账的参照和最上面那一行照挪过的记（[placed]）
+        snapshotFlow { state.layoutInfo }.collect { placed(it) }
+    }
+    launch {
         snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
             if (scrolling) return@collect
             if (auto) {
@@ -44,6 +48,23 @@ suspend fun Follower.drive() = coroutineScope {
         }
         MotionTrace.stop("follower")
     }
+}
+
+/**
+ * 列表的排版信息变了（[snapshotFlow]，一帧画完以后）：只是整体挪了位置（每一行都挪了一样多：人在滚、甩的最后几帧，LazyList 只挪位置不叫排版，
+ * [Follower.measured] 不跑）的，对账的参照（[Follower.lastEdges]）和最上面看得见的那一行（[noteTop]）照挪过的记。原来只在排版时记：甩到最后几帧
+ * 没排版，记下的比真的位置差了 73 像素，往上翻着转屏时照它放，最上面那一行换成了别的（帮手一百：两遍里丢一遍；帮手一百一十二逐帧查清），
+ * 之后内容一变，这一截还会被当成内容自己挪的补回去。重排过的、自己在滚、还有没对完的账的不管（[measured] 记过同一份）。
+ */
+internal fun Follower.placed(info: androidx.compose.foundation.lazy.LazyListLayoutInfo) {
+    if (lastView <= 0 || dispatching || expectHidden != 0f || expectShown != 0f || carryTop != 0f || carryLow != 0f) return
+    val items = info.visibleItemsInfo
+    val d = Reflow.shift(items.mapNotNull { it -> lastEdges[it.key]?.let { e -> it.edge() - e } }) ?: return
+    if (abs(d) < 0.5f) return
+    lastEdges.clear()
+    for (it in items) lastEdges[it.key] = it.edge()
+    noteTop(items, lastView)
+    MotionTrace.frame { "PL shift=${d.roundToInt()} top=${reflow.topKey.toString().takeLast(6)}@${reflow.topEdge.roundToInt()}" }
 }
 
 private fun Follower.frame(t: Long) {

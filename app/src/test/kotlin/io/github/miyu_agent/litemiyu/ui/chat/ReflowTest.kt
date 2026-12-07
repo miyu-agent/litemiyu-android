@@ -59,4 +59,13 @@ class ReflowTest {
         assertEquals(-300f, Reflow.keepAt(-300f, oldSize = 600, newSize = null), 0.01f)
         assertEquals(-300f, Reflow.keepAt(-300f, oldSize = 0, newSize = 500), 0.01f)
     }
+
+    @Test
+    fun `整体挪了一样多的是滚：交回挪了多少；各挪各的、没有可比的不算`() {
+        // 帮手一百 rotup 第 2 遍：甩的最后几帧没排版，每一行都往下 73（t1.0.66 1459 → 1386）
+        assertEquals(-73f, Reflow.shift(listOf(-73f, -73f, -73f, -73f))!!, 0f)
+        assertEquals(null, Reflow.shift(listOf(-73f, -73f, 120f)))
+        assertEquals(null, Reflow.shift(emptyList()))
+        assertEquals(0f, Reflow.shift(listOf(0f, 0.4f))!!, 0f)
+    }
 }
