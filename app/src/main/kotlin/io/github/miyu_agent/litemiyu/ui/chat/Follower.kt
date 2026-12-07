@@ -221,6 +221,8 @@ class Follower(val state: LazyListState) {
                 lowKey = it.key
             }
         }
+        // 最底下那一行和最上面那一行之间新插进来的行（上一帧没有的）有多高：它们是新来的，不是「不在最底下的一行在长」（[Reveal.midOf]）
+        val inserted = items.sumOf { if (lastEdges[it.key] == null && it.index in (lowIdx + 1) until topIdx) it.size else 0 }.toFloat()
         lastEdges.clear()
         for (it in items) lastEdges[it.key] = it.edge()
         noteTop(items, view)
@@ -349,7 +351,7 @@ class Follower(val state: LazyListState) {
         val dd = DockMotion.ledger.step()
         if (follow && atBottom()) {
             // 最底下那一行（上一帧也在的、最低的那一行）以上长出来的：它下面的不该被推下去（[followFrame] 的 mid）
-            followFrame(view, dv, l, kb, movedTop - hidden - seen, dd, items, Reveal.midOf(movedTop, movedLow))
+            followFrame(view, dv, l, kb, movedTop - hidden - seen, dd, items, Reveal.midOf(movedTop, movedLow, inserted))
         } else {
             // 钉着：看着的那几行不动（最底下看得见的那一行的上沿），键盘弹出、收起也一样
             val ext = (movedLow ?: movedTop) - hidden - seen - dv

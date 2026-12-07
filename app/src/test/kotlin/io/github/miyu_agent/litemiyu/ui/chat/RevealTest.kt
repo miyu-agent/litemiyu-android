@@ -271,4 +271,15 @@ class RevealTest {
         // 合起来：中间长的 24 里要藏的当场露，最底下那一行长的照旧藏着
         assertEquals(24f, Reveal.midShown(Reveal.midOf(34f, 10f), glide = 34f))
     }
+
+    @Test
+    fun `叫醒那一行上面新插进来的几行不算中间在长，照旧滑上来`() {
+        // 帮手一百二十九 AGENTS7（ftrace-ag-head-a7-short-1 t=700730）：叫醒那一行（最底下）没动，它上面一帧插进来 w4 388、f3 152、t3.0.0 107
+        assertEquals(0f, Reveal.midOf(movedTop = 647f, movedLow = 0f, inserted = 647f))
+        assertEquals(0f, Reveal.midShown(Reveal.midOf(647f, 0f, 647f), glide = 854f))
+        // 同一帧原有的收尾行也长了 24：只有这 24 算中间在长
+        assertEquals(24f, Reveal.midOf(movedTop = 671f, movedLow = 0f, inserted = 647f))
+        // 🙂 中文的一行刚插进来、还只有 0 高（从 0 长出来）：不影响
+        assertEquals(15f, Reveal.midOf(movedTop = 15f, movedLow = 0f, inserted = 0f))
+    }
 }

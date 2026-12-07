@@ -94,8 +94,11 @@ object Reveal {
     /**
      * 最底下那一行（上一帧也在的、最低的那一行）以上长出来多少：最上面那一行挪了 [movedTop]，最底下那一行挪了 [movedLow]（倒着排，从视口下沿量：
      * 最底下那一行自己长、底下新来一行，两者一起挪；它以上的行在长，只有最上面那一行挪）。没有可比的最底下那一行是 0。
+     * 两者之间新插进来的行（上一帧没有的，[inserted] 是它们的高）不算：它们是新来的内容，照第 2 条藏着滑上来。原来算进去：七个子代理做完、
+     * 主代理接着出新的一轮，叫醒那一行一直在最底下，新的几行（648 像素）插在它上面，被当成「中间的行在长」一帧整个露出来，正文一帧跳 649～960
+     * 像素（帮手一百二十九实测 AGENTS7，main 上 glide 最多一帧 68～129）。
      */
-    fun midOf(movedTop: Float, movedLow: Float?): Float = movedLow?.let { movedTop - it } ?: 0f
+    fun midOf(movedTop: Float, movedLow: Float?, inserted: Float = 0f): Float = movedLow?.let { (movedTop - it - inserted).coerceAtLeast(0f) } ?: 0f
 
     fun midShown(mid: Float, glide: Float): Float = if (mid >= 0.5f && glide > 0f) minOf(mid, glide) else 0f
 
