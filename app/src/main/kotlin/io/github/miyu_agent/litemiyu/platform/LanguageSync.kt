@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import io.github.miyu_agent.litemiyu.engine.CoreLocale
+import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.relaunchQuietly
 import kotlinx.coroutines.CoroutineScope
@@ -15,16 +16,17 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.util.Locale
 
 /**
- * 应用的语言和核心说的语言对上（docs/02 第二十六节，判断在 [LanguagePlan]）。只在这几个时候查，不定时去查：核心每连上一次、应用回到前台、
- * 应用的配置变了（系统设置里改了「应用语言」、跟随系统时系统语言变了，[ComponentCallbacks]），和设置那边读到、写完 `ui.language` 的时候。
+ * 应用的语言和核心说的语言对上（docs/02 第二十六节，判断在 [LanguagePlan]；界面语言只在 [AppLanguage] 定，docs/04-多语言.md）。
+ * 只在这几个时候查，不定时去查：核心每连上一次（核心声明的语言交给 [AppLanguage]）、应用回到前台、应用的配置变了（系统设置里改了「应用语言」、
+ * 跟随系统时系统语言变了，[ComponentCallbacks]）、界面语言变了（[AppLanguage.current]），和设置那边读到、写完 `ui.language` 的时候。
  *
  * 查：读核心的 `ui.language`，和应用现在的语言不一样的当场写（[io.github.miyu_agent.litemiyu.engine.SettingsHub.set]，同设置「通用」里改）。
  * 正在跑的核心说的不是这种语言的，等写好、人回到对话页、核心闲下来，不出声地重起它（[relaunchQuietly]：正在看的会话原地重放、不出「正在载入」，
@@ -49,14 +51,18 @@ class LanguageSync(
 
     fun start(scope: CoroutineScope) {
         val hub = engine.settings
-        // 每连上一次（起核心、不出声地重起）：它说什么语言重新算
+        // 每连上一次（起核心、不出声地重起）：它说什么语言重新算；它声明的语言交给 AppLanguage（界面语言可能因此变，下面那一段再查）
         scope.launch {
             engine.connections.filter { it > 0 }.collect {
                 lock.withLock { plan.connected() }
                 wanted.value = null
+                val declared = (engine.core.value as? CoreStatus.Ready)?.languages
+                if (AppLanguage.coreDeclared(declared?.languages)) log("core languages ${declared?.languages}: app language now ${AppLanguage.current.value}")
                 check()
             }
         }
+        // 界面语言变了（人在设置里改了、Android 12 及以下没有配置变化；核心声明的变了；debug 的开关）
+        scope.launch { AppLanguage.current.drop(1).collect { check() } }
         // 回到前台、配置变了
         scope.launch {
             combine(foreground, configChanged) { fg, n -> if (fg) n else -1 }
@@ -104,9 +110,15 @@ class LanguageSync(
                 return@withLock
             }
             val item = items.firstOrNull { it.key == LanguageRule.KEY } ?: return@withLock
+            AppLanguage.refresh()
             val tags = appTags()
-            val write = plan.check(item.value, item.default, CoreLocale.launched, tags, CoreLocale.lang(Locale.getDefault()), busy = s.busy != null)
-            log("language check: config ${item.value ?: item.default}, app [$tags], core speaks ${plan.spoken}, relaunch for ${plan.wanted}")
+            val ui = AppLanguage.current.value
+            val write = plan.check(
+                item.value, item.default, CoreLocale.launched, tags, CoreLocale.lang(ui), busy = s.busy != null,
+                core = AppLanguage.core(), choices = item.choices.map { it.value },
+                declared = (engine.core.value as? CoreStatus.Ready)?.languages?.language,
+            )
+            log("language check: config ${item.value ?: item.default}, app [$tags], ui $ui, core speaks ${plan.spoken}, relaunch for ${plan.wanted}")
             if (write != null && (item.choices.isEmpty() || item.choices.any { it.value == write })) {
                 log("ui.language ${item.value ?: item.default} -> $write (app language; core speaks ${plan.spoken})")
                 hub.set(LanguageRule.KEY, write)
@@ -128,8 +140,8 @@ class LanguageSync(
     }
 
     /**
-     * 应用自己选的语言：Android 13 起是系统的「应用语言」（设置里、系统设置里改的都在这），以下是 [AppLanguage] 记的；和应用现在显示的
-     * 对不上时（刚换，系统记着的还没跟上）以显示的为准（[LanguageRule.appTags]）。
+     * 应用自己选的语言：Android 13 起是系统的「应用语言」（设置里、系统设置里改的都在这），以下是 [AppLanguage] 记的；和系统给应用的配置
+     * 对不上时（刚换，系统记着的还没跟上）以配置里的为准（[LanguageRule.appTags]；配置是系统给的那一份，不是照界面语言换过的）。
      */
     private fun appTags(): String? {
         val saved = if (Build.VERSION.SDK_INT >= 33) {
@@ -137,8 +149,12 @@ class LanguageSync(
         } else {
             AppLanguage.savedTag(context)
         }
-        val shown = context.resources.configuration.locales[0].toLanguageTag()
+        val shown = AppLanguage.systemConfig(context).locales[0].toLanguageTag()
         val system = Resources.getSystem().configuration.locales[0].toLanguageTag()
+        // 人刚在应用的设置里选的：配置跟上以前以它为准；记着的已经不是它（又在系统设置里改了）或者跟上了就不再管
+        AppLanguage.chosenHere?.let { pending ->
+            if (saved.orEmpty() != pending || LanguageRule.caughtUp(pending, shown, system)) AppLanguage.chosenHere = null else return pending
+        }
         return LanguageRule.appTags(saved, shown, system, systemRecord = Build.VERSION.SDK_INT >= 33)
     }
 }

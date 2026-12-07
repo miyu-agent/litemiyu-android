@@ -24,6 +24,11 @@ import io.github.miyu_agent.litemiyu.engine.stopLoop
 class WorkService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // 通知上的字照 AppLanguage 定下来的那一种（docs/04-多语言.md）
+    private val localized = arrayOfNulls<Pair<java.util.Locale, android.content.res.Resources>>(1)
+
+    override fun getResources(): android.content.res.Resources = AppLanguage.resources(this, super.getResources(), localized)
+
     override fun onCreate() {
         super.onCreate()
         running = this

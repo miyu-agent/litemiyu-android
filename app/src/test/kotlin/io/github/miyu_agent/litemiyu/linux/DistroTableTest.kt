@@ -82,8 +82,10 @@ class DistroTableTest {
     @Test
     fun localizedTextKeepsChineseAndEmoji() {
         val d = DistroTable.parse(demo {}).distros.single()
-        assertEquals("演示 Linux 🐧", d.name.pick(chinese = true))
-        assertEquals("Demo Linux", d.name.pick(chinese = false))
+        assertEquals("演示 Linux 🐧", d.name.pick("zh"))
+        assertEquals("Demo Linux", d.name.pick("en"))
+        // 没有这种语言的（繁体）用英文，不拿简体顶
+        assertEquals("Demo Linux", d.name.pick("zh-Hant"))
         assertEquals("测试用的，带表情 ✅", d.summary.zh)
         assertEquals(mapOf("DEMO" to "演示"), d.env)
         assertFalse(d.recommended)

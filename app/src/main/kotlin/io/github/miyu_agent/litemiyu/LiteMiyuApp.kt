@@ -16,6 +16,7 @@ import io.github.miyu_agent.litemiyu.media.AttachStore
 import io.github.miyu_agent.litemiyu.media.Attacher
 import io.github.miyu_agent.litemiyu.media.Incoming
 import io.github.miyu_agent.litemiyu.media.Shared
+import io.github.miyu_agent.litemiyu.platform.AppLanguage
 import io.github.miyu_agent.litemiyu.platform.AppearanceStore
 import io.github.miyu_agent.litemiyu.platform.AssetSkills
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
@@ -56,6 +57,11 @@ class LiteMiyuApp : Application() {
     val sessionViews = SessionViews()
 
     private val main = MainScope()
+
+    // 应用的字（通知、设置页上应用自己认出来的失败……）照 AppLanguage 定下来的那一种（docs/04-多语言.md）
+    private val localized = arrayOfNulls<Pair<java.util.Locale, android.content.res.Resources>>(1)
+
+    override fun getResources(): android.content.res.Resources = AppLanguage.resources(this, super.getResources(), localized)
 
     /** 一轮在跑时的唤醒锁和前台服务（[WorkKeeper]）。Engine 照旧在这里，服务只是标记。 */
     private lateinit var keeper: WorkKeeper
@@ -102,6 +108,8 @@ class LiteMiyuApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // 界面语言最先定：起核心时要告诉核心（AndroidCore）、页面起来时要用
+        AppLanguage.init(this)
         val paths = CorePaths(File(applicationInfo.nativeLibraryDir), filesDir, cacheDir)
         val files = FileAccess(this)
         val workDirs = WorkDirs(paths) { files.usableRoot() }
@@ -137,7 +145,9 @@ class LiteMiyuApp : Application() {
         engine.start(last.read())
         main.launch { engine.open.map { it.sessionId }.distinctUntilChanged().collect { id -> if (id != null) last.write(id) } }
         followFileAccess(files, workDirs)
-        Notices.createChannels(this)
+        // 换了语言（系统的、人选的、核心声明的变了）：通知渠道的名字（系统设置的通知页里看得见）照新的语言重写（同一个编号再建一次只改名字）
+        // （UNDISPATCHED：第一次当场建好，前台服务、通知用得着以前就在）
+        main.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { AppLanguage.current.collect { Notices.createChannels(this@LiteMiyuApp) } }
         keeper = WorkKeeper(this, engine, platform.linux, main) { Log.i(TAG, it) }
         registerActivityLifecycleCallbacks(visibility)
         notifier = AttentionNotifier(this, engine, visibility, main) { Log.i(TAG, it) }
@@ -146,10 +156,10 @@ class LiteMiyuApp : Application() {
         LanguageSync(this, engine, visibility.foreground, onChat) { Log.i(TAG, it) }.start(main)
     }
 
-    /** 换了语言：通知渠道的名字（系统设置的通知页里看得见）照新的语言重写（同一个编号再建一次只改名字）。 */
+    /** 配置变了（系统语言、系统设置里的应用语言）：界面语言重算一次（[AppLanguage.refresh]），在别的回调（[LanguageSync]）之前。 */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        AppLanguage.refresh()
         super.onConfigurationChanged(newConfig)
-        Notices.createChannels(this)
     }
 
     /** 文件权限给了、收回了：还空着的会话从旧的默认目录换到新的（[defaultDirChanged]）。 */

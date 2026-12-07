@@ -55,6 +55,7 @@ internal suspend fun Engine.connect(resume: String?, last: String? = null, quiet
     _core.value = CoreStatus.Ready(
         init.agentInfo?.name, init.agentInfo?.version, settingsVersion, caps.undoVersion != null, caps.renameVersion != null, caps.restoreVersion != null,
         jobsOn, caps.linuxVersion != null, caps.skillsVersion != null, presets = caps.presetsVersion ?: 0, mcp = caps.mcpVersion != null, ignored = caps.ignoredVersion != null,
+        languages = caps.languages,
     )
     settings.connected(settingsVersion, caps.modelsVersion)
     _connections.value++

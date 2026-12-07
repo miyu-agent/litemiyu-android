@@ -11,7 +11,7 @@ package io.github.miyu_agent.litemiyu.platform
  * 写配置在同一个核心上同一个值只写一次（核心拒了不再写，也不重起）。
  */
 class LanguagePlan {
-    /** 正在跑的这个核心说的语言（`zh`、`en`）；这一次连上以后还没读过配置是 null。 */
+    /** 正在跑的这个核心说的语言（标签：`zh-Hans`、`en`……）；这一次连上以后还没读过配置是 null。 */
     var spoken: String? = null
         private set
 
@@ -39,12 +39,24 @@ class LanguagePlan {
     /**
      * 读到核心的 `ui.language` 一次：[value] 是配置里的值，没写过的是 [default]。[launchLang] 是起这个核心时给的 `LANG`，[appTags] 是应用
      * 自己选的语言（空的是跟随系统），[systemLang] 是现在起核心会给的 `LANG`。[busy] 为真时设置那边正有一个操作在跑（这时写会被丢掉，
-     * 等它完了再查）。交回现在要写进配置的值，不用写、不能写是 null；要不要重起看 [wanted] 和 [ready]。
+     * 等它完了再查）。[core] 是这个核心在握手里声明的语言（没声明是 null，照现在的核心算），[choices] 是 `ui.language` 的选项，
+     * [declared] 是核心在握手里说的这一次用哪种（没说是 null，照配置和 `LANG` 推）。交回现在要写进配置的值，不用写、不能写是 null；
+     * 要不要重起看 [wanted] 和 [ready]。
      */
-    fun check(value: Any?, default: Any?, launchLang: String?, appTags: String?, systemLang: String, busy: Boolean = false): String? {
-        val now = spoken ?: LanguageRule.spoken(value ?: default, launchLang).also { spoken = it }
-        val want = LanguageRule.coreValue(appTags)
-        val target = LanguageRule.spoken(want, systemLang)
+    fun check(
+        value: Any?,
+        default: Any?,
+        launchLang: String?,
+        appTags: String?,
+        systemLang: String,
+        busy: Boolean = false,
+        core: Collection<String>? = null,
+        choices: Collection<String> = emptyList(),
+        declared: String? = null,
+    ): String? {
+        val now = spoken ?: (LanguageTable.normalize(declared) ?: LanguageRule.spoken(value ?: default, launchLang, core)).also { spoken = it }
+        val want = LanguageRule.coreValue(appTags, core, choices)
+        val target = LanguageRule.spoken(want, systemLang, core)
         // 回到核心正在说的语言：上一次为别的语言重起过的不再算数，以后再换过去照常重起
         if (target == now) tried = null
         wanted = target.takeIf { it != now && it != tried }

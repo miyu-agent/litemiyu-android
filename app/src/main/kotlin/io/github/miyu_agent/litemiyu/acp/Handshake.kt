@@ -94,6 +94,8 @@ data class AgentCapabilities(
     val mcpVersion: Int? = null,
     /** `_meta.litemiyu.ignored`：`settings/list` 带被忽略的配置项（docs/01 第二十八节）。 */
     val ignoredVersion: Int? = null,
+    /** 核心有哪些语言、这一次用哪种（[CoreLanguages]）；没有这一格（现在的核心）是 null。 */
+    val languages: CoreLanguages? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -132,7 +134,23 @@ data class AgentCapabilities(
                 presetsVersion = lm?.int("presets"),
                 mcpVersion = lm?.int("mcp"),
                 ignoredVersion = lm?.int("ignored"),
+                languages = CoreLanguages.parse(lm),
             )
+        }
+    }
+}
+
+/**
+ * 核心在握手里声明的语言（docs/04-多语言.md）：`_meta.litemiyu.languages` 是它有的语言（BCP-47 标签的列表），`language` 是这一次实际用的。
+ * 这一格的确切形状核心那头还没定：先照「一个字符串的列表 + 一个字符串」接，形状定了只改 [parse] 这一处。没有 `languages` 的是 null
+ * （现在的核心：当成只有英文和简体中文，[io.github.miyu_agent.litemiyu.platform.LanguageTable.CORE_DEFAULT]）。
+ */
+data class CoreLanguages(val languages: List<String>, val language: String?) {
+    companion object {
+        fun parse(lm: JSONObject?): CoreLanguages? {
+            val list = lm?.arr("languages")?.strings()?.filter { it.isNotBlank() } ?: return null
+            if (list.isEmpty()) return null
+            return CoreLanguages(list, lm.str("language")?.takeIf { it.isNotBlank() })
         }
     }
 }

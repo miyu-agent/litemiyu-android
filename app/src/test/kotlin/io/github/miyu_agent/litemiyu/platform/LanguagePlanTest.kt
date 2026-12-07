@@ -16,7 +16,7 @@ class LanguagePlanTest {
         val p = LanguagePlan()
         p.connected()
         assertNull(p.check("zh", "auto", enLang, "zh-CN", enLang))
-        assertEquals("zh", p.spoken)
+        assertEquals("zh-Hans", p.spoken)
         assertNull(p.wanted)
         assertFalse(p.ready(onChat = true, busy = false))
     }
@@ -59,7 +59,7 @@ class LanguagePlanTest {
         val p = LanguagePlan()
         p.connected()
         assertNull(p.check("auto", "auto", zhLang, null, zhLang))
-        assertEquals("zh", p.spoken)
+        assertEquals("zh-Hans", p.spoken)
         assertNull(p.check(null, "auto", zhLang, "", enLang))
         assertEquals("en", p.wanted)
         assertTrue(p.ready(onChat = true, busy = false))
@@ -83,7 +83,7 @@ class LanguagePlanTest {
         p.connected()
         p.check("en", "auto", enLang, "en", enLang)
         assertNull(p.check("zh", "auto", enLang, "zh-CN", zhLang))
-        assertEquals("zh", p.wanted)
+        assertEquals("zh-Hans", p.wanted)
         // 在设置里（改模型、添加模型的表单）、设置那边有操作在跑：等
         assertFalse(p.ready(onChat = false, busy = false))
         assertFalse(p.ready(onChat = true, busy = true))
@@ -145,7 +145,7 @@ class LanguagePlanTest {
         p.check("auto", "auto", enLang, null, enLang)
         assertNull(p.wanted)
         p.check("auto", "auto", enLang, null, zhLang)
-        assertEquals("zh", p.wanted)
+        assertEquals("zh-Hans", p.wanted)
     }
 
     @Test
@@ -211,9 +211,9 @@ class LanguagePlanTest {
 
     @Test
     fun spokenFollowsTheConfigThenTheLaunchLanguage() {
-        assertEquals("zh", LanguageRule.spoken("zh", enLang))
+        assertEquals("zh-Hans", LanguageRule.spoken("zh", enLang))
         assertEquals("en", LanguageRule.spoken("en", zhLang))
-        assertEquals("zh", LanguageRule.spoken("auto", "zh_TW.UTF-8"))
+        assertEquals("zh-Hans", LanguageRule.spoken("auto", "zh_TW.UTF-8"))
         assertEquals("en", LanguageRule.spoken("auto", enLang))
         assertEquals("en", LanguageRule.spoken(null, null))
         assertEquals("en", LanguageRule.spoken("ja", zhLang))

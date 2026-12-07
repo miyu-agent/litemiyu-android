@@ -36,6 +36,8 @@ sealed interface CoreStatus {
         val mcp: Boolean = false,
         /** `settings/list` 带被忽略的配置项（`_meta.litemiyu.ignored`，docs/01 第二十八节）：设置首页最下面那几行看它。 */
         val ignored: Boolean = false,
+        /** 核心声明的语言和这一次用的（docs/04-多语言.md）；没声明是 null：界面语言照它挑（[io.github.miyu_agent.litemiyu.platform.LanguageSync]）。 */
+        val languages: io.github.miyu_agent.litemiyu.acp.CoreLanguages? = null,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */

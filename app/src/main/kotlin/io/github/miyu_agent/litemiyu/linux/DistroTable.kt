@@ -10,9 +10,21 @@ import io.github.miyu_agent.litemiyu.acp.strings
 import org.json.JSONException
 import org.json.JSONObject
 
-/** 给用户看的字，英文、简体中文各一份。 */
-class Localized(val en: String, val zh: String) {
-    fun pick(chinese: Boolean): String = if (chinese) zh else en
+/**
+ * 给用户看的字，每种语言一份（键照 [io.github.miyu_agent.litemiyu.platform.LanguageTable.words]：`en`、`zh`（简体）……），
+ * 英文、简体中文必有。没有这种语言的用英文（不拿别的中文顶）。
+ */
+class Localized(private val texts: Map<String, String>) {
+    constructor(en: String, zh: String) : this(mapOf("en" to en, "zh" to zh))
+
+    /** 英文的那一份（给核心看的名字，不随界面语言变）。 */
+    val en: String get() = texts.getValue("en")
+
+    /** 简体中文的那一份。 */
+    val zh: String get() = texts.getValue("zh")
+
+    /** [key] 是 [io.github.miyu_agent.litemiyu.platform.LanguageTable.words] 给的键。 */
+    fun pick(key: String): String = texts[key] ?: texts.getValue("en")
 }
 
 /** 一个 ABI 的根文件系统包：镜像基础地址后面接的路径、SHA-256（小写十六进制）、字节数。 */
@@ -131,7 +143,9 @@ class DistroTable(val distros: List<Distro>) {
 
         private fun localized(o: JSONObject, key: String, id: String): Localized {
             val v = need(o.obj(key), "$id.$key")
-            return Localized(need(v.str("en"), "$id.$key.en"), need(v.str("zh"), "$id.$key.zh"))
+            need(v.str("en"), "$id.$key.en")
+            need(v.str("zh"), "$id.$key.zh")
+            return Localized(v.keys().asSequence().mapNotNull { k -> v.str(k)?.let { k to it } }.toMap())
         }
 
         private fun file(o: JSONObject, id: String): DistroFile {

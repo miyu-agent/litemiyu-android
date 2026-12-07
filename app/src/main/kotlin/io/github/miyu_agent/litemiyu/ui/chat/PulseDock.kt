@@ -32,7 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
+import io.github.miyu_agent.litemiyu.platform.LanguageTable
+import io.github.miyu_agent.litemiyu.ui.LocalUiLanguage
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -275,9 +276,10 @@ private fun QueuedRow(q: Queued, modifier: Modifier, withdrawable: Boolean, onWi
 private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>, startedAt: Long?, retry: RetryState?) {
     val c = LocalLm.current
     val context = LocalContext.current
-    val lang = LocalConfiguration.current.locales[0].language
+    // 词库照定下来的界面语言挑（docs/04-多语言.md），同界面上别的字
+    val lang = LanguageTable.words(LocalUiLanguage.current)
     val words = remember(lang) {
-        PulseWords.parse(context.resources.openRawResource(R.raw.pulse).bufferedReader().use { it.readText() }, if (lang == "zh") "zh" else "en")
+        PulseWords.parse(context.resources.openRawResource(R.raw.pulse).bufferedReader().use { it.readText() }, lang)
     }
     // 这一轮开始的时刻照 Engine 记的（切到别的会话再切回来、页面重建都不从 0 数）；没有的照第一次出现时
     val start = remember(startedAt) { startedAt ?: System.currentTimeMillis() }

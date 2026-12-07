@@ -8,9 +8,9 @@ import io.github.miyu_agent.litemiyu.linux.ToolsStage
 /** 通知上装 Linux 环境的那一行：「Ubuntu · 正在下载 35%」。字和设置页上的进度用同一套（strings_linux.xml）。 */
 object LinuxNotice {
     fun line(context: Context, note: InstallNote): String {
-        val chinese = context.resources.configuration.locales[0].language == "zh"
         val stage = context.getString(stageText(note.phase, note.stage))
-        val head = "${note.name.pick(chinese)} · $stage"
+        // 发行版的名字照定下来的界面语言挑（同通知上别的字，docs/04-多语言.md）
+        val head = "${note.name.pick(LanguageTable.words(AppLanguage.current.value))} · $stage"
         return if (note.percent != null && note.phase != TaskPhase.FINISH) "$head ${note.percent}%" else head
     }
 

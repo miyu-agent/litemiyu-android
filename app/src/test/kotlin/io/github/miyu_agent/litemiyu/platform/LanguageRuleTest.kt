@@ -34,4 +34,16 @@ class LanguageRuleTest {
         // 应用改回跟随系统、核心还是写死的中文：写回 auto。
         assertTrue(LanguageRule.needsWrite("zh", "auto", "auto"))
     }
+
+    @Test
+    fun aChoiceMadeInTheAppWinsUntilTheConfigurationCatchesUp() {
+        // 设置里选了中文：LocaleManager 当场是 zh-CN，配置还是英文（实测几十毫秒）：没跟上
+        assertFalse(LanguageRule.caughtUp("zh-CN", "en-US", "en-US"))
+        assertTrue(LanguageRule.caughtUp("zh-CN", "zh-CN", "en-US"))
+        // 选回跟随系统：配置变回系统的语言才算跟上
+        assertFalse(LanguageRule.caughtUp("", "zh-CN", "en-US"))
+        assertTrue(LanguageRule.caughtUp("", "en-US", "en-US"))
+        // 繁体和英文在现在的核心下是同一种（都挑成英文）
+        assertTrue(LanguageRule.caughtUp("zh-TW", "en-US", "en-US"))
+    }
 }

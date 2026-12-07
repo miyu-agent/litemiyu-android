@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu
 
 import android.content.Intent
+import android.content.res.Resources
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,7 +15,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
+import io.github.miyu_agent.litemiyu.platform.AppLanguage
 import io.github.miyu_agent.litemiyu.platform.Notices
+import io.github.miyu_agent.litemiyu.ui.UiLanguage
 import io.github.miyu_agent.litemiyu.platform.Retheme
 import io.github.miyu_agent.litemiyu.ui.App
 import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
@@ -25,10 +28,11 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 
 /** 唯一的 Activity：页面都在 Compose 里（[App]）；状态在 [LiteMiyuApp.engine]，Activity 重建不影响。 */
 class MainActivity : ComponentActivity() {
-    // 设置里「界面语言」选了中文、英文的（Android 12 及以下记在应用自己的偏好里，13 以上系统自己管）
-    override fun attachBaseContext(newBase: android.content.Context) {
-        super.attachBaseContext(io.github.miyu_agent.litemiyu.platform.AppLanguage.wrap(newBase))
-    }
+    // 界面的字照 AppLanguage 定下来的那一种（docs/04-多语言.md），不让 Android 自己去资源里匹配：系统是繁体、定下来的是英文时，
+    // 有了繁体的资源也用英文的。换了语言不重建页面：这里交新的一份，Compose 照 AppLanguage.current 重画（下面 setContent 里）。
+    private val localized = arrayOfNulls<Pair<java.util.Locale, Resources>>(1)
+
+    override fun getResources(): Resources = AppLanguage.resources(this, super.getResources(), localized)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +40,7 @@ class MainActivity : ComponentActivity() {
         val engine = app.engine
         // 只在 debug 包里：临时用「简洁」的那套配色（截图对照时用；外观的偏好不变）。
         val simple = BuildConfig.DEBUG && intent.getBooleanExtra(EXTRA_SIMPLE_PALETTE, false)
+        debugLanguages(intent)
         if (savedInstanceState == null) {
             fromNotice(intent)
             fromShare(intent)
@@ -53,9 +58,11 @@ class MainActivity : ComponentActivity() {
                 val dark = LocalDark.current
                 val background = MaterialTheme.colorScheme.background.toArgb()
                 SideEffect { followLook(dark, background) }
-                App(engine, app.navigator, app.platform, app.sessionViews)
-                // 选了字以后返回键先收选区（SelectionBack.kt）：在 App 之后画，登记的返回处理在页面的后面
-                SelectionBack(actionModes)
+                UiLanguage {
+                    App(engine, app.navigator, app.platform, app.sessionViews)
+                    // 选了字以后返回键先收选区（SelectionBack.kt）：在 App 之后画，登记的返回处理在页面的后面
+                    SelectionBack(actionModes)
+                }
             }
         }
     }
@@ -97,8 +104,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        debugLanguages(intent)
         fromNotice(intent)
         fromShare(intent)
+    }
+
+    /** 只在 debug 包里：假装核心声明了这几种语言（[AppLanguage.setDebugCore]），看核心还没有的语言的资源用。 */
+    private fun debugLanguages(intent: Intent?) {
+        if (!BuildConfig.DEBUG) return
+        intent?.getStringExtra(EXTRA_DEBUG_CORE_LANGUAGES)?.let { AppLanguage.setDebugCore(this, it) }
     }
 
     /** 别的应用分享来的（[Shared]）：回到对话页，字进输入框，图、文件进附件区；不自动发。 */
@@ -124,6 +138,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_SIMPLE_PALETTE = "lma.simple_palette"
+
+        /** 只在 debug 包里认：假装核心声明了的语言，逗号隔开（`en,zh-Hans,zh-Hant`），空的取消。 */
+        const val EXTRA_DEBUG_CORE_LANGUAGES = "debug_core_languages"
 
         // 导航栏的半透明底色：照 enableEdgeToEdge() 默认用的那两个（三键导航时才看得见）。
         private const val TRANSPARENT = 0x00000000

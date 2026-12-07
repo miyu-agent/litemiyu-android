@@ -49,18 +49,19 @@ import io.github.miyu_agent.litemiyu.ui.sheets.ContextBar
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.delay
 import android.os.SystemClock
-import androidx.compose.ui.platform.LocalConfiguration
+import io.github.miyu_agent.litemiyu.platform.LanguageTable
+import io.github.miyu_agent.litemiyu.ui.LocalUiLanguage
 
 /** 大小给人看（和附件区同一种写法：1024 进位）。 */
 fun bytesLabel(bytes: Long): String = AttachRules.sizeLabel(bytes)
 
-/** 界面现在是不是中文（发行版表里的名字、说明各有两份）。 */
+/** 发行版表里的名字、说明用哪种语言的那一份：照定下来的界面语言（[LocalUiLanguage]，docs/04-多语言.md）。 */
 @Composable
-fun chineseUi(): Boolean = LocalConfiguration.current.locales[0].language == "zh"
+fun wordsKey(): String = LanguageTable.words(LocalUiLanguage.current)
 
 /** 「Ubuntu 26.04.1」。 */
 @Composable
-fun distroTitle(d: Distro): String = "${d.name.pick(chineseUi())} ${d.version}"
+fun distroTitle(d: Distro): String = "${d.name.pick(wordsKey())} ${d.version}"
 
 /**
  * 选一个发行版装（首次引导那一步、设置里「安装别的发行版」共用）：单选的清单（名字、「推荐」、一句说明、下载多大、装好约多大；
@@ -84,7 +85,7 @@ fun DistroPicker(
         val pickable = sizes.download != null
         val partial = s.status as? DistroStatus.Partial
         val lines = buildList {
-            add(d.summary.pick(chineseUi()))
+            add(d.summary.pick(wordsKey()))
             if (sizes.download == null) add(stringResource(R.string.linux_no_abi, hub.linux.abis.firstOrNull().orEmpty()))
             else add(stringResource(R.string.linux_sizes, bytesLabel(sizes.download), bytesLabel(sizes.installed)))
             if (partial != null && partial.total > 0) add(stringResource(R.string.linux_partial, bytesLabel(partial.bytes), bytesLabel(partial.total)))
