@@ -19,4 +19,11 @@
     <string name="preset_default_set">預設預設集：%1$s</string>
     <string name="preset_ask_confirm">確認</string>
     <string name="preset_ask_compact">壓縮並切換</string>
+    <string name="presets_note_edit">新建、編輯、刪除</string>
+    <string name="preset_new">新建預設集</string>
+    <string name="preset_missing">已不存在</string>
+    <string name="preset_remove_missing">移除</string>
+    <string name="preset_delete">刪除這個預設集</string>
+    <string name="preset_state_on">開啟</string>
+    <string name="preset_state_off">關閉</string>
 </resources>
