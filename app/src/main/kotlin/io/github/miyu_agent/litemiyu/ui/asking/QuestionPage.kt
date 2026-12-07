@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -67,14 +69,27 @@ internal fun QuestionPage(
     editing: Edit?,
     freeText: Boolean,
     act: AskActions,
+    compact: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val c = LocalLm.current
     val t = s.tab
     if (freeText) {
         Box(Modifier.padding(horizontal = 8.dp)) {
-            EditBox("o$t", drafts["o$t"] ?: s.custom[t], stringResource(R.string.ask_edit_hint), "ask_free", focusNow = false, onChange = { act.draft("o$t", it) }, onDone = act.saveOther)
+            EditBox("o$t", drafts["o$t"] ?: s.custom[t], stringResource(R.string.ask_edit_hint), "ask_free", focusNow = false, onChange = { act.draft("o$t", it) }, onDone = act.saveOther, trailing = trailing.takeIf { compact })
         }
-        Spacer(Modifier.size(4.dp))
+        if (!compact) Spacer(Modifier.size(4.dp))
+        return
+    }
+    // 矮窗口里正在写「输入其他答案」、补充时（[compact]）：抽屉里别的都让，只留那一格和保存（docs/02 第二十八节第 3 条）
+    if (compact) {
+        val hint = stringResource(if (editing == Edit.OTHER) R.string.ask_edit_hint else R.string.ask_notes_hint)
+        val key = if (editing == Edit.OTHER) "o$t" else "n$t"
+        val shown = drafts[key] ?: if (editing == Edit.OTHER) s.custom[t] else s.notes[t]
+        val tag = if (editing == Edit.OTHER) "ask_other_field" else "ask_note_field"
+        Box(Modifier.padding(horizontal = 8.dp)) {
+            EditBox(key, shown, hint, tag, focusNow = true, onChange = { act.draft(key, it) }, onDone = if (editing == Edit.OTHER) act.saveOther else act.saveNote, trailing = trailing)
+        }
         return
     }
     val recommended = stringResource(R.string.ask_recommended)
@@ -160,28 +175,23 @@ private fun NotesRow(s: AskState, drafts: Map<String, String>, editing: Edit?, a
 @Composable
 internal fun QuestionHead(text: String) {
     val c = LocalLm.current
-    // 矮窗口里问题不钉着（[DrawerFrame]），在外面那一块和选项一起滚：自己不封顶、不另套滚动（docs/02 第二十八节第 6 条）；
-    // 键盘开着时照旧钉着、最多两行（[QUESTION_LINES_SHORT]）
-    if (WindowFit.short() && LocalHeadScrolls.current) {
-        Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp).testTag("ask_question")) {
-            Text(text, style = AskLook.Question, color = c.text)
-        }
-        return
-    }
-    // 照这种字量出四行有多高（字体放大时 sp 换 dp 不一定是线性的，不自己乘）
+    // 照这种字量出几行有多高（字体放大时 sp 换 dp 不一定是线性的，不自己乘）。矮窗口里钉着最多两行（抽屉只有一百多 dp，docs/02 第二十八节第 2 条）
     val measurer = rememberTextMeasurer()
     val n = if (WindowFit.short()) QUESTION_LINES_SHORT else QUESTION_LINES
     val lines = remember(measurer, n) { List(n) { "国" }.joinToString("\n") }
     val max = with(LocalDensity.current) { measurer.measure(lines, AskLook.Question).size.height.toDp() }
     val scroll = rememberScrollState()
+    val veil = MaterialTheme.colorScheme.surfaceContainerHigh
+    val brush = remember(veil) { Brush.verticalGradient(listOf(veil.copy(alpha = 0f), veil)) }
     Box(
         Modifier
-            .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+            .padding(start = 8.dp, end = 8.dp, bottom = if (WindowFit.short()) 4.dp else 8.dp)
             .heightIn(max = max)
-            .verticalScroll(scroll)
             .testTag("ask_question"),
     ) {
-        Text(text, style = AskLook.Question, color = c.text)
+        Box(Modifier.verticalScroll(scroll)) { Text(text, style = AskLook.Question, color = c.text) }
+        // 下面还有没读到的：下沿淡出一小截，提示这一块能往下滚
+        if (scroll.canScrollForward) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(14.dp).background(brush))
     }
 }
 
@@ -220,7 +230,16 @@ internal fun ReviewPage(qs: List<AskQuestion>, s: AskState, sep: String) {
  * （换题时换一个框）；[focusNow] 为真的一出来就要焦点、弹键盘（点了「输入其他答案」那一行），没有选项的题的框点了才弹。
  */
 @Composable
-internal fun EditBox(key: String, value: String, hint: String, tag: String, focusNow: Boolean, onChange: (String) -> Unit, onDone: () -> Unit) {
+internal fun EditBox(
+    key: String,
+    value: String,
+    hint: String,
+    tag: String,
+    focusNow: Boolean,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+) {
     val c = LocalLm.current
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
@@ -237,27 +256,35 @@ internal fun EditBox(key: String, value: String, hint: String, tag: String, focu
             keyboard?.show()
         }
     }
-    Box(
-        contentAlignment = Alignment.CenterStart,
+    // 保存的按钮在矮窗口里放在框的右端（[trailing]，框、按钮一排，抽屉只有一排的高）；平常没有
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .bringIntoViewRequester(bring)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(10.dp)),
     ) {
-        BasicTextField(
-            state = state,
-            textStyle = AskLook.Label.copy(color = c.text, fontWeight = FontWeight.Normal),
-            cursorBrush = SolidColor(c.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = { onDone() },
+        Box(
+            contentAlignment = Alignment.CenterStart,
             modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focus)
-                .onFocusChanged { focused = it.isFocused }
-                .testTag(tag),
-        )
-        if (state.text.isEmpty()) Text(hint, style = AskLook.Label.copy(fontWeight = FontWeight.Normal), color = c.faint)
+                .weight(1f)
+                .padding(start = 12.dp, end = if (trailing == null) 12.dp else 4.dp, top = 10.dp, bottom = 10.dp),
+        ) {
+            BasicTextField(
+                state = state,
+                textStyle = AskLook.Label.copy(color = c.text, fontWeight = FontWeight.Normal),
+                cursorBrush = SolidColor(c.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = { onDone() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .onFocusChanged { focused = it.isFocused }
+                    .testTag(tag),
+            )
+            if (state.text.isEmpty()) Text(hint, style = AskLook.Label.copy(fontWeight = FontWeight.Normal), color = c.faint)
+        }
+        trailing?.invoke()
     }
 }

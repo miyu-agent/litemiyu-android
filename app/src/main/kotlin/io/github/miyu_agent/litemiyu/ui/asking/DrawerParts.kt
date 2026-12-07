@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -25,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -74,9 +74,6 @@ internal object AskLook {
     const val HEAD_SHARE = 0.35f
 }
 
-/** 问题现在是不是在抽屉的滚动区里（跟着选项一起滚，[DrawerFrame] 定）：矮窗口里是，这时问题自己不封顶、不另套滚动。 */
-internal val LocalHeadScrolls = androidx.compose.runtime.compositionLocalOf { false }
-
 /** 选中的淡底（miyu-web `--accent-soft`）。 */
 @Composable
 internal fun accentSoft(): Color = LocalLm.current.accent.copy(alpha = 0.14f)
@@ -92,6 +89,7 @@ internal fun DrawerFrame(
     top: (@Composable () -> Unit)? = null,
     head: (@Composable () -> Unit)? = null,
     foot: @Composable RowScope.() -> Unit,
+    compact: Boolean = false,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val screen = LocalConfiguration.current.screenHeightDp
@@ -104,41 +102,49 @@ internal fun DrawerFrame(
     // 钉在上面的问题不超过抽屉的 [AskLook.HEAD_SHARE]：长的问题（横屏、分屏里抽屉矮）跟着选项一起滚，选项不被挤没（docs/02 第二十八节第 2 条）。
     // 问题在哪一处排都是同样的宽，量到的高不会因为挪了地方变，不来回跳
     var headPx by remember { mutableIntStateOf(0) }
-    // 矮窗口里抽屉只有一百多 dp：问题不钉着，跟着选项一起滚（docs/02 第二十八节第 6 条）。键盘开着时（正在写字）还是钉着、最多两行：
-    // 不然写字的框排在长问题下面，被键盘盖住看不见
-    val headScrolls = head != null && ((WindowFit.short() && keyboard <= 0f) || headPx > with(LocalDensity.current) { (max.coerceAtLeast(160f) * AskLook.HEAD_SHARE).dp.toPx() })
+    // 矮窗口里抽屉只有一百多 dp：问题钉在上面最多两行、在自己的两行里滚（[QuestionHead]），选项用剩下的高自己滚（docs/02 第二十八节第 2 条）；
+    // 平常（不矮）问题超过抽屉最高的 35% 才跟着选项一起滚
+    val short = WindowFit.short()
+    val headScrolls = head != null && !short && headPx > with(LocalDensity.current) { (max.coerceAtLeast(160f) * AskLook.HEAD_SHARE).dp.toPx() }
     val measuredHead: @Composable () -> Unit = {
-        Box(Modifier.onSizeChanged { headPx = it.height }) { CompositionLocalProvider(LocalHeadScrolls provides headScrolls) { head?.invoke() } }
+        Box(Modifier.onSizeChanged { headPx = it.height }) { head?.invoke() }
     }
     Column(
         modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 8.dp)
+            .padding(start = 8.dp, end = 8.dp, top = if (short) 4.dp else 8.dp)
             .clip(AskLook.Shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .heightIn(max = max.coerceAtLeast(160f).dp)
-            .padding(start = 10.dp, end = 10.dp, top = 12.dp)
+            .padding(start = 10.dp, end = 10.dp, top = if (compact) 6.dp else if (short) 4.dp else 12.dp)
             .testTag("asking"),
     ) {
-        top?.invoke()
-        if (!headScrolls) measuredHead()
+        if (!compact) {
+            top?.invoke()
+            if (!headScrolls) measuredHead()
+        }
         Column(
             Modifier
                 .weight(1f, fill = false)
                 .verticalScroll(rememberScrollState())
                 .testTag("asking_body"),
         ) {
-            if (headScrolls) measuredHead()
+            if (headScrolls && !compact) measuredHead()
             body()
         }
-        Row(
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 52.dp),
-            content = foot,
-        )
+        // 矮窗口里键盘开着、正在写字时（[compact]）只留写字的那一格，保存的按钮在那一格里（[EditBox] 的 trailing），这一排不画
+        if (compact) {
+            Spacer(Modifier.height(6.dp))
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = if (short) 48.dp else 52.dp),
+                content = foot,
+            )
+        }
     }
 }
 

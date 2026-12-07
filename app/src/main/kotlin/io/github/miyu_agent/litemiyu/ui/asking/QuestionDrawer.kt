@@ -3,6 +3,8 @@ package io.github.miyu_agent.litemiyu.ui.asking
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +39,7 @@ import io.github.miyu_agent.litemiyu.engine.AskQuestion
 import io.github.miyu_agent.litemiyu.engine.AskState
 import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /** 正在写哪一样：「输入其他答案」（没有选项的题也是它）、补充。 */
@@ -107,6 +110,19 @@ internal fun QuestionDrawer(
     }
     val swipe = with(LocalDensity.current) { 56.dp.toPx() }
     val paged = AskFlow.hasReview(qs)
+    // 矮窗口里键盘开着、正在写字时（「输入其他答案」「添加补充」、没有选项的题的框）抽屉里别的都让，只留写字的那一格和它右端的保存：
+    // 键盘上面剩下的高连「取消」那一排都放不下（1080×900 的窗口约 76dp），框不能被盖住（docs/02 第二十八节第 3 条）。
+    // 「输入其他答案」「补充」在写的时候就是这样（键盘被输入法自己收起来、还在写，抽屉也不变回去），没有选项的题的框等键盘出来才是
+    val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val compact = WindowFit.short() && q != null && !review && ((!freeText && editing != null) || (freeText && imeOpen))
+    val primary = stringResource(if (paged) R.string.ask_next else R.string.ask_submit)
+    val primaryButton: @Composable () -> Unit = {
+        when {
+            freeText -> PrimaryButton(primary, (drafts["o${s.tab}"] ?: s.custom[s.tab]).isNotBlank(), "ask_primary", actions.saveOther)
+            editing == Edit.OTHER -> PrimaryButton(stringResource(R.string.ask_save), true, "ask_save", actions.saveOther)
+            editing == Edit.NOTE -> PrimaryButton(stringResource(R.string.ask_save), true, "ask_save", actions.saveNote)
+        }
+    }
     DrawerFrame(
         modifier = if (paged) {
             Modifier.pointerInput(p.id) {
@@ -123,23 +139,21 @@ internal fun QuestionDrawer(
         head = if (!review && q != null) ({ QuestionHead(q.question) }) else null,
         foot = {
             QuietButton(stringResource(R.string.ask_cancel), "ask_cancel", onCancel)
-            val primary = stringResource(if (paged) R.string.ask_next else R.string.ask_submit)
             when {
                 // 「确认」页的「提交」和别的页的按钮一样在右下角（miyu-web 放在正文里那几行下面；手机上别的页都在右下，2026-12-03 协调者定）
                 review -> PrimaryButton(stringResource(R.string.ask_submit), true, "ask_submit") { apply(AskFlow.submitReview(s)) }
                 q == null -> Unit
                 // 没有选项的题：框一直在，「提交」「下一题」等于保存
-                freeText -> PrimaryButton(primary, (drafts["o${s.tab}"] ?: s.custom[s.tab]).isNotBlank(), "ask_primary", actions.saveOther)
-                editing == Edit.OTHER -> PrimaryButton(stringResource(R.string.ask_save), true, "ask_save", actions.saveOther)
-                editing == Edit.NOTE -> PrimaryButton(stringResource(R.string.ask_save), true, "ask_save", actions.saveNote)
+                freeText || editing != null -> primaryButton()
                 q.multiple -> PrimaryButton(primary, AskFlow.multiReady(qs, s), "ask_primary") { apply(AskFlow.submitMulti(qs, s)) }
             }
         },
+        compact = compact,
     ) {
         if (review) {
             ReviewPage(qs, s, sep)
         } else if (q != null) {
-            QuestionPage(q, s, drafts, editing, freeText, actions)
+            QuestionPage(q, s, drafts, editing, freeText, actions, compact, primaryButton)
         }
     }
 }

@@ -5,6 +5,7 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import android.view.ActionMode
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.miyu_agent.litemiyu.media.Shared
@@ -17,6 +18,8 @@ import io.github.miyu_agent.litemiyu.platform.Notices
 import io.github.miyu_agent.litemiyu.platform.Retheme
 import io.github.miyu_agent.litemiyu.ui.App
 import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
+import io.github.miyu_agent.litemiyu.ui.ActionModes
+import io.github.miyu_agent.litemiyu.ui.SelectionBack
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 
@@ -51,8 +54,23 @@ class MainActivity : ComponentActivity() {
                 val background = MaterialTheme.colorScheme.background.toArgb()
                 SideEffect { followLook(dark, background) }
                 App(engine, app.navigator, app.platform, app.sessionViews)
+                // 选了字以后返回键先收选区（SelectionBack.kt）：在 App 之后画，登记的返回处理在页面的后面
+                SelectionBack(actionModes)
             }
         }
+    }
+
+    // 选区上方浮着的复制、全选条开着的那一条（选了字以后返回键先收它，SelectionBack.kt）
+    private val actionModes = ActionModes()
+
+    override fun onActionModeStarted(mode: ActionMode) {
+        super.onActionModeStarted(mode)
+        actionModes.started(mode)
+    }
+
+    override fun onActionModeFinished(mode: ActionMode) {
+        super.onActionModeFinished(mode)
+        actionModes.finished(mode)
     }
 
     private var applied: Pair<Boolean, Int>? = null

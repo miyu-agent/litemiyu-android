@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
@@ -32,7 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -108,21 +106,24 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
         if (intro) nav.home() else if (at > 0) at-- else intro = true
     }
     val names = steps.map { stepName(it) }
+    // 矮窗口（docs/02 第二十八节第 11 条）：步骤条、标题、说明、第一个要点的东西摞起来放不进两百来 dp，步骤条不再占一块地方，
+    // 「第几步，共几步 · 这一步的名字」改写在顶栏的标题位置（顶栏本来写的是不变的「欢迎使用」）；不矮时照旧
+    val short = WindowFit.short()
+    val topTitle = if (short && !intro) {
+        val (n, of) = OnboardingPlan.label(names, at)
+        stringResource(R.string.step_count, n, of) + " · " + names[at]
+    } else {
+        stringResource(R.string.onboarding_title)
+    }
     // 「开始引导」前面没有页：左上角不画返回的箭头（系统的返回键照旧回对话页）
-    SettingsPage(stringResource(R.string.onboarding_title), onBack = back, scroll = false, backArrow = !intro) {
+    SettingsPage(topTitle, onBack = back, scroll = false, backArrow = !intro) {
         if (intro) {
             StepScaffold(StepButtons(onSkip = null, onNext = { intro = false }, nextLabel = R.string.onb_begin)) {
                 StepTitle(stringResource(R.string.onb_intro_title), stringResource(R.string.onb_intro_sub))
             }
             return@SettingsPage
         }
-        // 横屏这类矮的窗口里键盘开着时，步骤条先让出地方（帮手九十五：填密钥那一页原来只露出密钥框的一条边）；键盘收了就回来
-        val imeOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-        val short = WindowFit.short()
-        // 矮窗口里步骤条跟着内容一起滚（[LocalStepHeader]，1080×900 的窗口里钉着它正文只剩两行高），键盘开着时让出来
-        val header: @Composable () -> Unit = { StepHeader(names, at) }
-        if (!short) header()
-        androidx.compose.runtime.CompositionLocalProvider(LocalStepHeader provides header.takeIf { short && !imeOpen }) {
+        if (!short) StepHeader(names, at)
         when (steps[at]) {
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
             // 配色一步不显示了（steps(theme = false)）；万一走到也直接往下。
@@ -145,7 +146,6 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             OnbStep.DONE -> StepScaffold(StepButtons(onSkip = null, onNext = next, nextLabel = R.string.start_using)) {
                 DoneStep(state, hub, linux)
             }
-        }
         }
     }
 }
@@ -184,11 +184,7 @@ data class StepButtons(
 @Composable
 fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     val body = Modifier.weight(1f).fillMaxWidth()
-    // 矮窗口里步骤条在这一步的滚动区最上面（[LocalStepHeader]）；这一步自己管滚动时（scroll = false）钉在上面
-    val header = LocalStepHeader.current
-    if (header != null && !scroll) header()
     Column(if (scroll) body.verticalScroll(rememberScrollState()) else body) {
-        if (header != null && scroll) header()
         content()
     }
     // 两个按钮都没有的（这一步的按钮在内容里，例如 Linux 环境没装成的卡片上的「跳过」「重试」）：不画空着的一排
@@ -196,7 +192,8 @@ fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, conte
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+        // 矮窗口里按钮上下的空收一收：这一排钉在页底，窗口只有两百来 dp 时留给这一步内容的高不够
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (WindowFit.short()) 0.dp else 12.dp),
     ) {
         buttons.onSkip?.let { skip ->
             TextButton(onClick = skip, modifier = Modifier.heightIn(min = 48.dp).testTag("skip")) { Text(stringResource(buttons.skipLabel)) }
@@ -225,9 +222,10 @@ fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, conte
 @Composable
 fun StepTitle(title: String, sub: String) {
     val c = LocalLm.current
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+    val short = WindowFit.short()
+    Column(Modifier.padding(horizontal = 16.dp, vertical = if (short) 2.dp else 12.dp)) {
         Text(title, color = c.text, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
-        Text(sub, color = c.dim, style = BodyStyle, modifier = Modifier.padding(top = 6.dp))
+        Text(sub, color = c.dim, style = BodyStyle, modifier = Modifier.padding(top = if (short) 2.dp else 6.dp))
     }
 }
 
