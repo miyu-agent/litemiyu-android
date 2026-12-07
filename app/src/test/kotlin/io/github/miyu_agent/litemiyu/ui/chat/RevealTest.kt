@@ -199,4 +199,13 @@ class RevealTest {
         assertEquals(0f, Reveal.midShown(40f, 0f))
         assertEquals(0f, Reveal.midShown(-30f, 150f))
     }
+
+    @Test
+    fun `收空白等输入框上面那一叠和键盘都停了再开始`() {
+        // 帮手一百 notice：立即发送时排着的那一条在收（还要让出 132）、提示条接着长，原来 release 当场开始，正文先往下 14 再被顶上去
+        assertFalse(Reveal.settledForRelease(shrinking = 132, growing = 0, keyboardLeft = 0))
+        assertFalse(Reveal.settledForRelease(shrinking = 0, growing = 362, keyboardLeft = 0))
+        assertFalse(Reveal.settledForRelease(shrinking = 0, growing = 0, keyboardLeft = 400))
+        assertTrue(Reveal.settledForRelease(shrinking = 0, growing = 0, keyboardLeft = 0))
+    }
 }

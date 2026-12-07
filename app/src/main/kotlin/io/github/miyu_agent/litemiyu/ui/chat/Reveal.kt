@@ -90,6 +90,12 @@ object Reveal {
      */
     fun midShown(mid: Float, glide: Float): Float = if (mid >= 0.5f && glide > 0f) minOf(mid, glide) else 0f
 
+    /**
+     * 收垫着的空白（`release`）能不能开始：输入框上面那一叠没有在收的（[shrinking]）、在长的（[growing]），键盘也停了（[keyboardLeft]）。
+     * 它们在变的时候视口一帧一帧变，同一刻垫的空白收下去正文就先往下、再被接着长出来的顶回去（第十一节第 2、19 条：同时的几件事编成一件）。
+     */
+    fun settledForRelease(shrinking: Int, growing: Int, keyboardLeft: Int): Boolean = shrinking <= 0 && growing <= 0 && keyboardLeft <= 0
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

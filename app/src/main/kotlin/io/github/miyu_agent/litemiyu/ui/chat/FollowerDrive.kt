@@ -129,7 +129,12 @@ private fun Follower.frame(t: Long) {
         pad = padGoal
     }
     // 收垫着的空白：看得出来的往下滑（miyu-web `release`：先快后慢，三次方）
-    if (releaseAt in 0..t && follow) {
+    // 输入框上面那一叠在收、在长，键盘在动的时候不开始收：等它们停了再收（还没开始的 releaseAt 留着）。原来发出去那一下（立即发送）
+    // 当场开始收，头一两帧正文先往下几像素，接着那一叠的变化把 release 停了、提示条长出来又把正文往上顶（帮手一百：notice 回头 3～14 像素）
+    // 兜底：等了 [RELEASE_WAIT_MS] 还没停的（那一叠一直有一样记着在变）照常收，不让垫着的一直留着
+    val settled = Reveal.settledForRelease(DockMotion.shrinking(), DockMotion.growing(), ime?.left() ?: 0) ||
+        t - releaseAt > (RELEASE_WAIT_MS * scale).toLong() * 1_000_000L
+    if (releaseAt in 0..t && follow && settled) {
         if (release == null) release = Follower.Release(pad, t)
         releaseAt = -1L
     }
@@ -169,6 +174,9 @@ private fun Follower.frame(t: Long) {
     }
     write()
 }
+
+/** 收空白最多等输入框上面那一叠、键盘停多久（毫秒，乘动画时长系数）。 */
+private const val RELEASE_WAIT_MS = 2000L
 
 /** 跟随器自己的弹簧一帧最多走这么多毫秒（两帧）。 */
 private const val MAX_STEP_MS = 33.4f
