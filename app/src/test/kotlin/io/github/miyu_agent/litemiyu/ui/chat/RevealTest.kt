@@ -169,6 +169,14 @@ class RevealTest {
     }
 
     @Test
+    fun `视口比键盘晚一帧：键盘变了以后视口还没变过的那一次也算键盘的`() {
+        // 帮手一百一十八（实测日志）：负载高时键盘一帧没了（934 → 0），视口下一帧才变高 694，那一帧键盘已经不动
+        assertTrue(Reveal.keyboardMoved(now = false, pending = true))
+        assertTrue(Reveal.keyboardMoved(now = true, pending = false))
+        assertFalse(Reveal.keyboardMoved(now = false, pending = false))
+    }
+
+    @Test
     fun `键盘要弹出来、正在弹出时本该落回的先垫着`() {
         // 撤回排着的话（字放回输入框）：那一条先开始收，键盘还没动（帮手一百一十八：约 10 帧，正文先往下 62 再被顶上去）
         assertTrue(Reveal.keyboardIncoming(coming = true, keyboardLeft = 0, keyboardShown = 0, closing = false))

@@ -21,6 +21,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -150,7 +151,8 @@ class Follower(val state: LazyListState) {
      */
     internal var fallPad = 0
     internal var sentUntil = 0L
-    internal var lastIme = 0
+    /** 键盘上一次露着多高；它上一次变的时刻（纳秒）、那以后视口变过没有（[Reveal.keyboardMoved]：视口比键盘晚一帧）。 */
+    internal var lastIme = 0; internal var imeMovedAt = 0L; internal var imeViewSeen = true
     /** 键盘这一趟是在收（上一次在动时看的，键盘停下的那一帧也照它）。 */
     internal var imeClosing = false
     /** 上一次对账时视口在变高（[frame] 这一帧不滑还没滑上来的，用过就清）。 */
@@ -195,8 +197,10 @@ class Follower(val state: LazyListState) {
         val items = info.visibleItemsInfo
         val top = items.maxByOrNull { it.index }
         val imeNow = ime?.shown() ?: 0
-        val imeMoved = imeNow != lastIme
+        val imeMovedNow = imeNow != lastIme
         lastIme = imeNow
+        val nowNs = System.nanoTime()
+        if (imeMovedNow) { imeMovedAt = nowNs; imeViewSeen = false }
         // 转屏、改字体、换语言以后整个重排了：照最上面看得见的那一条放回去（[reflowed]），这一帧走下面「第一次排版」那一支
         reflowed(items, info.viewportSize.width)
         // 内容自己挪了多少：照上一帧也看得见的、最上面的那一行量（原来只认上一帧最上面那一行，它这一帧被顶出视口时当成「一下翻过了
@@ -290,7 +294,8 @@ class Follower(val state: LazyListState) {
         // 这一帧的视口是同一个数，不差一帧
         val l = ime?.left() ?: 0
         // 这一帧视口的变化是不是键盘的（键盘在动，或者露着的高度变了）
-        val kb = l > 0 || imeMoved
+        val kb = l > 0 || Reveal.keyboardMoved(imeMovedNow, !imeViewSeen && nowNs - imeMovedAt < (IME_LAG_MS * max(scale, 1f)).toLong() * 1_000_000L)
+        if (dv != 0 && !imeMovedNow) imeViewSeen = true
         // 只在键盘弹出时：键盘收起时视口变高，还没滑上来的由下面拿视口多出来的抵掉（藏着的露出来），不再照键盘的进度往上滑
         // （h49 量到键盘弹着发一句很快结束的话、键盘收起时内容先往上滑 28 像素，一轮结束再落回来）。照键盘往哪走分，不照这一帧视口
         // 变没变高分：视口比键盘晚一帧、键盘最后一截低于输入框那一行时视口不动，那几帧 dv 是 0，原来被当成「弹出」照进度缩，

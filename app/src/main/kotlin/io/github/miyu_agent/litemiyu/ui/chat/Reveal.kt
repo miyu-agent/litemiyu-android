@@ -9,6 +9,9 @@ import kotlin.math.roundToInt
  * 露出来，不照键盘的进度缩、不自己滑；这几帧里底下发生的别的变化（跟着键盘长出来的运行状态行、收尾行长出来的那截）也只改藏着多少，
  * 正文不动。视口不再变高以后还藏着的才滑上来：等于「放不放得下」照变完以后的视口判。
  */
+/** 键盘露着的高变了以后，多久以内视口的变化还算键盘的（毫秒，乘动画时长系数，至少 1 倍；视口比键盘晚一帧，负载高时一帧上百毫秒）。 */
+internal const val IME_LAG_MS = 400L
+
 object Reveal {
     /**
      * 键盘在动的这一帧还没滑上来的（[glide]）怎么变：键盘在弹出（[closing] 为假，这一帧视口没变高）照键盘的进度缩，和键盘同时停
@@ -101,6 +104,13 @@ object Reveal {
      * 它们在变的时候视口一帧一帧变，同一刻垫的空白收下去正文就先往下、再被接着长出来的顶回去（第十一节第 2、19 条：同时的几件事编成一件）。
      */
     fun settledForRelease(shrinking: Int, growing: Int, keyboardLeft: Int): Boolean = shrinking <= 0 && growing <= 0 && keyboardLeft <= 0
+
+    /**
+     * 这一帧视口的变化算不算键盘的：键盘露着的高这一次对账时变了（[now]），或者变了以后视口还没变过、离那一刻不久（[pending]）。视口比键盘晚一帧：
+     * 负载高时键盘不走动画、一帧就没了（露着的 934 → 0），视口下一帧才变高 694，那一帧键盘已经不动了，原来整个记成那一叠的、账上没有，
+     * 正文跟着输入区一下往下 560（帮手一百一十八实测，main 上就有）。
+     */
+    fun keyboardMoved(now: Boolean, pending: Boolean): Boolean = now || pending
 
     /** 输入框上面那一叠这一次收了多少（[DockLedger.step] 交回的各样的变化里变矮的加起来）。 */
     fun shrunk(d: Map<Any, Int>): Int = d.values.sumOf { if (it < 0) -it else 0 }
