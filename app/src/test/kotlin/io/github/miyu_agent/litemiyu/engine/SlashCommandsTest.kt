@@ -133,7 +133,7 @@ class SlashCommandsTest {
     }
 
     private val models = listOf(
-        io.github.miyu_agent.litemiyu.acp.SelectOption("magpie/opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash", null, "magpie"),
+        io.github.miyu_agent.litemiyu.acp.SelectOption("relay/opencode-go/deepseek-v4.1-flash", "opencode-go/deepseek-v4.1-flash", null, "relay"),
         io.github.miyu_agent.litemiyu.acp.SelectOption("demo/deepseek-chat", "deepseek-chat", null, "demo"),
         io.github.miyu_agent.litemiyu.acp.SelectOption("other/deepseek-chat", "deepseek-chat", null, "other"),
         io.github.miyu_agent.litemiyu.acp.SelectOption("中转🚀/gpt-5", "gpt-5", null, "中转🚀"),
@@ -143,7 +143,7 @@ class SlashCommandsTest {
     fun modelNamesMatchLikeTheTerminal() {
         assertEquals("全名", "demo/deepseek-chat", OptionPick.model("demo/deepseek-chat", models))
         assertEquals("全名，不分大小写、标点", "demo/deepseek-chat", OptionPick.model("Demo / DeepSeek Chat", models))
-        assertEquals("只写模型名", "magpie/opencode-go/deepseek-v4.1-flash", OptionPick.model("opencode-go/deepseek-v4.1-flash", models))
+        assertEquals("只写模型名", "relay/opencode-go/deepseek-v4.1-flash", OptionPick.model("opencode-go/deepseek-v4.1-flash", models))
         assertEquals("带表情的供应商", "中转🚀/gpt-5", OptionPick.model("gpt-5", models))
         assertNull("两家都有：开列表", OptionPick.model("deepseek-chat", models))
         assertNull("对不上：开列表", OptionPick.model("没有这个", models))

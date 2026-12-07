@@ -39,10 +39,10 @@ internal fun longestHead(n: Int, fits: (Int) -> Boolean): Int {
 
 /** 一轮下面那一行模型那一格写多全（[footerRows] 从全的往窄里挑，照终端 `footer.rs` 的 `Model`）：写法见 [modelText]。 */
 internal enum class ModelForm {
-    /** 照核心给的（`magpie/opencode-go/deepseek-v4.1-flash`）。 */
+    /** 照核心给的（`relay/opencode-go/deepseek-v4.1-flash`）。 */
     FULL,
 
-    /** 只留第一段（供应商）和最后一段（`magpie/deepseek-v4.1-flash`）。 */
+    /** 只留第一段（供应商）和最后一段（`relay/deepseek-v4.1-flash`）。 */
     SHORT,
 
     /** 只写最后一段（`deepseek-v4.1-flash`）。 */

@@ -208,7 +208,7 @@ class EngineAgentsTest {
         val ask = peer.expect("_litemiyu/session/agents/view")
         peer.update("""{"_meta":{"litemiyu":{"turn":2}},"content":{"text":"子任务长：查一下丙🆎","type":"text"},"sessionUpdate":"user_message_chunk"}""", child)
         peer.update("""{"content":{"text":"做好了✅","type":"text"},"sessionUpdate":"agent_message_chunk"}""", child)
-        peer.update("""{"_meta":{"litemiyu":{"turn":{"model":"magpie/opencode-go/deepseek-v4.1-flash"}}},"sessionUpdate":"usage_update","used":1420,"size":128000}""", child)
+        peer.update("""{"_meta":{"litemiyu":{"turn":{"model":"relay/opencode-go/deepseek-v4.1-flash"}}},"sessionUpdate":"usage_update","used":1420,"size":128000}""", child)
         peer.result(ask.get("id"), json("""{"fork":true,"job":"j1","running":false,"session":"$child","tag":"子代理 · 长任务🐢"}"""))
         val s = awaitOpen("viewing") { it.agent?.job == "j1" && it.status == SessionStatus.Open }
         assertFalse(s.running)

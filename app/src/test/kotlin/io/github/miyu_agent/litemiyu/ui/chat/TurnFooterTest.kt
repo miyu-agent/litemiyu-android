@@ -22,51 +22,51 @@ class TurnFooterTest {
 
     @Test
     fun everythingOnOneLineWhenItFits() {
-        val r = rows(MAGPIE, 80, 4)
-        assertEquals(listOf(MAGPIE.joinToString(SEP)), r.lines)
+        val r = rows(RELAY, 80, 4)
+        assertEquals(listOf(RELAY.joinToString(SEP)), r.lines)
         assertEquals(ModelForm.FULL, r.form)
     }
 
     @Test
     fun theFullModelStaysOnTheFirstLineAndTheRestWrapsOnce() {
-        // 项目主人 2026-12-03 晚的真机截图：原来排成「▣ 21:13」「· magpie/…」「· 40.1s · …」三行。
-        val r = rows(MAGPIE, 50, 4)
+        // 项目主人 2026-12-03 晚的真机截图：原来排成「▣ 21:13」「· relay1/…」「· 40.1s · …」三行。
+        val r = rows(RELAY, 50, 4)
         assertEquals(listOf("21:13 · $FULL", "· 40.1s · 1.2k(C0%) · 1 tok/s"), r.lines)
         assertEquals(ModelForm.FULL, r.form)
         // 真机的宽度、字体 1.0：同样两行，模型写全
-        val phone = rows(MAGPIE, PHONE, BUTTON, fake(1.0))
+        val phone = rows(RELAY, PHONE, BUTTON, fake(1.0))
         assertEquals(listOf("21:13 · $FULL", "· 40.1s · 1.2k(C0%) · 1 tok/s"), phone.lines)
     }
 
     @Test
     fun theModelIsShortenedOneStepBeforeItWraps() {
-        val r = rows(MAGPIE, 40, 4)
-        assertEquals(listOf("21:13 · magpie/deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), r.lines)
+        val r = rows(RELAY, 40, 4)
+        assertEquals(listOf("21:13 · relay1/deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), r.lines)
         assertEquals(ModelForm.SHORT, r.form)
     }
 
     @Test
     fun theModelIsShortenedTwoStepsAndTheLastCellMakesWayForTheButton() {
         // 只写最后一段才接得进第一行；第二行连按钮放不下，最后一格折到第三行，按钮跟着它
-        val r = rows(MAGPIE, 30, 4)
+        val r = rows(RELAY, 30, 4)
         assertEquals(listOf("21:13 · deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%)", "· 1 tok/s"), r.lines)
         assertEquals(ModelForm.BARE, r.form)
         // 没有按钮时第二行放得下
-        assertEquals(listOf("21:13 · deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), rows(MAGPIE, 30, 0).lines)
+        assertEquals(listOf("21:13 · deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), rows(RELAY, 30, 0).lines)
     }
 
     @Test
     fun theModelTakesItsOwnLineOnlyWhenEvenTheLastSegmentDoesNotFitAfterTheTime() {
         // 「21:13 · deepseek-v4.1-flash」27 列放不进 24 列：模型自己占一行，用这一行放得下的最全的写法
-        val r = rows(MAGPIE, 24, 4)
+        val r = rows(RELAY, 24, 4)
         assertEquals(listOf("21:13", "· deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%)", "· 1 tok/s"), r.lines)
         assertEquals(ModelForm.BARE, r.form)
         // 自己一行放得下供应商加最后一段时就写它
         val wide = rows(listOf("下午 11:20", FULL, "40.1s"), 30, 0)
-        assertEquals(listOf("下午 11:20", "· magpie/deepseek-v4.1-flash", "· 40.1s"), wide.lines)
+        assertEquals(listOf("下午 11:20", "· relay1/deepseek-v4.1-flash", "· 40.1s"), wide.lines)
         assertEquals(ModelForm.SHORT, wide.form)
         // 连最后一段自己一行都放不下：从末尾截掉加 …
-        val narrow = rows(MAGPIE, 15, 4)
+        val narrow = rows(RELAY, 15, 4)
         assertEquals("· deepseek-v4.…", narrow.lines[1])
         assertTrue(narrow.lines.toString(), narrow.lines.all { cols(it) <= 15 })
         assertTrue(narrow.lines.toString(), narrow.lines.none { it.startsWith(ELLIPSIS) })
@@ -76,7 +76,7 @@ class TurnFooterTest {
     fun theFirstLineIsNeverOnlyTheTimeUnlessTheBareModelCannotFollowIt() {
         for (scale in listOf(1.0, 1.15, 1.3)) {
             val m = fake(scale)
-            for (parts in listOf(MAGPIE, REAL)) {
+            for (parts in listOf(RELAY, REAL)) {
                 for (room in 200..1400 step 7) {
                     val r = rows(parts, room, BUTTON, m)
                     val where = "字体 $scale、$room px：${r.lines}"
@@ -95,8 +95,8 @@ class TurnFooterTest {
     @Test
     fun largerFontsShortenTheModelInsteadOfLeavingTheTimeAlone() {
         // 字体 1.3：写全接不进第一行，缩一档
-        val r = rows(MAGPIE, PHONE, BUTTON, fake(1.3))
-        assertEquals(listOf("21:13 · magpie/deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), r.lines)
+        val r = rows(RELAY, PHONE, BUTTON, fake(1.3))
+        assertEquals(listOf("21:13 · relay1/deepseek-v4.1-flash", "· 40.1s · 1.2k(C0%) · 1 tok/s"), r.lines)
         assertEquals(ModelForm.SHORT, r.form)
         // 供应商 opencode-go、模型 deepseek-v4.1-flash（只有一个「/」，没有中间那一档）：字体 1.3 也写全
         val two = rows(REAL, PHONE, BUTTON, fake(1.3))
@@ -139,7 +139,7 @@ class TurnFooterTest {
 
     @Test
     fun modelTextForms() {
-        assertEquals("magpie/deepseek-v4.1-flash", modelText(FULL, ModelForm.SHORT))
+        assertEquals("relay1/deepseek-v4.1-flash", modelText(FULL, ModelForm.SHORT))
         assertEquals("deepseek-v4.1-flash", modelText(FULL, ModelForm.BARE))
         assertEquals(MODEL, modelText(MODEL, ModelForm.SHORT))
     }
@@ -162,9 +162,9 @@ class TurnFooterTest {
 
     companion object {
         const val MODEL = "opencode-go/deepseek-v4.1-flash"
-        const val FULL = "magpie/opencode-go/deepseek-v4.1-flash"
+        const val FULL = "relay1/opencode-go/deepseek-v4.1-flash"
         val REAL = listOf("13:20", MODEL, "7m 42s", "66.2k(C95%)", "127 tok/s")
-        val MAGPIE = listOf("21:13", FULL, "40.1s", "1.2k(C0%)", "1 tok/s")
+        val RELAY = listOf("21:13", FULL, "40.1s", "1.2k(C0%)", "1 tok/s")
         const val PHONE = 963
         const val BUTTON = 102
 

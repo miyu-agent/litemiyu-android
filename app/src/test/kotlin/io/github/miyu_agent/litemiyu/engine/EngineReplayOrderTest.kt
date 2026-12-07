@@ -60,8 +60,8 @@ class EngineReplayOrderTest {
         fun update(u: String) = notification("session/update", JSONObject().put("sessionId", sid).put("update", json(u)))
         update("""{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":${JSONObject.quote(you)}}}""")
         update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":${JSONObject.quote(answer)}}}""")
-        update("""{"_meta":{"litemiyu":{"turn":{"model":"magpie/opencode-go/deepseek-v4.1-flash","input":1200,"output":40,
-            "seconds":1.4,"parts":["10:42","magpie/opencode-go/deepseek-v4.1-flash","1.4s","1.2k(C0%)"]}}},"sessionUpdate":"usage_update","used":1240,"size":128000}""")
+        update("""{"_meta":{"litemiyu":{"turn":{"model":"relay/opencode-go/deepseek-v4.1-flash","input":1200,"output":40,
+            "seconds":1.4,"parts":["10:42","relay/opencode-go/deepseek-v4.1-flash","1.4s","1.2k(C0%)"]}}},"sessionUpdate":"usage_update","used":1240,"size":128000}""")
     }
 
     @Test

@@ -1,7 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.FULL
-import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.MAGPIE
+import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.RELAY
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.PHONE
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.REAL
 import io.github.miyu_agent.litemiyu.ui.chat.TurnFooterTest.Companion.fake
@@ -33,11 +33,11 @@ class FooterBesideTest {
     @Test
     fun theLineAboveTheLastNoLongerRunsUnderTheButtons() {
         // 原来（只给最后一行留）：第一行写满到整行宽、伸到两个按钮底下
-        val old = footerRows(MAGPIE, 1, PHONE, btn(2), fake(1.15))
+        val old = footerRows(RELAY, 1, PHONE, btn(2), fake(1.15))
         assertTrue(fake(1.15)(old.lines[0]) > PHONE - btn(2))
-        val now = footerRows(MAGPIE, 1, PHONE, btn(2), fake(1.15), beside = besideRows(line(1.15), TOUCH))
+        val now = footerRows(RELAY, 1, PHONE, btn(2), fake(1.15), beside = besideRows(line(1.15), TOUCH))
         assertFits(now.lines, PHONE, btn(2), 2, fake(1.15))
-        assertKeepsCells(MAGPIE, now)
+        assertKeepsCells(RELAY, now)
     }
 
     @Test
@@ -50,7 +50,7 @@ class FooterBesideTest {
             assertKeepsCells(REAL, r)
         }
         // 没有按钮：每一行都用整行的宽度，和原来一样
-        assertEquals(footerRows(MAGPIE, 1, PHONE, 0, m).lines, footerRows(MAGPIE, 1, PHONE, 0, m, beside = 0).lines)
+        assertEquals(footerRows(RELAY, 1, PHONE, 0, m).lines, footerRows(RELAY, 1, PHONE, 0, m, beside = 0).lines)
     }
 
     @Test
@@ -71,7 +71,7 @@ class FooterBesideTest {
     fun everyFontEveryLanguageEveryButtonCount() {
         val zh = listOf("21:13", FULL, "用时 40.1 秒", "1.2k（缓存命中 0%）", "每秒 1 个词元 🚀")
         val longest = listOf("23:59", "very-long-provider-name/opencode-go/deepseek-v4.1-flash-thinking-preview-0925", "1h 07m 42s", "1.2M(C95%)", "1234 tok/s")
-        for (parts in listOf(MAGPIE, REAL, zh, longest)) for (s in SCALES) for (n in 0..2) for (room in listOf(PHONE, 720, 600)) {
+        for (parts in listOf(RELAY, REAL, zh, longest)) for (s in SCALES) for (n in 0..2) for (room in listOf(PHONE, 720, 600)) {
             val m = fake(s)
             val beside = besideRows(line(s), if (n == 0) 0 else TOUCH)
             val r = footerRows(parts, 1, room, btn(n), m, beside)

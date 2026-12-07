@@ -23,8 +23,8 @@ class ExportTest {
             step("c3", StepKind.COMMAND, "运行 rm -rf /sdcard", status = StepStatus.REFUSED, refusal = "删除共享存储", command = "rm -rf /sdcard"),
             step("e1", StepKind.EDIT, "写入 notes.md", diffs = listOf(FileDiff("/w/notes.md", listOf(DiffLine(DiffKind.ADDED, "# 笔记 ```")), 1, 0))),
         ), live = false),
-        ChatItem.Footer("f1", 1L, "magpie/opencode-go/deepseek-v4.1-flash", 8_400L, TurnOutcome.Done,
-            TurnUsage(listOf("02:32", "magpie/opencode-go/deepseek-v4.1-flash", "8.7s", "6.2k(C0%)"), null, null, null, null, null, null, null, null),
+        ChatItem.Footer("f1", 1L, "relay/opencode-go/deepseek-v4.1-flash", 8_400L, TurnOutcome.Done,
+            TurnUsage(listOf("02:32", "relay/opencode-go/deepseek-v4.1-flash", "8.7s", "6.2k(C0%)"), null, null, null, null, null, null, null, null),
             answer = "都完成了：\n\n1. **当前文件夹**是空的。"),
         ChatItem.User("u2", "再来😀", 0),
         ChatItem.Footer("f2", 2L, "m", 1_000L, TurnOutcome.Failed("HTTP 429: Too Many Requests", "rate_limited"), answer = ""),
@@ -54,7 +54,7 @@ class ExportTest {
             |
             |1. **当前文件夹**是空的。
             |
-            |<sub>02:32 · magpie/opencode-go/deepseek-v4.1-flash · 8.7s · 6.2k(C0%)</sub>
+            |<sub>02:32 · relay/opencode-go/deepseek-v4.1-flash · 8.7s · 6.2k(C0%)</sub>
             |
             |## 你
             |

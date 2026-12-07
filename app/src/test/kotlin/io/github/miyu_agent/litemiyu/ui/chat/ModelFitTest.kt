@@ -39,7 +39,7 @@ class ModelFitTest {
     fun theLongestNamesAtEveryFontScaleStayInsideTheRoom() {
         // 1080 宽：第二行减掉加号、发送键（各 48dp = 144 px）、两边的内边距和箭头，模型那一格的字约 600 px
         val names = listOf(
-            "magpie/opencode-go/deepseek-v4.1-flash",
+            "relay/opencode-go/deepseek-v4.1-flash",
             "openrouter/anthropic/claude-3.7-sonnet:thinking-extended-preview-2026-12",
             "自建/通义千问-max-超长的模型名字-最新版🙂",
         )
@@ -56,7 +56,7 @@ class ModelFitTest {
             }
         }
         // 1.0 下最常见的那个放得下思考程度
-        assertEquals(ModelChip("deepseek-v4.1-flash", "高"), modelChip("magpie/opencode-go/deepseek-v4.1-flash", "高", 600, fake(1.0)))
+        assertEquals(ModelChip("deepseek-v4.1-flash", "高"), modelChip("relay/opencode-go/deepseek-v4.1-flash", "高", 600, fake(1.0)))
     }
 
     @Test

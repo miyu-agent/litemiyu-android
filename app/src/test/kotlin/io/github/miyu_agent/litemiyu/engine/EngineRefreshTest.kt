@@ -70,7 +70,7 @@ class EngineRefreshTest {
 
     @Test
     fun providerOfTakesThePartBeforeTheFirstSlash() {
-        assertEquals("magpie", providerOf("magpie/opencode-go/deepseek-v4.1-flash"))
+        assertEquals("relay", providerOf("relay/opencode-go/deepseek-v4.1-flash"))
         assertNull(providerOf("no-slash"))
         assertNull(providerOf("/m"))
     }

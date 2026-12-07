@@ -19,8 +19,8 @@ class ReplayOldFailureTest {
         t.turnUsage(
             checkNotNull(
                 TurnUsage.parse(
-                    JSONObject().put("parts", org.json.JSONArray().put("07:41").put("magpie/opencode-go/deepseek-v4.1-flash"))
-                        .put("model", "magpie/opencode-go/deepseek-v4.1-flash")
+                    JSONObject().put("parts", org.json.JSONArray().put("07:41").put("relay/opencode-go/deepseek-v4.1-flash"))
+                        .put("model", "relay/opencode-go/deepseek-v4.1-flash")
                         .put("error", JSONObject().put("message", message).put("data", JSONObject().put("class", cls))),
                 ),
             ),

@@ -13,7 +13,7 @@ internal data class FooterRows(val lines: List<String>, val form: ModelForm?)
  * 在它上面加两条（项目主人 2026-12-03 晚）：
  *
  * - **第一行不只有时刻**：模型那一格（第 [model] 格，没有时传 -1）接不进第一行时，先照状态行的规矩（终端 `footer.rs`）把它缩短再排：
- *   模型编号只写最后一段（`magpie/opencode-go/deepseek-v4.1-flash` → `magpie/deepseek-v4.1-flash`），还放不下只写最后一段
+ *   模型编号只写最后一段（`relay/opencode-go/deepseek-v4.1-flash` → `relay/deepseek-v4.1-flash`），还放不下只写最后一段
  *   （`deepseek-v4.1-flash`）。连最后一段都接不进第一行时，模型自己占一行，用这一行放得下的最全的写法，都放不下从末尾截。
  *   别的格子（用时、用量、速度）不缩写。
  * - **按钮只和最后几行并排**：别的行用整行的宽度 [room]；按钮那一排（触摸的范围比一行字高，竖着盖住最后 [beside] 行，[besideRows]）
