@@ -6,7 +6,15 @@ import org.json.JSONObject
 // MCP 服务的列表和开关。能力号在握手的 `_meta.litemiyu.presets`、`mcp`（[AgentCapabilities]）；没有的核心不调这些方法。
 
 /** 一个预设（`_litemiyu/presets/list` 的一项）：[id] 是编号（开会话、换预设、`sessions.default` 用它），[name] 是终端写的名字。 */
-data class Preset(val id: String, val name: String, val builtin: Boolean, val default: Boolean)
+data class Preset(val id: String, val name: String, val builtin: Boolean, val default: Boolean) {
+    companion object {
+        /** `{"id", "name", "builtin", "default"}`（列表的一项、编辑预设的回答里的 `preset`）；没有编号的是 null。 */
+        fun parse(p: JSONObject): Preset? {
+            val id = p.str("id") ?: return null
+            return Preset(id, p.str("name")?.takeIf { it.isNotBlank() } ?: id, p.bool("builtin") == true, p.bool("default") == true)
+        }
+    }
+}
 
 /** 终端在名字后面暗色写的几个记号（照界面语言）：自带、默认、当前会话，和记号之间的分隔。 */
 data class PresetMarks(val builtin: String, val default: String, val current: String, val join: String)
@@ -27,10 +35,7 @@ data class PresetList(val presets: List<Preset>, val default: String, val missin
         fun parse(o: JSONObject): PresetList {
             val m = o.obj("marks") ?: JSONObject()
             return PresetList(
-                presets = need(o.arr("presets"), "presets").objects().mapNotNull { p ->
-                    val id = p.str("id") ?: return@mapNotNull null
-                    Preset(id, p.str("name")?.takeIf { it.isNotBlank() } ?: id, p.bool("builtin") == true, p.bool("default") == true)
-                },
+                presets = need(o.arr("presets"), "presets").objects().mapNotNull(Preset::parse),
                 default = o.str("default").orEmpty(),
                 missingDefault = o.str("missingDefault"),
                 marks = PresetMarks(m.str("builtin").orEmpty(), m.str("default").orEmpty(), m.str("current").orEmpty(), m.str("join") ?: " · "),
@@ -105,7 +110,7 @@ suspend fun AcpClient.setMcp(name: String, on: Boolean): McpServer =
     extCall(PresetsApi.MCP_SET, JSONObject().put("name", name).put("on", on)) { need(McpServer.parse(need(it.obj("server"), "server")), "server") }
 
 /** 出错的照设置扩展的规矩抛 [SettingsException]（带 `data.reason` 的）或者 [RpcException]。 */
-private suspend fun <T> AcpClient.extCall(method: String, params: JSONObject, read: (JSONObject) -> T): T {
+internal suspend fun <T> AcpClient.extCall(method: String, params: JSONObject, read: (JSONObject) -> T): T {
     val result = try {
         call(method, params)
     } catch (e: RpcException) {
@@ -123,6 +128,20 @@ object PresetsApi {
     /** 换预设的通知（同名）：换成了以后、回答以前。 */
     const val NOTE = "_litemiyu/session/preset"
 
+    /** 编辑预设（docs/01 第二十九节，能力号 3 起）。 */
+    const val TREE = "_litemiyu/presets/tree"
+    const val CREATE = "_litemiyu/presets/create"
+    const val RENAME = "_litemiyu/presets/rename"
+    const val DELETE = "_litemiyu/presets/delete"
+    const val SET = "_litemiyu/presets/set"
+    const val ALL = "_litemiyu/presets/all"
+
+    /** 会话钉着的预设被改了、被删了（通知）：只换「这个会话」里那一行，正文里不画东西。 */
+    const val STATE = "_litemiyu/session/preset/state"
+
     /** 能在会话里换预设的能力号（1 只能列、开会话时指定）。 */
     const val SWITCH_VERSION = 2
+
+    /** 能编辑预设（看各项、新建、改名、删除、开关）的能力号。 */
+    const val EDIT_VERSION = 3
 }

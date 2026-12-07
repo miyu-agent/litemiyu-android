@@ -89,9 +89,9 @@ fun GeneralPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
     }
 }
 
-/** 一项：名字、现在的值（开关就是开关）、说明；核心拒绝时的话；「恢复默认」。 */
+/** 一项：名字、现在的值（开关就是开关）、说明；核心拒绝时的话；「恢复默认」。预设页上「默认预设」那一项也用它（[PresetsPage]）。 */
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     item: SettingItem,
     rejected: String?,
     busy: Boolean,

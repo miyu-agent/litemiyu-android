@@ -56,7 +56,8 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
             MenuRow(stringResource(R.string.menu_prompt), stringResource(R.string.menu_prompt_note), "menu_prompt",
                 onClick = { nav.push(Page.Prompt) }) { Chevron() }
             for (extra in extras) when (extra) {
-                MenuPlan.Extra.PRESETS -> MenuRow(stringResource(R.string.presets_title), stringResource(R.string.presets_note), "menu_presets",
+                MenuPlan.Extra.PRESETS -> MenuRow(stringResource(R.string.presets_title),
+                    stringResource(if (MenuPlan.presetsEditable(ready?.presets ?: 0)) R.string.presets_note_edit else R.string.presets_note), "menu_presets",
                     onClick = { nav.push(Page.Presets) }) { Chevron() }
                 MenuPlan.Extra.MCP -> MenuRow(stringResource(R.string.mcp_title), stringResource(R.string.mcp_note), "menu_mcp",
                     onClick = { nav.push(Page.Mcp) }) { Chevron() }

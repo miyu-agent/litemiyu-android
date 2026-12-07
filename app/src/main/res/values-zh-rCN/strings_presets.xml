@@ -18,4 +18,11 @@
     <string name="preset_default_set">默认预设：%1$s</string>
     <string name="preset_ask_confirm">确认</string>
     <string name="preset_ask_compact">压缩并切换</string>
+    <string name="presets_note_edit">新建、编辑、删除</string>
+    <string name="preset_new">新建预设</string>
+    <string name="preset_missing">已不存在</string>
+    <string name="preset_remove_missing">移除</string>
+    <string name="preset_delete">删除这个预设</string>
+    <string name="preset_state_on">开启</string>
+    <string name="preset_state_off">关闭</string>
 </resources>

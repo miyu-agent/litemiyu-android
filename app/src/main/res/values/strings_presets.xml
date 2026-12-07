@@ -32,4 +32,17 @@
     <!-- 终端 presets.ask_choices 的前两个（核心给了字的用核心的；这两条只在核心没给时用） -->
     <string name="preset_ask_confirm">Confirm</string>
     <string name="preset_ask_compact">Compact and switch</string>
+    <!-- 编辑预设（docs/02 第三十节，核心 presets ≥ 3）。主菜单那一项的说明：终端 presets.entry[1] -->
+    <string name="presets_note_edit">Create, edit, delete</string>
+    <!-- 预设列表上新建的入口：终端 presets.hints「a new」、填名字的窗的标题「New preset: name」 -->
+    <string name="preset_new">New preset</string>
+    <!-- 已经没有的那一项的状态：终端 presets.missing「gone, Enter removes」的前半（手机上没有 Enter） -->
+    <string name="preset_missing">gone</string>
+    <!-- 已经没有的那一项旁边的按钮：终端「Enter removes」 -->
+    <string name="preset_remove_missing">Remove</string>
+    <!-- 页底删除的按钮（终端 hints「d delete」；同「Remove this provider」的写法） -->
+    <string name="preset_delete">Delete this preset</string>
+    <!-- 自带的两个只读：读屏读一项开着、关着 -->
+    <string name="preset_state_on">On</string>
+    <string name="preset_state_off">Off</string>
 </resources>

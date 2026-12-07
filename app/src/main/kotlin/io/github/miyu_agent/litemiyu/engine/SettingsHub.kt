@@ -9,6 +9,7 @@ import io.github.miyu_agent.litemiyu.acp.ProviderChange
 import io.github.miyu_agent.litemiyu.acp.RpcException
 import io.github.miyu_agent.litemiyu.acp.Secret
 import io.github.miyu_agent.litemiyu.acp.SettingsApi
+import io.github.miyu_agent.litemiyu.acp.SettingItem
 import io.github.miyu_agent.litemiyu.acp.SettingsException
 import io.github.miyu_agent.litemiyu.acp.UnexpectedResponseException
 import kotlinx.coroutines.CoroutineScope
@@ -253,6 +254,17 @@ class SettingsHub(
                 log("settings set failed: ${e.code} ${(e as? SettingsException)?.reasonCode}")
                 update { it.copy(rejected = it.rejected + (key to e.message.orEmpty())) }
             }
+        }
+    }
+
+    /**
+     * 编辑预设写成了一次（docs/01 第二十九节）：核心回了「默认预设」那一项的新样子（[setting]，新建、改名、删除的）就换上（不用再取一遍）；算写过配置
+     * （回到对话页时空的会话换成新的，新会话才用改过的预设）。不把开着的会话记成过期：已经开着的会话照旧用它开时的那一份，重接也不会变。
+     */
+    fun presetsWritten(setting: SettingItem?) {
+        scope.launch {
+            changed = true
+            if (setting != null) update { s -> s.copy(items = s.items?.map { if (it.key == setting.key) setting else it }, rejected = s.rejected - setting.key) }
         }
     }
 

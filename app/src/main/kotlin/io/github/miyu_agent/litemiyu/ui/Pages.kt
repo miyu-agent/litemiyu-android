@@ -25,6 +25,7 @@ import io.github.miyu_agent.litemiyu.ui.settings.GeneralPage
 import io.github.miyu_agent.litemiyu.ui.settings.LinuxPage
 import io.github.miyu_agent.litemiyu.ui.settings.PromptPage
 import io.github.miyu_agent.litemiyu.ui.settings.SkillsPage
+import io.github.miyu_agent.litemiyu.ui.settings.PresetPage
 import io.github.miyu_agent.litemiyu.ui.settings.PresetsPage
 import io.github.miyu_agent.litemiyu.ui.settings.McpPage
 import io.github.miyu_agent.litemiyu.ui.settings.ProviderPage
@@ -52,6 +53,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.Prompt -> PromptPage(state, hub, nav)
         Page.Skills -> SkillsPage(engine, nav)
         Page.Presets -> PresetsPage(engine, state, hub, nav)
+        is Page.Preset -> PresetPage(page.id, engine, hub, nav)
         Page.Mcp -> McpPage(engine, nav)
         Page.Appearance -> AppearancePage(platform, nav)
         Page.About -> {

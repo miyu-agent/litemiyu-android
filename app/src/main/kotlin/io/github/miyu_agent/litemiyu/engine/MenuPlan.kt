@@ -17,6 +17,12 @@ object MenuPlan {
         Extra.SKILLS.takeIf { skills },
     )
 
+    /**
+     * 预设能不能编辑（看各项、新建、改名、删除、开关，docs/01 第二十九节）：核心的 `presets` 能力号到 3 才能；旧的核心照帮手一百一十九做的样子
+     * （预设页只能看列表、点一个设成默认，没有新建、打开、删除的入口）。
+     */
+    fun presetsEditable(presets: Int): Boolean = presets >= io.github.miyu_agent.litemiyu.acp.PresetsApi.EDIT_VERSION
+
     /** 最下面红字的几行（核心带 `ignored` 才有；没有的一行都不画、不占地方）。 */
     fun ignored(capable: Boolean, lines: List<String>): List<String> = if (capable) lines.filter { it.isNotBlank() } else emptyList()
 }
