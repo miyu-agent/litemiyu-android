@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 模型这一层（docs/01 第四节）：字照终端 resources/tui/settings/zh.json 的 models.fields、hints、options、sources、titles、confirm、status。 -->
+<resources>
+    <string name="model_add">新增模型</string>
+    <string name="model_add_title">新增模型 · %1$s</string>
+    <string name="field_model">模型</string>
+    <string name="hint_model">與供應商一致的模型名</string>
+    <string name="field_inputs">輸入類型</string>
+    <string name="input_text">文字</string>
+    <string name="input_image">影像</string>
+    <string name="input_pdf">PDF</string>
+    <string name="input_audio">音訊</string>
+    <string name="input_video">影片</string>
+    <string name="field_window">上下文視窗</string>
+    <string name="field_max_output">最大輸出</string>
+    <string name="field_effort">思考程度</string>
+    <string name="field_temperature">溫度</string>
+    <string name="effort_inherit">繼承預設設定</string>
+    <string name="effort_none">這個模型沒有可選的思考程度</string>
+    <string name="value_unknown">未知</string>
+    <string name="temperature_unset">不傳送，使用供應商預設值</string>
+    <string name="temperature_unsupported">該模型不支援溫度</string>
+    <string name="source_own">自訂</string>
+    <string name="model_reset_ask">恢復預設：%1$s？</string>
+    <string name="model_reset_text">移除此項的設定，恢復為%1$s的值</string>
+    <string name="model_reset">恢復</string>
+    <string name="model_remove">刪除模型</string>
+    <string name="model_remove_ask">刪除模型 %1$s？</string>
+    <string name="model_remove_used">%1$s 正在使用，刪除後將標記為失效</string>
+    <string name="list_sep">、</string>
+    <string name="model_provider">供應商</string>
+    <string name="model_gone">這個模型已經不在列表裡了。</string>
+    <string name="model_hidden_ahead">這一家報出了自己的模型列表。在這裡新增的模型會寫進設定，但現在的核心只列報上來的模型，所以它不會出現在下面的列表和模型選擇裡。</string>
+    <string name="model_added_hidden">已儲存。這一家報出了自己的模型列表，所以新增的模型暫時不會出現在列表和模型選擇裡。</string>
+    <string name="model_not_offered">模型選擇裡沒有它：這一家報出了自己的模型列表，現在的核心只提供報上來的模型。</string>
+    <string name="model_not_reported">這一家報上來的模型列表裡沒有它：是手動新增的，或者供應商已經不提供了。</string>
+</resources>

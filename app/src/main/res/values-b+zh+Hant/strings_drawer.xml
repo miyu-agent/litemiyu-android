@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <string name="drawer_select">選擇</string>
+    <string name="drawer_select_mode">多選</string>
+    <string name="drawer_selected">已選 %1$d 個</string>
+    <string name="drawer_select_all">全選</string>
+    <string name="drawer_select_exit">退出多選</string>
+    <plurals name="drawer_delete_ask">
+        <item quantity="other">刪除選中的 %1$d 個會話？</item>
+    </plurals>
+    <string name="drawer_delete_busy_one">它正在執行，會被停下。</string>
+    <plurals name="drawer_delete_busy">
+        <item quantity="other">其中 %1$d 個正在執行，會被停下。</item>
+    </plurals>
+    <string name="drawer_deleting">正在刪除 %1$d/%2$d</string>
+    <string name="drawer_delete_failed">%1$d 個刪除失敗：%2$s</string>
+    <string name="theme_to_light">換成淺色</string>
+    <string name="theme_to_dark">換成深色</string>
+</resources>

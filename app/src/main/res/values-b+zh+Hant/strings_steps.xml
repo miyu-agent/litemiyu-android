@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 时间线的步骤：工具的叫法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/human/basesystem/zh.json 的 name、text/zh.json）。 -->
+<resources>
+    <string name="step_thinking">思考中</string>
+    <string name="step_thought">已思考</string>
+    <string name="step_run">執行命令</string>
+    <string name="step_read">讀取</string>
+    <string name="step_write">寫入</string>
+    <string name="step_edit">編輯</string>
+    <string name="step_history">翻歷史</string>
+    <string name="step_subagent">子代理</string>
+    <string name="step_jobs">背景任務</string>
+    <string name="step_message">留言</string>
+    <string name="step_load_tools">載入工具</string>
+    <string name="step_sessions">列出會話</string>
+    <string name="step_usage">查用量</string>
+    <string name="step_ask">提問</string>
+    <string name="step_packages">檢視套件</string>
+    <string name="step_package">管理套件</string>
+    <string name="step_send_message">跨會話訊息</string>
+    <string name="step_schedule">定時觸發</string>
+    <string name="step_not_run">未執行</string>
+    <string name="step_show_detail">檢視詳情</string>
+    <!-- 收起那一行（照终端 litemiyu2 resources/tui/text/zh.json 的 summary） -->
+    <plurals name="tl_ran">
+        <item quantity="other">執行了 %d 條命令</item>
+    </plurals>
+    <plurals name="tl_used">
+        <item quantity="other">使用了 %d 個工具</item>
+    </plurals>
+    <plurals name="tl_made">
+        <item quantity="other">編輯了 %d 處</item>
+    </plurals>
+    <plurals name="tl_edits">
+        <item quantity="other">%d 處編輯</item>
+    </plurals>
+    <plurals name="tl_tools">
+        <item quantity="other">%d 個工具</item>
+    </plurals>
+    <plurals name="tl_thoughts">
+        <item quantity="other">%d 次思考</item>
+    </plurals>
+    <plurals name="tl_spawned">
+        <item quantity="other">派出 %d 個子代理</item>
+    </plurals>
+    <plurals name="tl_messaged">
+        <item quantity="other">給 %d 個子代理留言</item>
+    </plurals>
+    <plurals name="tl_messaged_sessions">
+        <item quantity="other">給 %d 個會話留言</item>
+    </plurals>
+    <plurals name="tl_agents">
+        <item quantity="other">%d 個子代理</item>
+    </plurals>
+    <plurals name="tl_messages">
+        <item quantity="other">%d 條留言</item>
+    </plurals>
+    <!-- 点开一步的细节（照 miyu-web resources/text/zh.json 的 timeline） -->
+    <string name="tl_args">引數</string>
+    <string name="tl_result">結果</string>
+    <string name="tl_changed">修改</string>
+    <string name="tl_created">新建</string>
+    <!-- 「/clear」以后那一行（终端 resources/tui/text/zh.json 的 cleared） -->
+    <string name="context_cleared">上下文已清空</string>
+    <!-- 照终端 resources/tui/text compaction.done、failed；miyu-web notes.compacting_wait -->
+    <string name="context_compacted">上下文已壓縮：%1$s → %2$s token</string>
+    <string name="compaction_failed">壓縮失敗：%1$s</string>
+    <string name="compacting_wait">正在壓縮上下文…</string>
+</resources>

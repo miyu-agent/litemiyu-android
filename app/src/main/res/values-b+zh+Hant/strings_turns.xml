@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 消息下面的按钮、撤回、「准备……」、核心自己开的一轮、重试（docs/02 第十二节）。说法照 miyu-web said.js 和终端的资源。 -->
+<resources>
+    <string name="said_copy">複製</string>
+    <string name="said_edit">編輯</string>
+    <string name="said_redo">重做</string>
+    <string name="undo_last">撤回上一輪</string>
+    <string name="undone_jobs">已撤回 · 已停止 %1$d 個任務</string>
+    <string name="undo_files_kept">撤回的只是對話。AI 修改過的檔案、執行過的命令不會被還原。</string>
+    <plurals name="redo_pictures_lost">
+        <item quantity="other">有 %1$d 張圖已經不在手機上了，沒有再發</item>
+    </plurals>
+    <plurals name="undo_pictures_lost">
+        <item quantity="other">有 %1$d 張圖已經不在手機上了，沒能放回附件區</item>
+    </plurals>
+    <string name="step_prepare">準備%1$s</string>
+    <string name="usage_compact">壓縮</string>
+    <string name="retry_wait">" · %1$s 後重試 %2$d/%3$d：%4$s"</string>
+    <string name="retry_now">" · 重試 %1$d/%2$d：%3$s"</string>
+    <!-- 编辑（终端 text.editing「编辑上一条 · Esc 取消」，miyu-web said.cancel）、撤回以后（终端 undo.*，miyu-web commands.undone） -->
+    <string name="editing_said">正在編輯這一句</string>
+    <string name="edit_cancel">取消</string>
+    <string name="undone">已撤回</string>
+    <string name="undone_stopped">已停止 %1$d 個任務</string>
+    <string name="undo_restore">恢復</string>
+    <string name="undo_compactions">已撤回壓縮，上下文恢復到壓縮前</string>
+    <string name="undo_clears">已撤回清空，上下文恢復到清空前</string>
+</resources>

@@ -154,4 +154,39 @@ class LanguageTableTest {
         assertNull(CoreLanguages.parse(JSONObject("""{"languages":"en"}""")))
         assertNull(CoreLanguages.parse(null))
     }
+
+    @Test
+    fun onceTheCoreDeclaresTraditionalChineseItIsUsed() {
+        // 假装核心声明了繁体（debug 包的开关同这个）：繁体的系统用上应用的繁体资源、核心给 zh_TW，词库和发行版用 zh-Hant 那一份
+        val hant = LanguageTable.available(listOf("en", "zh-Hans", "zh-Hant"))
+        assertEquals(listOf("en", "zh-Hans", "zh-Hant"), hant)
+        for (system in listOf("zh-TW", "zh-HK", "zh-MO", "zh-Hant-TW")) assertEquals(system, "zh-Hant", LanguageTable.resolve(listOf(system), hant))
+        assertEquals("zh-Hans", LanguageTable.resolve(listOf("zh-SG"), hant))
+        assertEquals("zh-Hant", LanguageTable.resolve(listOf("ja-JP", "zh-TW", "zh-CN"), hant))
+        assertEquals("zh_TW.UTF-8", LanguageTable.lang("zh-Hant"))
+        assertEquals("zh-Hant", LanguageTable.words("zh-Hant"))
+        assertEquals("zh-TW", LanguageTable.entry("zh-Hant")!!.locale)
+        // 人在系统里给应用选了繁体：写进核心的是核心选项里繁体的那个值
+        assertEquals("zh-Hant", LanguageRule.coreValue("zh-TW", hant, listOf("auto", "zh", "zh-Hant", "en")))
+        assertEquals("zh-Hant", LanguageRule.spoken("auto", "zh_TW.UTF-8", hant))
+        // 核心只声明了繁体、没有简体：简体的系统回英文（不拿繁体顶）
+        assertEquals("en", LanguageTable.resolve(listOf("zh-CN"), LanguageTable.available(listOf("en", "zh-Hant"))))
+    }
+
+    @Test
+    fun theGeneratedTraditionalWordsAreThere() {
+        val pulse = java.io.File("src/main/res/raw/pulse.json").readText()
+        val hant = io.github.miyu_agent.litemiyu.engine.PulseWords.parse(pulse, "zh-Hant")
+        val hans = io.github.miyu_agent.litemiyu.engine.PulseWords.parse(pulse, "zh")
+        assertEquals(hans.tiers.map { it.first }, hant.tiers.map { it.first })
+        assertEquals(hans.tiers.map { it.second.size }, hant.tiers.map { it.second.size })
+        // 「还在琢磨」→「還在琢磨」：是转过的，不是拷了简体
+        assertEquals(true, hant.tiers.flatMap { it.second }.contains("還在琢磨"))
+        val table = io.github.miyu_agent.litemiyu.linux.DistroTable.parse(java.io.File("src/main/assets/linux/distros.json").readText())
+        for (d in table.distros) {
+            val zh = d.summary.pick("zh")
+            val tw = d.summary.pick("zh-Hant")
+            assertEquals(d.id, true, tw != d.summary.en && tw.length in (zh.length - 3)..(zh.length + 3))
+        }
+    }
 }

@@ -15,18 +15,23 @@ object LanguageTable {
     /**
      * 一种语言。[tag] 是标签；[locale] 是应用的字用这种语言时给资源的区域设置（也是 Android 13 起写进系统「应用语言」、
      * Android 12 及以下记在应用偏好里的写法，`locales_config.xml` 里列的也是它）；[lang] 是告诉核心时给的 `LANG`（[lang]）；
-     * [words] 是 `res/raw/pulse.json`、`assets/linux/distros.json` 里这种语言的键。
+     * [words] 是 `res/raw/pulse.json`、`assets/linux/distros.json` 里这种语言的键；[res] 是它的资源目录（单元测试 StringsCompleteTest
+     * 核对目录和这张表一一对得上）。
      */
-    class Entry(val tag: String, val locale: String, val lang: String, val words: String)
+    class Entry(val tag: String, val locale: String, val lang: String, val words: String, val res: String)
 
     const val ENGLISH = "en"
     const val SIMPLIFIED = "zh-Hans"
     const val TRADITIONAL = "zh-Hant"
 
-    /** 应用有的语言（每一种有一套资源目录：`values`、`values-zh-rCN`）。英文是默认的那一套，什么都对不上时用它。 */
+    /**
+     * 应用有的语言（每一种有一套资源目录）。英文是默认的那一套，什么都对不上时用它。繁体中文是照简体生成的（tools/gen-zh-hant.sh）；
+     * 现在的核心没有繁体，两边都有的里面没有它，用不上（核心声明了就自动用上）。
+     */
     val APP: List<Entry> = listOf(
-        Entry(ENGLISH, "en", "en_US.UTF-8", "en"),
-        Entry(SIMPLIFIED, "zh-CN", "zh_CN.UTF-8", "zh"),
+        Entry(ENGLISH, "en", "en_US.UTF-8", "en", "values"),
+        Entry(SIMPLIFIED, "zh-CN", "zh_CN.UTF-8", "zh", "values-zh-rCN"),
+        Entry(TRADITIONAL, "zh-TW", "zh_TW.UTF-8", "zh-Hant", "values-b+zh+Hant"),
     )
 
     /** 核心没在握手里声明 `languages` 时当它有这些（现在的核心：英文和简体中文）。 */

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <!-- 文件访问（首次引导的第三步、设置里的「文件访问」） -->
+    <string name="files_why">讓 AI 能讀寫手機上的檔案：LiteMiyu 執行的命令和檔案工具要有這項權限，才能處理共享儲存裡的下載、文件、照片這些檔案。</string>
+    <string name="files_granted_dir">已經允許。新會話預設在 %1$s 裡工作。</string>
+    <string name="files_granted">已經允許。</string>
+    <string name="files_not_granted">還沒有允許。新會話只能在 LiteMiyu 自己的資料夾裡工作，別的應用看不到那裡的檔案。</string>
+    <string name="files_grant_all">允許存取所有檔案</string>
+    <string name="files_grant_storage">允許存取儲存</string>
+    <string name="files_grant_short">允許存取</string>
+    <string name="files_view_in_settings">在系統設定裡檢視</string>
+    <string name="files_denied">沒有得到這項權限。你也可以在系統設定的「應用資訊」頁裡開啟「儲存」權限。</string>
+    <string name="files_no_page">這臺裝置上找不到設定這項權限的頁面。</string>
+    <string name="open_app_details">開啟應用資訊</string>
+    <string name="private_only">現在只能在應用自己的資料夾裡工作。</string>
+    <string name="menu_files_granted">已允許：新會話在共享儲存的 LiteMiyu 資料夾裡工作</string>
+    <string name="menu_files_not_granted">未允許：只能在應用自己的資料夾裡工作</string>
+
+    <!-- 选择工作目录 -->
+    <string name="folder_title">選擇工作目錄</string>
+    <string name="new_folder">新建資料夾</string>
+    <string name="folder_no_access">沒有檔案存取權限時，LiteMiyu 只能用它自己的資料夾。</string>
+    <string name="folder_recent">最近用過</string>
+    <string name="folder_current">目前資料夾</string>
+    <string name="folder_up">上一級</string>
+    <string name="folder_unreadable">讀不了這個資料夾。</string>
+    <string name="folder_empty">這裡沒有資料夾。</string>
+    <string name="folder_use">用這個資料夾</string>
+    <string name="folder_name">資料夾的名字</string>
+    <string name="folder_name_empty">請輸入名字。</string>
+    <string name="folder_name_invalid">名字不能是 . 或 ..，也不能帶 /。</string>
+    <string name="folder_name_too_long">名字太長了。</string>
+    <string name="folder_create_failed">建不了這個資料夾。</string>
+    <string name="create">新建</string>
+    <!-- 前台服务和通知 -->
+    <string name="channel_working">正在工作</string>
+    <string name="channel_attention">需要你回應、任務完成</string>
+    <string name="notif_looping">LiteMiyu 的迴圈開著</string>
+    <string name="notif_once">LiteMiyu 的定時觸發開著</string>
+    <plurals name="notif_looping_many">
+        <item quantity="other">%d 個會話開著迴圈</item>
+    </plurals>
+    <string name="notif_working">LiteMiyu 正在工作</string>
+    <plurals name="notif_working_many">
+        <item quantity="other">%d 個會話正在工作</item>
+    </plurals>
+    <string name="notify_why">用通知提醒你任務的進展？</string>
+    <string name="notify_allow">允許</string>
+    <string name="notify_no">不用了</string>
+    <!-- 应用不在前台时的通知 -->
+    <string name="notice_question">LiteMiyu 有問題要問你</string>
+    <string name="notice_done">任務完成</string>
+    <string name="notice_failed">任務沒有完成</string>
+    <string name="notice_failed_text">這一輪回答沒有正常結束。開啟 LiteMiyu 看看原因。</string>
+
+    <!-- 保持后台运行 -->
+    <string name="bg_title">保持背景執行</string>
+    <string name="menu_bg_note">電池最佳化、系統的背景設定、通知</string>
+    <string name="core_exited_why">如果當時 LiteMiyu 在背景，這多半是系統的背景限制結束了它。</string>
+    <string name="bg_why">為了省電，Android 會限制不在螢幕上的應用。有的系統會把在背景的應用整個暫停，正在跑的任務要等你回到應用才接著跑；有的會結束它的程序。一輪回答進行時，LiteMiyu 會顯示「LiteMiyu 正在工作」的通知，讓系統知道它在做你交代的事；但在很多手機上，還需要在系統設定裡允許它在背景執行。</string>
+    <string name="bg_loops">迴圈和定時觸發在 LiteMiyu 背景執行時照常進行，允許發通知時通知欄會顯示它們。手機睡著時到點會晚一些，這期間錯過的時間點醒來以後只補一次。系統把 LiteMiyu 關掉時迴圈就停了，要重新發 /loop；定時觸發也就取消了。</string>
+    <string name="bg_battery">電池最佳化</string>
+    <string name="bg_battery_ok">LiteMiyu 已經不受電池最佳化限制。</string>
+    <string name="bg_battery_note">LiteMiyu 現在受電池最佳化限制，在背景時系統可能會讓它停下。</string>
+    <string name="bg_battery_button">不限制 LiteMiyu</string>
+    <string name="bg_vendor">應用資訊</string>
+    <string name="bg_vendor_note">有的手機廠商另外加了「自啟動」「背景高耗電」「背景活動」之類的開關，各家的名字不一樣。可以先從 LiteMiyu 的「應用資訊」頁找起。</string>
+    <string name="bg_notify">通知</string>
+    <string name="bg_notify_on">已經允許發通知。任務需要你回應、任務完成時，LiteMiyu 會告訴你。</string>
+    <string name="bg_notify_off">沒有允許發通知。LiteMiyu 照常工作，但是任務需要你回應、任務完成時沒法告訴你。</string>
+    <string name="bg_notify_button">通知設定</string>
+    <string name="bg_no_page">這臺裝置上找不到這個設定頁。</string>
+    <string name="bg_this_phone">這臺手機</string>
+    <string name="bg_vendor_what">放行以後，LiteMiyu 不在螢幕上時也能接著工作，不會被系統暫停或者結束。代價是在背景會多耗一點電。</string>
+    <string name="bg_vendor_generic">在系統的電池或者應用管理裡找到 LiteMiyu，允許它在背景執行。</string>
+    <string name="bg_other_brands">其他品牌的手機</string>
+    <string name="bg_brands">各品牌手機的設定</string>
+    <string name="bg_brands_note">vivo、榮耀、華為、小米、OPPO</string>
+    <string name="bg_hint_section">提示</string>
+    <string name="bg_hint_off">回答在背景被暫停過時不再提示</string>
+    <!-- 在后台被系统暂停过 -->
+    <plurals name="freeze_seconds">
+        <item quantity="other">%d 秒</item>
+    </plurals>
+    <plurals name="freeze_minutes">
+        <item quantity="other">%d 分鐘</item>
+    </plurals>
+    <string name="freeze_paused">這一輪在背景被系統暫停了大約 %1$s。</string>
+    <string name="freeze_why">要讓任務在背景繼續執行，需要在系統設定裡允許 LiteMiyu 在背景執行。</string>
+    <string name="freeze_help">怎麼設定</string>
+    <string name="freeze_ok">知道了</string>
+    <!-- 保持后台运行：各家的放行路径（照实测或者官方说明；查不到确切说法的不写路径） -->
+    <string name="bg_v_vivo">vivo / iQOO</string>
+    <string name="bg_v_vivo_steps">開啟「設定」，進入「電池」\n「背景耗電管理」\n「LiteMiyu」\n選「允許背景高耗電」</string>
+    <string name="bg_v_vivo_source">在 vivo Y78t（Android 13）上實測：預設的「智慧控制背景耗電」下，回到桌面約 10 秒後 LiteMiyu 就被系統暫停；改成這一項以後，任務在背景照常跑完。vivo 海外官方頁面給 Funtouch OS 3.0 及以上的說法也是這一路。</string>
+    <string name="bg_v_honor">榮耀</string>
+    <string name="bg_v_honor_steps">開啟「設定」，進入「應用」\n「應用啟動管理」\n關掉 LiteMiyu 的「自動管理」\n開啟「允許自啟動」「允許關聯啟動」「允許背景活動」</string>
+    <string name="bg_v_honor_source">來源：榮耀官方的支援頁面（honor.com），頁面上寫著不涉及系統版本。還沒有在榮耀手機上實測過。</string>
+    <string name="bg_v_huawei">華為</string>
+    <string name="bg_v_huawei_source">來源：華為官方的支援頁面（consumer.huawei.com），適用 EMUI 11～16 和 HarmonyOS 5 以下；HarmonyOS 5 及以上沒有找到官方的說法。還沒有在華為手機上實測過。</string>
+    <string name="bg_v_huawei_steps">開啟「設定」，搜尋並進入「應用啟動管理」\n關掉 LiteMiyu 的「自動管理」\n在彈出的對話方塊裡開啟「允許背景活動」</string>
+    <string name="bg_v_xiaomi">小米 / Redmi</string>
+    <string name="bg_v_xiaomi_source">沒能核對到小米官方支援頁面的原文，這裡不寫具體路徑。</string>
+    <string name="bg_v_oppo">OPPO / 一加 / realme</string>
+    <string name="bg_v_oppo_source">沒有找到 OPPO、一加官方的說法，這裡不寫具體路徑。</string>
+</resources>

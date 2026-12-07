@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <string name="tip_queue">回答時發的話會排隊</string>
+    <string name="tip_attach">點＋新增圖片和檔案</string>
+    <string name="tip_model">點模型名可以換模型</string>
+    <string name="tip_timeline">點時間線展開每一步</string>
+    <string name="tip_copy">長按訊息可以複製</string>
+    <string name="tip_drawer">向右滑開啟會話列表</string>
+    <string name="tip_usage">點輸入框下面的用量檢視明細</string>
+    <string name="tip_commands">/ 開啟命令列表</string>
+    <string name="tip_undo">/undo 撤回上一輪</string>
+    <string name="commands_header">命令 · %1$d 條</string>
+</resources>

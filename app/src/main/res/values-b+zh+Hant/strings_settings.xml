@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 设置、关于、首次引导的字。能对上的照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/settings/zh.json 的 models、
+     opening.model、prompt）；设置项的名字、说明、分组名、出错的话都用核心给的，这里不写。 -->
+<resources>
+    <!-- 设置页共用 -->
+    <string name="settings_waiting_core">正在等待 LiteMiyu 的核心啟動…</string>
+    <string name="settings_unsupported">這個版本的 LiteMiyu 核心不支援在應用裡修改設定。</string>
+    <string name="settings_broken">設定檔讀不懂，設定現在只能檢視：%1$s</string>
+    <string name="loading">正在載入…</string>
+    <string name="saving">正在儲存…</string>
+    <string name="saved">已儲存</string>
+    <string name="save">儲存</string>
+    <string name="retry">重試</string>
+    <string name="done">完成</string>
+    <string name="next">下一步</string>
+    <string name="later">以後再說</string>
+    <string name="not_set">未設定</string>
+
+    <!-- 主菜单 -->
+    <string name="menu_providers">供應商和模型</string>
+    <string name="menu_providers_note">供應商、預設模型</string>
+    <string name="menu_general">通用</string>
+    <string name="menu_general_note">語言、新會話、壓縮、使用者提示詞</string>
+    <string name="menu_prompt">提示詞</string>
+    <string name="menu_prompt_note">每個會話開頭交給模型的一段話</string>
+    <string name="menu_about">關於</string>
+    <string name="menu_about_note">版本、開源授權、原始碼</string>
+
+    <!-- 供应商和模型 -->
+    <string name="providers_header">供應商</string>
+    <string name="no_providers">還沒有新增供應商。</string>
+    <string name="add_provider">新增供應商</string>
+    <string name="provider_usable">可以使用</string>
+    <string name="provider_unusable">不能使用</string>
+    <string name="key_state_secret">金鑰已儲存</string>
+    <string name="key_state_env">金鑰來自環境變數</string>
+    <string name="key_state_missing">找不到金鑰</string>
+    <string name="key_state_none">沒有金鑰</string>
+    <plurals name="model_count">
+        <item quantity="other">%d 個模型</item>
+    </plurals>
+    <string name="default_models_header">預設模型</string>
+    <string name="default_chat">預設對話模型</string>
+    <string name="default_vision">預設多模態模型</string>
+    <string name="default_chat_note">回合未指定模型時使用</string>
+    <string name="default_vision_note">對話模型不支援多模態時提供多模態能力</string>
+    <string name="default_unset">未設定</string>
+    <string name="default_vision_unset">不設定</string>
+    <string name="default_dangling">這家供應商或者這個模型已經不存在，請重新選擇模型。</string>
+    <string name="default_dangling_long">現在的預設模型 %1$s 指向的供應商或模型已經不存在，請在下面重新選擇。</string>
+    <string name="no_models_to_pick">還沒有可以選擇的模型，請先新增供應商。</string>
+    <string name="no_vision_models">沒有多模態模型。</string>
+
+    <!-- 添加供应商 -->
+    <string name="catalog_loading">正在取得供應商目錄…</string>
+    <string name="catalog_failed">未能取得供應商目錄。</string>
+    <string name="featured_providers">常用的供應商</string>
+    <string name="other_providers">其他</string>
+    <string name="more_providers">更多供應商…</string>
+    <plurals name="provider_count">
+        <item quantity="other">%d 家供應商</item>
+    </plurals>
+    <string name="search_providers">搜尋供應商</string>
+    <string name="no_match">無匹配結果</string>
+    <string name="custom_provider">自訂…</string>
+    <string name="custom_provider_note">填寫 Base URL 和介面</string>
+    <string name="vendor_unsupported">LiteMiyu 暫不支援</string>
+    <string name="vendor_configured">已設定</string>
+    <string name="key_sub">填寫 %1$s 的金鑰。</string>
+    <string name="custom_title">自訂</string>
+    <string name="custom_sub">填寫供應商的 Base URL 和介面類型，支援相容介面。顯示名稱和 ID 可以不填。</string>
+    <string name="field_url">Base URL</string>
+    <string name="field_driver">介面</string>
+    <string name="field_name">顯示名稱</string>
+    <string name="field_name_hint">留空時顯示 ID</string>
+    <string name="field_id">ID</string>
+    <string name="field_id_hint">留空時由 LiteMiyu 起</string>
+    <string name="driver_openai_chat">OpenAI 相容</string>
+    <string name="driver_anthropic">Anthropic</string>
+    <string name="driver_openai_responses">OpenAI Responses</string>
+    <string name="key">金鑰</string>
+    <string name="key_show">顯示金鑰</string>
+    <string name="key_hide">隱藏金鑰</string>
+    <string name="key_saved_keep">已儲存，留空保持不變。</string>
+    <string name="add">新增</string>
+    <string name="added_ok">已新增 %1$s。</string>
+    <string name="added_models_error">供應商已經加上了，但是模型列表沒有取到：%1$s</string>
+    <plurals name="models_fetched">
+        <item quantity="other">已取得 %d 個模型</item>
+    </plurals>
+    <string name="open_provider">檢視這家供應商</string>
+
+    <!-- 一家的详情 -->
+    <string name="provider_status_header">狀態</string>
+    <string name="provider_gone">這家供應商已經不存在。</string>
+    <string name="change_key_header">金鑰</string>
+    <string name="save_key">儲存金鑰</string>
+    <string name="change_url_header">Base URL</string>
+    <string name="save_url">儲存 Base URL</string>
+    <string name="saved_models_error">已儲存，但是模型列表沒有取到：%1$s</string>
+    <string name="connection_header">連線</string>
+    <string name="test_connection">測試連線</string>
+    <string name="refresh_models">重新整理模型</string>
+    <string name="no_models_yet">還沒有取得模型列表，請測試連線或者重新整理模型。</string>
+    <string name="tag_images">圖</string>
+    <string name="tag_custom">自訂</string>
+    <string name="tag_not_selectable">不能選擇</string>
+    <string name="models_fetched_at">模型列表取得於 %1$s</string>
+    <string name="remove_header">刪除</string>
+    <string name="remove_provider">刪除這家供應商</string>
+    <string name="remove_ask">刪除供應商 %1$s？</string>
+    <string name="forget_key">同時刪除儲存的金鑰</string>
+    <string name="forget_key_note">別的供應商還在使用的金鑰會保留。</string>
+    <string name="remove">刪除</string>
+
+    <!-- 通用 -->
+    <string name="reset_default">恢復預設</string>
+    <string name="range_int">從 %1$d 到 %2$d</string>
+    <string name="duration_format">時長，例如 90s、30m、2h，從 %1$s 到 %2$s</string>
+    <string name="max_length">最多 %1$d 個字</string>
+
+    <!-- 提示词 -->
+    <string name="prompt_description">每個會話開頭交給模型的一段話。修改以後，新會話開始使用。</string>
+    <string name="prompt_builtin">提示詞沒有改過，現在用的就是內建的那一份。</string>
+    <string name="prompt_builtin_empty">提示詞沒有改過，內建的那一份是空的（不新增任何內容）。</string>
+    <string name="prompt_placeholder">寫下希望 AI 遵守的規則</string>
+    <string name="reset_builtin">恢復內建</string>
+    <string name="prompt_saved">提示詞已儲存，新會話開始使用。</string>
+    <string name="prompt_reset_ask">恢復成內建的提示詞？</string>
+    <string name="prompt_reset_ask_note">你改過的內容會被去掉，以後跟著內建的那一份走。</string>
+    <string name="unsaved_title">放棄沒有儲存的改動？</string>
+    <string name="unsaved_text">提示詞有改動還沒有儲存。</string>
+    <string name="discard">放棄</string>
+    <string name="keep_editing">繼續編輯</string>
+
+    <!-- 关于 -->
+    <string name="about_text">一個輕量的 AI 助手。這個應用在手機上執行 LiteMiyu 的核心。</string>
+    <string name="app_version">應用的版本</string>
+    <string name="core_version">核心的版本</string>
+    <string name="core_version_unknown">核心還沒有啟動</string>
+    <string name="source_code">原始碼</string>
+    <string name="source_code_note">LiteMiyu Android 版以 GNU AGPL 3.0 授權釋出，你可以在這個網址取得完整的原始碼。</string>
+    <string name="licenses">開源授權</string>
+    <string name="licenses_note">這個應用、LiteMiyu 的核心和它們帶的軟體</string>
+    <string name="license_app">LiteMiyu Android 版</string>
+    <string name="license_app_note">GNU Affero 通用公共授權條款 3.0（僅此版本）</string>
+    <string name="license_core">核心帶的第三方軟體</string>
+    <string name="license_core_note">核心提交 %1$s 的 THIRD-PARTY-LICENSES.txt</string>
+    <string name="license_webpki">webpki-roots</string>
+    <string name="license_webpki_note">版本 %1$s，核心在 Android 上使用的 Mozilla 根憑證。CDLA-Permissive-2.0</string>
+    <string name="license_lucide_note">對話時間線和訊息下面按鈕的圖示，和 miyu-web 用的同一套。ISC</string>
+    <string name="license_lucide">Lucide</string>
+    <string name="license_deps">應用用到的函式庫</string>
+    <string name="license_deps_note">Jetpack Compose、Kotlin 協程、Kotlin 標準函式庫和它們依賴的函式庫</string>
+    <string name="license_apache">Apache 授權條款 2.0</string>
+    <string name="license_apache_note">應用用到的函式庫所用的授權條款的原文</string>
+
+    <!-- 首次引导 -->
+    <string name="onboarding_title">歡迎使用 LiteMiyu</string>
+    <string name="step_model">模型</string>
+    <string name="step_files">檔案</string>
+    <string name="step_prompt">AI 提示詞</string>
+    <string name="step_profile">使用者身份</string>
+    <string name="step_preset">選擇預設集</string>
+    <string name="step_count">第 %1$d 步，共 %2$d 步</string>
+    <string name="onb_pick_title">選擇預設模型</string>
+    <string name="onb_pick_sub">選擇 AI 預設使用的模型。</string>
+    <plurals name="onb_connected">
+        <item quantity="other">已連線 %2$s，找到 %1$d 個模型</item>
+    </plurals>
+    <string name="onb_pick_saved">預設對話模型：%1$s</string>
+    <string name="onb_prompt_title">AI 提示詞</string>
+    <string name="onb_prompt_sub">提示詞是每次對話開頭交給 AI 的一段話，AI 會按照其中的要求工作。你可以在這裡寫下希望 AI 遵守的規則，也可以跳過這一步。</string>
+    <string name="onb_profile_title">AI 怎麼認識你</string>
+    <string name="onb_profile_sub">使用者身份告訴 AI 你是誰、希望 AI 用哪種語言回答，AI 會據此調整回答方式。你可以只填其中幾項，也可以跳過這一步。</string>
+    <string name="onb_profile_hint_name">例如：小林</string>
+    <string name="onb_profile_hint_language">不設</string>
+    <string name="onb_profile_hint_about">例如你的職業、希望 AI 怎樣和你交流</string>
+    <string name="onb_preset_title">選擇預設集</string>
+    <string name="onb_preset_sub">預設集決定 AI 可以使用的功能，預設預設集開啟了全部功能。</string>
+    <string name="done_model">預設對話模型</string>
+    <string name="done_preset">預設預設集</string>
+    <string name="ask_default_title">設一個預設的對話模型？</string>
+    <string name="ask_default_sub">還沒有預設的對話模型。選一個這一家的模型作為預設。</string>
+    <string name="set_default">設為預設</string>
+    <string name="step_done">完成</string>
+    <string name="onb_model_title">選擇模型供應商</string>
+    <string name="onb_model_sub">模型供應商提供 AI 使用的模型。選擇一家供應商並填寫它的金鑰。</string>
+    <string name="onb_retry_sub">連線測試沒有通過。可以換一個金鑰再試，也可以換一家供應商。</string>
+    <string name="test_and_use">測試連線</string>
+    <string name="testing">正在連線…</string>
+    <string name="choose_another">更換供應商</string>
+    <string name="files_title">檔案存取</string>
+    <string name="done_title">完成</string>
+    <string name="done_sub_ready">供應商、模型和別的設定隨時可以在「設定」裡修改。</string>
+    <string name="done_sub_no_model">還沒有設定模型。隨時可以在「設定」裡新增供應商。</string>
+    <string name="start_using">開始使用 LiteMiyu</string>
+    <!-- 首次引导最前面那一页（docs/02 第八节第 3 条） -->
+    <string name="onb_intro_title">開始引導</string>
+    <string name="onb_intro_sub">在開始使用之前需要進行一些簡單的設定。</string>
+    <string name="onb_begin">開始</string>
+    <!-- 应用这头认出来的失败（h68）：不给人看英文的异常名 -->
+    <string name="settings_core_gone">LiteMiyu 的核心退出了，這一步沒有做完。回到對話頁重新啟動核心以後再試。</string>
+    <string name="settings_bad_reply">LiteMiyu 的核心給的回答這一版的應用讀不懂。再試一次；一直這樣的話請更新應用。</string>
+    <string name="test_cancelled">已停下。可以再提交一次。</string>
+</resources>

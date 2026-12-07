@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 界面上的字（简体中文）。时间线摘要、脚注的写法照 LiteMiyu 终端界面的原话（litemiyu2 resources/tui/text/zh.json）。 -->
+<resources>
+    <string name="app_name">LiteMiyu</string>
+
+    <string name="open_drawer">開啟會話列表</string>
+    <string name="new_session">新會話</string>
+    <string name="untitled">未命名會話</string>
+
+    <string name="input_hint">給 LiteMiyu 發訊息</string>
+    <string name="send">傳送</string>
+    <string name="stop">停止</string>
+    <string name="queue_held_exited">LiteMiyu 的核心退出了，排著的訊息沒有發出去</string>
+    <string name="send_now">立即傳送</string>
+    <string name="withdraw">點選撤回</string>
+    <string name="to_bottom">跳轉到底部</string>
+    <string name="choose_model">選擇模型</string>
+    <string name="compacting">正在壓縮上下文</string>
+    <string name="replaying">正在載入歷史…</string>
+
+    <string name="empty_hint">提一個問題，或者描述要做的事。</string>
+    <string name="work_dir">工作目錄</string>
+    <string name="ok">確定</string>
+    <string name="cancel">取消</string>
+    <string name="no_model">還沒有可用的模型</string>
+    <string name="go_to_settings">去設定</string>
+    <string name="opening_session">正在開啟會話…</string>
+    <string name="open_failed">無法開啟會話：%1$s</string>
+    <string name="load_retrying">會話暫時無法讀取，%1$d 秒後自動重試</string>
+    <string name="load_gave_up">會話暫時無法讀取，請稍後重試</string>
+    <string name="core_starting">正在啟動 LiteMiyu…</string>
+    <string name="core_exited_code">LiteMiyu 的核心已退出（退出碼 %1$d）</string>
+    <string name="core_exited">LiteMiyu 的核心已退出</string>
+    <string name="core_failed">LiteMiyu 的核心無法啟動：%1$s</string>
+    <string name="restart">重新啟動</string>
+    <string name="dismiss">關閉</string>
+
+    <string name="copy">複製</string>
+    <string name="copy_message">複製這條訊息</string>
+
+    <string name="thinking">思考中</string>
+    <string name="thought">已思考</string>
+    <string name="thought_for">思考了 %1$s</string>
+    <string name="not_run">未執行：%1$s</string>
+    <string name="expand_steps">展開步驟</string>
+    <string name="collapse_steps">收起步驟</string>
+    <string name="output_omitted">已省略 %1$d 行</string>
+    <plurals name="summary_errors">
+        <item quantity="other">%d 個錯誤</item>
+    </plurals>
+
+    <string name="interrupted">已中斷</string>
+    <string name="failed">出錯：%1$s</string>
+    <string name="step_limit">已停止：達到步數上限</string>
+    <string name="core_exited_turn">核心在這一輪回答結束前退出了</string>
+
+    <string name="context">上下文</string>
+    <string name="usage">用量</string>
+    <string name="spent">花費 %1$s</string>
+    <string name="changed_files">檔案修改</string>
+    <string name="jump_to">跳轉訊息</string>
+    <string name="no_messages">這個會話裡還沒有你發過的訊息</string>
+
+    <string name="models">模型</string>
+    <string name="effort">思考程度</string>
+    <!-- 思考程度的几档（照 miyu-web resources/text/zh.json 的 model_menu.effort.levels） -->
+    <string name="effort_off">關</string>
+    <string name="effort_minimal">極低</string>
+    <string name="effort_low">低</string>
+    <string name="effort_medium">中</string>
+    <string name="effort_high">高</string>
+    <string name="effort_xhigh">更高</string>
+    <string name="effort_max">最高</string>
+    <string name="effort_on">開</string>
+    <string name="skip">跳過</string>
+
+    <!-- 会话抽屉 -->
+    <string name="sessions_header">會話</string>
+    <string name="no_sessions">還沒有會話</string>
+    <string name="current_session">目前會話</string>
+    <string name="delete_confirm">再點一次刪除</string>
+    <string name="delete_running_confirm">再點一次停止並刪除</string>
+    <string name="mark_running">執行中</string>
+    <string name="mark_jobs">背景任務執行中</string>
+    <string name="mark_waiting">等你回應</string>
+    <string name="mark_unseen">做完了，還沒看</string>
+    <string name="mark_unseen_failed">出錯了，還沒看</string>
+    <string name="menu_attention">別的會話有事</string>
+    <string name="other_done">回答完了</string>
+    <string name="other_failed">出錯了</string>
+    <string name="other_waiting">等你回應</string>
+    <string name="other_open">檢視</string>
+    <string name="just_now">剛才</string>
+    <string name="settings_title">設定</string>
+    <string name="back">返回</string>
+    <string name="clear_search">清空搜尋</string>
+    <string name="search_empty">沒有符合的</string>
+    <string name="search_models">搜尋模型</string>
+    <string name="search_sessions">搜尋會話</string>
+    <string name="no_model_why">LiteMiyu 要接上一家模型供應商才能回答。在設定裡新增供應商、選好預設的對話模型就可以開始了。</string>
+    <string name="details">詳情</string>
+    <string name="hide_details">收起詳情</string>
+    <!-- 运行状态行：在等人回答时（miyu-web pulse 包的 waiting_ask） -->
+    <string name="pulse_waiting">等待回答</string>
+    <!-- 长按链接的菜单 -->
+    <string name="copy_link">複製連結</string>
+    <string name="open_link">開啟</string>
+    <string name="preset">預設集</string>
+</resources>

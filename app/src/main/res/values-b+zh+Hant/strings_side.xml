@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <string name="side_open">展開右欄</string>
+    <string name="side_close">收起右欄</string>
+    <string name="side_id">#%1$s</string>
+    <string name="side_preset">預設集 %1$s</string>
+    <string name="side_cwd">工作區</string>
+    <string name="side_context_value">%1$s / %2$s · %3$s%%</string>
+    <string name="side_compactions">壓縮 %1$d 次</string>
+    <string name="side_total">共 %1$s token</string>
+    <string name="side_split">輸入 %1$s · 輸出 %2$s</string>
+    <string name="side_hit">快取命中 %1$s%%</string>
+    <string name="side_breaks">快取斷裂 %1$d 次</string>
+    <string name="side_more_said">更早的 %1$d 條</string>
+    <!-- 右侧边栏的卡（miyu-web packages/dashboard/manifest.json 的 files、files_count、done_tasks、stopping_all、collapse、expand、empty、
+         enter、open_output、follow、no_output；empty 去掉了 LiteMiyu 没有的待办、展示文件） -->
+    <string name="side_files">檔案修改</string>
+    <string name="side_files_count">%1$d 個檔案</string>
+    <string name="side_files_empty">這個會話還沒有改過檔案</string>
+    <string name="side_done_tasks">已完成（%1$d）</string>
+    <string name="side_stopping_all">停止中</string>
+    <string name="side_collapse">收起</string>
+    <string name="side_expand">展開</string>
+    <string name="side_empty">這個會話還沒有背景任務和檔案修改</string>
+    <string name="side_enter_agent">開啟這個子代理的會話</string>
+    <string name="side_open_output">看輸出</string>
+    <string name="side_follow">跟著最新的</string>
+    <string name="side_no_output">（暫無輸出）</string>
+    <!-- 读屏读的在跑的状态（miyu-web states.running）；循环那一行的「下次 14:57」（miyu-web schedules 的 detail.next） -->
+    <string name="side_running">執行中</string>
+    <string name="side_loop_next">下次 %1$s</string>
+</resources>

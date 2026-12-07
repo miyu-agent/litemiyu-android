@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 会话的菜单、改名、导出、「这个会话」面板。字的来处：miyu-web resources/text/*.json 的 sidebar、export、status_box；
+     终端 resources/tui/text/*.json 的 rename、status，resources/tui/cli/*.json 的 session.you、session.reply。 -->
+<resources>
+    <string name="session_menu">會話操作</string>
+    <string name="copy_session_id">複製會話編號</string>
+    <string name="rename">重新命名</string>
+    <string name="export_menu">匯出…</string>
+    <string name="session_delete">刪除</string>
+    <string name="rename_retitle">重新生成標題</string>
+    <string name="rename_clear_ask">清除標題？</string>
+    <string name="rename_clear_text">會話列表裡改回顯示第一句話。</string>
+    <string name="rename_clear">清除</string>
+    <string name="rename_done">已改名：%1$s</string>
+    <string name="rename_removed">已清除標題</string>
+    <string name="rename_retitling">正在重新生成標題…</string>
+    <string name="rename_queued">這一輪還在回答，回答完以後改名</string>
+    <string name="session_id_copied">已複製會話編號</string>
+
+    <string name="export_title">匯出會話</string>
+    <string name="export_thinking">帶思考</string>
+    <string name="export_tools">工具</string>
+    <string name="export_tools_line">一行</string>
+    <string name="export_tools_full">全文</string>
+    <string name="export_copy">複製</string>
+    <string name="export_share">分享</string>
+    <string name="export_working">正在匯出…</string>
+    <string name="export_copied">已複製，%1$s</string>
+    <string name="export_failed">匯出失敗：%1$s</string>
+    <string name="export_failed_step">失敗</string>
+    <string name="export_you">你</string>
+    <string name="export_reply">回答</string>
+
+    <string name="status_copy">複製</string>
+    <string name="file_diff_title">檔案修改</string>
+</resources>

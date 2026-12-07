@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 提问的抽屉、答完以后正文里的记录：字照 miyu-web packages/asking/manifest.json 的 zh（键盘的按键提示手机上不用）。 -->
+<resources>
+    <string name="ask_other">輸入其他答案</string>
+    <string name="ask_custom">自訂：%1$s</string>
+    <string name="ask_notes_label">補充</string>
+    <string name="ask_notes_add">新增補充</string>
+    <string name="ask_edit_hint">輸入內容</string>
+    <string name="ask_notes_hint">輸入補充的內容</string>
+    <string name="ask_review_tab">確認</string>
+    <string name="ask_unanswered">未回答</string>
+    <string name="ask_submit">提交</string>
+    <string name="ask_next">下一題</string>
+    <string name="ask_save">儲存</string>
+    <string name="ask_cancel">取消</string>
+    <string name="ask_recommended">推薦</string>
+    <string name="ask_page">%1$d/%2$d</string>
+    <string name="ask_prev_page">上一題</string>
+    <string name="ask_next_page">下一題</string>
+    <string name="ask_answer_sep">、</string>
+    <string name="ask_label_sep">：</string>
+    <string name="ask_stop_title">停止這一輪？</string>
+    <string name="ask_stop_question">AI 收不到回答，這一輪會停止。</string>
+    <string name="ask_stop">停止</string>
+    <string name="ask_keep">繼續回答</string>
+    <string name="ask_cancelled_question">提問已取消</string>
+    <string name="ask_notes_line">補充：%1$s</string>
+</resources>

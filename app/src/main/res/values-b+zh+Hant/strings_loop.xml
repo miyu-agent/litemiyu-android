@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <!-- 循环、定时触发（docs/02 第二十三节）。照终端 resources/tui/text 的 loop_held、woke_loop、woke_auto、woke_once，
+         miyu-web packages/schedules 的 loop_tag、every、when.dynamic、detail.next -->
+    <string name="loop_tag">迴圈</string>
+    <string name="once_tag">定時觸發</string>
+    <string name="loop_held">迴圈在等撤回處理</string>
+    <string name="loop_tag_next">%1$s，下次 %2$s</string>
+    <string name="loop_auto">由 AI 自己決定</string>
+    <string name="loop_when">什麼時候</string>
+    <string name="loop_every_seconds">每 %d 秒</string>
+    <string name="loop_every_minutes">每 %d 分鐘</string>
+    <string name="loop_every_hours">每 %d 小時</string>
+    <string name="loop_every_days">每 %d 天</string>
+    <string name="loop_by_ai">由 AI 定</string>
+    <string name="loop_once">一次</string>
+    <string name="loop_next">下次</string>
+    <string name="loop_next_in">%1$s 後（%2$s）</string>
+    <string name="loop_next_none">等 AI 定下一次</string>
+    <string name="loop_count">已執行</string>
+    <plurals name="loop_times">
+        <item quantity="other">%d 次</item>
+    </plurals>
+    <string name="loop_stop">停止迴圈</string>
+    <string name="once_stop">取消定時觸發</string>
+    <string name="loop_stop_after_turn">這一輪結束以後停止</string>
+    <!-- 没有允许发通知时（Android 13 起要用户点允许）：前台服务照常，但通知栏里没有那一条，应用外面看不到、停不了 -->
+    <string name="woke_expand">展開全文</string>
+    <string name="woke_collapse">收起</string>
+    <string name="mark_loop">開著迴圈</string>
+    <!-- 技能（docs/02 第二十四节）：照终端 resources/tui/settings 的 extras.skills、empty、shipped，终端文档 guide/skills-mcp.md 的「开关」「让 AI 自己写技能」 -->
+    <string name="skills_title">技能</string>
+    <string name="skills_note">技能的說明、開關</string>
+    <string name="skills_empty">還沒有技能</string>
+    <string name="skills_shipped">自帶 · %1$s</string>
+    <string name="skills_effect">開關對全部會話生效，從下一輪開始。一個技能要在這裡和會話的預設集裡都開啟才可用。</string>
+    <string name="skills_own">想要自己的技能，可以直接讓 AI 寫，例如「把剛才的步驟寫成一個技能」：自帶的「寫技能」教它怎麼寫，寫好的技能從下一輪開始就可以使用。</string>
+</resources>

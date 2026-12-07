@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <string name="presets_title">預設集</string>
+    <string name="presets_note">各個預設集和預設預設集</string>
+    <string name="mcp_title">MCP</string>
+    <string name="mcp_note">MCP 服務的狀態、開關</string>
+    <string name="mcp_empty">還沒有 MCP 服務</string>
+    <string name="mcp_effect">開關對全部會話生效，從下一輪開始。一個 MCP 服務要在這裡和會話的預設集裡都開啟才可用。</string>
+    <string name="cmd_preset_arg">[&lt;預設集名&gt;]</string>
+    <string name="cmd_new_preset">開一個新會話，可以指定預設集</string>
+    <string name="cmd_preset">選擇預設集</string>
+    <string name="preset_switch_entry">切換預設集</string>
+    <string name="preset_switch_default">切換並設為預設</string>
+    <string name="preset_switch_only">只切換</string>
+    <string name="preset_set_default">設為預設</string>
+    <string name="preset_wait_turn">這一輪結束以後切換</string>
+    <string name="preset_default_switched">已切換並設為預設：%1$s</string>
+    <string name="preset_default_set">預設預設集：%1$s</string>
+    <string name="preset_ask_confirm">確認</string>
+    <string name="preset_ask_compact">壓縮並切換</string>
+</resources>

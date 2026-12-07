@@ -17,11 +17,13 @@
       "id": "ubuntu",
       "name": {
         "en": "Ubuntu",
-        "zh": "Ubuntu"
+        "zh": "Ubuntu",
+        "zh-Hant": "Ubuntu"
       },
       "summary": {
         "en": "The most common Linux; most guides and prebuilt Linux programs work as they are.",
-        "zh": "最常见的 Linux，网上的教程和现成的 Linux 程序大多直接能用。"
+        "zh": "最常见的 Linux，网上的教程和现成的 Linux 程序大多直接能用。",
+        "zh-Hant": "最常見的 Linux，網路上的教學和現成的 Linux 程式大多直接能用。"
       },
       "recommended": true,
       "packageManager": "apt",
@@ -67,11 +69,13 @@
       "id": "debian",
       "name": {
         "en": "Debian",
-        "zh": "Debian"
+        "zh": "Debian",
+        "zh-Hant": "Debian"
       },
       "summary": {
         "en": "Used the same way as Ubuntu, but leaner: updating the package list takes seconds.",
-        "zh": "和 Ubuntu 用法一样、更精简，更新软件列表只要几秒。"
+        "zh": "和 Ubuntu 用法一样、更精简，更新软件列表只要几秒。",
+        "zh-Hant": "和 Ubuntu 用法一樣、更精簡，更新軟體列表只要幾秒。"
       },
       "recommended": false,
       "packageManager": "apt",
@@ -107,11 +111,13 @@
       "id": "alpine",
       "name": {
         "en": "Alpine Linux",
-        "zh": "Alpine Linux"
+        "zh": "Alpine Linux",
+        "zh-Hant": "Alpine Linux"
       },
       "summary": {
         "en": "The smallest and quickest to install. Some prebuilt programs made for other Linux systems, such as deno, do not run on it.",
-        "zh": "最小、装得最快。有些为别的 Linux 编的现成程序（例如 deno）在它上面跑不了。"
+        "zh": "最小、装得最快。有些为别的 Linux 编的现成程序（例如 deno）在它上面跑不了。",
+        "zh-Hant": "最小、裝得最快。有些為別的 Linux 編的現成程式（例如 deno）在它上面跑不了。"
       },
       "recommended": false,
       "packageManager": "apk",

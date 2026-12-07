@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<!-- 附件和对话里的图片（docs/02 第七节第 6、7 条）。 -->
+<resources>
+    <string name="attach_add">新增附件</string>
+    <string name="attach_pictures">圖片</string>
+    <string name="attach_camera">拍照</string>
+    <string name="attach_files">檔案</string>
+    <string name="attach_change_dir">更換工作目錄</string>
+    <string name="attach_change_dir_locked">開始對話以後不能更換。</string>
+    <string name="attach_picture">圖片</string>
+    <string name="attach_remove">去掉這個附件</string>
+    <string name="attach_working">正在處理…</string>
+    <string name="attach_still_working">附件還在處理中，處理好以後再發送。</string>
+    <string name="attach_not_image">%1$s 不是可以傳送的圖片。</string>
+    <string name="attach_unreadable">無法讀取 %1$s。</string>
+    <string name="attach_too_many">一條訊息最多帶 9 張圖片和 9 個檔案。</string>
+    <!-- 照 miyu-web too_long_attached：「这段话太长，已转成附件 {name}，按回车发送」 -->
+    <string name="attach_text_to_file">這段文字太長，已轉成附件 %1$s</string>
+    <string name="attach_no_camera">這臺裝置上沒有相機應用。</string>
+    <string name="attach_large_title">要複製這個大檔案嗎？</string>
+    <string name="attach_large_body">%1$s 有 %2$s，會複製到工作目錄下的「附件」資料夾裡。</string>
+    <string name="attach_large_copy">複製</string>
+    <!-- 照终端 resources/tui/text file_block.unseen -->
+    <string name="attach_unseen">目前模型不支援圖片輸入：設定了多模態模型時由它轉述圖片，否則只發送檔名和路徑</string>
+    <plurals name="attach_pictures_not_kept">
+        <item quantity="other">%d 張圖片（歷史記錄裡不保留）</item>
+    </plurals>
+    <plurals name="attach_pictures_gone">
+        <item quantity="other">%d 張圖片已經不在了</item>
+    </plurals>
+    <plurals name="attach_count">
+        <item quantity="other">%d 個附件</item>
+    </plurals>
+    <string name="attach_close">關閉</string>
+    <string name="attach_file_actions">檔案操作</string>
+    <string name="attach_open_with">用其他應用開啟</string>
+    <string name="attach_share">分享</string>
+    <string name="attach_file_missing">這個檔案已經不存在了。</string>
+    <string name="attach_cannot_share_here">這個位置的檔案不能交給其他應用。</string>
+    <string name="attach_no_app">沒有能開啟這個檔案的應用。</string>
+    <string name="attach_image_unreadable">圖片無法顯示：%1$s</string>
+    <string name="attach_web_tap">圖片 · 點選載入</string>
+    <string name="attach_web_load">載入圖片</string>
+    <string name="attach_web_loading">正在載入圖片…</string>
+    <string name="attach_web_too_big">圖片未載入：大於 10 MB</string>
+    <string name="attach_web_not_image">圖片未載入：這個網址不是圖片</string>
+    <string name="attach_web_refused">圖片未載入：只載入 HTTPS 網址</string>
+    <string name="attach_web_failed">圖片載入失敗，點選重試</string>
+    <string name="attach_core_too_big">訊息未傳送：有一張圖片太大（PNG、JPEG 超過 40 MB，GIF、WebP 超過 5 MB），或者某一邊超過 8000 畫素。</string>
+    <string name="attach_core_unshrinkable">訊息未傳送：有一張圖片某一邊超過 2000 畫素，且無法縮小。請先縮小到每邊 2000 畫素以內。</string>
+    <string name="attach_core_not_image">訊息未傳送：有一個附件不是支援的圖片（PNG、JPEG、GIF、WebP）。</string>
+    <string name="attach_core_unreadable">訊息未傳送：有一個附件無法讀取。</string>
+    <!-- 照 miyu-web 附件包的 drop_here -->
+    <string name="attach_drop_here">把檔案拖到這裡</string>
+</resources>

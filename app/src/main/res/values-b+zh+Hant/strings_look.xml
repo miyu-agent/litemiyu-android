@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
+<resources>
+    <string name="look_title">外觀</string>
+    <string name="menu_look_note">明暗、配色方案</string>
+    <string name="look_mode">明暗</string>
+    <string name="look_mode_system">跟隨系統</string>
+    <string name="look_mode_light">淺色</string>
+    <string name="look_mode_dark">深色</string>
+    <string name="look_scheme">配色方案</string>
+    <string name="look_wallpaper">桌布的顏色</string>
+    <string name="look_wallpaper_unsupported">需要 Android 8.1 或以上的版本</string>
+    <string name="look_wallpaper_none">目前的桌布沒有提供顏色</string>
+    <string name="look_simple">簡潔</string>
+    <string name="look_accent">強調色</string>
+    <string name="look_accent_simple_only">配色方案為「簡潔」時可以選擇</string>
+    <string-array name="simple_accents">
+        <item>藍</item>
+        <item>紫</item>
+        <item>青</item>
+        <item>玫紅</item>
+        <item>橙</item>
+    </string-array>
+</resources>
