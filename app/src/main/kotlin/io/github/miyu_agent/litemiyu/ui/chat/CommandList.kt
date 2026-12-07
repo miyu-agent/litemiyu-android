@@ -37,7 +37,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 /**
  * 命令列表（docs/02 第八节第 7 条，照 miyu-web `styles/dock.css` 的 `.dock-commands` 手机上的样子）：头一行「命令 · N 条」，
  * 一条两行：`/名字 参数的提示`（等宽，参数暗）、下面说明（小一号、暗、折行写全），一行至少 44dp 好点；最多露六条、最高半屏，
- * 多的在里面滚。半透明的面板、一圈细线、浮起来的阴影。点一条交给 [onPick]（填进输入框，焦点留在输入框里）。
+ * 多的在里面滚。不透明的面板（底下的正文不透字）、一圈细线、浮起来的阴影。点一条交给 [onPick]（填进输入框，焦点留在输入框里）。
  * [room] 是它上面还有多高（对话区这一格的高：键盘开着、横屏时矮）：整块不高过它，放不下的在里面滚，不盖到顶栏上去。
  */
 @Composable
@@ -58,7 +58,7 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
             .padding(bottom = if (tight) 2.dp else 6.dp)
             .fillMaxWidth()
             .shadow(8.dp, shape)
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f), shape)
+            .background(MaterialTheme.colorScheme.surfaceContainer, shape)
             .border(1.dp, c.faint.copy(alpha = 0.35f), shape)
             .padding(if (tight) TIGHT_PAD else 6.dp)
             .testTag("commands"),
