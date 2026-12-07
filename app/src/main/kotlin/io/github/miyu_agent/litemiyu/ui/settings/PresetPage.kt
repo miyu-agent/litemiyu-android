@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +25,7 @@ import io.github.miyu_agent.litemiyu.engine.PresetPageHub
 import io.github.miyu_agent.litemiyu.engine.PresetProblem
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 
 /**
  * 一个预设（docs/02 第三十节；照终端设置的预设页打开一个预设的窗 `settings/presets/form.rs`、`ui/settings/presets.rs`）：名字一行（自己定义的点了改名），
@@ -40,7 +40,7 @@ fun PresetPage(id: String, engine: Engine, settings: SettingsHub, nav: Navigator
     val context = LocalContext.current
     LaunchedEffect(hub) {
         hub.load()
-        hub.said.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+        hub.said.collect { Flash.show(context, it) }
     }
     // 删掉了：回到列表（终端删完回列表）
     LaunchedEffect(st.deleted) { if (st.deleted) nav.pop() }

@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,6 +33,7 @@ import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.Page
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -113,7 +113,7 @@ private fun EditPresets(engine: Engine, state: SettingsState, hub: SettingsHub, 
     val createProblem by create.problem.collectAsState()
     LaunchedEffect(create) {
         create.created.collect { (id, said) ->
-            said?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+            said?.let { Flash.show(context, it) }
             nav.push(Page.Preset(id))
         }
     }
