@@ -13,6 +13,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import kotlinx.coroutines.channels.Channel
@@ -114,6 +115,13 @@ class Follower(val state: LazyListState) {
     internal var keptAt = 0L
     internal var arriving: Any? = null
     internal var dragFrom: Pair<Int, Int>? = null
+    /** 人的手（[HandScroll]）：列表里面一块交给列表的拖、惯性也算人在滚（[touching]）。 */
+    internal val hand = Hand()
+    /** 回到底部、跳转自己在滚（停下时照在不在底下定跟不跟，[drive]）。 */
+    internal var auto = false
+    private val handScroll = HandScroll(this)
+    /** 自己滚了（[frame] 里换成真的滚动）、列表没当场重排、还没对过账的那一截（行的上沿挪了多少）：[resync] 照它扣回去。 */
+    internal var unseen = 0f
     internal var scale = 1f
     /**
      * 底下被占掉多少（补充一，「贴着输入框的东西出现和消失」只走这里）：输入区上面那一叠（提示条、运行状态行、排着的话、确认的抽屉……）
@@ -147,7 +155,7 @@ class Follower(val state: LazyListState) {
     internal class Release(val from: Int, val start: Long)
 
     /** 修饰列表：上面多排 [extendPx]、往上挪回去，图层的位移是 [shown]；排完版对账。 */
-    fun modifier(): Modifier = Modifier.layout { m, c ->
+    fun modifier(): Modifier = Modifier.nestedScroll(handScroll).layout { m, c ->
         val h = if (c.hasBoundedHeight) c.maxHeight else 0
         val p = m.measure(Constraints(c.minWidth, c.maxWidth, h + extendPx, h + extendPx))
         // 读它：滚的那一下里有交给下一次对账的（[carryTop]）时 [frame] 改它，下一帧一定再对一次账（列表自己没变时不会重排）
@@ -163,6 +171,7 @@ class Follower(val state: LazyListState) {
 
     /** 排完版、画以前：这一帧内容自己变了多少，分给垫的空白、当场补位、慢慢走。 */
     internal fun measured(info: LazyListLayoutInfo) {
+        unseen = 0f
         val view = info.viewportEndOffset - info.viewportStartOffset - extendPx
         val items = info.visibleItemsInfo
         val top = items.maxByOrNull { it.index }
@@ -277,7 +286,9 @@ class Follower(val state: LazyListState) {
         // 视口在变高（键盘在收、输入框上面那一叠在收）：这一帧之后的一帧还没滑上来的不自己滑（[frame]），只由视口多出来的露出来
         if (Reveal.growing(dv, l, imeClosing)) growing = true
         MotionTrace.frame { "Q view=$view dv=$dv mt=${movedTop.roundToInt()} hid=${hidden.roundToInt()} seen=${seen.roundToInt()} ime=$imeNow l=$l cl=$imeClosing gl=${glide.roundToInt()} br=${bridge.roundToInt()} pad=$pad pg=$padGoal bp=$basePad fit=${fitPad?.roundToInt()} run=$running top=${top.key.toString().takeLast(6)}@${top.edge().roundToInt()} kb=$kb ak=$ateKb ad=$ateDock al=${DockMotion.ledger.total()}" }
-        if (System.nanoTime() < pinUntil && !state.isScrollInProgress) {
+        // 人的手在滚（列表自己的拖、甩，或者里面一块交给列表的，[touching]）：钉、补位都不和它抢，这一帧列表挪的全是人滚的
+        val touched = touching()
+        if (System.nanoTime() < pinUntil && !touched) {
             // 点开、收起（[pinFor]，网页 `toggled` 的 `hold`）：被点的那一行不动，就是它上面的都不动，照最上面那一行钉住。跟着、在底下的
             // 先拿垫的空白（变高的吃掉、变矮的垫上，同网页 hold 时 spacer 照 `padFor` 变）：不满一屏的往下长、往上收，上面一个像素不动；
             // 垫的不够的才滚（离开底，收完照在不在底下定跟不跟）。原来交给 [Pinner] 滚列表：垫着空白时它把列表滚离了底，钉的时间又
@@ -300,8 +311,8 @@ class Follower(val state: LazyListState) {
             if (busy()) wake.trySend(Unit)
             return
         }
-        if (state.isScrollInProgress) {
-            MotionTrace.frame { "SC scrolling mt=${movedTop.roundToInt()} pin=${System.nanoTime() < pinUntil}" }
+        if (touched) {
+            MotionTrace.frame { "SC scrolling mt=${movedTop.roundToInt()} pin=${System.nanoTime() < pinUntil} list=${state.isScrollInProgress}" }
             write()
             return
         }

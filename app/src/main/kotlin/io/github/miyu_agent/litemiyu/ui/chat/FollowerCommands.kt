@@ -106,6 +106,7 @@ suspend fun Follower.toBottom() {
     stopMotion()
     follow = true
     pinKey = null
+    auto = true
     state.animateScrollToItem(0)
 }
 
@@ -113,6 +114,7 @@ suspend fun Follower.toBottom() {
 suspend fun Follower.jump(index: Int, key: Any? = null) {
     stopMotion()
     follow = false
+    auto = true
     state.scrollToItem(index)
     val info = state.layoutInfo
     // 照 key 认（末尾那一行不在视口里时 index 差一行）
@@ -161,6 +163,8 @@ fun Follower.detach() {
     ime = null
     pinUntil = 0L
     dragFrom = null
+    // 手势中途离开（里面那一块不在了，收不到惯性走完）：这一次手势作废
+    hand.lift()
 }
 
 /** 量的时候记的一段（[MotionTrace]）。 */

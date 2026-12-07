@@ -18,37 +18,21 @@ import kotlin.math.roundToInt
 suspend fun Follower.drive() = coroutineScope {
     launch {
         state.interactionSource.interactions.collect {
-            if (it is DragInteraction.Start) {
-                // 人往上滚就算离开（`leave`）：不跟，停住的正文交给人；还没滑完的定在原处，换成真的滚动或者真的空白
-                follow = false
-                pinKey = null
-                forgetPushed()
-                dragFrom = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-                bridge += glide
-                if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()
-                glide = 0f
-                vel = 0f
-                release = null
-                releaseAt = -1L
-                write()
-                wake.trySend(Unit)
-            }
+            // 人往上滚就算离开（`leave`）。里面一块交给列表的拖不经过这里（列表的 interactionSource 里没有），由 [HandScroll] 叫
+            if (it is DragInteraction.Start) leave()
         }
     }
     launch {
         snapshotFlow { state.isScrollInProgress }.collect { scrolling ->
             if (scrolling) return@collect
-            val from = dragFrom
-            dragFrom = null
-            if (from == null) {
+            if (auto) {
                 // 不是人滚的（回到底部、跳转）：停下时照在不在底下定
-                follow = atBottom()
+                auto = false
+                if (dragFrom == null) follow = atBottom()
                 return@collect
             }
-            // 人滚的：往底滚、到了底才接着跟（`followAfter`）；倒着排时 index、offset 变小是往底走
-            val now = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-            val down = now.first < from.first || (now.first == from.first && now.second < from.second)
-            follow = Anchor.followAfter(follow, if (down) 2f else -2f, atBottom())
+            // 人滚的：手势还没结束的（里面那块的惯性还在走）等 [HandScroll.onPostFling] 收；收过了的这里什么都不做
+            if (!hand.on) handOff()
         }
     }
     while (true) {
@@ -70,7 +54,7 @@ private fun Follower.frame(t: Long) {
     MotionTrace.start("follower", "列表的位置")
     // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
     // 滚的那一下里内容自己变了、还没交给对账的（[carryTop]）不算没主的
-    if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && carryTop == 0f && carryLow == 0f && abs(bridge) >= 0.5f && !state.isScrollInProgress) {
+    if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && carryTop == 0f && carryLow == 0f && abs(bridge) >= 0.5f && !touching()) {
         if (follow) {
             glide += bridge
             bridge = 0f
@@ -95,6 +79,7 @@ private fun Follower.frame(t: Long) {
             // 下一次对账才减掉：一帧里内容多挪了这一截，看着往回跳一下（h55/h56 量到 LONG 里一帧 12～24 像素的回头，前后都是
             // `S … now=false`）。让列表这一帧再对一次账（读 [nudge] 的是排版那一步），补位和滚动在同一帧换过去
             expectHidden -= used
+            unseen -= used
             if (abs(used) >= 0.5f) nudge.intValue++
         } else {
             // 滚出来的是 -used（倒着排：往前滚内容往下走）；量到的多出来的那一截交给下一次对账（[measured]）
