@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -17,8 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -94,35 +91,16 @@ internal fun PresetFeatureRow(f: PresetFeature, editable: Boolean, enabled: Bool
             withStyle(SpanStyle(color = if (warn) c.warn else c.dim)) { append(note) }
         }
     }
-    // 名字和下面那一行小字摞在左边，开关（「移除」、勾）竖着居中在右边：小字紧贴名字，不被开关的 48dp 撑开
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .then(
-                if (clickable) {
-                    Modifier.clickable { if (!f.missing) haptics.toggle(!f.on); onToggle() }
-                } else {
-                    Modifier
-                },
-            )
-            .then(if (!editable) Modifier.semantics { stateDescription = state } else Modifier)
-            .testTag("pf_${f.id}")
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    SwitchRow(
+        tag = "pf_${f.id}",
+        title = f.label,
+        titleColor = if (f.on) c.text else c.dim,
+        below = below,
+        busy = busy,
+        onClick = if (clickable) ({ if (!f.missing) haptics.toggle(!f.on); onToggle() }) else null,
+        belowTag = "pf_note_${f.id}",
+        stateDescription = if (!editable) state else null,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                f.label,
-                color = if (f.on) c.text else c.dim,
-                style = BodyStyle,
-                fontWeight = FontWeight.Medium,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (below.isNotEmpty()) Text(below, style = SmallStyle, modifier = Modifier.padding(top = 2.dp).testTag("pf_note_${f.id}"))
-            if (busy) Text(stringResource(R.string.saving), color = c.dim, style = SmallStyle)
-        }
         when {
             editable && f.missing -> TextButton(onClick = onToggle, enabled = enabled, modifier = Modifier.padding(start = 8.dp).testTag("remove_pf_${f.id}")) {
                 Text(stringResource(R.string.preset_remove_missing))

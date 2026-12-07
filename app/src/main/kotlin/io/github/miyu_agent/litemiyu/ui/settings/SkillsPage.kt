@@ -1,14 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -17,11 +12,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.Skill
@@ -31,7 +25,6 @@ import io.github.miyu_agent.litemiyu.engine.SkillsHub
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
-import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
@@ -83,30 +76,25 @@ fun SkillsPage(engine: Engine, nav: Navigator) {
     }
 }
 
-/** 一行：名字、开关；下面一行说明（自带的前面「自带 · 」，终端 `extras.shipped`）。整行点了也是开关（同一般设置的布尔项）。 */
+/** 一行：名字、开关；下面一行说明（自带的前面「自带 · 」，终端 `extras.shipped`）。排法同预设页（[SwitchRow]），整行点了也是开关。 */
 @Composable
 private fun SkillRow(s: Skill, busy: Boolean, enabled: Boolean, onSet: (Boolean) -> Unit) {
     val c = LocalLm.current
     val haptics = Haptics.current()
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .clickable(enabled = enabled) { haptics.toggle(!s.on); onSet(!s.on) }
-            .testTag("skill_${s.name}")
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+    val summary = if (s.builtIn) stringResource(R.string.skills_shipped, s.summary) else s.summary
+    SwitchRow(
+        tag = "skill_${s.name}",
+        title = s.shown,
+        titleColor = c.text,
+        below = AnnotatedString(summary),
+        busy = busy,
+        onClick = if (enabled) ({ haptics.toggle(!s.on); onSet(!s.on) }) else null,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(s.shown, color = c.text, style = BodyStyle, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-            Switch(
-                checked = s.on,
-                onCheckedChange = { haptics.toggle(it); onSet(it) },
-                enabled = enabled,
-                modifier = Modifier.testTag("switch_skill_${s.name}"),
-            )
-        }
-        val summary = if (s.builtIn) stringResource(R.string.skills_shipped, s.summary) else s.summary
-        if (summary.isNotBlank()) Text(summary, color = c.dim, style = SmallStyle, modifier = Modifier.padding(top = 2.dp))
-        if (busy) Text(stringResource(R.string.saving), color = c.dim, style = SmallStyle)
+        Switch(
+            checked = s.on,
+            onCheckedChange = { haptics.toggle(it); onSet(it) },
+            enabled = enabled,
+            modifier = Modifier.padding(start = 8.dp).testTag("switch_skill_${s.name}"),
+        )
     }
 }
