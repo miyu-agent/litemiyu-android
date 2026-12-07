@@ -1219,7 +1219,7 @@ def scene_and_step(msgs):
         return None, 0, ""
     words = said(msgs[at])
     # 循环、定时触发到点交进来的那句：核心用标签包着（帮手七十四），去掉标签再认记号，原来的场面在循环里照样演
-    words = re.sub(r"</?(scheduled-task|loop-wakeup)[^>]*>", "", words)
+    words = re.sub(r"</?(scheduled-task|loop-wakeup|user-message)[^>]*>", "", words)  # 人往子代理说的话核心用 user-message 包着（帮手一百二十三）
     # AI 自己定节奏的循环，核心在交的那句后面加一行「Call schedule_wakeup to continue the loop.」（帮手七十六）：去掉，记号还在最后一行
     pacing = "schedule_wakeup to continue the loop." in words
     words = re.sub(r"\n[^\n]*schedule_wakeup to continue the loop\.[^\n]*", "", words)
