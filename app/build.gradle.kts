@@ -53,6 +53,12 @@ android {
         }
     }
 
+    androidResources {
+        // 应用只有英文（默认）、简体中文、繁体中文三种语言；Material、AndroidX 自带几十种语言的翻译，不会被用到，不打进包里。
+        // 写法照 aapt2 的 -c：地区写 zh-rCN，带文字的写 b+zh+Hant。应用加一种语言时这里也要加（docs/04-多语言.md「加一种语言」）。
+        localeFilters += listOf("en", "zh-rCN", "b+zh+Hant")
+    }
+
     buildFeatures {
         compose = true
         // 关于页和握手时报应用的版本（BuildConfig.VERSION_NAME）。
