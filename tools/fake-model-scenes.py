@@ -49,6 +49,8 @@
     SCENE-ROLL50  量在想的窗口闪不闪、点开上面一段抽不抽（帮手五十六）：先想一下、读工作目录、跑一条命令，说一句（上面那一段收起），
                   再跑一条命令、接着想约 20 秒（每 50 毫秒来一段，行长短不一），再跑一条命令，最后说一句
     SCENE-ROLL50L 同 SCENE-ROLL50，但第一段是三十条很快的命令（点开一段很长的时间线）
+    SCENE-MIDOPEN 一轮在跑时点开前面一段、再点开一步的详情往下滚（帮手一百二十二）：第一段是很长的思考（约 60 行）和一条输出 300 行的命令、
+                  写一个文件、改它（差异 40 多行），说一段正文，再跑一条约 8 秒的命令（这时还跟着最新的），然后慢慢地出很长的正文（约两分钟）
     SCENE-WAKE    AI 自己定一次「一分钟以后再看」（schedule_wakeup），说一句就结束
     SCENE-PACE    放在 `/loop SCENE-PACE` 里：每一次都用 schedule_wakeup 定下一次（一分钟以后），循环一直开着
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
@@ -962,6 +964,25 @@ def roll50_scene(scene, msgs, step):
     return text("都看完了✅：目录里只有几个小文件，配置没有问题。")
 
 
+def midopen_scene(msgs, step):
+    """帮手一百二十二：前面一段带几种步（长思考、长输出的命令、差异），一段正文，再一步，然后约 90 秒慢慢出很长的正文。"""
+    name = scene_file(msgs)
+    if step == 0:
+        think = "".join(f"第 {n} 点🤔：{ROLL_TOPICS[n % len(ROLL_TOPICS)]}，再和 /storage/emulated/0/LiteMiyu/projects/demo 里的对一下。\n"
+                        for n in range(1, 61))
+        return stream_text(think, "reasoning_content", piece=40, gap=0.01) + \
+            call(1, "shell", {"command": BIG_COMMAND, "description": "打印 300 行📜"})
+    if step == 1:
+        return call(2, "write", {"file_path": name, "content": "第一行\n第二行 🙂\n第三行\n"})
+    if step == 2:
+        new = "".join(f"新加的第 {n} 行：fun feature{n}(items: List<String>) = items.filter {{ it.isNotBlank() }} ✅\n" for n in range(1, 41))
+        return call(3, "edit", {"file_path": name, "edits": [{"old_string": "第二行 🙂\n", "new_string": new}]})
+    if step == 3:
+        return stream_text("前面几步做完了：命令的输出、写的文件、改的差异都在上面那一段里。下面再看一眼时间，然后慢慢写总结。\n", gap=0.05) + \
+            call(4, "shell", {"command": "sleep 8 && date", "description": "看一下时间⏰"})
+    return stream_text(long_markdown(), piece=3, gap=0.07) + [(delta({}, "stop", True), 0)]
+
+
 def cwd_of(msgs):
     """核心写给模型的工作目录（`<env … cwd="…"/>`，在系统提示或者用户那一条里）。"""
     import re
@@ -1219,7 +1240,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1315,6 +1336,8 @@ def script(req):
                     "second line\n```\n\n写了语言的：\n\n```kotlin\nfun main() = println(\"hi\")\n```\n")
     if scene in ("SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK"):
         return hold_scene(scene, step)
+    if scene == "SCENE-MIDOPEN":
+        return midopen_scene(msgs, step)
     if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):
         return roll50_scene(scene, msgs, step)
     if scene == "SCENE-LONG":
