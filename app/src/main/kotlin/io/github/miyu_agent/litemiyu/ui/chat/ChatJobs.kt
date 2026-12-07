@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -11,6 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
@@ -42,8 +42,8 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
     LaunchedEffect(engine) {
         engine.jobNotes.collect { n ->
             when (n) {
-                is JobNote.Failed -> Toast.makeText(context, n.message, Toast.LENGTH_LONG).show()
-                is JobNote.Said -> Toast.makeText(context, n.message, Toast.LENGTH_SHORT).show()
+                is JobNote.Failed -> Flash.show(context, n.message, long = true)
+                is JobNote.Said -> Flash.show(context, n.message)
             }
         }
     }

@@ -2,13 +2,13 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import android.content.Context
 import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -70,9 +70,8 @@ fun TakeBackEffect(
                 val text = listOf(back.text, had?.text.orEmpty()).filter { it.isNotBlank() }.joinToString("\n")
                 engine.drafts.put(back.sessionId, text, had?.attachments.orEmpty())
             }
-            say(context, back.lostPictures, R.plurals.undo_pictures_lost)
             // 停了几个任务写在正文底下「已撤回」那一行里的，不再另弹（一个状态只说一遍）
-            noteUndone(context, back.filesTouched, if (restoreRow) 0 else back.jobs)
+            sayUndone(context, back.lostPictures, R.plurals.undo_pictures_lost, back.filesTouched, if (restoreRow) 0 else back.jobs)
         }
     }
     LaunchedEffect(engine) {
@@ -80,29 +79,35 @@ fun TakeBackEffect(
             when (n) {
                 is UndoNote.Failed -> {
                     onUndoFailed()
-                    if (n.message.isNotBlank()) Toast.makeText(context, n.message, Toast.LENGTH_LONG).show()
+                    if (n.message.isNotBlank()) Flash.show(context, n.message, long = true)
                 }
                 is UndoNote.Redone -> {
-                    say(context, n.lost, R.plurals.redo_pictures_lost)
-                    noteUndone(context, n.filesTouched, n.jobs)
+                    sayUndone(context, n.lost, R.plurals.redo_pictures_lost, n.filesTouched, n.jobs)
                 }
             }
         }
     }
 }
 
-private fun say(context: Context, count: Int, res: Int) {
-    if (count > 0) Toast.makeText(context, context.resources.getQuantityString(res, count, count), Toast.LENGTH_LONG).show()
-}
-
-/** 停了后台任务的说一句（miyu-web「已撤回 · 已停止 N 个任务」）；改过文件的第一次说一句文件不会被还原。 */
-private fun noteUndone(context: Context, filesTouched: Boolean, jobs: Int) {
-    if (jobs > 0) Toast.makeText(context, context.getString(R.string.undone_jobs, jobs), Toast.LENGTH_SHORT).show()
-    if (!filesTouched) return
-    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    if (prefs.getBoolean(KEY_FILES_NOTED, false)) return
-    prefs.edit().putBoolean(KEY_FILES_NOTED, true).apply()
-    Toast.makeText(context, R.string.undo_files_kept, Toast.LENGTH_LONG).show()
+/**
+ * 撤回、重做以后要说的几样合成一条提示，一样一行（提示是新的替掉旧的，分开弹只看得到最后一句）：有 [lost] 张图没能放回、没有再发；
+ * 停了后台任务（miyu-web「已撤回 · 已停止 N 个任务」）；改过文件的第一次说一句文件不会被还原。有图没放回、文件那一句的停得长一点。
+ */
+private fun sayUndone(context: Context, lost: Int, lostRes: Int, filesTouched: Boolean, jobs: Int) {
+    val lines = mutableListOf<String>()
+    var long = lost > 0
+    if (lost > 0) lines += context.resources.getQuantityString(lostRes, lost, lost)
+    if (jobs > 0) lines += context.getString(R.string.undone_jobs, jobs)
+    if (filesTouched) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_FILES_NOTED, false)) {
+            prefs.edit().putBoolean(KEY_FILES_NOTED, true).apply()
+            lines += context.getString(R.string.undo_files_kept)
+            long = true
+        }
+    }
+    if (lines.isEmpty()) return
+    Flash.show(context, lines.joinToString("\n"), long)
 }
 
 /** 同 [io.github.miyu_agent.litemiyu.platform.HintPrefs] 的那一份（应用自己的小记录）。 */

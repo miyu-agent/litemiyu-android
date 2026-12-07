@@ -6,8 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
-import android.widget.Toast
 import androidx.core.content.FileProvider
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import java.io.File
 
@@ -53,13 +53,13 @@ object Shares {
     private fun uriOf(context: Context, path: String): Uri? {
         val file = File(path)
         if (!file.isFile) {
-            toast(context, R.string.attach_file_missing)
+            say(context, R.string.attach_file_missing)
             return null
         }
         return try {
             FileProvider.getUriForFile(context, authority(context), file)
         } catch (_: IllegalArgumentException) {
-            toast(context, R.string.attach_cannot_share_here)
+            say(context, R.string.attach_cannot_share_here)
             null
         }
     }
@@ -69,9 +69,9 @@ object Shares {
             if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            toast(context, R.string.attach_no_app)
+            say(context, R.string.attach_no_app)
         }
     }
 
-    private fun toast(context: Context, res: Int) = Toast.makeText(context, res, Toast.LENGTH_SHORT).show()
+    private fun say(context: Context, res: Int) = Flash.show(context, res)
 }

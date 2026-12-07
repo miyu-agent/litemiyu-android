@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.drawer
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +27,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.window.PopupProperties
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.RenameNote
@@ -135,9 +135,9 @@ fun RenameDialog(current: String?, canRetitle: Boolean, onDone: (Retitle) -> Uni
     )
 }
 
-/** 改名的结果弹一句（同撤回的提示，系统的 Toast）：字照终端 `rename.*`，没成的照核心的原话。 */
+/** 改名的结果提示一句（顶上出来的提示，[io.github.miyu_agent.litemiyu.ui.flash.Flash]）：字照终端 `rename.*`，没成的照核心的原话。 */
 @Composable
-fun RenameToasts(engine: Engine) {
+fun RenameFlashes(engine: Engine) {
     val context = LocalContext.current
     LaunchedEffect(engine) {
         engine.renameNotes.collect { n ->
@@ -147,7 +147,7 @@ fun RenameToasts(engine: Engine) {
                 is RenameNote.Working -> context.getString(R.string.rename_retitling)
                 is RenameNote.Failed -> n.message.takeIf { it.isNotBlank() } ?: return@collect
             }
-            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            Flash.show(context, text)
         }
     }
 }

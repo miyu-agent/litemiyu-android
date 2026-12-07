@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -13,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.AvailableCommand
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
@@ -329,7 +329,7 @@ class SlashRunner(
 
     /** 回执、出错的话：用应用里已有的那种短暂的提示（同 `/loop` 的回执，ChatJobs.kt）。 */
     private fun say(text: String, long: Boolean = false) =
-        Toast.makeText(context, text, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+        Flash.show(context, text, long)
 }
 
 /**

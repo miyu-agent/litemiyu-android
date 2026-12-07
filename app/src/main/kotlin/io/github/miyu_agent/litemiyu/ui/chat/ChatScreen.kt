@@ -2,6 +2,7 @@ package io.github.miyu_agent.litemiyu.ui.chat
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.ui.WindowFit
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import androidx.compose.foundation.background
@@ -64,7 +65,6 @@ import io.github.miyu_agent.litemiyu.engine.undoLast
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import kotlinx.coroutines.launch
-import android.widget.Toast
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -323,7 +323,7 @@ fun ChatScreen(
                             val files = attacher?.take()
                             val editing = s.editing
                             if (files == null && attacher != null) {
-                                Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                                Flash.show(context, R.string.attach_still_working)
                             } else if (editing != null) {
                                 // 编辑好了：发送时才撤回，撤不成的字放回框里（[Editor.send]）
                                 editor.send(input.text.toString().trim(), files.orEmpty(), editing)

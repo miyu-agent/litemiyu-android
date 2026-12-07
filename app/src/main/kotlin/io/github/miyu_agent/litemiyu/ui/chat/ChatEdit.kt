@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -14,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Attachment
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -51,7 +51,7 @@ class Editor internal constructor(
             // 已经在编辑别的一句：附件区里是那一句的，换掉；框里原来没发的那一份早就记下了
             val before = if (already) emptyList() else attacher?.take()
             if (before == null && attacher != null && !already) {
-                Toast.makeText(context, R.string.attach_still_working, Toast.LENGTH_SHORT).show()
+                Flash.show(context, R.string.attach_still_working)
                 return@launch
             }
             val text = if (already) "" else input.text.toString()
@@ -65,7 +65,7 @@ class Editor internal constructor(
             attacher?.addPictures(got.pictures.map { Uri.fromFile(File(it)) })
             attacher?.putBackFiles(got.files)
             val lost = got.inline.size + got.missing
-            if (lost > 0) Toast.makeText(context, context.resources.getQuantityString(R.plurals.undo_pictures_lost, lost, lost), Toast.LENGTH_LONG).show()
+            if (lost > 0) Flash.show(context, context.resources.getQuantityString(R.plurals.undo_pictures_lost, lost, lost), long = true)
             typeAgain()
         }
     }

@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
@@ -9,6 +8,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.StepPeer
@@ -50,7 +50,7 @@ internal fun rememberPeers(engine: Engine): PeersAccess {
         PeersAccess(
             known,
             go = { engine.switchTo(it) },
-            gone = { Toast.makeText(context, R.string.peer_gone, Toast.LENGTH_SHORT).show() },
+            gone = { Flash.show(context, R.string.peer_gone) },
             agent = { engine.viewAgent(it) },
             main = { engine.backToMain() },
         )

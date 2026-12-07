@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui
 
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
@@ -26,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.ui.sheets.ExportSheet
 import io.github.miyu_agent.litemiyu.ui.sheets.LocalSessionActions
 import io.github.miyu_agent.litemiyu.ui.sheets.SessionActions
@@ -34,8 +34,8 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.rename
 import io.github.miyu_agent.litemiyu.engine.dismissNotice
-import io.github.miyu_agent.litemiyu.ui.drawer.RenameToasts
-import io.github.miyu_agent.litemiyu.ui.drawer.RemovalToasts
+import io.github.miyu_agent.litemiyu.ui.drawer.RenameFlashes
+import io.github.miyu_agent.litemiyu.ui.drawer.RemovalFlashes
 import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,9 +111,15 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
     val core by engine.core.collectAsState()
     val copier = rememberCopier()
     val context = LocalContext.current
-    val copyId = remember(copier) { { id: String -> copier(id); Toast.makeText(context, R.string.session_id_copied, Toast.LENGTH_SHORT).show() } }
-    RenameToasts(engine)
-    RemovalToasts(engine)
+    // Android 13 起系统复制以后自己在左下角弹一个预览，那时不另说（同 `/copy`，ChatCommands.kt；一件事说两遍）
+    val copyId = remember(copier) {
+        { id: String ->
+            copier(id)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Flash.show(context, R.string.session_id_copied)
+        }
+    }
+    RenameFlashes(engine)
+    RemovalFlashes(engine)
     // 导出：抽屉里会话的菜单、「这个会话」面板点了「导出…」的那个会话（不是正在看的先切过去，面板等它载入完再写）
     var exporting by remember { mutableStateOf<String?>(null) }
     val actions = remember(engine, core, copyId) {

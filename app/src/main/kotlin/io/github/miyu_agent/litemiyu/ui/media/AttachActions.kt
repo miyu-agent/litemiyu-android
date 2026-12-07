@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.media
 
 import android.content.ActivityNotFoundException
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.media.AttachRules
 import io.github.miyu_agent.litemiyu.media.Attacher
@@ -73,7 +73,7 @@ fun rememberAttachActions(attacher: Attacher, cwd: String): AttachActions {
                     camera.launch(FileProvider.getUriForFile(context, Shares.authority(context), f))
                 } catch (_: ActivityNotFoundException) {
                     cameraPath = null
-                    Toast.makeText(context, R.string.attach_no_camera, Toast.LENGTH_SHORT).show()
+                    Flash.show(context, R.string.attach_no_camera)
                 }
             },
             files = { files.launch(arrayOf("*/*")) },
@@ -141,7 +141,7 @@ fun AttachNotices(attacher: Attacher) {
             Attacher.Why.TOO_MANY -> context.getString(R.string.attach_too_many)
             Attacher.Why.TEXT_TO_FILE -> context.getString(R.string.attach_text_to_file, p.name)
         }
-        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        Flash.show(context, text, long = true)
         attacher.clearProblem()
     }
     val large by attacher.large.collectAsState()

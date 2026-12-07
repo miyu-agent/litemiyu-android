@@ -1,7 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.drawer
 
 import android.content.Context
-import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -12,6 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.Removal
@@ -53,10 +53,10 @@ internal fun RemoveSessionsDialog(count: Int, busy: Int, onConfirm: () -> Unit, 
  * 第一个的原因」）；核心不在了的原因写「核心退出了」。全删成了不说话（删成的那几行已经从列表上走了）。
  */
 @Composable
-fun RemovalToasts(engine: Engine) {
+fun RemovalFlashes(engine: Engine) {
     val context = LocalContext.current
     LaunchedEffect(engine) {
-        engine.removed.collect { r -> failedText(context, r)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() } }
+        engine.removed.collect { r -> failedText(context, r)?.let { Flash.show(context, it, long = true) } }
     }
 }
 

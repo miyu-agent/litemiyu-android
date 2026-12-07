@@ -24,6 +24,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.ColorSource
 import io.github.miyu_agent.litemiyu.ui.ActionModes
 import io.github.miyu_agent.litemiyu.ui.SelectionBack
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
+import io.github.miyu_agent.litemiyu.ui.flash.FlashLayer
 import io.github.miyu_agent.litemiyu.ui.theme.LocalDark
 
 /** 唯一的 Activity：页面都在 Compose 里（[App]）；状态在 [LiteMiyuApp.engine]，Activity 重建不影响。 */
@@ -60,6 +61,8 @@ class MainActivity : ComponentActivity() {
                 SideEffect { followLook(dark, background) }
                 UiLanguage {
                     App(engine, app.navigator, app.platform, app.sessionViews)
+                    // 一闪而过的提示从顶上出来（docs/02 第四节「提示」）：主题、语言、字体大小跟着页面
+                    FlashLayer()
                     // 选了字以后返回键先收选区（SelectionBack.kt）：在 App 之后画，登记的返回处理在页面的后面
                     SelectionBack(actionModes)
                 }

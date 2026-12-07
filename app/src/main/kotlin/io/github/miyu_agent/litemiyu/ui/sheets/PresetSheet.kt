@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.ui.sheets
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.PresetList
 import io.github.miyu_agent.litemiyu.engine.Engine
@@ -140,7 +140,7 @@ fun PresetDialogs(engine: Engine) {
                 is PresetNote.Said -> n.text
                 is PresetNote.Local -> context.getString(if (n.failure == LocalFailure.CORE_GONE) R.string.settings_core_gone else R.string.settings_bad_reply)
             }
-            if (text.isNotBlank()) Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            if (text.isNotBlank()) Flash.show(context, text)
         }
     }
     val ask by engine.presets.ask.collectAsState()
