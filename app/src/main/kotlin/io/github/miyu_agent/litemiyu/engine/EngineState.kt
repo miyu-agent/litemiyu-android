@@ -172,5 +172,17 @@ sealed interface Pending {
     ) : Pending
 }
 
-/** 正在看的子代理：派它的会话 [parent]、任务编号 [job]、名字 [title]、核心给的那一句 [tag]（「子代理 · 名字」）。 */
-data class AgentPeek(val parent: String, val job: String, val title: String, val tag: String, val fork: Boolean)
+/**
+ * 正在看的子代理：派它的会话 [parent]、任务编号 [job]、名字 [title]、核心给的那一句 [tag]（「子代理 · 名字」）。
+ * [talkable]：能往里说话（核心 `agents` ≥ 2、列表里它 `talkable`，没被核心拒过；docs/01 第三十节），这一页放输入框，不然只读；
+ * [queued]：它这一轮在跑时你说的、核心排着还没带上的几句（输入框上面「排着的话」那几行）。
+ */
+data class AgentPeek(
+    val parent: String,
+    val job: String,
+    val title: String,
+    val tag: String,
+    val fork: Boolean,
+    val talkable: Boolean = false,
+    val queued: List<Queued> = emptyList(),
+)

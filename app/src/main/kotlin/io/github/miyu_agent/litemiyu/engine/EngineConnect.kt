@@ -47,6 +47,7 @@ internal suspend fun Engine.connect(resume: String?, last: String? = null, quiet
     val caps = init.agentCapabilities
     jobsOn = caps.jobsVersion != null
     agentsOn = caps.agentsVersion != null
+    agentsVersion = caps.agentsVersion ?: 0
     peersOn = caps.peersVersion != null
     loopVersion = caps.loopVersion ?: 0
     replayMarks = caps.replayMarksVersion != null

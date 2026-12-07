@@ -66,3 +66,28 @@ internal fun Transcript.loopReceipt(started: Boolean) {
     }
     slashDone = turn
 }
+
+/**
+ * 往子代理说的、排着的那一句被它这一次请求带上了（核心推来原话，[Engine.heardByAgent]）：画成你说的话。它这一轮还在跑（[inTurn]）的接在这一轮
+ * 已经出的后面、不另开一轮（同 [typedInTurn]：它下一次请求带上了，这一轮接着出的接在后面）；不在跑的开它的下一轮。和上一句是同一次带上的
+ * （[after] 是上一句的行、中间还没有它的输出）并进那一个气泡，中间空一行（同主会话排着的几句一起发）。交回这一句所在的行。
+ */
+internal fun Transcript.heard(text: String, after: String?, now: Long, inTurn: Boolean): String {
+    val last = items.lastOrNull()
+    if (last is ChatItem.User && last.key == after && answer == null && segment == null) {
+        items[items.size - 1] = last.copy(text = last.text + "\n\n" + text)
+        return last.key
+    }
+    if (inTurn) closeLive() else newTurn(now)
+    val key = "u$turn.heard${items.size}"
+    items.add(ChatItem.User(key, text, 0))
+    return key
+}
+
+/** 最后一行是 [key] 那一句你说的话（后面还没有输出）：拿掉它、交回它的字；不是的交回 null。 */
+internal fun Transcript.takeLastSaid(key: String?): String? {
+    val last = items.lastOrNull() as? ChatItem.User ?: return null
+    if (key == null || last.key != key || answer != null || segment != null) return null
+    items.removeAt(items.size - 1)
+    return last.text
+}

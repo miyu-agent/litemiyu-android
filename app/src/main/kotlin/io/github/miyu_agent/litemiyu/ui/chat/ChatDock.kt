@@ -18,6 +18,9 @@ import androidx.compose.ui.layout.positionInRoot
 import io.github.miyu_agent.litemiyu.engine.AgentRows
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToMain
+import io.github.miyu_agent.litemiyu.engine.interruptAgent
+import androidx.compose.ui.res.stringResource
+import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.viewAgent
 import io.github.miyu_agent.litemiyu.engine.MessageQueue
 import io.github.miyu_agent.litemiyu.engine.OpenSession
@@ -78,8 +81,12 @@ fun ChatDock(
             items = s.items,
             live = engine.live,
             asking = engine.pending,
-            // 在看子代理时排着的话还是主会话的，不在这一页列（回到主会话照旧在）
-            queue = if (s.agent != null) MessageQueue() else queue,
+            // 在看子代理时排着的话还是主会话的，不在这一页列（回到主会话照旧在）；这一页列的是往它说的、核心排着还没带上的几句
+            // （EngineAgentTalk.kt），不能撤回（约定没有），「立即发送」是打断它这一轮（核心接着开一轮说排着的，同终端两下 Esc）
+            queue = s.agent?.let { MessageQueue(it.queued) } ?: queue,
+            withdrawable = s.agent == null,
+            // 在和谁说话（终端写在输入框上边框的右边：暗色「子代理 · 名字」）：只在能往里说话时写，放在循环那一格的位置
+            talkTo = s.agent?.takeIf { it.talkable }?.let { it.tag.ifEmpty { stringResource(R.string.agents_tag, it.title) } },
             agents = agents,
             viewingAgent = viewing,
             onPickAgent = { job ->
@@ -108,7 +115,7 @@ fun ChatDock(
             },
             onSendNow = {
                 haptics.press()
-                engine.sendNow()
+                if (s.agent != null) engine.interruptAgent() else engine.sendNow()
                 onSendNow()
             },
         )

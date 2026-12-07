@@ -36,6 +36,8 @@
     <string name="agents_to_main">Back to main</string>
     <string name="agents_back">Back to main session</string>
     <string name="agents_read_only">Subagent chats are view-only</string>
+    <!-- 核心 agents ≥ 2：不能往里说话的子代理（停了、叫不起来、以前的运行里派的），同核心 session_stopped 那一句（docs/01 第三十节） -->
+    <string name="agents_stopped">This subagent has stopped and can no longer be talked to</string>
     <!-- 别的会话发来的话（docs/02 第二十二节） -->
     <string name="peer_open">Open that session</string>
     <string name="peer_gone">That session no longer exists.</string>

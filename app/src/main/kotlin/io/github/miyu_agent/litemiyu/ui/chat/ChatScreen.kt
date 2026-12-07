@@ -42,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.miyu_agent.litemiyu.R
@@ -55,7 +54,6 @@ import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToMain
-import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
 import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
@@ -148,8 +146,9 @@ fun ChatScreen(
     // 只在这几样变了时重算（流式时会话的状态一直在变，下面那一行不跟着重组）。
     val usage = remember(s.usage, s.sessionUsage, s.compacting, s.replaying, s.sessionId) { UsageFacts.of(s) }
     val shown = usage.cell.let { it.ring != null || it.total != null || it.spent.isNotEmpty() || it.legacyCost != null }
-    val tips = remember(attacher != null, s.model != null, shown, s.commands) {
-        Tips.available(TipFacts(attach = attacher != null, model = s.model != null, usage = shown, drawerSwipe = true, commands = s.commands.map { it.name }))
+    val kid = s.agent != null // 子代理那一页（只发字，没有「＋」、模型、命令）不提那几样
+    val tips = remember(attacher != null, s.model != null, shown, s.commands, kid) {
+        Tips.available(TipFacts(attach = attacher != null && !kid, model = s.model != null && !kid, usage = shown, drawerSwipe = true, commands = if (kid) emptyList() else s.commands.map { it.name }))
     }
     val hint = rememberTip(input, tips)
     // 换工作目录是在新目录里开新会话：只有空会话能换（「＋」菜单和「这个会话」面板同一条规矩）
@@ -203,7 +202,7 @@ fun ChatScreen(
         if (focus != null && main != null) pages.output(main, focus) else side?.open(SideCard.TASKS)
     }
     // 命令列表：核心报的和应用自己办的合在一张表里；点发送时先认命令（ChatCommands.kt，docs/02 第八节第 7 条）
-    val commands = rememberMenuCommands(s.commands, core)
+    val commands = rememberMenuCommands(s.commands, core).takeUnless { kid }.orEmpty()
     val copier = io.github.miyu_agent.litemiyu.ui.rememberCopier()
     val slashUi = remember(side, onOpenDrawer, onOpenSettings, copier) {
         SlashUi(onOpenDrawer, onOpenSettings, openSheet = { sheet = it }, openModels = { q, effort -> modelQuery = q; sheet = if (effort) SHEET_EFFORT else SHEET_MODEL },
@@ -309,8 +308,8 @@ fun ChatScreen(
                 }
                 // 提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
                 AskSlot(pending.firstOrNull(), composer = {
-                    // 在看子代理的对话：只读，输入框的位置写明、能回主会话、能停它（ChatAgents.kt）
-                    if (s.agent != null) AgentBar(engine, s) else Composer(
+                    // 在看子代理的对话：能说话的往它说、停止键打断它这一轮，不能的只读（ChatAgents.kt）
+                    if (s.agent != null) AgentInput(engine, s, input, canSend, inputFocus, hint) else Composer(
                         input = input,
                         running = s.running,
                         canSend = canSend,

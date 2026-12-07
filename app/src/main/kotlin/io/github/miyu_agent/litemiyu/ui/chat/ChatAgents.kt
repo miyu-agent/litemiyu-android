@@ -34,6 +34,15 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.OpenSession
 import io.github.miyu_agent.litemiyu.engine.backToMain
+import io.github.miyu_agent.litemiyu.engine.canTalkToAgents
+import io.github.miyu_agent.litemiyu.engine.interruptAgent
+import io.github.miyu_agent.litemiyu.engine.sayToAgent
+import io.github.miyu_agent.litemiyu.ui.Haptics
+import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import io.github.miyu_agent.litemiyu.engine.pausePeek
 import io.github.miyu_agent.litemiyu.engine.resumePeek
 import io.github.miyu_agent.litemiyu.engine.stopJob
@@ -80,29 +89,60 @@ internal fun ChatTopBar(s: OpenSession, menuDot: Boolean, side: SideState?, runn
 }
 
 /**
- * 在看子代理的对话时输入框的位置（docs/02 第二十一节）：子代理的对话只能看（这一版核心不开往里发话，docs/01 第十五节「只读」），框里
- * 写明这一点和「回到主会话」；它这一轮在跑时右边是停止键：停这个子代理（核心 `jobs/stop`，先问一句，同右侧边栏「后台任务」卡里的停止），不是停主会话。
- * 系统的返回键同样回到主会话。
+ * 在看子代理的对话时输入框的位置（docs/02 第二十一节）。能说话的（核心 `agents` ≥ 2、列表里它 `talkable`，docs/01 第三十节）是平常的输入框
+ * （终端看着子会话时输入框交给它，`core/engine/viewing.rs` 的 `for_kid`）：只发字，没有「＋」、模型、命令列表；它这一轮在跑时发的排着
+ * （核心排，输入框上面「排着的话」），停止键打断它这一轮（`agents/interrupt`，不问，同主会话的停止键；要停掉它是右侧边栏任务卡片上的
+ * 「停止」）。不能说话的（停了、叫不起来、以前的运行里派的、旧的核心）是只读的那一条（[AgentBar]）。系统的返回键回到主会话。
  */
 @Composable
-internal fun AgentBar(engine: Engine, s: OpenSession) {
+internal fun AgentInput(engine: Engine, s: OpenSession, input: TextFieldState, canSend: Boolean, focus: FocusRequester, hint: String) {
+    val agent = s.agent ?: return
+    val haptics = Haptics.current()
+    BackHandler { engine.backToMain() }
+    if (!agent.talkable) return AgentBar(engine, s)
+    Composer(
+        input = input,
+        running = s.running,
+        canSend = canSend,
+        hint = hint,
+        focus = focus,
+        onSend = {
+            haptics.press()
+            // 只发字（约定：图不发），斜杠命令、`!` 开头的照原话交给它（约定：不认）
+            if (engine.sayToAgent(input.text.toString().trim())) input.clearText()
+        },
+        onStop = {
+            haptics.press()
+            engine.interruptAgent()
+        },
+    )
+}
+
+/**
+ * 不能往里说话的子代理那一页输入框的位置：一条同样圆角、同样高的框（和输入框换过来时下面不跳），写明不能说话（核心带 `agents` ≥ 2 的写核心
+ * 那一句「这个子代理已经停了，不能再往里说话」，旧的核心写「子代理的对话只能查看」）和「回到主会话」；旧的核心里它这一轮在跑时右边是停止键：
+ * 停这个子代理（核心 `jobs/stop`，先问一句，同右侧边栏「后台任务」卡里的停止），不是停主会话。
+ */
+@Composable
+private fun AgentBar(engine: Engine, s: OpenSession) {
     val agent = s.agent ?: return
     val c = LocalLm.current
     var asking by remember { mutableStateOf(false) }
-    BackHandler { engine.backToMain() }
+    // 和一行字的输入框一样高（[Composer]：框里上 14dp、一行正文、下 2dp，第二行 48dp 加下 2dp）
+    val tall = 66.dp + with(LocalDensity.current) { BodyStyle.lineHeight.toDp() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 12.dp, end = 12.dp, top = 8.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, FieldShape)
-            .heightIn(min = 64.dp)
+            .heightIn(min = tall)
             .padding(start = 18.dp, end = 4.dp)
             .testTag("agent_bar"),
     ) {
         // 放不下（英文、大字体）：说明最多折两行、末尾截短，「回到主会话」一行不折、不截（它是这里要做的事）
         Text(
-            stringResource(R.string.agents_read_only),
+            stringResource(if (engine.canTalkToAgents) R.string.agents_stopped else R.string.agents_read_only),
             color = c.faint,
             style = SmallStyle,
             maxLines = 2,
@@ -119,7 +159,7 @@ internal fun AgentBar(engine: Engine, s: OpenSession) {
         ) {
             Text(stringResource(R.string.agents_to_main), color = c.accent, style = SmallStyle, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
         }
-        if (s.running) {
+        if (s.running && !engine.canTalkToAgents) {
             RoundButton(
                 onClick = { asking = true },
                 enabled = true,
@@ -145,7 +185,7 @@ internal fun AgentBar(engine: Engine, s: OpenSession) {
     }
 }
 
-/** 子代理的对话里只能复制：你说的话（主会话交代的那一句）没有编辑，收尾行没有重做。 */
+/** 子代理的对话里只能复制：你说的话（主会话交代的那一句、你往里说的）没有编辑，收尾行没有重做（约定没有往子代理撤回、重做）。 */
 internal val ReadOnlyTurns = TurnActions(undo = false, enabled = false, editable = emptySet(), redoFooter = null, onEdit = {}, onRedo = {})
 
 /**

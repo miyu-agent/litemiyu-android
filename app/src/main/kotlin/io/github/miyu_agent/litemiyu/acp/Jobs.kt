@@ -72,6 +72,11 @@ data class Job(
      * 列表里，挂在它的上一级下面；这个会话自己派的、旧的核心（`jobs = 1`，没有这一格）是 null。
      */
     val parent: String? = null,
+    /**
+     * 子代理能不能说话（核心 `agents = 2` 起，docs/01 第三十节）：这一次核心运行里派的、没停、叫得起来的是 true；停了的、叫不起来的、以前的
+     * 运行里派的是 false；旧的核心没有这一格是 null（照只读）。
+     */
+    val talkable: Boolean? = null,
 ) {
     val running: Boolean get() = state == JobState.RUNNING
 
@@ -104,6 +109,7 @@ data class Job(
                 status = o.str("status"),
                 tokens = activity?.long("tokens") ?: 0,
                 parent = o.str("parent"),
+                talkable = o.bool("talkable"),
             )
         }
     }

@@ -84,9 +84,10 @@ class Transcript(private val clock: () -> Long) {
         val last = items.lastOrNull()
         // 重放时同一轮的几块轮号相同；轮号不同的是下一句（两句之间没有回答也分开画）
         if (!live && last is ChatItem.User && answer == null && segment == null && (coreTurn == null || last.turn == null || last.turn == coreTurn)) {
-            // 重放时同一句话分成几段来的（字、一张一条的图），并到一起。
+            // 重放时同一句话分成几段来的（字、一张一条的图），并到一起。挨着的两句字（往子代理连说的两句被同一次请求带上，核心一句一条）
+            // 中间空一行，同排着的几句一起发（[Engine.drainAll]）
             items[items.size - 1] = last.copy(
-                text = last.text + text,
+                text = if (last.text.isNotEmpty() && text.isNotEmpty()) last.text + "\n\n" + text else last.text + text,
                 images = last.images + count,
                 pictures = last.pictures + pictures,
                 files = last.files + files,

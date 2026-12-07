@@ -27,6 +27,8 @@
     <string name="agents_to_main">回到主会话</string>
     <string name="agents_back">回到主会话</string>
     <string name="agents_read_only">子代理的对话只能查看</string>
+    <!-- 核心 agents ≥ 2：不能往里说话的子代理（停了、叫不起来、以前的运行里派的），同核心 session_stopped 那一句（docs/01 第三十节） -->
+    <string name="agents_stopped">这个子代理已经停了，不能再往里说话</string>
     <!-- 别的会话发来的话（docs/02 第二十二节） -->
     <string name="peer_open">切到这个会话</string>
     <string name="peer_gone">这个会话已经不在了。</string>

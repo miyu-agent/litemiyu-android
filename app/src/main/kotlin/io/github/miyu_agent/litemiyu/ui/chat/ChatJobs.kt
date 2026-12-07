@@ -48,7 +48,8 @@ internal fun rememberJobs(engine: Engine, s: OpenSession, core: CoreStatus, onOp
         }
     }
     if (!on) return null
-    val lastFooter = s.items.lastOrNull { it is ChatItem.Footer }?.key
+    // 收尾行「已中断 · 后台仍有 N 个任务在运行」说的是这个会话的后台任务：子代理那一页（打断它这一轮）不写，列表是主会话的、还把它自己算在里面
+    val lastFooter = s.items.lastOrNull { it is ChatItem.Footer }?.key?.takeIf { s.agent == null }
     return remember(running, lastFooter, badge, engine) {
         // 叫醒那一行、派子代理那一步说的是子代理的：直接切进去看它的对话（docs/02 第二十一节）；后台命令开它的输出页
         JobsAccess(running, lastFooter, badge) { job, step ->

@@ -8,14 +8,29 @@ import io.github.miyu_agent.litemiyu.acp.viewAgent
 import kotlinx.coroutines.launch
 
 // Engine 里切进去看子代理的对话（docs/01 第十五节第二条；界面 docs/02 第二十一节）。照终端：状态行上选一个子代理，正文换成它的对话、
-// 跟着它长，选「主会话」回来（`lm2-ui` 的 `app/agents.rs`、`ui/agents.rs`）；手机上只读（这一版核心不开往里发话）。
+// 跟着它长，选「主会话」回来（`lm2-ui` 的 `app/agents.rs`、`ui/agents.rs`）。核心 `agents` ≥ 2 起能往里说话、打断它这一轮
+// （EngineAgentTalk.kt），旧的核心只读。
 //
 // 子代理的对话是另一份 [Chat]（[Peek.chat]），核心推来的东西带子会话自己的编号，照编号放进这一份（[target]），和主会话、别的会话、
 // 别的子代理各是各的：页面换成这一份（[shown]），主会话那一份（[Engine.view]）接着收它自己的，排着的话、草稿、滚到哪都不动。
 // 和 Engine.kt 是一个东西，只是分开放；线程的规矩同 Engine。
 
-/** 正在看的子代理：[info] 给页面，[chat] 是它的对话，[session] 是子会话的编号。 */
-internal class Peek(val info: AgentPeek, val chat: Chat, val session: String)
+/**
+ * 正在看的子代理：[info] 给页面，[chat] 是它的对话，[session] 是子会话的编号。往里说的话（[said]）、是不是刚打断过（[interrupting]）、
+ * 刚叫醒还没等到列表说它在跑（[waking]）只在看着它的这一阵记着（EngineAgentTalk.kt）。
+ */
+internal class Peek(var info: AgentPeek, val chat: Chat, val session: String) {
+    val said = ArrayList<SaidToAgent>()
+    var interrupting = false
+    var waking = false
+
+    /** 核心回过「它已经停了」：列表下一条通知以前也当它不能说话。 */
+    var refused = false
+
+    /** 刚画进对话的那一句被带上的话（同一次带上的下一句并进它，[Transcript.heard]）；[heardPending]：它在这一轮里、后面还没有输出。 */
+    var heardKey: String? = null
+    var heardPending = false
+}
 
 /** 页面上正在画的那一份：在看子代理时是它的对话，不然是正在看的会话。 */
 internal fun Engine.shown(): Chat = peek?.chat ?: view
@@ -48,7 +63,7 @@ fun Engine.viewAgent(job: String) {
         if (peek?.let { it.info.parent == pid && it.info.job == job } == true) return@launch
         stopPeek(c)
         val chat = Chat(wallClock)
-        val info = AgentPeek(pid, job, item.title, "", item.fork)
+        val info = AgentPeek(pid, job, item.title, "", item.fork, talkable = talkable(item))
         chat.session = OpenSession(
             status = SessionStatus.Opening, sessionId = sid, title = item.title, cwd = parent.session.cwd,
             replaying = true, spoke = true, agent = info,
@@ -69,9 +84,10 @@ fun Engine.viewAgent(job: String) {
             if (running) chat.transcript.resumeRunning(wallClock())
             // 运行状态行的用时：切进去那一刻在跑的这一轮照它派出去的时刻算（同状态行那一行右边的用时；第一轮就是派出去那一刻开始的），
             // 之后的轮照它开始的时刻（[followPeek]）
+            p.info = p.info.copy(tag = tag)
             chat.session = chat.session.copy(
                 status = SessionStatus.Open, replaying = false, running = running,
-                turnStartedAt = if (running) now?.startedAt ?: wallClock() else null, agent = info.copy(tag = tag),
+                turnStartedAt = if (running) now?.startedAt ?: wallClock() else null, agent = p.info,
             )
         } catch (e: Exception) {
             if (peek !== p) return@launch
@@ -134,12 +150,31 @@ internal fun Engine.followPeek(parent: Chat) {
     val item = parent.jobs.jobs.firstOrNull { it.job == p.info.job } ?: return
     val working = item.running && item.working
     val chat = p.chat
+    // 能不能说话跟着列表（停了、叫不起来以后是假）：输入框和只读的那一条换过来
+    val talk = talkable(item) && !p.refused
+    if (talk != p.info.talkable) {
+        p.info = p.info.copy(talkable = talk)
+        if (chat.session.agent != null) chat.session = chat.session.copy(agent = p.info)
+        throttle.flushNow()
+    }
+    if (working) p.waking = false
+    // 刚往闲着的它说了一句（这一轮已经画上了）、列表还没说它在跑：先不收尾
+    if (!working && p.waking && item.state != JobState.STOPPED) return
     if (chat.session.status != SessionStatus.Open || working == chat.session.running) return
     if (working) {
         chat.session = chat.session.copy(running = true, turnStartedAt = wallClock())
     } else {
-        chat.transcript.finishTurn(if (item.state == JobState.STOPPED) TurnOutcome.Cancelled else TurnOutcome.Done, null)
+        // 停掉的、被打断的（子代理页的停止键、「立即发送」）收成「已中断」，做完的「完成」
+        val cut = item.state == JobState.STOPPED || p.interrupting
+        p.interrupting = false
+        p.waking = false
+        // 你说的那一句刚接在这一轮后面、它还没说什么这一轮就完了（这一轮最后一次请求已经在路上，核心完了另开一轮答它）：那一句是下一轮的开头，
+        // 挪到这一轮的收尾行后面
+        val next = if (p.heardPending) chat.transcript.takeLastSaid(p.heardKey) else null
+        p.heardPending = false
+        chat.transcript.finishTurn(if (cut) TurnOutcome.Cancelled else TurnOutcome.Done, null)
         chat.session = chat.session.copy(running = false, turnStartedAt = null, retry = null)
+        if (next != null) p.heardKey = chat.transcript.heard(next, null, wallClock(), inTurn = false)
     }
     throttle.flushNow()
 }
