@@ -110,4 +110,24 @@ class HandoffTest {
         assertEquals(0f, h.rest)
         assertFalse(h.takeFling())
     }
+
+    @Test
+    fun leftoversArrivingAfterReleaseAreIgnoredUntilTheNextGesture() {
+        val h = fresh()
+        repeat(3) { h.leftover(0f, -10f, hasSide = true) }
+        assertEquals(Finish.RELEASE_SIDE, h.finish(-2000f, width, threshold))
+        // 松手以后里面才把最后几下交上来：不再交给侧边栏
+        assertFalse(h.leftover(0f, -42f, hasSide = true))
+        assertFalse(h.leftover(0f, -42f, hasSide = true))
+        assertEquals(Owner.NONE, h.owner)
+        assertEquals(0f, h.rest)
+        // 没按下过（还没有手势）时同样不算
+        val k = Handoff()
+        assertFalse(k.leftover(0f, -100f, hasSide = true))
+        assertEquals(Owner.NONE, k.owner)
+        // 下一下手势照常
+        h.start(slop)
+        repeat(3) { h.leftover(0f, -10f, hasSide = true) }
+        assertEquals(Owner.SIDE, h.owner)
+    }
 }

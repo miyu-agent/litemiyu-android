@@ -19,6 +19,9 @@ import io.github.miyu_agent.litemiyu.ui.side.SideSwipe
  *   （剩下的有没有过抽屉宽的一半、松手的速度）定开不开。
  * - 里面又吃了（往回拖、离开了头）：连着的那一截断了，从零再算。
  * - 交给外面的那一下松手以后的甩（惯性）不再给里面（[takeFling]）。
+ * - 松手以后才到的那几下（里面的横滚是在协程里一下一下处理的，最后几下的剩余常常在门槛看见抬起以后才交上来）不算：一下手势只在
+ *   按下到松手之间交接，不然松手以后又判成交给侧边栏，侧边栏停在半开、没人松手（帮手一百三十一在横屏上实测到一次：
+ *   松手 6 毫秒以后又来了 -42 像素）。
  */
 internal class Handoff {
     enum class Owner { NONE, SIDE }
@@ -32,6 +35,7 @@ internal class Handoff {
 
     private var slop = 1f
     private var swallow = false
+    private var ended = true
 
     /** 一下手势开始（手指按下）：[slop] 是系统的起滑距离。 */
     fun start(slop: Float) {
@@ -39,13 +43,14 @@ internal class Handoff {
         owner = Owner.NONE
         rest = 0f
         swallow = false
+        ended = false
     }
 
     /**
      * 里面这一下吃了 [consumedX]、剩下 [dx]（像素，手指往右为正）。[hasSide] 有右侧边栏。交回 true：刚刚交给了右侧边栏。
      */
     fun leftover(consumedX: Float, dx: Float, hasSide: Boolean): Boolean {
-        if (owner != Owner.NONE) return false
+        if (ended || owner != Owner.NONE) return false
         if (consumedX != 0f) rest = 0f
         if (dx == 0f) return false
         if (rest != 0f && (rest > 0f) != (dx > 0f)) rest = 0f
@@ -72,6 +77,7 @@ internal class Handoff {
         swallow = r != Finish.NOTHING
         owner = Owner.NONE
         rest = 0f
+        ended = true
         return r
     }
 
