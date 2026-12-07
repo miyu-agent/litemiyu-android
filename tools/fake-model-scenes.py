@@ -54,6 +54,8 @@
     SCENE-AGENTOPEN 派一个子代理照 SCENE-MIDOPEN 做（约三分钟），这一轮就结束：切进子代理的对话里点开、往下滚（帮手一百二十二）
     SCENE-WIDECODE 约 100 秒慢慢出的长回答，几乎全是很宽的代码块（没写语言，每块 6 行、每行约 200 个字，块和块之间一行字）：
                   跟着最新的时候横着拖代码块，正文照样跟（帮手一百二十二）
+    SCENE-WIDELIVE 一样样慢慢出（每样还在长的时候都有约 35～40 秒）：没写语言的很宽的代码块、写了 python 的很宽的长代码块（40 行，竖着也滚）、
+                  很宽的表格（8 列）、很长的一行行内代码和一段公式（都折行、不横着滚）：横着拖还在长的那一块（帮手一百三十一）
     SCENE-WAKE    AI 自己定一次「一分钟以后再看」（schedule_wakeup），说一句就结束
     SCENE-PACE    放在 `/loop SCENE-PACE` 里：每一次都用 schedule_wakeup 定下一次（一分钟以后），循环一直开着
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
@@ -967,6 +969,28 @@ def roll50_scene(scene, msgs, step):
     return text("都看完了✅：目录里只有几个小文件，配置没有问题。")
 
 
+def widelive_parts():
+    """帮手一百三十一：每一样都是这一轮里最后、还在长的那一块时慢慢出，手指横着拖它。交回 (字, 每段几个字, 每段停几秒) 的列表。"""
+    path = "/storage/emulated/0/LiteMiyu/projects/demo/src/main/kotlin/io/github/example/"
+    plain = "".join(f"{k:02d} {path}Feature{k}.kt:{k * 7}: warning: unused variable 🙂 中文也在这一行里 " + "很宽很宽 " * 6 + "END\n" for k in range(1, 9))
+    py = "".join(f"    result_{k:02d} = compute_something_with_a_very_long_name(\"{path}data_{k}.json\", retries={k}, verbose=True)  # 第 {k} 行🙂\n" for k in range(1, 41))
+    head = "| 文件 | 行 | 严重程度 | 说明 | 建议的改法 | 负责的人 | 状态 | 备注 |\n|---|---|---|---|---|---|---|---|\n"
+    rows = "".join(f"| {path}Feature{k}.kt | {k * 7} | warning⚠️ | unused variable 的说明写得很长很长 | 删掉这个变量或者改成下划线开头 | 甲乙丙丁 | 待处理 | 第 {k} 行的备注也很长🙂 |\n" for k in range(1, 13))
+    inline = ("很长的一行行内代码：`" + path + "Feature1.kt:7:warning:unused-variable-with-a-very-long-identifier-name-that-keeps-going` 后面接着说话🙂。\n\n"
+              "一段公式：$$\\sum_{k=1}^{n} \\frac{\\partial f_k(x_1, x_2, \\ldots, x_m)}{\\partial x_j} \\cdot \\int_0^{\\infty} e^{-t^2} dt = \\sqrt{\\pi}/2$$ 也很长。\n\n")
+    return [
+        ("下面几样一样一样慢慢出，每样还在长的时候横着拖它🧪。\n\n第一样：没写语言的很宽的代码块。\n\n", 12, 0.03),
+        ("```\n" + plain, 6, 0.18),
+        ("```\n\n第二样：写了语言的很宽、很长的代码块。\n\n```python\n", 12, 0.03),
+        (py, 10, 0.05),
+        ("```\n\n第三样：很宽的表格。\n\n", 12, 0.03),
+        (head + rows, 6, 0.09),
+        ("\n第四样：\n\n", 12, 0.03),
+        (inline, 3, 0.12),
+        ("都出完了✅。", 12, 0.03),
+    ]
+
+
 def widecode_text():
     """帮手一百二十二：一块接一块很宽的代码块，中间一行字。"""
     out = []
@@ -1255,7 +1279,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1357,6 +1381,8 @@ def script(req):
         if step == 0:
             return stream_text("我派一个子代理去细看。\n", gap=0.03) + call(1, "subagent", {"description": "细看改动🔍", "prompt": "照描述做。\nSCENE-MIDOPEN"})
         return text("子代理派出去了，做完会报回来⏳")
+    if scene == "SCENE-WIDELIVE":
+        return [e for words, piece, gap in widelive_parts() for e in stream_text(words, piece=piece, gap=gap)] + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-WIDECODE":
         return stream_text(widecode_text(), piece=18, gap=0.035) + [(delta({}, "stop", True), 0)]
     if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):
