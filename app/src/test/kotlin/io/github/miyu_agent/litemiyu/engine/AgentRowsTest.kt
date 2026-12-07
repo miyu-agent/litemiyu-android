@@ -129,6 +129,34 @@ class AgentRowsTest {
     }
 
     @Test
+    fun linesAreDrawnOnlyDownToTheLastDrawnChild() {
+        val list = JobList(0, 2, listOf(
+            kid("j1", null), kid("j1.1", "j1"), kid("j1.1.1", "j1.1"), kid("j1.2", "j1"), kid("j2", null), kid("j2.1", "j2"),
+        ), 0)
+        // 切进查交通：画团建队长、调研场地、查交通三行；订餐（调研场地的弟弟）、j2 没画。调研场地是画出来的孩子里最后一个（└），
+        // 查交通前面那一格（调研场地那一列）不再往下画 │
+        val leaf = AgentRows.shown(AgentRows.listed(list, "j1.1.1"))
+        assertEquals(listOf("j1", "j1.1", "j1.1.1"), leaf.rows.map { it.job.job })
+        assertEquals(2, leaf.more)
+        assertEquals(listOf(true, true, true), leaf.rows.map { it.last })
+        assertEquals(listOf(false), leaf.rows[2].guides)
+        assertEquals(AgentRows.Lead(emptyList(), elbow = true, last = true, level = null), AgentRows.lead(leaf.rows[1], 3))
+        assertEquals(AgentRows.Lead(listOf(false), elbow = true, last = true, level = null), AgentRows.lead(leaf.rows[2], 3))
+        // 切进调研场地：路上两行，调研场地也是唯一画出来的孩子
+        val mid = AgentRows.shown(AgentRows.listed(list, "j1.1"))
+        assertEquals(listOf("j1", "j1.1"), mid.rows.map { it.job.job })
+        assertTrue(mid.rows[1].last)
+        // 切进团建队长：路上一行，余下一行补第一个孩子（调研场地），订餐没画，所以调研场地是 └
+        val cap = AgentRows.shown(AgentRows.listed(list, "j1"))
+        assertEquals(listOf("j1", "j1.1"), cap.rows.map { it.job.job })
+        assertTrue(cap.rows[1].last)
+        // 弟弟也画出来的照旧：团建队长后面还有 j2（├）；它的两个孩子，第一个 ├、第二个 └
+        val both = AgentRows.shown(AgentRows.listed(list, "j1.2"), most = 4)
+        assertEquals(listOf("j1", "j1.1", "j1.2", "j2"), both.rows.map { it.job.job })
+        assertEquals(listOf(false, false, true, true), both.rows.map { it.last })
+    }
+
+    @Test
     fun endedOnesStayOnlyOnTheViewedPathOrAboveARunningKid() {
         // j1 做完了但它派的 j1.1 还在跑：j1 留着、写（+1）；j2 做完了、下面也都完了：不列
         val list = JobList(0, 1, listOf(kid("j1", null, "done"), kid("j1.1", "j1"), kid("j2", null, "done"), kid("j2.1", "j2", "done")), 0)

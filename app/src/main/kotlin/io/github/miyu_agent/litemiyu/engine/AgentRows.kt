@@ -16,7 +16,7 @@ import io.github.miyu_agent.litemiyu.acp.JobList
  *   取最前面的；切进某个子代理时，从主会话到它这一路上的各辈（连它自己）一定都画（它们是「现在在哪」的路标，可以超过 [MOST] 行），别的只在还有余量时
  *   照树的先后补上（派工单定）。没画出来的、在跑的写「还有 N 个」（终端的字），点了开右侧边栏的「后台任务」卡（不翻页，所以也没有「上面还有 N 个」）。
  * - 连线（`ui/agents.rs` 的 `branch_lead`）：[Row.depth] 第几层（主会话派的是 1），[Row.guides] 从第 2 层到父亲那一层每一个祖先后面还有没有弟弟
- *   （有的那一列往下画 `│`），[Row.last] 是父亲列着的孩子里最后一个（`└`，不是的 `├`）。连线照列着的整列算，画的时候只取其中几行（同终端的窗口）。
+ *   （有的那一列往下画 `│`），[Row.last] 是父亲列着的孩子里最后一个（`└`，不是的 `├`）。[listed] 里连线照列着的整列算；[shown] 定了画哪几行以后，连线照画出来的几行重算（没画出来的弟弟不算，连线只画到最后一个看得见的孩子）。
  */
 object AgentRows {
     /** 最多画几个子代理（项目主人 2026-12-06；终端 `layout.agent_rows` 是 5）。「主会话」那一行不算在里面。 */
@@ -43,6 +43,8 @@ object AgentRows {
         val last: Boolean = true,
         val folded: Int = 0,
         val onPath: Boolean = viewing,
+        /** 上一级的任务编号（主会话派的是 null；上一级不在列表里的也当成 null，同 [listed] 挂树的算法）。[shown] 照它重算连线。 */
+        val parentKey: String? = null,
     )
 
     /** 照树压平的一列（终端 `Jobs::tree`）。[viewing] 是正在看的子代理的任务编号。 */
@@ -70,7 +72,7 @@ object AgentRows {
                 val last = i == shown.lastIndex
                 val open = job.job in path
                 val folded = if (open) 0 else kids[job.job].orEmpty().count { live(it, depth + 1) }
-                out += Row(job, job.job == viewing, depth, guides, last, folded, open)
+                out += Row(job, job.job == viewing, depth, guides, last, folded, open, parent)
                 // 收着的不往下列（TR-2）；第 1 层前面没有线：它的孩子从第 2 层起才记要不要往下画 `│`
                 if (open) grow(job.job, depth + 1, if (depth > 1) guides + !last else guides)
             }
@@ -98,7 +100,30 @@ object AgentRows {
                 else -> hidden += r
             }
         }
-        return Shown(picked, hidden.count { it.job.running })
+        return Shown(relink(picked), hidden.count { it.job.running })
+    }
+
+    /**
+     * 只画了其中几行时连线照画出来的几行重算：[Row.last] 是同一个父亲下画出来的孩子里的最后一个（没画出来的弟弟不算，不然 `├` 下面和
+     * 祖先那一列的 `│` 往下伸到没有东西的地方），[Row.guides] 里每个祖先那一格也照它算。这一路上的各辈都画，祖先一定在 [rows] 里。
+     * 终端 `ui/agents.rs` 的连线照整列算、只裁窗口，没有这一步（2026-12-07 项目主人看着真机上悬着的 `│` 要求改）。
+     */
+    private fun relink(rows: List<Row>): List<Row> {
+        val byId = rows.associateBy { it.job.job }
+        val seenParents = HashSet<String?>()
+        val lastOf = HashMap<String, Boolean>()
+        for (r in rows.asReversed()) lastOf[r.job.job] = seenParents.add(r.parentKey)
+        return rows.map { r ->
+            // 第 2 层到父亲那一层，各祖先后面还有没有画出来的弟弟
+            val chain = ArrayList<Boolean>()
+            var at = r.parentKey?.let(byId::get)
+            while (at != null && at.depth >= 2) {
+                chain += !lastOf.getValue(at.job.job)
+                at = at.parentKey?.let(byId::get)
+            }
+            val guides = if (chain.size == r.depth - 2) chain.asReversed() else r.guides
+            r.copy(last = lastOf.getValue(r.job.job), guides = guides)
+        }
     }
 
     /** 缩进最多几层（终端 `indent_cap`）：这一行能放 [columns] 个字宽（一个字宽同终端的一列）时，每 12 列给一层，至少 1 层、至多 3 层。 */
