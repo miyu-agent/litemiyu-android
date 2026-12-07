@@ -3,7 +3,8 @@ package io.github.miyu_agent.litemiyu.engine
 import org.json.JSONObject
 
 /**
- * 运行状态行的词库（docs/02 第八节第 5 条）：`res/raw/pulse.json`，原样拷自核心 litemiyu2 `resources/tui/pulse.json`（提交 42127e6）。
+ * 运行状态行的词库（docs/02 第八节第 5 条）：`res/raw/pulse.json`，原样拷自核心 litemiyu2 `resources/tui/pulse.json`（提交 42127e6），
+ * 每个 `zh` 旁边的 `zh-Hant` 是 tools/gen-zh-hant.sh 照简体生成的（docs/04-多语言.md）。
  * 范围都是 `[最小, 最大]` 毫秒，每换上一个词在里面随机定一次。
  */
 data class PulseWords(

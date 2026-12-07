@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 应用带的界面语言：Android 13 以上系统设置的「应用语言」照这个列出来（首次引导的语言一步有按钮跳过去）。 -->
+<!-- 应用带的界面语言：Android 13 以上系统设置的「应用语言」照这个列出来。照「应用和核心都有的」列（docs/04-多语言.md）：
+     繁体的资源在包里，但现在的核心没有繁体，不列；核心有了以后加 zh-TW。写法照 LanguageTable.Entry.locale。 -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android">
     <locale android:name="en" />
     <locale android:name="zh-CN" />
