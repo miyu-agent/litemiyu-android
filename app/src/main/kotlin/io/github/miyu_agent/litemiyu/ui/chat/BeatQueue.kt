@@ -5,6 +5,20 @@ package io.github.miyu_agent.litemiyu.ui.chat
  * 只在主线程上用，不加锁。
  */
 internal class BeatQueue {
+    companion object {
+        /** 一拍多长（毫秒）。 */
+        const val PERIOD_MS = 1000L / AnimClock.FPS
+
+        /** 帧来得比该走的那一拍早多少还算这一拍（刷新率最高 120 Hz 时半帧约 4 毫秒）。 */
+        const val EARLY_MS = 4L
+
+        /** 帧的时间 [frame]（毫秒）这一帧该不该走一拍：[due] 是该走的那一拍（-1：还没走过）。 */
+        fun isDue(frame: Long, due: Long): Boolean = due < 0 || frame >= due - EARLY_MS
+
+        /** 在 [frame] 走了一拍以后下一拍该在哪：照拍子往后排；落后超过一拍（切到后台、卡了一下）从这一帧重新数。 */
+        fun nextDue(frame: Long, due: Long): Long = if (due < 0 || frame - due >= PERIOD_MS) frame + PERIOD_MS else due + PERIOD_MS
+    }
+
     /** 表在走。 */
     var ticking = false
         private set

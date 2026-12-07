@@ -66,13 +66,23 @@ class AnimClock {
                 if (!on) return@collectLatest
                 queue.start()
                 try {
+                    // 下一拍该在哪一帧（帧的时间，毫秒）：照拍子排，不照上一拍实际落在哪一帧往后推。原来「睡 42 毫秒再等下一帧」在 60、120 Hz 上
+                    // 正好 50 毫秒一拍，在 90 Hz 上落成 44.4 毫秒一拍（每秒 22.5 拍）；照拍子排，什么刷新率平均都是每秒 [FPS] 拍（帮手一百一十六）
+                    var due = -1L
+                    var frame = 0L
                     while (true) {
                         withFrameMillis {
-                            now.longValue = it
-                            queue.beat()
+                            frame = it
+                            if (BeatQueue.isDue(it, due)) {
+                                now.longValue = it
+                                queue.beat()
+                                due = BeatQueue.nextDue(it, due)
+                            }
                         }
-                        // 睡到下一拍前半帧：醒来以后等到的那一帧正好是隔了 1/FPS 秒的那一帧（60、90、120 Hz 都一样）
-                        delay(1000L / FPS - 8)
+                        // 睡到下一拍前一点再等帧；早到了（这一帧离该走的那一拍还差半帧以上）就再等一帧。只拿帧的时间算（帧的时间
+                        // 不一定和 System.nanoTime 是一种钟：第一版拿两种钟相减，表几乎不走）
+                        val wait = due - frame - BeatQueue.EARLY_MS
+                        if (wait > 0) delay(wait)
                     }
                 } finally {
                     // 表停了（没人用、到后台）：留着的马上做，不扣着
