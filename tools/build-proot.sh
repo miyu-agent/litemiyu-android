@@ -105,7 +105,9 @@ build() {
 
         local page=(-Wl,-z,max-page-size=16384 -Wl,-z,noexecstack)
         local warn=(-Wall -Wextra)
-        local cppflags=(-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE "-DPROOT_UNBUNDLE_LOADER=\"/proot-loader-not-bundled\"" -I"$work" -I"$work/talloc" -I"$proot/src")
+        # 源码、工作目录的路径不进产物：PRoot 的断言和 talloc 的出错信息里带 __FILE__，不去掉的话编的人的家目录就留在 libproot.so 里。
+        local nopath=("-ffile-prefix-map=$proot=proot" "-ffile-prefix-map=$work=build" "-ffile-prefix-map=$here=tools")
+        local cppflags=(-D_FILE_OFFSET_BITS=64 -D_GNU_SOURCE "-DPROOT_UNBUNDLE_LOADER=\"/proot-loader-not-bundled\"" -I"$work" -I"$work/talloc" -I"$proot/src" "${nopath[@]}")
 
         cat > "$work/build.h" <<EOF
 /* tools/build-proot.sh 写的（代替 GNUmakefile 生成的那一份）。 */
@@ -121,7 +123,7 @@ EOF
         # talloc：只编 talloc.c 这一个文件，replace.h 用 tools/proot/replace.h。
         local major minor release
         IFS=. read -r major minor release <<< "$TALLOC_VERSION"
-        "$cc" -O2 -fPIC -I"$here/proot" -I"$work/talloc" \
+        "$cc" -O2 -fPIC "${nopath[@]}" -I"$here/proot" -I"$work/talloc" \
             -DTALLOC_BUILD_VERSION_MAJOR="$major" -DTALLOC_BUILD_VERSION_MINOR="$minor" \
             -DTALLOC_BUILD_VERSION_RELEASE="$release" -c "$work/talloc/talloc.c" -o "$work/talloc/talloc.o"
 
@@ -158,6 +160,11 @@ EOF
 
         "$bin/llvm-strip" --strip-all -o "$work/libproot.so" "$work/proot"
         "$bin/llvm-strip" --strip-all -o "$work/libproot-loader.so" "$work/loader/loader"
+        # 核对：两个文件里没有编的人的家目录、源码目录的字样。
+        local f
+        for f in "$work/libproot.so" "$work/libproot-loader.so"; do
+            if grep -a -q -F -e "$HOME/" -e "$proot" -e "$work" "$f"; then die "$abi 的 $(basename "$f") 里还带着本机的路径"; fi
+        done
         check "$bin" "$work/libproot.so" "$bits" dynamic
         check "$bin" "$work/libproot-loader.so" "$bits" static
         mkdir -p "$out/$abi"
