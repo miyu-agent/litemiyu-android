@@ -51,6 +51,9 @@
     SCENE-ROLL50L 同 SCENE-ROLL50，但第一段是三十条很快的命令（点开一段很长的时间线）
     SCENE-MIDOPEN 一轮在跑时点开前面一段、再点开一步的详情往下滚（帮手一百二十二）：第一段是很长的思考（约 60 行）和一条输出 300 行的命令、
                   写一个文件、改它（差异 40 多行），说一段正文，再跑一条约 8 秒的命令（这时还跟着最新的），然后慢慢地出很长的正文（约两分钟）
+    SCENE-AGENTOPEN 派一个子代理照 SCENE-MIDOPEN 做（约三分钟），这一轮就结束：切进子代理的对话里点开、往下滚（帮手一百二十二）
+    SCENE-WIDECODE 约 100 秒慢慢出的长回答，几乎全是很宽的代码块（没写语言，每块 6 行、每行约 200 个字，块和块之间一行字）：
+                  跟着最新的时候横着拖代码块，正文照样跟（帮手一百二十二）
     SCENE-WAKE    AI 自己定一次「一分钟以后再看」（schedule_wakeup），说一句就结束
     SCENE-PACE    放在 `/loop SCENE-PACE` 里：每一次都用 schedule_wakeup 定下一次（一分钟以后），循环一直开着
     SCENE-BG      起一条后台命令（`sleep 3; echo 完成🎉`，短标题「睡三秒😴」）就结束这一轮；3 秒后核心自己开一轮，假模型回一句
@@ -964,6 +967,18 @@ def roll50_scene(scene, msgs, step):
     return text("都看完了✅：目录里只有几个小文件，配置没有问题。")
 
 
+def widecode_text():
+    """帮手一百二十二：一块接一块很宽的代码块，中间一行字。"""
+    out = []
+    for b in range(1, 41):
+        out.append(f"第 {b} 块🧩：下面这块很宽，横着拖它看后半截。\n\n```\n")
+        for k in range(1, 7):
+            out.append(f"{b:02d}.{k} " + f"/storage/emulated/0/LiteMiyu/projects/demo-{b}/src/main/kotlin/io/github/example/Feature{k}.kt:{k * 7}: " +
+                       "warning: unused variable 🙂 " * 4 + "END\n")
+        out.append("```\n\n")
+    return "".join(out)
+
+
 def midopen_scene(msgs, step):
     """帮手一百二十二：前面一段带几种步（长思考、长输出的命令、差异），一段正文，再一步，然后约 90 秒慢慢出很长的正文。"""
     name = scene_file(msgs)
@@ -1240,7 +1255,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1338,6 +1353,12 @@ def script(req):
         return hold_scene(scene, step)
     if scene == "SCENE-MIDOPEN":
         return midopen_scene(msgs, step)
+    if scene == "SCENE-AGENTOPEN":
+        if step == 0:
+            return stream_text("我派一个子代理去细看。\n", gap=0.03) + call(1, "subagent", {"description": "细看改动🔍", "prompt": "照描述做。\nSCENE-MIDOPEN"})
+        return text("子代理派出去了，做完会报回来⏳")
+    if scene == "SCENE-WIDECODE":
+        return stream_text(widecode_text(), piece=18, gap=0.035) + [(delta({}, "stop", True), 0)]
     if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):
         return roll50_scene(scene, msgs, step)
     if scene == "SCENE-LONG":
