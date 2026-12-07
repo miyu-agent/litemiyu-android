@@ -34,9 +34,12 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         // 给在长的那一样留着的那一截（[growPad]）不是本来就垫着的空白：它是视口变高时正文本该跟着输入区落回的地方，在长的那一样长出来
         // 吃掉它等于把正文顶上去，不记账（它收回去时正文跟着输入区落回，不垫回）。原来记了：一轮在跑、内容长过一屏、排一句话（那一条长出来、
         // 同时键盘在收）记下吃掉 102，撤回时照账垫回 102，正文停在高一截的地方、底下空 75～104 像素（帮手一百实测、帮手一百一十二查清）
-        val held = Reveal.heldFor(use, growPad)
+        // 键盘马上要弹出来时先垫着的、本该落回的那一截（[fallPad]）同样不记账：键盘收起时正文落回
+        val fell = min(use, fallPad)
+        fallPad -= fell
+        val held = Reveal.heldFor(use - fell, growPad)
         growPad -= held
-        val real = use - held
+        val real = use - fell - held
         if (Reveal.keyboardAte(kb, imeClosing)) ateKb += real else ateDock += DockMotion.ledger.eat(real, dd)
         // 键盘在收（视口在变高）的时候输入框上面那一叠跟着键盘的进度长出来（发出去那一下运行状态行出来）：吃不掉的不往上推正文，
         // 藏到下沿外面（还没滑上来的），由接着变高的视口露出来。同一帧里先排一遍那一叠长了、视口矮了几像素，再排一遍键盘下去了、
@@ -44,7 +47,9 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
         val rest = Reveal.hide(-dv, use, l, imeClosing, DockMotion.shrinking())
         if (rest > 0) {
             glide += rest
-            MotionTrace.frame { "G hide=$rest" }
+            // 键盘弹出吃不掉、藏着等那一叠收的时候露的（[hiddenKb]）
+            if (Reveal.keyboardAte(kb, imeClosing)) hiddenKb += rest
+            MotionTrace.frame { "G hide=$rest kb=$hiddenKb" }
         }
     }
     // 视口变高（键盘收起、输入区上面那一叠收回去），看着的不动（同一时刻两件事编成一个：h48 量到列表正往上滑时一叠收回去，
@@ -53,6 +58,18 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     // 底下还藏着没滑上来的（glide）先拿视口多出来的抵：等于藏着的露出来，看着不动（不满一屏的也一样）
     val g = if (dv > 0 && motion) min(max(glide, 0f), dv.toFloat()) else 0f
     glide -= g
+    // 视口这一次变高的照来源分：那一叠这一次收了的那一截是它的，剩下的键盘在动就是键盘的（[Reveal.keyboardRoom]）
+    val dockGave = if (dv > 0) min(dv, Reveal.shrunk(dd)) else 0
+    // 那一叠收让出来的露了键盘藏着的：等于键盘吃掉了那一叠让出来的空白，记进键盘的账（[Reveal.keyboardTook]）；藏着的自己滑上来了的不算
+    hiddenKb = min(hiddenKb, max(glide + g, 0f).roundToInt())
+    // 只算那一叠让出来的里本该垫回的那一截（它出来时吃掉的空白，账上有的）：它出来时把正文顶上去的那一截让出来本该落回，拿去露键盘藏着的
+    // 等于落回和顶上去在同一帧抵掉，不是键盘吃了空白（内容长过一屏、底下没有空白时撤回排着的话：原来算成键盘吃的，收键盘时多垫 64、底下空一截）
+    val took = Reveal.keyboardTook(g.roundToInt(), hiddenKb, min(dockGave, ateDock + DockMotion.ledger.owed(dd)))
+    if (took > 0) {
+        ateKb += took
+        MotionTrace.frame { "G took=$took ak=$ateKb" }
+    }
+    hiddenKb = (min(hiddenKb, max(glide, 0f).roundToInt()))
     // 一轮在跑时只垫回它出来时吃掉的那么多（同一个来源的：键盘收起垫回键盘吃掉的，提示条收回垫回提示条吃掉的），它出来时
     // 顶上去的那一截正文跟着输入区落回原来的位置（什么都不做就是跟着底边走）。原来一轮在跑时视口变高一律垫成空白（h48 为
     // 发送时键盘收起加的），点掉被系统暂停的提示条以后正文停在被顶上去的地方、下面空着一块（h62 量到一轮在跑时空 304 像素）
@@ -62,13 +79,23 @@ internal fun Follower.followFrame(view: Int, dv: Int, l: Int, kb: Boolean, own: 
     val settling = releaseAt >= 0 || release != null
     if (dv > 0 && motion) {
         val room = dv - g.roundToInt()
-        val mine = Reveal.keyboardGave(kb, imeClosing)
-        val ate = if (mine) ateKb else ateDock + DockMotion.ledger.owed(dd)
+        // 键盘让的照键盘的账，那一叠让的照那一叠的账（各自最多垫回它让出来的那么多）
+        val kbRoom = Reveal.keyboardRoom(room, kb, dockGave - min(dockGave, g.roundToInt()))
+        val dockRoom = room - kbRoom
+        val ate = min(ateKb, kbRoom) + min(ateDock + DockMotion.ledger.owed(dd), dockRoom)
         val sending = System.nanoTime() < sentUntil
         back = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal, more)
         back0 = if (sending || settling || !running) 0 else Reveal.fall(room, ate, bp, padGoal, 0)
-        if (mine) ateKb = (ateKb - room).coerceAtLeast(0) else ateDock = (ateDock - (room - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
-        if (back > 0 || more > 0) MotionTrace.frame { "G back=$back kb=$mine ate=$ate more=$more" }
+        // 键盘要弹出来、正在弹出：本该落回的先垫着，键盘弹出吃掉（[fallPad]），不先往下再被顶上去
+        if (back > 0 && bp == 0 && Reveal.keyboardIncoming(System.nanoTime() < kbComingUntil, l, ime?.shown() ?: 0, imeClosing)) {
+            fallPad += back
+            back0 = (back0 - back).coerceAtLeast(0)
+            MotionTrace.frame { "G fall-pad=$fallPad (+$back)" }
+            back = 0
+        }
+        ateKb = (ateKb - kbRoom).coerceAtLeast(0)
+        ateDock = (ateDock - (dockRoom - DockMotion.ledger.repay(dd))).coerceAtLeast(0)
+        if (back > 0 || more > 0) MotionTrace.frame { "G back=$back kb=$kbRoom/$room ate=$ate more=$more" }
     }
     if (dv > 0 && motion && bp == 0) {
         // 一轮刚结束、垫着的还没收完的（很快结束的一轮，键盘还在收）也垫：和那一块一起收，不先跟着键盘往下

@@ -16,15 +16,20 @@ class DockLedger {
         heights[owner] = h
     }
 
-    /** [owner] 停下了：不再算它的变化（账留着，它收的时候还要用）。 */
-    fun still(owner: Any) {
+    /**
+     * [owner] 停下了（或者外面一层在走），现在高 [h]：不再算它的变化（账留着，它收的时候还要用），记下停着的高。它再走的头一帧照这个高比：
+     * 原来停下时连这个高一起忘了，再走的头一帧「头一次报的算 0」，那一帧收掉的几像素不在这一次的变化里，记到了别人头上（帮手一百一十八：
+     * 撤回排着的话，那一条收的头一帧 +3～12 被当成键盘让的，正文先往下几像素、再被键盘顶上去）。
+     */
+    fun still(owner: Any, h: Int) {
         heights.remove(owner)
-        seen.remove(owner)
+        seen[owner] = h
     }
 
     /** [owner] 没了：连账一起去掉。 */
     fun drop(owner: Any) {
-        still(owner)
+        heights.remove(owner)
+        seen.remove(owner)
         ate.remove(owner)
     }
 

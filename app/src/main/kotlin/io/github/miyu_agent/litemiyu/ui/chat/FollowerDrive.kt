@@ -135,24 +135,32 @@ private fun Follower.frame(t: Long) {
     val settled = Reveal.settledForRelease(DockMotion.shrinking(), DockMotion.growing(), ime?.left() ?: 0) ||
         t - releaseAt > (RELEASE_WAIT_MS * scale).toLong() * 1_000_000L
     if (releaseAt in 0..t && follow && settled) {
-        if (release == null) release = Follower.Release(pad, t)
+        if (release == null || release?.to != 0) release = Follower.Release(pad, t)
         releaseAt = -1L
+    }
+    // 键盘要弹出来先垫着的（[fallPad]）键盘没来、没吃完：等键盘、那一叠都停了，照收空白那样慢慢落（只收这一截）
+    if (fallPad > 0 && t >= kbComingUntil && follow && release == null && Reveal.settledForRelease(DockMotion.shrinking(), DockMotion.growing(), ime?.left() ?: 0)) {
+        val to = (pad - fallPad).coerceAtLeast(0)
+        MotionTrace.frame { "G fall-release ${fallPad} pad=$pad->$to" }
+        fallPad = 0
+        if (to < pad) release = Follower.Release(pad, t, to)
     }
     release?.let { r ->
         if (!follow) {
             release = null
         } else {
             val k = if (scale <= 0f || !motion) 1f else ((t - r.start) / 1_000_000f / (Follower.RELEASE_MS * scale)).coerceIn(0f, 1f)
-            val next = min(pad, max(basePad, (r.from * (1 - k) * (1 - k) * (1 - k)).roundToInt()))
+            val floor = max(basePad, r.to)
+            val next = min(pad, max(floor, r.to + ((r.from - r.to) * (1 - k) * (1 - k) * (1 - k)).roundToInt()))
             if (next != pad) {
                 expectShown += (next - pad).toFloat()
                 pad = next
                 padGoal = next
             }
-            if (k >= 1f || pad <= basePad) {
+            if (k >= 1f || pad <= floor) {
                 release = null
-                // 垫的收完了：输入区上面那一叠吃掉的那一份不再垫回
-                forgetPushed()
+                // 垫的收完了：输入区上面那一叠吃掉的那一份不再垫回（只收 [fallPad] 那一截的不算）
+                if (r.to == 0) forgetPushed()
             }
         }
     }

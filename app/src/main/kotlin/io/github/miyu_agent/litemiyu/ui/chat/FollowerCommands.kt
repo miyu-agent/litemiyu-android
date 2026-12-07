@@ -20,6 +20,18 @@ fun Follower.sent(key: Any) {
     wake.trySend(Unit)
 }
 
+/**
+ * 键盘要弹出来了（撤回排着的话、填了命令：字放回输入框，键盘弹出来接着打）：这时输入框上面那一叠往往已经开始收（撤回的那一条），键盘要过几帧才开始动。
+ * 这几帧里那一叠让出来的、本该让正文跟着输入区落回去的那一截先垫着（[fallPad]），键盘弹出先吃它（不记账），收起时正文照常落回：正文不先往下、
+ * 再被键盘顶上去（第十一节第 19 条「放不放得下照变完以后的视口判」）。键盘已经露着、在动的不用。
+ */
+fun Follower.keyboardComing() {
+    if ((ime?.shown() ?: 0) > 0 || (ime?.left() ?: 0) > 0) return
+    kbComingUntil = System.nanoTime() + ((Tl.FOLD_MS + 200) * scale).toLong() * 1_000_000L
+    MotionTrace.frame { "KC coming" }
+    wake.trySend(Unit)
+}
+
 /** 开始下一步了（思考、调工具）：停住着、人没滚过的，回到最底下接着跟。 */
 fun Follower.stepped() {
     if (pinKey == null) return
@@ -212,6 +224,8 @@ internal fun Follower.forgetPushed() {
     ateKb = 0
     ateDock = 0
     growPad = 0
+    hiddenKb = 0
+    fallPad = 0
     DockMotion.ledger.forgetAte()
 }
 

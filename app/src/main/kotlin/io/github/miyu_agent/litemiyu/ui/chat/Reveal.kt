@@ -102,6 +102,35 @@ object Reveal {
      */
     fun settledForRelease(shrinking: Int, growing: Int, keyboardLeft: Int): Boolean = shrinking <= 0 && growing <= 0 && keyboardLeft <= 0
 
+    /** 输入框上面那一叠这一次收了多少（[DockLedger.step] 交回的各样的变化里变矮的加起来）。 */
+    fun shrunk(d: Map<Any, Int>): Int = d.values.sumOf { if (it < 0) -it else 0 }
+
+    /**
+     * 视口这一次变高的 [room] 里算键盘让出来的有多少（第 18 条「视口的变化记在谁的账上照来源分」）：那一叠这一次收了 [dockShrunk] 的那一截是
+     * 那一叠的（照它的账垫回或者落回），剩下的键盘在动（[kb]）就是键盘的，键盘不在动的是那一叠的（输入框少了一行）。原来照键盘的方向整个分：
+     * 键盘在收就全算键盘的、在弹出就全算那一叠的。两种都错过：上一次收键盘的最后 1 像素晚到、和撤回排着的话那一条收的头一帧在同一帧，那一条让的
+     * 3～12 像素被当成键盘让的，键盘账上是 0，正文先往下几像素、再被接着弹出的键盘顶上去；键盘弹出途中视口高了 2 像素（那一叠没有在收的），
+     * 被当成那一叠的、账上 0，正文往下 2、下一帧又往上（帮手一百一十八逐帧查到）。
+     */
+    fun keyboardRoom(room: Int, kb: Boolean, dockShrunk: Int): Int = if (!kb) 0 else (room - dockShrunk.coerceAtLeast(0)).coerceIn(0, room.coerceAtLeast(0))
+
+    /**
+     * 那一叠收让出来的这一帧露出藏着的 [shown] 里有多少算键盘吃掉的（[Follower.hiddenKb]：键盘弹出时吃不掉、藏起来等它露的 [hiddenKb]，最多是这一帧
+     * 那一叠让出来的里本该垫回的 [dockOwed]：它出来时吃掉、账上记着的空白；它出来时顶上去的那一截让出来本该落回，拿去露藏着的是落回和顶上去抵掉，
+     * 不是键盘吃了空白）。撤回排着的话：键盘弹出、那一条同时收，键盘吃不掉的一截先藏着，那一条收让出来的拿去露它、不先垫成空白再让键盘吃，
+     * 这一截原来不进键盘的账，收键盘时少垫回这么多、多落这么多（帮手一百一十八：正文停在比原来低 19～23 像素的地方）。
+     */
+    fun keyboardTook(shown: Int, hiddenKb: Int, dockOwed: Int): Int = minOf(shown, hiddenKb, dockOwed).coerceAtLeast(0)
+
+    /**
+     * 键盘要弹出来、还没开始动（[coming]：字放回了输入框，[keyboardLeft]、[keyboardShown] 都是 0），或者正在弹出（还要走、不在收）：这时视口变高
+     * 本该让正文跟着输入区落回的那一截先垫着（[Follower.fallPad]），键盘弹出先吃它、不记账，正文不先往下、再被键盘顶上去。帮手一百一十八：一轮在跑、
+     * 内容长过一屏、撤回排着的话，那一条先开始收、键盘过了约 10 帧才动，正文先跟着往下 62 像素、再被键盘顶上去（MS-2 让那一条让出来的照规矩落回以后才露出来；
+     * 原来它被记成垫着的空白，不落，最后底下空 93）。
+     */
+    fun keyboardIncoming(coming: Boolean, keyboardLeft: Int, keyboardShown: Int, closing: Boolean): Boolean =
+        (coming && keyboardLeft <= 0 && keyboardShown <= 0) || (keyboardLeft > 0 && !closing)
+
     /** 这一帧视口在变高（[dv] 大于 0，或者键盘在收）：下一帧还没滑上来的不自己滑。 */
     fun growing(dv: Int, keyboardLeft: Int, closing: Boolean): Boolean = dv > 0 || (keyboardLeft > 0 && closing)
 

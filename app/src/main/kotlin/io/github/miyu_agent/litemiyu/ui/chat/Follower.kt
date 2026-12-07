@@ -137,6 +137,18 @@ class Follower(val state: LazyListState) {
     internal var ateDock = 0
     /** 垫着的空白里给在长、还没长完的那一样（[DockMotion.growing]）留着的那一截（[Reveal.heldFor]）：它吃掉的不记账。 */
     internal var growPad = 0
+    /**
+     * 还没滑上来的（[glide]）里键盘弹出时吃不掉、藏起来等那一叠收的时候露的那一截（[Reveal.hide]）：那一叠收让出来的露它，等于键盘吃掉了那一叠
+     * 让出来的空白，记进 [ateKb]（[Reveal.keyboardTook]），键盘收起时垫回。
+     */
+    internal var hiddenKb = 0
+    /** 键盘要弹出来了（字放回输入框：撤回排着的话、填了命令，[keyboardComing]）、还没开始动，到这一刻（纳秒）为止。 */
+    internal var kbComingUntil = 0L
+    /**
+     * 垫着的空白里本该跟着输入区落回去、因为键盘马上要弹出来（或者正在弹出）先垫着的那一截（[Reveal.keyboardIncoming]）：键盘吃掉它不记账，
+     * 收起时正文照常落回；键盘没来、没吃完的照收空白那样慢慢落（[Release.to]）。
+     */
+    internal var fallPad = 0
     internal var sentUntil = 0L
     internal var lastIme = 0
     /** 键盘这一趟是在收（上一次在动时看的，键盘停下的那一帧也照它）。 */
@@ -158,7 +170,8 @@ class Follower(val state: LazyListState) {
 
     internal val wake = Channel<Unit>(Channel.CONFLATED)
 
-    internal class Release(val from: Int, val start: Long)
+    /** 收垫着的空白：从 [from] 收到 [to]（0 是全收；只收 [fallPad] 那一截的不到 0）。 */
+    internal class Release(val from: Int, val start: Long, val to: Int = 0)
 
     /** 修饰列表：上面多排 [extendPx]、往上挪回去，图层的位移是 [shown]；排完版对账。 */
     fun modifier(): Modifier = Modifier.nestedScroll(handScroll).layout { m, c ->
@@ -357,7 +370,7 @@ class Follower(val state: LazyListState) {
         if (shown.floatValue != y) shown.floatValue = y
     }
 
-    internal fun busy() = glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0
+    internal fun busy() = glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0 || (fallPad > 0 && follow)
 
     /** 上一次最底下那一行变了的时候，你说的每一句的 key（[MessageList] 认「多了哪一句」用）。 */
     var lastUsers: Set<Any> = emptySet()

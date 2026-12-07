@@ -154,6 +154,47 @@ class RevealTest {
     }
 
     @Test
+    fun `视口变高照来源分：那一叠收了的是它的，剩下的键盘在动就是键盘的`() {
+        // 帮手一百一十八（实测日志）：上一次收键盘的最后 1 像素和撤回那一条收的头一帧同一帧（dv=+3、那一条收了 3）：整个是那一叠的
+        assertEquals(0, Reveal.keyboardRoom(room = 3, kb = true, dockShrunk = 3))
+        assertEquals(0, Reveal.keyboardRoom(room = 12, kb = true, dockShrunk = 15))
+        // 键盘弹出途中视口高了 2、那一叠没有在收的：键盘的（原来记成那一叠的、账上 0，正文往下 2 再往上）
+        assertEquals(2, Reveal.keyboardRoom(room = 2, kb = true, dockShrunk = 0))
+        // 键盘收、同一帧那一叠也收了一截：各算各的
+        assertEquals(97, Reveal.keyboardRoom(room = 103, kb = true, dockShrunk = 6))
+        // 键盘不在动：全是那一叠的（输入框少了一行也算它的）
+        assertEquals(0, Reveal.keyboardRoom(room = 69, kb = false, dockShrunk = 0))
+        assertEquals(0, Reveal.keyboardRoom(room = 0, kb = true, dockShrunk = 0))
+        assertEquals(9, Reveal.shrunk(mapOf("运行状态行 ⏳" to -6, "排着的话" to -3, "提示条" to 4)))
+    }
+
+    @Test
+    fun `键盘要弹出来、正在弹出时本该落回的先垫着`() {
+        // 撤回排着的话（字放回输入框）：那一条先开始收，键盘还没动（帮手一百一十八：约 10 帧，正文先往下 62 再被顶上去）
+        assertTrue(Reveal.keyboardIncoming(coming = true, keyboardLeft = 0, keyboardShown = 0, closing = false))
+        // 键盘已经在弹出
+        assertTrue(Reveal.keyboardIncoming(coming = false, keyboardLeft = 640, keyboardShown = 294, closing = false))
+        // 键盘在收、停着露着、没说要弹出：照常落回
+        assertFalse(Reveal.keyboardIncoming(coming = false, keyboardLeft = 300, keyboardShown = 600, closing = true))
+        assertFalse(Reveal.keyboardIncoming(coming = true, keyboardLeft = 0, keyboardShown = 934, closing = false))
+        assertFalse(Reveal.keyboardIncoming(coming = false, keyboardLeft = 0, keyboardShown = 0, closing = false))
+    }
+
+    @Test
+    fun `那一叠收让出来的露了键盘藏着的，算键盘吃掉的`() {
+        // 撤回排着的话：键盘弹出吃不掉、藏着 12，那一条接着收让出来 1 像素、露出藏着的 1：键盘吃掉了那 1 像素，收键盘时垫回
+        assertEquals(1, Reveal.keyboardTook(shown = 1, hiddenKb = 12, dockOwed = 1))
+        // 露的是键盘自己收让出来的（那一叠没让）：不算
+        assertEquals(0, Reveal.keyboardTook(shown = 20, hiddenKb = 20, dockOwed = 0))
+        // 藏着的不是键盘的（新来的字）：不算
+        assertEquals(0, Reveal.keyboardTook(shown = 5, hiddenKb = 0, dockOwed = 5))
+        assertEquals(4, Reveal.keyboardTook(shown = 9, hiddenKb = 4, dockOwed = 9))
+        // 帮手一百一十八（e1 实测，内容长过一屏、底下没空白时撤回）：那一条出来时是把正文顶上去的，账上 0，让出来的拿去露藏着的不算键盘吃的
+        // （原来算了，收键盘时多垫回 64，底下空 64）
+        assertEquals(0, Reveal.keyboardTook(shown = 4, hiddenKb = 60, dockOwed = 0))
+    }
+
+    @Test
     fun `在长的还没长完时只留垫着的不够的那一截，一帧一帧留下的加起来不超过它要长的`() {
         // 帮手一百（rl2 实测）：排着的那一条要长 132，键盘同时在收、每帧视口净变高 40：原来每帧都照「还差多少」整个再留，留下的空白越攒越多
         var padGoal = 0

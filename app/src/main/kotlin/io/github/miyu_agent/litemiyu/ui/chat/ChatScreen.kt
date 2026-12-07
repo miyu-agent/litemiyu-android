@@ -139,6 +139,8 @@ fun ChatScreen(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val typeAgain: () -> Unit = {
+        // 键盘要弹出来了：这几帧里那一叠让出来的先垫着、等键盘吃（[keyboardComing]），正文不先往下再被键盘顶上去
+        follower.keyboardComing()
         inputFocus.requestFocus()
         keyboard?.show()
     }

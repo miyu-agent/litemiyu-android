@@ -167,7 +167,7 @@ fun Unfold(
                 DockMotion.set(owner, if (!visible && !outerFolding) h else 0)
                 // 在长的还差多少（外面那一层也在长的，里面这一截照它现在的高算进外面那一层里，这里记里面自己还差的）
                 DockMotion.setGrowing(owner, if (visible) p.height - h else 0)
-                if (node.moving && parent?.anyMoving() != true) DockMotion.ledger.report(owner, h) else DockMotion.ledger.still(owner)
+                if (node.moving && parent?.anyMoving() != true) DockMotion.ledger.report(owner, h) else DockMotion.ledger.still(owner, h)
                 layout(p.width, h) { p.placeWithLayer(0, h - p.height) { alpha = f } }
             },
     ) { CompositionLocalProvider(LocalFolding provides (outerFolding || !visible), LocalUnfoldNode provides node, content = content) }
