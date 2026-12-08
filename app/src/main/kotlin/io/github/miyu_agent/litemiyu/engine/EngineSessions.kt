@@ -89,6 +89,13 @@ fun Engine.switchTo(sessionId: String, cwd: String = ""): Boolean {
         val known = chats[sessionId]
         if (known != null && (!known.reload || known.session.running)) {
             // 在内存里：换指向就是了（核心自己开的一轮还没完的，先照收到的显示，完了再切过来时载入）。
+            if (known.session.title == null || known.session.cwd.isEmpty()) {
+                val info = _sessions.value.firstOrNull { it.sessionId == sessionId }
+                known.session = known.session.copy(
+                    title = known.session.title ?: info?.title,
+                    cwd = known.session.cwd.ifEmpty { dir },
+                )
+            }
             view = known
             touch(known)
             seen(known)
