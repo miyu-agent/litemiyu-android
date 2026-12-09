@@ -23,6 +23,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -138,19 +140,23 @@ private fun TaskRow(r: SideTasks.Row.Task, viewing: String?, stopping: Boolean, 
         Icon(kindIcon(job), null, tint = tc.soft, modifier = Modifier.size(14.dp))
         // 「名字 · 编号」：名字放不下截掉，编号一直露着（miyu-web `.dash-name`、`.dash-id`）
         val nameColor = if (job.running) c.text else tc.soft
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = if (current) FontWeight.SemiBold else null)) { append(name(job)) }
-                withStyle(SpanStyle(color = c.faint)) { append(" · ") }
-                withStyle(SpanStyle(color = c.faint, fontFamily = Mono, fontSize = 11.sp)) { append(job.job) }
-            },
-            color = nameColor,
-            style = CardText,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            // 一行的字放进定死的格子（docs/02 第四节）：名字里有表情、全角字时这一行不变高、字不上下挪
-            modifier = Modifier.weight(1f).onLine(rememberLineSlot(CardText)).testTag("side_task_name_${job.job}"),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = if (current) FontWeight.SemiBold else null)) { append(name(job)) }
+                    withStyle(SpanStyle(color = c.faint)) { append(" · ") }
+                    withStyle(SpanStyle(color = c.faint, fontFamily = Mono, fontSize = 11.sp)) { append(job.job) }
+                },
+                color = nameColor,
+                style = CardText,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // 一行的字放进定死的格子（docs/02 第四节）：名字里有表情、全角字时这一行不变高、字不上下挪
+                modifier = Modifier.onLine(rememberLineSlot(CardText)).testTag("side_task_name_${job.job}"),
+            )
+            // 在跑的子代理在等模型回答（等了 [ASKING_SHOWN_MS] 以上）、AI 给它的消息有没读到的：名字下面一行小的淡字
+            AgentPulse(job)
+        }
         // 状态只用图标（读屏读字：在跑的写核心给的「正在做什么」，结束的写核心写好的那一句）
         Box(Modifier.size(13.dp).semantics { contentDescription = label }.testTag("side_task_state_${job.job}"), contentAlignment = Alignment.Center) {
             StateMark(job, moving)
@@ -281,4 +287,40 @@ private fun LoopRow(loop: LoopState, onClick: () -> Unit) {
             modifier = Modifier.weight(1f).onLine(rememberLineSlot(CardText)),
         )
     }
+}
+
+/** 在等模型回答等了这么久才写出来（每次请求开头那一两秒不闪一下）。 */
+private const val ASKING_SHOWN_MS = 5_000L
+
+/**
+ * 子代理那一行下面：「在等模型回答 · 42s」（用时每秒走一次，写法同右边的用时）、「2 条消息没读到」，两样都有的中间一个「 · 」；
+ * 都没有的不占地方。话照终端 `jobs` 工具给模型的那两句（`agent-asking.txt`、`agent-unread.txt`），核心只给在跑的子代理这两格。
+ */
+@Composable
+private fun AgentPulse(job: Job) {
+    if (!job.running || job.kind != JobKind.AGENT) return
+    val since = job.askingSince
+    val unread = job.unread ?: 0
+    if (since == null && unread <= 0) return
+    val now by produceState(System.currentTimeMillis(), since) {
+        while (since != null) {
+            value = System.currentTimeMillis()
+            delay(1000 - value % 1000)
+        }
+    }
+    val waited = since?.let { now - it }?.takeIf { it >= ASKING_SHOWN_MS }
+    val parts = listOfNotNull(
+        waited?.let { stringResource(R.string.side_agent_asking, TlTime.job(it)) },
+        unread.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.side_agent_unread, it, it) },
+    )
+    if (parts.isEmpty()) return
+    Text(
+        parts.joinToString(" · "),
+        color = LocalLm.current.faint,
+        style = CardText.copy(fontSize = 11.5.sp),
+        // 放不下（大字、英文）折到第二行，两行还放不下才截：秒数和几条没读到都是要看的
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.testTag("side_task_pulse_${job.job}"),
+    )
 }

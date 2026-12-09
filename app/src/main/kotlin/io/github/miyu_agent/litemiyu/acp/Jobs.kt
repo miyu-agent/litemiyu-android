@@ -77,6 +77,13 @@ data class Job(
      * 运行里派的是 false；旧的核心没有这一格是 null（照只读）。
      */
     val talkable: Boolean? = null,
+    /**
+     * 在跑的子代理这一刻在等模型回答（核心 db049de 起 `activity.askingMs`，docs/01 第三十七节）：从发出这一次请求起的墙上时刻（毫秒，照收到的那一刻
+     * 往回算：核心写列表时等了多少减掉）；在跑工具、两次请求之间、旧的核心是 null。
+     */
+    val askingSince: Long? = null,
+    /** 父会话（AI）给它的留言还有几条没被它哪一次请求带上（`activity.unread`）；拿不到它的现场的、旧的核心是 null。 */
+    val unread: Int? = null,
 ) {
     val running: Boolean get() = state == JobState.RUNNING
 
@@ -86,7 +93,7 @@ data class Job(
     companion object {
         private val WARNED = setOf("timed_out", "too_large", "too_chatty")
 
-        fun parse(o: JSONObject): Job? {
+        fun parse(o: JSONObject, now: Long = System.currentTimeMillis()): Job? {
             val id = o.str("job") ?: return null
             val activity = o.obj("activity")
             return Job(
@@ -110,6 +117,8 @@ data class Job(
                 tokens = activity?.long("tokens") ?: 0,
                 parent = o.str("parent"),
                 talkable = o.bool("talkable"),
+                askingSince = activity?.long("askingMs")?.let { now - it },
+                unread = activity?.int("unread"),
             )
         }
     }

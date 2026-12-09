@@ -85,6 +85,7 @@
     SCENE-WAIT    先 30 秒什么都不出，再说一句（测刚发出去就打断：还没有任何输出）
     SCENE-TOOLONG 同一句话头一次请求回 HTTP 400「上下文太长」（context_length_exceeded），核心自动压缩、再发，第二次照常答
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
+    SCENE-AGENTWAIT 派一个子代理，它头一次请求 30 秒不出字（SCENE-WAIT）；派完再给它留一句言：右侧边栏那一行写「在等模型回答」「1 条消息还没读到」
     别的          说一句话结束；起标题的请求回一个短标题；压缩上下文要的摘要慢慢回（约 6 秒，看「正在压缩」那一行）
 
 GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
@@ -201,8 +202,15 @@ LONG_AGENT = "把工程里所有比构建脚本新、还带 TODO 的 Kotlin 文�
 
 def agents_scene(scene, step):
     """帮手七十三：同时派两个 / 七个子代理。参数照真模型（subagent 的 description、prompt）。
+    帮手一百三十九：SCENE-AGENTWAIT 派一个、它在等模型时给它留一句言。
     帮手七十四：SCENE-AGENTS3 派三个（约 6、12、18 秒做完），派完以后这一轮还在跑、40 秒不出字（量状态行的行数单独变、正文没有新内容）；
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）。"""
+    if scene == "SCENE-AGENTWAIT":
+        if step == 0:
+            return stream_text("我派一个子代理去查。\n", gap=0.03) + calls([("subagent", {"description": "慢慢想的子代理🐢", "prompt": "照描述做。\nSCENE-WAIT"})])
+        if step == 1:
+            return call(1, "send_message", {"to": "j1", "message": "顺便看一下日志📜"})
+        return text("派出去了，它做完会报回来⏳")
     if scene == "SCENE-SIDEG":
         if step == 0:
             return calls([("write", {"file_path": "dirAbc/Abc plain.txt", "content": "第一行\n第二行\n"}),
@@ -1277,7 +1285,7 @@ def scene_and_step(msgs):
         return "SCENE-TREE", steps, words
     if "SCENE-DEEP" in last_line:
         return "SCENE-DEEP", steps, words
-    for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+    for key in ("SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
     for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-WIDE1", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
@@ -1324,7 +1332,7 @@ def script(req):
         return tree_scene(words, step)
     if scene == "SCENE-DEEP":
         return deep_scene(words, step)
-    if scene in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
+    if scene in ("SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
     if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
         return sub_scene(scene, step, words)
