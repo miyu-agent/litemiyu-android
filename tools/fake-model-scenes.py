@@ -53,6 +53,8 @@
     SCENE-AGENTOPEN 派一个子代理照 SCENE-MIDOPEN 做（约三分钟），这一轮就结束：切进子代理的对话里点开、往下滚（帮手一百二十二）
     SCENE-WIDECODE 约 100 秒慢慢出的长回答，几乎全是很宽的代码块（没写语言，每块 6 行、每行约 200 个字，块和块之间一行字）：
                   跟着最新的时候横着拖代码块，正文照样跟（帮手一百二十二）
+    SCENE-WIDE1   出完的几块没写语言的代码块（帮手一百三十四，照真机那次）：一行 0123456789 连写 25 遍、一行 1,2,…,120、第一行刚好伸到复制键
+                  底下的短的一块、40 行每行很宽的一块（竖着也滚）：横着滚到头看最后一个字是不是被复制键盖住，一下一下拖看到头以后归谁
     SCENE-WIDELIVE 一样样慢慢出（每样还在长的时候都有约 35～40 秒）：没写语言的很宽的代码块、写了 python 的很宽的长代码块（40 行，竖着也滚）、
                   很宽的表格（8 列）、很长的一行行内代码和一段公式（都折行、不横着滚）：横着拖还在长的那一块（帮手一百三十一）
     SCENE-WAKE    AI 自己定一次「一分钟以后再看」（schedule_wakeup），说一句就结束
@@ -1278,7 +1280,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-WIDE1", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1382,6 +1384,12 @@ def script(req):
         return text("子代理派出去了，做完会报回来⏳")
     if scene == "SCENE-WIDELIVE":
         return [e for words, piece, gap in widelive_parts() for e in stream_text(words, piece=piece, gap=gap)] + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-WIDE1":
+        digits = "0123456789" * 25
+        nums = ",".join(str(k) for k in range(1, 121))
+        tall = "\n".join(f"第{k:02d}行 " + ",".join(str(j) for j in range(1, 61)) for k in range(1, 41))
+        return text(f"```\n{digits}\n```\n\n```\n{nums}\n```\n\n第一行刚好伸到右上角：\n\n```\n"
+                    "/storage/emulated/0/LiteMiyu/abcd.kt:42\nsecond 🙂\n```\n\n很高的一块：\n\n```\n" + tall + "\n```\n")
     if scene == "SCENE-WIDECODE":
         return stream_text(widecode_text(), piece=18, gap=0.035) + [(delta({}, "stop", True), 0)]
     if scene in ("SCENE-ROLL50", "SCENE-ROLL50L"):

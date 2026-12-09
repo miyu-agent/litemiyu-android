@@ -31,7 +31,9 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
  * 代码块：写了语言的，上面一行语言名和复制键，下面等宽、横向可滚、长的限高；没写语言的不要那一行，复制键浮在右上角（垫着代码块的底色，
- * 第一行很长时盖住那一截字，不和字叠在一起）。
+ * 第一行很长时盖住那一截字，不和字叠在一起）。横着滚的字末尾多留复制键那么宽的空（[COPY_BOX] 减去右边的留白，[MonoBox] 的 endGap）：
+ * 滚到头时最后一个字完整地露在复制键左边（帮手一百三十四；原来 `1,2,…,120` 滚到头「120」压在复制键底下）。miyu-web 的复制键在代码上面
+ * 单独的一栏，从来不盖字；这里没写语言的不要那一栏（docs/02 第八类「代码块上空的一栏」），所以让出末尾。
  *
  * 写了终端认得的语言的上色（docs/02 第七节第 2 条，[io.github.miyu_agent.litemiyu.markdown.code]）：流式时这一块一直在长，
  * [CodeColorings] 找到它上一次的那一份、只分新来的行；没写语言、不认得的照原样单色。
@@ -50,9 +52,10 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
         val across = rememberKeptScroll(keepKey(MONO_KEY, code.text))
         Box(modifier.fillMaxWidth().background(c.panel, shape).panelScroll(across, dir)) {
             val t = MdType.current
-            MonoBox(code.text, c.text, Modifier.padding(horizontal = t.codePadH.dp, vertical = t.codePadV.dp), style = CodeStyle, shared = across)
+            val gap = (COPY_BOX - t.codePadH).coerceAtLeast(0f).dp
+            MonoBox(code.text, c.text, Modifier.padding(horizontal = t.codePadH.dp, vertical = t.codePadV.dp), style = CodeStyle, shared = across, endGap = gap)
             // 垫底色的那一块就是 40dp 的这一格（按钮的触摸范围照规矩不小于 48dp，往外多出来的不画）
-            Box(Modifier.align(Alignment.TopEnd).size(40.dp).background(c.panel, shape)) {
+            Box(Modifier.align(Alignment.TopEnd).size(COPY_BOX.dp).background(c.panel, shape)) {
                 IconButton(onClick = { copy(code.text) }, modifier = Modifier.fillMaxSize()) {
                     Icon(LmIcons.Copy, stringResource(R.string.copy), tint = c.dim, modifier = Modifier.size(18.dp))
                 }
@@ -80,3 +83,6 @@ fun CodeView(code: MdBlock.Code, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** 没写语言的代码块右上角复制键那一格的边长（dp）。 */
+private const val COPY_BOX = 40f
