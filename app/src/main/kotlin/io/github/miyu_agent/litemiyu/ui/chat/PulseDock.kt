@@ -265,7 +265,9 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val pulse = turn.pulse
     // 新来的一步、一步做完（换词看它）跟着表的拍子看（[beats]），不在 Engine 交字的那一刻多出一次重组的检查
     val liveState = live.beats()
-    val beat by remember(items) { derivedStateOf { Pulse.beatOf(items) + liveBeat(liveState) } }
+    // 整份列表只在它变了时数一遍；在长的那一行一拍一变，只数它（长会话里每一拍都从头数一遍要几毫秒，NJ-3）
+    val counted = remember(items) { Pulse.beatOf(items) }
+    val beat by remember(items) { derivedStateOf { counted + liveBeat(liveState) } }
     val beatNow by rememberUpdatedState(beat)
     val wordsNow by rememberUpdatedState(words)
     val waiting = asking.collectAsState().value.isNotEmpty()
