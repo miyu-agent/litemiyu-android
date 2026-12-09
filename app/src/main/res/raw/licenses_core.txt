@@ -241,8 +241,6 @@ ahash 0.8.12 (MIT OR Apache-2.0)
 base64 0.22.1 (MIT OR Apache-2.0)
 bitflags 2.13.2 (MIT OR Apache-2.0)
 cfg-if 1.0.5 (MIT OR Apache-2.0)
-core-foundation 0.10.1 (MIT OR Apache-2.0)
-core-foundation-sys 0.8.7 (MIT OR Apache-2.0)
 either 1.19.0 (MIT OR Apache-2.0)
 equivalent 1.0.3 (Apache-2.0 OR MIT)
 errno 0.3.15 (MIT OR Apache-2.0)
@@ -255,9 +253,6 @@ linux-raw-sys 0.12.1 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
 once_cell 1.21.4 (MIT OR Apache-2.0)
 rustix 1.1.6 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
 rustls 0.23.46 (Apache-2.0 OR ISC OR MIT)
-rustls-native-certs 0.8.5 (Apache-2.0 OR ISC OR MIT)
-security-framework 3.7.0 (MIT OR Apache-2.0)
-security-framework-sys 2.17.0 (MIT OR Apache-2.0)
 signal-hook 0.3.18 (Apache-2.0/MIT)
 signal-hook-registry 1.4.8 (MIT OR Apache-2.0)
 similar 2.7.0 (Apache-2.0)
@@ -838,36 +833,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-================================================================================
-core-foundation 0.10.1 (MIT OR Apache-2.0)
-core-foundation-sys 0.8.7 (MIT OR Apache-2.0)
-
-Copyright (c) 2012-2013 Mozilla Foundation
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 darling 0.24.1 (MIT)
@@ -3004,7 +2969,6 @@ CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ================================================================================
 rustls 0.23.46 (Apache-2.0 OR ISC OR MIT)
-rustls-native-certs 0.8.5 (Apache-2.0 OR ISC OR MIT)
 
 Copyright (c) 2016 Joseph Birr-Pixton <jpixton@gmail.com>
 
@@ -3034,7 +2998,6 @@ DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 rustls 0.23.46 (Apache-2.0 OR ISC OR MIT)
-rustls-native-certs 0.8.5 (Apache-2.0 OR ISC OR MIT)
 
 ISC License (ISC)
 Copyright (c) 2016, Joseph Birr-Pixton <jpixton@gmail.com>
@@ -3051,19 +3014,6 @@ DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR
 PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS
 ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
-
-================================================================================
-rustls-native-certs 0.8.5 (Apache-2.0 OR ISC OR MIT)
-
-Rustls is distributed under the following three licenses:
-
-- Apache License version 2.0.
-- MIT license.
-- ISC license.
-
-These are included as LICENSE-APACHE, LICENSE-MIT and LICENSE-ISC
-respectively.  You may use this software under the terms of any
-of these licenses, at your option.
 
 ================================================================================
 rustls-pki-types 1.16.0 (MIT OR Apache-2.0)
@@ -3348,31 +3298,6 @@ SHALL THE COPYRIGHT HOLDERS OR ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE
 FOR ANY DAMAGES OR OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-================================================================================
-security-framework 3.7.0 (MIT OR Apache-2.0)
-security-framework-sys 2.17.0 (MIT OR Apache-2.0)
-
-The MIT License (MIT)
-
-Copyright (c) 2015 Steven Fackler
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
 signal-hook 0.3.18 (Apache-2.0/MIT)

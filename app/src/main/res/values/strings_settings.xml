@@ -147,6 +147,8 @@
     <string name="licenses_note">This app, LiteMiyu\'s core and the software they include</string>
     <string name="license_app">LiteMiyu for Android</string>
     <string name="license_app_note">GNU Affero General Public License 3.0 only</string>
+    <string name="license_core_self">LiteMiyu\'s core</string>
+    <string name="license_core_self_note">GNU Affero General Public License 3.0 or later, the core at commit %1$s</string>
     <string name="license_core">Third-party software in the core</string>
     <string name="license_core_note">THIRD-PARTY-LICENSES.txt from the core at commit %1$s</string>
     <string name="license_webpki">webpki-roots</string>

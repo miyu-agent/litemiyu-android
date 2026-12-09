@@ -145,6 +145,8 @@
     <string name="licenses_note">這個應用程式、LiteMiyu 的核心和它們帶的軟體</string>
     <string name="license_app">LiteMiyu Android 版</string>
     <string name="license_app_note">GNU Affero 通用公共授權條款 3.0（僅此版本）</string>
+    <string name="license_core_self">LiteMiyu 的核心</string>
+    <string name="license_core_self_note">GNU Affero 通用公共授權條款 3.0 或更高版本，核心提交 %1$s</string>
     <string name="license_core">核心帶的第三方軟體</string>
     <string name="license_core_note">核心提交 %1$s 的 THIRD-PARTY-LICENSES.txt</string>
     <string name="license_webpki">webpki-roots</string>

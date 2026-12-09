@@ -35,6 +35,12 @@ private class LicenseDoc(val title: Int, val note: @Composable () -> String, val
 
 private val docs = listOf(
     LicenseDoc(R.string.license_app, { stringResource(R.string.license_app_note) }, R.raw.license_app),
+    // 核心自己（主线 LC-1 起 AGPL-3.0-or-later）：原文和应用的 LICENSE 逐字一样（tools/fetch-licenses.sh 核对过），共用一份
+    LicenseDoc(
+        R.string.license_core_self,
+        { stringResource(R.string.license_core_self_note, stringResource(R.string.licenses_core_commit).take(12)) },
+        R.raw.license_app,
+    ),
     LicenseDoc(
         R.string.license_core,
         { stringResource(R.string.license_core_note, stringResource(R.string.licenses_core_commit).take(12)) },
