@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.ui.media
 
 import android.content.ActivityNotFoundException
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +19,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import io.github.miyu_agent.litemiyu.ui.flash.Flash
+import io.github.miyu_agent.litemiyu.ui.flash.FlashPlan
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.media.AttachRules
 import io.github.miyu_agent.litemiyu.media.Attacher
@@ -40,6 +43,8 @@ import io.github.miyu_agent.litemiyu.media.Shares
 import io.github.miyu_agent.litemiyu.ui.LmIcons
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** 「＋」菜单里三样各自打开的系统页面。 */
 class AttachActions(val pictures: () -> Unit, val camera: () -> Unit, val files: () -> Unit)
@@ -129,11 +134,17 @@ fun AttachPlus(
     }
 }
 
+/** 没附上的几种（[AttachNotices] 里它们的话先说完，「只附上了第一帧」排在后面）。 */
+private val FAILED = setOf(Attacher.Why.NOT_IMAGE, Attacher.Why.UNREADABLE, Attacher.Why.TOO_BIG, Attacher.Why.TOO_MANY)
+
 /** 附件区的两样提示：没成的一件（一条短提示）、大文件先问一句。 */
 @Composable
 fun AttachNotices(attacher: Attacher) {
     val context = LocalContext.current
     val problem by attacher.problem.collectAsState()
+    val scope = rememberCoroutineScope()
+    // 没成的那一句停到什么时候（uptime 毫秒）：同一批里随后来的「只附上了第一帧」等它停够了再出（提示新来的一句会替掉正在显示的）
+    val failedUntil = remember { longArrayOf(0L) }
     LaunchedEffect(problem) {
         val p = problem ?: return@LaunchedEffect
         val text = when (p.why) {
@@ -146,8 +157,18 @@ fun AttachNotices(attacher: Attacher) {
                 context.getString(R.string.attach_over_limit, p.name, AttachRules.megabytes(it.maxBytes), it.maxSide)
             }
         }
-        Flash.show(context, text, long = true)
         attacher.clearProblem()
+        val now = SystemClock.uptimeMillis()
+        if (p.why == Attacher.Why.FIRST_FRAME && failedUntil[0] > now) {
+            val wait = failedUntil[0] - now
+            scope.launch {
+                delay(wait)
+                Flash.show(context, text, long = true)
+            }
+            return@LaunchedEffect
+        }
+        if (p.why in FAILED) failedUntil[0] = now + FlashPlan.durationMs(long = true)
+        Flash.show(context, text, long = true)
     }
     val large by attacher.large.collectAsState()
     val first = large.firstOrNull() ?: return

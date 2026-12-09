@@ -84,8 +84,7 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
             val id = ids.getAndIncrement()
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "image"
             _drafts.update { it + Draft.Working(id, name, true) }
-            // 提示里写文件的名字：系统的图片选择器给的地址最后一段是编号（「1000000030」），照提供者给的显示名写
-            scope.launch { picture(id, store.describe(uri).first) { store.picture(id, uri) } }
+            scope.launch { picture(id, name) { store.picture(id, uri) } }
         }
     }
 
@@ -289,7 +288,8 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
             return
         }
         finish(id, done.picture)
-        if (done.firstFrame) _problem.value = Problem(name, Why.FIRST_FRAME, limits)
+        // 只留了第一帧是附上了、说一句：同一批里别的图没成的那一句还没说出去时不盖掉它
+        if (done.firstFrame) _problem.compareAndSet(null, Problem(name, Why.FIRST_FRAME, limits))
     }
 
     private fun finish(id: Long, a: Attachment) {
