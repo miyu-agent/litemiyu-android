@@ -1,0 +1,2289 @@
+{
+"whole": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 2
+}
+},
+"content": {
+"text": "第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "收到🙂 第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 1200,
+"output": 20,
+"parts": [
+"Σ1.2k(C0%)",
+"$0.00"
+],
+"total": 1220
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.2k(C0%)"
+],
+"seconds": 0.003,
+"startedAt": "2026-12-09T23:50:56+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1220
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"text": "看图🖼",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1420,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 2600,
+"output": 40,
+"parts": [
+"Σ2.6k(C0%)",
+"$0.00"
+],
+"total": 2640
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1400,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.4k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:57+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1420
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 8
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 4200,
+"output": 60,
+"parts": [
+"Σ4.3k(C0%)",
+"$0.00"
+],
+"total": 4260
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1600,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.6k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:59+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1620
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 11
+}
+},
+"content": {
+"text": "想一想",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831462375,
+"startedAt": 1796831461174,
+"tookMs": 1201
+}
+},
+"content": {
+"text": "第0步思考🤔第1步思考🤔第2步思考🤔第3步思考🤔第4步思考🤔",
+"type": "text"
+},
+"sessionUpdate": "agent_thought_chunk"
+},
+{
+"content": {
+"text": "想好了💡",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 6000,
+"output": 80,
+"parts": [
+"Σ6.1k(C0%)",
+"$0.00"
+],
+"total": 6080
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"2.4s",
+"1.8k(C0%)",
+"10 tok/s"
+],
+"seconds": 2.404,
+"startedAt": "2026-12-09T23:51:00+08:00",
+"tokensPerSecond": 10
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1820
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 14
+}
+},
+"content": {
+"text": "CMD: echo 一步✅",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831464779
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "echo 一步✅",
+"description": "跑一下🏃"
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 echo 一步✅",
+"toolCallId": "14/call_c0"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831464790,
+"startedAt": 1796831464779,
+"tookMs": 11
+}
+},
+"content": [
+{
+"content": {
+"text": "一步✅\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "14/call_c0"
+},
+{
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 10200,
+"output": 120,
+"parts": [
+"Σ10.3k(C0%)",
+"$0.00"
+],
+"total": 10320
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 4200,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.1s",
+"4.2k(C0%)"
+],
+"seconds": 0.056,
+"startedAt": "2026-12-09T23:51:04+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2220
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 19
+}
+},
+"content": {
+"text": "后台",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831466337
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "sleep 3; echo 完成🎉",
+"description": "睡三秒😴",
+"run_in_background": true
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 sleep 3; echo 完成🎉",
+"toolCallId": "19/call_bg"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831466341,
+"startedAt": 1796831466337,
+"tookMs": 4
+}
+},
+"content": [
+{
+"content": {
+"text": "Started j1 in the background. Its end is reported automatically. jobs output shows its output.\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "19/call_bg"
+},
+{
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 15200,
+"output": 160,
+"parts": [
+"Σ15.4k(C0%)",
+"$0.00"
+],
+"total": 15360
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 5000,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"5k(C0%)"
+],
+"seconds": 0.047,
+"startedAt": "2026-12-09T23:51:06+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2620
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 24,
+"woke": {
+"causes": [
+{
+"job": "j1",
+"kind": "command",
+"line": "后台命令完成 · 睡三秒😴 · 3s",
+"title": "睡三秒😴"
+}
+]
+}
+}
+},
+"content": {
+"text": "后台命令完成 · 睡三秒😴 · 3s",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "回报收到📬",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 18000,
+"output": 180,
+"parts": [
+"Σ18.2k(C0%)",
+"$0.00"
+],
+"total": 18180
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 2800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"4.0s",
+"2.8k(C0%)"
+],
+"seconds": 4.003,
+"startedAt": "2026-12-09T23:51:09+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2820
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 27
+}
+},
+"content": {
+"text": "压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "收到🙂 压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3020,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 21000,
+"output": 200,
+"parts": [
+"Σ21.2k(C0%)",
+"$0.00"
+],
+"total": 21200
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3000,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:15+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3020
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 30
+}
+},
+"content": {
+"text": "最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"content": {
+"text": "收到🙂 最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 24200,
+"output": 220,
+"parts": [
+"Σ24.4k(C0%)",
+"$0.00"
+],
+"total": 24420
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3.2k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:16+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3220
+}
+],
+"load": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 27
+}
+},
+"content": {
+"text": "压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 27
+}
+},
+"content": {
+"text": "收到🙂 压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3020,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 21000,
+"output": 200,
+"parts": [
+"Σ21.2k(C0%)",
+"$0.00"
+],
+"total": 21200
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3000,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:15+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3020
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 30
+}
+},
+"content": {
+"text": "最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 30
+}
+},
+"content": {
+"text": "收到🙂 最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 24200,
+"output": 220,
+"parts": [
+"Σ24.4k(C0%)",
+"$0.00"
+],
+"total": 24420
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3.2k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:16+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3220
+}
+],
+"loadHistory": {
+"before": "0.t27",
+"more": true
+},
+"before": [
+{
+"after": "0.t27",
+"before": "0.t19",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 19
+}
+},
+"content": {
+"text": "后台",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831466337,
+"turn": 19
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "sleep 3; echo 完成🎉",
+"description": "睡三秒😴",
+"run_in_background": true
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 sleep 3; echo 完成🎉",
+"toolCallId": "19/call_bg"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831466341,
+"startedAt": 1796831466337,
+"tookMs": 4,
+"turn": 19
+}
+},
+"content": [
+{
+"content": {
+"text": "Started j1 in the background. Its end is reported automatically. jobs output shows its output.\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "19/call_bg"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 19
+}
+},
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 15200,
+"output": 160,
+"parts": [
+"Σ15.4k(C0%)",
+"$0.00"
+],
+"total": 15360
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 5000,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"5k(C0%)"
+],
+"seconds": 0.047,
+"startedAt": "2026-12-09T23:51:06+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2620
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 24,
+"woke": {
+"causes": [
+{
+"job": "j1",
+"kind": "command",
+"line": "后台命令完成 · 睡三秒😴 · 3s",
+"title": "睡三秒😴"
+}
+]
+}
+}
+},
+"content": {
+"text": "后台命令完成 · 睡三秒😴 · 3s",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 24
+}
+},
+"content": {
+"text": "回报收到📬",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 18000,
+"output": 180,
+"parts": [
+"Σ18.2k(C0%)",
+"$0.00"
+],
+"total": 18180
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 2800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"4.0s",
+"2.8k(C0%)"
+],
+"seconds": 4.003,
+"startedAt": "2026-12-09T23:51:09+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2820
+}
+]
+},
+{
+"after": "0.t19",
+"before": "0.t11",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 11
+}
+},
+"content": {
+"text": "想一想",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831462375,
+"startedAt": 1796831461174,
+"tookMs": 1201,
+"turn": 11
+}
+},
+"content": {
+"text": "第0步思考🤔第1步思考🤔第2步思考🤔第3步思考🤔第4步思考🤔",
+"type": "text"
+},
+"sessionUpdate": "agent_thought_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 11
+}
+},
+"content": {
+"text": "想好了💡",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 6000,
+"output": 80,
+"parts": [
+"Σ6.1k(C0%)",
+"$0.00"
+],
+"total": 6080
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"2.4s",
+"1.8k(C0%)",
+"10 tok/s"
+],
+"seconds": 2.404,
+"startedAt": "2026-12-09T23:51:00+08:00",
+"tokensPerSecond": 10
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1820
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 14
+}
+},
+"content": {
+"text": "CMD: echo 一步✅",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831464779,
+"turn": 14
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "echo 一步✅",
+"description": "跑一下🏃"
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 echo 一步✅",
+"toolCallId": "14/call_c0"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831464790,
+"startedAt": 1796831464779,
+"tookMs": 11,
+"turn": 14
+}
+},
+"content": [
+{
+"content": {
+"text": "一步✅\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "14/call_c0"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 14
+}
+},
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 10200,
+"output": 120,
+"parts": [
+"Σ10.3k(C0%)",
+"$0.00"
+],
+"total": 10320
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 4200,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.1s",
+"4.2k(C0%)"
+],
+"seconds": 0.056,
+"startedAt": "2026-12-09T23:51:04+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2220
+}
+]
+},
+{
+"after": "0.t11",
+"before": "0.t5",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"text": "看图🖼",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1420,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 2600,
+"output": 40,
+"parts": [
+"Σ2.6k(C0%)",
+"$0.00"
+],
+"total": 2640
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1400,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.4k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:57+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1420
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 8
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 8
+}
+},
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 4200,
+"output": 60,
+"parts": [
+"Σ4.3k(C0%)",
+"$0.00"
+],
+"total": 4260
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1600,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.6k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:59+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1620
+}
+]
+},
+{
+"after": "0.t5",
+"before": "0.t2",
+"more": false,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 2
+}
+},
+"content": {
+"text": "第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 2
+}
+},
+"content": {
+"text": "收到🙂 第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 1200,
+"output": 20,
+"parts": [
+"Σ1.2k(C0%)",
+"$0.00"
+],
+"total": 1220
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.2k(C0%)"
+],
+"seconds": 0.003,
+"startedAt": "2026-12-09T23:50:56+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1220
+}
+]
+},
+{
+"after": "0.t2",
+"before": "0.t2",
+"more": false,
+"moreAfter": true,
+"updates": []
+}
+],
+"forward": [
+{
+"after": "0.t5",
+"before": "0.t2",
+"more": false,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 2
+}
+},
+"content": {
+"text": "第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 2
+}
+},
+"content": {
+"text": "收到🙂 第一句🙂",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 1200,
+"output": 20,
+"parts": [
+"Σ1.2k(C0%)",
+"$0.00"
+],
+"total": 1220
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.2k(C0%)"
+],
+"seconds": 0.003,
+"startedAt": "2026-12-09T23:50:56+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1220
+}
+]
+},
+{
+"after": "0.t8",
+"before": "0.t5",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"text": "看图🖼",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 5
+}
+},
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1420,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 2600,
+"output": 40,
+"parts": [
+"Σ2.6k(C0%)",
+"$0.00"
+],
+"total": 2640
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1400,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.4k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:57+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1420
+}
+]
+},
+{
+"after": "0.t11",
+"before": "0.t8",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 8
+}
+},
+"content": {
+"mimeType": "image/png",
+"name": "image-1.png",
+"size": 70,
+"type": "resource_link",
+"uri": "file:///data/local/tmp/lma/h138/data/data/sessions/01a25b80-2687-7e28-88bd-08aff2c285b7/attachments/image-1.png"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 8
+}
+},
+"content": {
+"text": "收到🙂 </image>",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 4200,
+"output": 60,
+"parts": [
+"Σ4.3k(C0%)",
+"$0.00"
+],
+"total": 4260
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1600,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:50",
+"fake/m1",
+"0.0s",
+"1.6k(C0%)"
+],
+"seconds": 0.001,
+"startedAt": "2026-12-09T23:50:59+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1620
+}
+]
+},
+{
+"after": "0.t14",
+"before": "0.t11",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 11
+}
+},
+"content": {
+"text": "想一想",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831462375,
+"startedAt": 1796831461174,
+"tookMs": 1201,
+"turn": 11
+}
+},
+"content": {
+"text": "第0步思考🤔第1步思考🤔第2步思考🤔第3步思考🤔第4步思考🤔",
+"type": "text"
+},
+"sessionUpdate": "agent_thought_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 11
+}
+},
+"content": {
+"text": "想好了💡",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 1820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 6000,
+"output": 80,
+"parts": [
+"Σ6.1k(C0%)",
+"$0.00"
+],
+"total": 6080
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 1800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"2.4s",
+"1.8k(C0%)",
+"10 tok/s"
+],
+"seconds": 2.404,
+"startedAt": "2026-12-09T23:51:00+08:00",
+"tokensPerSecond": 10
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 1820
+}
+]
+},
+{
+"after": "0.t19",
+"before": "0.t14",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 14
+}
+},
+"content": {
+"text": "CMD: echo 一步✅",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831464779,
+"turn": 14
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "echo 一步✅",
+"description": "跑一下🏃"
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 echo 一步✅",
+"toolCallId": "14/call_c0"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831464790,
+"startedAt": 1796831464779,
+"tookMs": 11,
+"turn": 14
+}
+},
+"content": [
+{
+"content": {
+"text": "一步✅\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "14/call_c0"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 14
+}
+},
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 10200,
+"output": 120,
+"parts": [
+"Σ10.3k(C0%)",
+"$0.00"
+],
+"total": 10320
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 4200,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.1s",
+"4.2k(C0%)"
+],
+"seconds": 0.056,
+"startedAt": "2026-12-09T23:51:04+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2220
+}
+]
+},
+{
+"after": "0.t24",
+"before": "0.t19",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 19
+}
+},
+"content": {
+"text": "后台",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"startedAt": 1796831466337,
+"turn": 19
+}
+},
+"kind": "execute",
+"name": "shell",
+"rawInput": {
+"command": "sleep 3; echo 完成🎉",
+"description": "睡三秒😴",
+"run_in_background": true
+},
+"sessionUpdate": "tool_call",
+"status": "in_progress",
+"title": "执行命令 sleep 3; echo 完成🎉",
+"toolCallId": "19/call_bg"
+},
+{
+"_meta": {
+"litemiyu": {
+"endedAt": 1796831466341,
+"startedAt": 1796831466337,
+"tookMs": 4,
+"turn": 19
+}
+},
+"content": [
+{
+"content": {
+"text": "Started j1 in the background. Its end is reported automatically. jobs output shows its output.\n",
+"type": "text"
+},
+"type": "content"
+}
+],
+"sessionUpdate": "tool_call_update",
+"status": "completed",
+"toolCallId": "19/call_bg"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 19
+}
+},
+"content": {
+"text": "做好了✅",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2620,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 15200,
+"output": 160,
+"parts": [
+"Σ15.4k(C0%)",
+"$0.00"
+],
+"total": 15360
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 5000,
+"model": "fake/m1",
+"output": 40,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"5k(C0%)"
+],
+"seconds": 0.047,
+"startedAt": "2026-12-09T23:51:06+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2620
+}
+]
+},
+{
+"after": "0.t27",
+"before": "0.t24",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 24,
+"woke": {
+"causes": [
+{
+"job": "j1",
+"kind": "command",
+"line": "后台命令完成 · 睡三秒😴 · 3s",
+"title": "睡三秒😴"
+}
+]
+}
+}
+},
+"content": {
+"text": "后台命令完成 · 睡三秒😴 · 3s",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 24
+}
+},
+"content": {
+"text": "回报收到📬",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 2820,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 18000,
+"output": 180,
+"parts": [
+"Σ18.2k(C0%)",
+"$0.00"
+],
+"total": 18180
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 2800,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"4.0s",
+"2.8k(C0%)"
+],
+"seconds": 4.003,
+"startedAt": "2026-12-09T23:51:09+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 2820
+}
+]
+},
+{
+"after": "0.t30",
+"before": "0.t27",
+"more": true,
+"moreAfter": true,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 27
+}
+},
+"content": {
+"text": "压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 27
+}
+},
+"content": {
+"text": "收到🙂 压缩以后再说一句😀",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3020,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 21000,
+"output": 200,
+"parts": [
+"Σ21.2k(C0%)",
+"$0.00"
+],
+"total": 21200
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3000,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:15+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3020
+}
+]
+},
+{
+"after": "0.e30",
+"before": "0.t30",
+"more": true,
+"moreAfter": false,
+"updates": [
+{
+"_meta": {
+"litemiyu": {
+"turn": 30
+}
+},
+"content": {
+"text": "最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "user_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"turn": 30
+}
+},
+"content": {
+"text": "收到🙂 最后一句🎯，结尾是中文",
+"type": "text"
+},
+"sessionUpdate": "agent_message_chunk"
+},
+{
+"_meta": {
+"litemiyu": {
+"session": {
+"cacheBreaks": 0,
+"cacheRead": 0,
+"cacheWrite": 0,
+"compactions": 0,
+"context": {
+"compactionLine": 79,
+"state": null,
+"used": 3220,
+"window": 128000
+},
+"cost": "$0.00",
+"input": 24200,
+"output": 220,
+"parts": [
+"Σ24.4k(C0%)",
+"$0.00"
+],
+"total": 24420
+},
+"turn": {
+"cacheRead": 0,
+"cacheWrite": 0,
+"input": 3200,
+"model": "fake/m1",
+"output": 20,
+"parts": [
+"23:51",
+"fake/m1",
+"0.0s",
+"3.2k(C0%)"
+],
+"seconds": 0.002,
+"startedAt": "2026-12-09T23:51:16+08:00"
+}
+}
+},
+"sessionUpdate": "usage_update",
+"size": 128000,
+"used": 3220
+}
+]
+}
+]
+}

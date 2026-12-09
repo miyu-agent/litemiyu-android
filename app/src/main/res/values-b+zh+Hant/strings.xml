@@ -18,6 +18,10 @@
     <string name="choose_model">選擇模型</string>
     <string name="compacting">正在壓縮上下文</string>
     <string name="replaying">正在載入歷史…</string>
+    <string name="older_loading">正在載入更早的訊息…</string>
+    <string name="older_failed">沒能載入更早的訊息：%1$s。點一下再試。</string>
+    <string name="jump_reaching">正在載入到這一句為止的訊息…</string>
+    <string name="jump_reach_failed">沒能載入到這一句為止的訊息，請再試一次。</string>
 
     <string name="empty_hint">提一個問題，或者描述要做的事。</string>
     <string name="work_dir">工作目錄</string>

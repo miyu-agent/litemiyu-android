@@ -8,7 +8,7 @@ import io.github.miyu_agent.litemiyu.acp.SlashResult
 /** 核心发来的提示（没接上的 MCP 服务之类）：一行黄字。 */
 fun Transcript.notice(text: String) {
     closeLive()
-    items.add(ChatItem.Notice("n${notices++}", text))
+    items.add(ChatItem.Notice("n$turn.${notices++}", text))
 }
 
 /**
@@ -33,7 +33,7 @@ internal fun Transcript.slashResult(text: String, r: SlashResult) {
  */
 fun Transcript.compactionNote(kind: NoticeKind, text: String = "", before: Long? = null, after: Long? = null) {
     closeLive()
-    items.add(ChatItem.Notice("n${notices++}", text, kind, before, after))
+    items.add(ChatItem.Notice("n$turn.${notices++}", text, kind, before, after))
 }
 
 /** 斜杠命令那一轮没带结果标记的字（旧的核心）、命令出错的原因：一轮结束时照核心的原话画一行（出错的红字，别的暗字）。 */

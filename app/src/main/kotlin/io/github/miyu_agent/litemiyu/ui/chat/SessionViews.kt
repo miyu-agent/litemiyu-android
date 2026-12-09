@@ -10,7 +10,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
  * 钉着、停在长回答的第一行、哪几段停过、垫着的空白）、展开了哪几段。切走时留着，切回来接着用：不串、不跳。
  */
 @Stable
-class SessionView {
+class SessionView(internal val trims: Int = 0) {
     val follower = Follower(LazyListState())
     val open: SnapshotStateMap<String, Boolean> = mutableStateMapOf()
 }
@@ -21,5 +21,13 @@ class SessionViews(private val keep: Int = 8) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String?, SessionView>?) = size > keep
     }
 
-    fun of(sessionId: String?): SessionView = map.getOrPut(sessionId) { SessionView() }
+    /**
+     * [trims]：这个会话离开时放掉过几次手里的行（分段载入，[io.github.miyu_agent.litemiyu.engine.OpenSession.trims]）。变了的换一份新的：
+     * 原来记的位置在放掉的那些行上，切回来从最底下看起。
+     */
+    fun of(sessionId: String?, trims: Int = 0): SessionView {
+        val v = map[sessionId]
+        if (v != null && v.trims == trims) return v
+        return SessionView(trims).also { map[sessionId] = it }
+    }
 }

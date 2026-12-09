@@ -17,19 +17,45 @@ class Transcript(private val clock: () -> Long) {
     internal val items = ArrayList<ChatItem>()
     internal var turn = 0; private var piece = 0; internal var notices = 0
 
+    /**
+     * 分段载入时前面接上的更早的几段（[prepend]，各自重放好的行，只读）：[snapshot] 交回它们在前、[items] 在后。撤回点到它们里面的一句时
+     * 从那里截（[dropFrom]）。
+     */
+    internal val older = ArrayList<ChatItem>()
+
+    /**
+     * 分段载入（[coreKeys]）：重放里开一轮时本地的 [turn] 取核心的轮号（[tag] 是正在并进来的这一条带的轮号；轮号只往上长，同一轮同一个数），
+     * 各行的 key 跟着它走：段和段之间不撞，游标失效重新载入以后同一轮还是同一个 key（列表照 key 留着位置）。现场开的轮照旧加一（比重放的都大）。
+     * 一段开头、它的第一轮以前的行（[startPage]）用一个负数当 turn，段和段不撞。整份载入不用（同以前）。
+     */
+    internal var coreKeys = false
+    internal var tag: Long? = null
+        set(v) {
+            if (v != null && v != field) tagged++
+            field = v
+            if (v != null && firstTag == null) firstTag = v
+        }
+
+    /** 重放来的这一份里见过几轮（带的轮号换了几次；游标失效重新载入时照它要，[Engine.reloadPaged]）。 */
+    internal var tagged = 0
+
+    /** 手里最早那一轮的轮号（分段载入时：重放、接上的段里最早的一条带的）；跳转时往后取到它为止（[Engine.reach]）。 */
+    internal var firstTag: Long? = null
+    internal var pageStart = 0
+
     /** 正在增长的回答：它的块占 items 的 [answerStart] 到末尾。 */
     internal var answer: MarkdownStream? = null
     private var answerKey = ""
-    private var answerStart = 0
+    internal var answerStart = 0
 
     /** 正在进行的那一段时间线在 items 里的位置；步子先放在 [segment] 里，取快照时才做成 [ChatItem.Steps]。 */
     internal var segment: ArrayList<Step>? = null
     private var segmentKey = ""
-    private var segmentIndex = -1
-    private var segmentDirty = false
+    internal var segmentIndex = -1
+    internal var segmentDirty = false
 
     /** 正在攒的思考（[segment] 的最后一步）；载入的历史带着想完的时刻的记在 [thoughtEnd]。 */
-    private var thought: StringBuilder? = null
+    internal var thought: StringBuilder? = null
     private var thoughtEnd: Long? = null
 
     /** 前面几段里的工具调用：编号 → 那一段的 key（工具的结果可能晚到）。 */
@@ -66,7 +92,8 @@ class Transcript(private val clock: () -> Long) {
     /** 上一轮界面发起的、已经结束的那一轮的脚注（它的用量在 session/prompt 的回答之后才到，这时排队的下一轮可能已经开始了）。 */
     internal var lastFooterKey: String? = null
 
-    val isEmpty: Boolean get() = items.isEmpty()
+    val isEmpty: Boolean get() = items.isEmpty() && older.isEmpty()
+
 
     /**
      * 用户的话（界面发的，或者载入时重放的）。前一轮没收尾的照「没有脚注」收掉。[pictures]、[files] 是界面发的这句话带的附件
@@ -121,29 +148,15 @@ class Transcript(private val clock: () -> Long) {
     internal fun newTurn(started: Long?, start: Int = items.size) {
         closeLive()
         flushSlash()
-        turn++
+        val t = tag
+        turn = if (coreKeys && t != null && t > turn && t <= Int.MAX_VALUE) t.toInt() else turn + 1
         piece = 0
+        notices = 0
         turnStartedAt = started
         turnStart = start
         turnAnswer.setLength(0)
         earlyUsage = null
         slash = null
-    }
-
-    /** 准备了、没变成正式一步的（核心报 `discarded`）：从时间线上去掉；那一段因此空了的整段去掉。 */
-    fun discardStep(id: String) {
-        val seg = segment
-        if (seg != null && seg.removeAll { it.id == id }) {
-            stepHome.remove(id)
-            segmentDirty = true
-            if (seg.isEmpty() && segmentIndex == items.size - 1) items.removeAt(segmentIndex).also { segment = null; thought = null }
-            return
-        }
-        val home = stepHome.remove(id) ?: return
-        val at = items.indexOfLast { it.key == home }
-        val item = items.getOrNull(at) as? ChatItem.Steps ?: return
-        val left = item.steps.filterNot { it.id == id }
-        if (left.isEmpty()) items.removeAt(at) else items[at] = item.copy(steps = left)
     }
 
     /** 回答的一段字；带着 `/compact`、`/clear` 的结果标记（[notice]）的画成一行系统说明（[slashResult]）。 */
@@ -280,6 +293,11 @@ class Transcript(private val clock: () -> Long) {
 
     fun clear() {
         items.clear()
+        older.clear()
+        tag = null
+        firstTag = null
+        tagged = 0
+        pageStart = 0
         answer = null
         segment = null
         thought = null
@@ -298,7 +316,11 @@ class Transcript(private val clock: () -> Long) {
     fun snapshot(): List<ChatItem> {
         materializeSegment(live = true)
         materializeAnswer(live = true)
-        return ArrayList(items)
+        if (older.isEmpty()) return ArrayList(items)
+        val all = ArrayList<ChatItem>(older.size + items.size)
+        all.addAll(older)
+        all.addAll(items)
+        return all
     }
 
     private fun openSegment(): ArrayList<Step> {

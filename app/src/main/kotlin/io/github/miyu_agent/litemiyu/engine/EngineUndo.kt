@@ -139,7 +139,7 @@ fun Engine.restore() {
  * 在写出请求以后被占着时（负载高），等它空下来，回答已经在了、不挂起，排在后面的重放还没处理，这时换上就是空的一页，下一刻才补全
  * （帮手一百零八：EngineRelaunchTest 负载高时偶尔不过就是这个；EngineReplayOrderTest 造这个先后）。
  */
-internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, keep: Boolean = false): Chat {
+internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, keep: Boolean = false, turns: Int = (chat.paging?.turns ?: 0) + PAGE_TURNS): Chat {
     val cwd = chat.session.cwd
     chat.session = chat.session.copy(reverting = true)
     val fresh = Chat(wallClock)
@@ -151,8 +151,11 @@ internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, 
     // 显示着的图还显示着（换上以后归新的这一份管，删会话时照旧删）
     fresh.shownPictures += chat.shownPictures
     chats[id] = fresh
+    // 分段载入的：要手里那么多轮再加一段（看着的那几行还在，key 照核心的轮号，列表照 key 留位置）；多大都要（[RELOAD_BYTES]）
+    val replay = replayFor(turns, RELOAD_BYTES)
+    beforeLoad(fresh, replay)
     val s = try {
-        c.loadSession(id, cwd)
+        c.loadSession(id, cwd, replay = replay)
     } catch (e: Exception) {
         log("reload $id after restore failed: $e")
         if (chats[id] === fresh) chats[id] = chat
@@ -161,6 +164,7 @@ internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, 
         return chat
     }
     c.caughtUp()
+    if (replay != null) afterLoad(c, fresh, s)
     fresh.session = fresh.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset ?: fresh.session.preset, replaying = false, reverting = false)
     chats[id] = fresh
     if (view === chat) {

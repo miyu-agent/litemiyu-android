@@ -62,6 +62,7 @@ import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.pictureLimits
 import io.github.miyu_agent.litemiyu.engine.retryLoad
 import io.github.miyu_agent.litemiyu.engine.restore
+import io.github.miyu_agent.litemiyu.engine.loadOlder
 import io.github.miyu_agent.litemiyu.engine.undoLast
 import io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -125,7 +126,7 @@ fun ChatScreen(
     val input = rememberTextFieldState()
     // 每个会话各自的一份：列表滚到哪、跟随器的状态（跟着、钉着、停在长回答的第一行、垫着的空白）、展开了哪几段（[SessionViews]，
     // 放在 Application 里：页面重建了也在，docs/02 第二十七节）。列表的位置只有跟随器一个主人（docs/02 第十一节）
-    val view = remember(s.sessionId) { views.of(s.sessionId) }
+    val view = remember(s.sessionId, s.trims) { views.of(s.sessionId, s.trims) }
     val follower = view.follower
     remember { MotionTrace.refresh() }
     // 输入框里没发的字、附件区：一个会话一份，切走时记在原来那个名下，切回来放回去（io.github.miyu_agent.litemiyu.ui.drawer.KeepDraftPerSession）
@@ -265,7 +266,7 @@ fun ChatScreen(
                                 // 也画列表：正文底下那一行「已撤回 · 恢复」、压缩那一行在列表里（h48 实测撤光以后恢复的入口跟着空列表没了）
                                 s.items.isNotEmpty() || s.running || (s.restorable != null && restore) || s.compacting != null -> key(view) { MessageList(
                                     s.items, engine.live, s.cwd, s.running, follower, open, compacting = s.compacting,
-                                    restorable = s.restorable.takeIf { restore }, onRestore = engine::restore,
+                                    restorable = s.restorable.takeIf { restore }, onRestore = engine::restore, older = s.older, onOlder = engine::loadOlder,
                                 ) }
                                 core is CoreStatus.Starting -> CenterNote(stringResource(R.string.core_starting))
                                 status == SessionStatus.Opening -> CenterNote(stringResource(R.string.opening_session))

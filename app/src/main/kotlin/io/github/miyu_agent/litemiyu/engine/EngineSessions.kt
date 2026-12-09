@@ -218,18 +218,26 @@ internal suspend fun Engine.load(c: AcpClient, chat: Chat, id: String, cwd: Stri
     // 用量照这个会话重放来的（核心会再报）。命令先照这个会话上一次报的（[Engine.commandsSeen]），核心报了新的再换：原来已经开在核心
     // 那头的再载入一次核心不再报；核心 9ea3000 起（AD-73）回请求以后补报一次、和开会话时逐字一样，这一份只管补报到以前命令列表不空
     val title = _sessions.value.firstOrNull { it.sessionId == id }?.title ?: chat.session.title
-    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty())
+    chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty(), trims = chat.trims)
     chats[id] = chat
     view = chat
     touch(chat)
     seen(chat)
     publishView()
+    // 核心能分段载入的只重放最近一段（EnginePages.kt）
+    val replay = replayFor()
+    beforeLoad(chat, replay)
     try {
-        val s = c.loadSession(id, cwd)
+        val s = c.loadSession(id, cwd, replay = replay)
         chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset)
         chat.loadTries = 0
+        if (replay != null) {
+            c.caughtUp()
+            afterLoad(c, chat, s)
+        }
     } catch (e: Exception) {
         log("load $id failed: $e")
+        chat.holdReplay = false
         loadFailed(c, chat, id, cwd, e)
         return
     }
@@ -297,7 +305,11 @@ private suspend fun Engine.leave(c: AcpClient, chat: Chat) {
     if (chat === view) stopPeek(c)
     val id = chat.id ?: return
     val s = chat.session
-    if (!s.untouched(chat.transcript.isEmpty) || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) return
+    if (!s.untouched(chat.transcript.isEmpty) || s.running || s.replaying || s.status != SessionStatus.Open || queues.of(id).items.isNotEmpty()) {
+        // 留着的：往上翻了很多的分段载入的会话放掉手里的行，下次切回来从最近一段起（EnginePages.kt）
+        trimAway(chat)
+        return
+    }
     try {
         c.closeSession(id)
     } catch (e: Exception) {

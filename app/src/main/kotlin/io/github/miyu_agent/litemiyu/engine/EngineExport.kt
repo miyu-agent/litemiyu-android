@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.staleCursor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -27,9 +28,42 @@ suspend fun Engine.exportMarkdown(sessionId: String, options: Export.Options, wo
         waited += 100
     }
     val chat = chatOf(sessionId) ?: return@withContext null
+    // 分段载入的：手里最早那一段前面的照游标一段段取到头（不接进会话里那一份，看着的不变），拼在前面（docs/02 第三十一节）
+    val earlier = earlierRows(chat) ?: return@withContext null
     val pending = if (chat.session.running) chat.transcript.pendingAnswer() else ""
     val title = chat.session.title ?: _sessions.value.firstOrNull { it.sessionId == sessionId }?.title
-    Exported(Export.fileBase(title, sessionId), Export.markdown(title, sessionId, chat.transcript.snapshot(), options, words, pending))
+    Exported(Export.fileBase(title, sessionId), Export.markdown(title, sessionId, earlier + chat.transcript.snapshot(), options, words, pending))
+}
+
+/**
+ * 分段载入的会话手里最早那一段前面的全部（照 `before` 一段段往前取到头，每段各自重放）；整份载入的、取到头了的是空的；取不成的是 null。
+ * 中途游标失效（撤回、压缩过）的原地重新载入一次再从头取（[reloadPaged]）。
+ */
+private suspend fun Engine.earlierRows(chat: Chat): List<ChatItem>? {
+    val c = client ?: return null
+    val id = chat.id ?: return null
+    var tries = 0
+    while (true) {
+        val p = chatOf(id)?.paging ?: return emptyList()
+        val rows = ArrayList<ChatItem>()
+        var before = p.before
+        var more = p.more
+        try {
+            while (more && before != null) {
+                val page = c.history.before(id, before, MAX_TURNS, EXPORT_BYTES)
+                rows.addAll(0, replayPage(page.updates, replayMarks, wallClock))
+                before = page.before
+                more = page.more
+            }
+            return rows
+        } catch (e: io.github.miyu_agent.litemiyu.acp.RpcException) {
+            if (!e.staleCursor || tries++ > 0) return null.also { log("export: history failed: ${e.code}") }
+            chatOf(id)?.let { reloadPaged(c, it, id) }
+        } catch (e: Exception) {
+            log("export: history failed: $e")
+            return null
+        }
+    }
 }
 
 /**
@@ -46,10 +80,13 @@ private suspend fun Engine.loadBehind(id: String): Boolean {
     val cwd = info.cwd.ifEmpty { workDir() }
     chat.session = OpenSession(status = SessionStatus.Opening, sessionId = id, title = info.title, cwd = cwd, replaying = true, commands = commandsSeen[id].orEmpty())
     chats[id] = chat
+    val replay = replayFor()
+    beforeLoad(chat, replay)
     return try {
-        val s = c.loadSession(id, cwd)
+        val s = c.loadSession(id, cwd, replay = replay)
         // 重放的通知都进了这一份再说「载入好了」（回答比通知先被处理到时导出会缺内容，同 [reloadInPlace]）
         c.caughtUp()
+        if (replay != null) afterLoad(c, chat, s)
         chat.session = chat.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset, replaying = false)
         markChanged()
         true
@@ -59,6 +96,9 @@ private suspend fun Engine.loadBehind(id: String): Boolean {
         false
     }
 }
+
+/** 导出时往前取一段最多多大（核心一次最多给 [MAX_TURNS] 轮）。 */
+private const val EXPORT_BYTES = 4_194_304L
 
 /** 等会话载入完最多等多久（毫秒）。 */
 internal const val EXPORT_WAIT_MS = 30_000L

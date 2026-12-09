@@ -39,6 +39,9 @@ class AcpClient(
     /** 设置扩展方法（核心在握手时声明了 [AgentCapabilities.settingsVersion] 才能用）。 */
     val settings = SettingsApi(this)
 
+    /** 分段载入的扩展方法（核心在握手时声明了 [AgentCapabilities.historyVersion] 才能用）。 */
+    val history = HistoryApi(this)
+
     init {
         rpc.start()
     }
@@ -74,10 +77,11 @@ class AcpClient(
 
     /**
      * 载入磁盘上的会话：核心先把历史一条条重放成 [AcpEvent.Update]（你说过的话是 [SessionUpdate.UserMessageChunk]），
-     * 再回答；事件流里重放的最后一条后面紧跟 [AcpEvent.ReplayFinished]。
+     * 再回答；事件流里重放的最后一条后面紧跟 [AcpEvent.ReplayFinished]。给了 [replay] 的只重放最近几轮（核心带 `history` 时），
+     * 回答里有 [OpenedSession.history]。
      */
-    suspend fun loadSession(sessionId: String, cwd: String, mcpServers: JSONArray = JSONArray()): OpenedSession =
-        open("session/load", sessionId, cwd, mcpServers) { result ->
+    suspend fun loadSession(sessionId: String, cwd: String, mcpServers: JSONArray = JSONArray(), replay: Replay? = null): OpenedSession =
+        open("session/load", sessionId, cwd, mcpServers, replay?.let { JSONObject().put("litemiyu", JSONObject().put("replay", it.toJson())) }) { result ->
             if (result.isSuccess) queue.trySend(AcpEvent.ReplayFinished(sessionId))
         }
 
@@ -92,16 +96,18 @@ class AcpClient(
 
     /** 接上磁盘上的会话，不重放。 */
     suspend fun resumeSession(sessionId: String, cwd: String, mcpServers: JSONArray = JSONArray()): OpenedSession =
-        open("session/resume", sessionId, cwd, mcpServers, null)
+        open("session/resume", sessionId, cwd, mcpServers, null, null)
 
     private suspend fun open(
         method: String,
         sessionId: String,
         cwd: String,
         mcpServers: JSONArray,
+        meta: JSONObject?,
         onArrival: ((Result<Any?>) -> Unit)?,
     ): OpenedSession {
         val params = JSONObject().put("sessionId", sessionId).put("cwd", cwd).put("mcpServers", mcpServers)
+        if (meta != null) params.put("_meta", meta)
         return decode(method) {
             val o = resultObject(method, rpc.request(method, params, onArrival))
             OpenedSession(sessionId, ConfigOption.parseList(o.arr("configOptions")), o)

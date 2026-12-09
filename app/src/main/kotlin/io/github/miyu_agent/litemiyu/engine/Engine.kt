@@ -8,6 +8,7 @@ import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.acp.SessionInfo
 import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 import io.github.miyu_agent.litemiyu.acp.slashResultOf
+import io.github.miyu_agent.litemiyu.acp.turnTag
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +126,9 @@ class Engine(
 
     /** 核心重放时给回报打标记（`_meta.litemiyu.replayMarks`）；旧的核心没有，回报的原文另认（[Updates.apply]）。 */
     internal var replayMarks = false
+
+    /** 核心能分段载入（`_meta.litemiyu.history`，EnginePages.kt）；旧的核心整份重放。 */
+    internal var paged = false
 
     // 撤回（EngineUndo.kt）：放回输入框的话、要说一句的（撤不成、重新生成时图没带上）。
     internal val _takenBack = MutableSharedFlow<TakenBack>(extraBufferCapacity = 8)
@@ -274,6 +278,8 @@ class Engine(
                 val chat = target(event.sessionId) ?: return
                 // 看着的子代理推来你说过的那一句：闲着时说的已经画了（EngineAgentTalk.kt）
                 if (heardByAgent(chat, event.update)) return
+                // 分段载入的重放：开一轮时照核心的轮号定 key（[Transcript.coreKeys]）
+                if (chat.session.replaying && chat.transcript.coreKeys) event.update.turnTag()?.let { chat.transcript.tag = it }
                 if (chat.session.running && Updates.isOutput(event.update)) chat.turnOutput = true
                 // `/compact` 的结果（「压缩并切换」照它决定换不换预设，EnginePresets.kt）
                 (event.update as? SessionUpdate.AgentMessageChunk)?.let { u -> slashResultOf(u.raw)?.let { chat.lastSlash = it } }
@@ -294,7 +300,7 @@ class Engine(
             is AcpEvent.Loop -> loopChanged(event)
             is AcpEvent.Notice -> coreNotice(event)
             is AcpEvent.PresetChanged -> presetChanged(event)
-            is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.let { chat ->
+            is AcpEvent.ReplayFinished -> chatOf(event.sessionId)?.takeUnless { it.holdReplay }?.let { chat ->
                 chat.session = chat.session.copy(replaying = false)
                 if (chat === view) throttle.flushNow()
             }

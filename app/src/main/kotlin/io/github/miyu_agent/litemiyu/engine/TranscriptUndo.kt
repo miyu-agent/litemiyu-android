@@ -12,12 +12,29 @@ fun Transcript.markTurn(coreTurn: Long) {
 /** 撤回以后：从 [key] 那一行（开那一轮的那一句）起往后全部去掉，交回去掉的几行（找不到这一行的交回空的）。只在没有一轮在跑时调。 */
 fun Transcript.dropFrom(key: String): List<ChatItem> {
     val at = items.indexOfFirst { it.key == key }
-    if (at < 0) return emptyList()
+    if (at < 0) return dropOlderFrom(key)
     closeLive()
     val gone = ArrayList(items.subList(at, items.size))
     while (items.size > at) items.removeAt(items.size - 1)
     val left = items.mapTo(HashSet()) { it.key }
     stepHome.values.removeAll { it !in left }
+    newTurn(null, start = -1)
+    lastFooterKey = null
+    return gone
+}
+
+/** 分段载入时那一句在前面接上的段里（[Transcript.older]）：从它起截掉前面的段的后半截，最近的那一段整个去掉。 */
+private fun Transcript.dropOlderFrom(key: String): List<ChatItem> {
+    val at = older.indexOfFirst { it.key == key }
+    if (at < 0) return emptyList()
+    closeLive()
+    val tail = older.subList(at, older.size)
+    val gone = ArrayList<ChatItem>(tail.size + items.size)
+    gone.addAll(tail)
+    gone.addAll(items)
+    tail.clear()
+    items.clear()
+    stepHome.clear()
     newTurn(null, start = -1)
     lastFooterKey = null
     return gone

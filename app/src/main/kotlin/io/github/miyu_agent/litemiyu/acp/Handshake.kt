@@ -98,6 +98,8 @@ data class AgentCapabilities(
     val languages: CoreLanguages? = null,
     /** 核心收图的上限（`_meta.litemiyu.picture`，主线 PX-1）；没有这一格的旧核心是 null（应用照 [PictureLimits.OLD_CORE] 办）。 */
     val picture: PictureLimits? = null,
+    /** `_meta.litemiyu.history`：分段载入（session/load 带 `replay`、`_litemiyu/session/history`、`spoken`，docs/01 第三十六节）；没有的照旧整份重放。 */
+    val historyVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -138,6 +140,7 @@ data class AgentCapabilities(
                 ignoredVersion = lm?.int("ignored"),
                 languages = CoreLanguages.parse(lm),
                 picture = PictureLimits.parse(lm?.obj("picture")),
+                historyVersion = lm?.int("history"),
             )
         }
     }
@@ -220,6 +223,9 @@ data class SessionList(val sessions: List<SessionInfo>, val nextCursor: String?)
  */
 data class OpenedSession(val sessionId: String, val configOptions: List<ConfigOption>, val raw: JSONObject) {
     val preset: SessionPreset? get() = SessionPreset.of(raw)
+
+    /** 带 `replay` 载入的回答里的游标（分段载入）；整份载入的是 null。 */
+    val history: HistoryCursor? get() = HistoryCursor.of(raw)
 }
 
 /**

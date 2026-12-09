@@ -70,6 +70,15 @@ internal class Chat(wallClock: () -> Long) {
     /** 最近一次 `/compact`、`/clear` 的结果标记（`notice`）：「压缩并切换」照它看压没压成。 */
     var lastSlash: io.github.miyu_agent.litemiyu.acp.SlashResult? = null
 
+    /** 分段载入（核心带 history 时）：更早的从哪儿取、还有没有、在不在取（EnginePages.kt）；整份载入的是 null。 */
+    var paging: Paging? = null
+
+    /** 分段载入的回答到了以后还要补几段（行太少时），补完才算重放完、交给页面（[Engine.afterLoad]）：这时重放完了也先别交。 */
+    var holdReplay = false
+
+    /** 离开时放掉过几次手里的行（[Engine.trimAway]）：页面照它换一份新的列表位置（[OpenSession.trims]）。 */
+    var trims = 0
+
     val id: String? get() = session.sessionId
 }
 

@@ -17,6 +17,10 @@
     <string name="choose_model">选择模型</string>
     <string name="compacting">正在压缩上下文</string>
     <string name="replaying">正在载入历史…</string>
+    <string name="older_loading">正在载入更早的消息…</string>
+    <string name="older_failed">没能载入更早的消息：%1$s。点一下再试。</string>
+    <string name="jump_reaching">正在载入到这一句为止的消息…</string>
+    <string name="jump_reach_failed">没能载入到这一句为止的消息，请再试一次。</string>
 
     <string name="empty_hint">提一个问题，或者描述要做的事。</string>
     <string name="work_dir">工作目录</string>

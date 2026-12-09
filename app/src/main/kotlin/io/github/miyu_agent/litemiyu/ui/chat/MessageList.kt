@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.Compacting
+import io.github.miyu_agent.litemiyu.engine.Older
 import io.github.miyu_agent.litemiyu.engine.Restorable
 import io.github.miyu_agent.litemiyu.ui.asking.AskRecordView
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -77,8 +78,11 @@ fun MessageList(
     compacting: Compacting? = null,
     restorable: Restorable? = null,
     onRestore: () -> Unit = {},
+    older: Older? = null,
+    onOlder: () -> Unit = {},
 ) {
     val state = follower.state
+    OlderOnTop(follower, older, onOlder)
     val scope = rememberCoroutineScope()
     // 「回到底部」照 miyu-web：最新的那一行离视口下沿超过 [JUMP_AFTER] 才露（不算底下垫的空白），差一点到底时不露、不压着最后那一行的按钮
     val jumpAfter = with(LocalDensity.current) { JUMP_AFTER.roundToPx() }
@@ -166,6 +170,8 @@ fun MessageList(
                     val item = items[n - 1 - i]
                     ItemView(item, live, cwd, open, enter = item.key == sent, grow = item.key == newKey && item is ChatItem.Footer)
                 }
+                // 分段载入：最上面一行（倒着排在最后）在取更早的、取不成（点一下再取）。接上的行也接在这一头，看着的那几行不动
+                if (older != null && (older.loading || older.failed != null)) item(key = OLDER_KEY) { OlderRow(older, onOlder) }
             }
         }
         // 往上翻时顶上钉着这一段对应的你说的话（[PinnedSaid]），点了跳回去

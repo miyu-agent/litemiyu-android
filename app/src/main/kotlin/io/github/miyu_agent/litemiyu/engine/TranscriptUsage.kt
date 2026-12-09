@@ -10,7 +10,7 @@ import io.github.miyu_agent.litemiyu.acp.TurnUsage
  * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；更早的核心在一轮结束以前就发，先记着。
  */
 fun Transcript.turnUsage(usage: TurnUsage) {
-    if (turn == 0 || turn == slashDone) return
+    if (beforeFirstTurn || turn == slashDone) return
     val last = lastFooterKey
     lastFooterKey = null
     if (last != null) {

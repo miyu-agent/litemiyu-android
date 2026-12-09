@@ -117,6 +117,24 @@ object SideLists {
         return said.lastOrNull { it.at <= topAt }?.key
     }
 
+    /**
+     * 分段载入时（跳转的列表是核心列的 [spoken]，有还没载入的）的「当前这一句」：在最底下的是最后一句；往上翻着的是视口最上面那一项往前最近的、
+     * 你说的那一句（[items] 里第 [topAt] 项往前）所在的轮，列表里轮号不比它大的最后一句。交回它在 [spoken] 里第几句。
+     */
+    fun currentSpoken(spoken: List<io.github.miyu_agent.litemiyu.acp.SpokenLine>, items: List<io.github.miyu_agent.litemiyu.engine.ChatItem>, topAt: Int?): Int? {
+        if (spoken.isEmpty()) return null
+        if (topAt == null) return spoken.size - 1
+        var k = topAt.coerceAtMost(items.size - 1)
+        var turn: Long? = null
+        while (k >= 0 && turn == null) {
+            turn = (items[k] as? io.github.miyu_agent.litemiyu.engine.ChatItem.User)?.turn
+            k--
+        }
+        val t = turn ?: return null
+        val at = spoken.indexOfLast { it.turn <= t }
+        return at.takeIf { it >= 0 }
+    }
+
     /** 列表里看得见的一项：在会话消息里第几项、倒着排的 offset（从视口下沿量到它的下沿）、高。 */
     data class Row(val at: Int, val offset: Int, val size: Int)
 

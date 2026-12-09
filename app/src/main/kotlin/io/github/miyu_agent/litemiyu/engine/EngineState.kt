@@ -40,6 +40,8 @@ sealed interface CoreStatus {
         val languages: io.github.miyu_agent.litemiyu.acp.CoreLanguages? = null,
         /** 核心收图的上限（`_meta.litemiyu.picture`）；旧核心没有是 null：附上的图照 [pictureLimits] 缩。 */
         val picture: io.github.miyu_agent.litemiyu.acp.PictureLimits? = null,
+        /** 核心能分段载入（`_meta.litemiyu.history`）：跳转消息照核心列的你说过的话（`spoken`），没载入的那一句先取到再跳。 */
+        val history: Boolean = false,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
@@ -126,6 +128,10 @@ data class OpenSession(
     val loop: io.github.miyu_agent.litemiyu.acp.LoopState? = null,
     /** 核心给人看的提示（`_litemiyu/session/notice`，docs/01 第二十三节），还没点掉的：输入框上面一条一条。 */
     val notices: List<io.github.miyu_agent.litemiyu.acp.CoreNotice> = emptyList(),
+    /** 分段载入的会话往上还能取（[Older]，docs/02 第三十一节）；整份载入的、新会话是 null。 */
+    val older: Older? = null,
+    /** 这个会话离开时放掉过几次手里的行（[Engine.trimAway]）：变了的话页面从最底下重新看起（列表位置换一份新的）。 */
+    val trims: Int = 0,
 ) {
     /**
      * 一句话都没说过的会话（[empty] 是消息列表空不空；没开过一轮、没有标题）：换工作目录（其实是在别的目录开一个新的）、离开时当空会话删掉、
@@ -194,3 +200,9 @@ data class AgentPeek(
     val talkable: Boolean = false,
     val queued: List<Queued> = emptyList(),
 )
+
+/**
+ * 分段载入的会话列表顶上那一行（docs/02 第三十一节）：[more] 更早的还有（往上翻快到头时取，[Engine.loadOlder]），[loading] 正在取，
+ * [failed] 上一次取不成的原因（核心的原话；往上拉、点一下再取）。
+ */
+data class Older(val more: Boolean, val loading: Boolean, val failed: String?)
