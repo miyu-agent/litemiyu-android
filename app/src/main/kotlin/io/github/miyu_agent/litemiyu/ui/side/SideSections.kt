@@ -74,7 +74,6 @@ internal fun SessionPart(f: SideFacts, on: SideActions) {
     }
     val rename = on.rename
     if (renaming && rename != null) {
-        // 说过话的会话才有可起的标题（同抽屉）
         RenameDialog(f.title, onDone = { how ->
             renaming = false
             rename(id, how)
