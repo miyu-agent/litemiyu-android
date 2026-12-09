@@ -132,7 +132,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             OnbStep.PROFILE -> ProfileStep(state, hub, onNext = next)
             OnbStep.PRESET -> PresetStep(state, hub, onNext = next)
             OnbStep.FILES -> {
-                // 文件权限还没给：这一页主要的事是「允许访问」，在页底右端（docs/02 第四节「按钮的位置」）；「以后再说」在左下。
+                // 文件权限还没给：这一页主要的事是「允许访问」，在页底右端（docs/02 第四节「按钮的位置」）；「以后再说」紧挨在它左边。
                 val request = rememberFileRequest(platform.files)
                 StepScaffold(
                     if (filesGranted) {
@@ -168,8 +168,9 @@ private fun stepName(step: OnbStep): String = stringResource(
 
 /**
  * 下面一排按钮（docs/02 第四节「按钮的位置」）：主要的「下一步」（或这一页主要要做的事，[nextLabel]）在最右（[onNext] 是 null 时
- * 没有；[busy] 时原地转圈、变灰，不换字、不挪位置），次要的「跳过」「以后再说」在最左、轻一档（[onSkip] 是 null 时没有）。
- * 只有「跳过」的页它照旧在左边，右下角空着：右下角从来不是「跳过」（照 Android 设置向导的页脚：主要的在右、次要的在左）。
+ * 没有；[busy] 时原地转圈、变灰，不换字、不挪位置），次要的「跳过」「以后再说」紧挨在它的左边、轻一档（[onSkip] 是 null 时没有）。
+ * 两个一起靠右，左边空着；只有「跳过」的页它也在右边，占原来主要按钮的位置。项目主人 2026-12-09：「oobe时的跳过应该在下一步的
+ * 左侧而不是左下角」（原来照 Android 设置向导的页脚：次要的贴最左、主要的贴最右）。
  */
 data class StepButtons(
     val onSkip: (() -> Unit)?,
@@ -195,10 +196,11 @@ fun ColumnScope.StepScaffold(buttons: StepButtons, scroll: Boolean = true, conte
         // 矮窗口里按钮上下的空收一收：这一排钉在页底，窗口只有两百来 dp 时留给这一步内容的高不够
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (WindowFit.short()) 0.dp else 12.dp),
     ) {
+        // 两个按钮一起靠右：空的在最左，次要的紧挨在主要的左边（只有次要的那一页它就在右下角）
+        Spacer(Modifier.weight(1f))
         buttons.onSkip?.let { skip ->
             TextButton(onClick = skip, modifier = Modifier.heightIn(min = 48.dp).testTag("skip")) { Text(stringResource(buttons.skipLabel)) }
         }
-        Spacer(Modifier.weight(1f))
         buttons.onNext?.let { go ->
             Button(
                 onClick = go,

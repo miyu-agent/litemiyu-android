@@ -88,7 +88,7 @@ fun ColumnScope.ModelStep(state: SettingsState, hub: SettingsHub, modelReady: Bo
     }
     // 在填某一家的表、或者测试没通过停在「再试」上：系统的返回键回到供应商的清单（和「换一家」一样），不退出这一步。
     BackHandler(enabled = pending == null && (choice != null || failed != null)) { toOther() }
-    // 填密钥、再试、目录没取到这几页主要的按钮（测试连接、重试）在页底那一排的右端，「跳过」在最左（docs/02 第四节；项目主人
+    // 填密钥、再试、目录没取到这几页主要的按钮（测试连接、重试）在页底那一排的右端，「跳过」紧挨在它左边（docs/02 第四节；项目主人
     // 2026-12-05：原来「测试连接」在密钥框下面，右下角是「跳过」，习惯去点右下角就跳过了）
     val form = remember { FormSubmit() }
     val retry = remember { FormSubmit() }
