@@ -79,12 +79,12 @@ fun SessionMenu(
 }
 
 /**
- * 改名的框（终端 `/rename` 的三种：写一个名字、清空了是去掉、「重新生成标题」让 AI 起；miyu-web 左栏改名是把标题换成输入框、
- * 原来的标题填好全选）。[current] 是人起的或者核心照第一句话写的标题（没有的是 null）；[canRetitle]：会话说过话才有可起的。
+ * 改名的框（终端 `/rename` 的两种：写一个名字、清空了是去掉；主线 MV-3 起没有「让 AI 起标题」了；miyu-web 左栏改名是把标题换成
+ * 输入框、原来的标题填好全选）。[current] 是人起的或者核心照第一句话写的标题（没有的是 null）。
  * 清空了、原来有标题的，先问一句再去掉（去掉以后列表里写第一句话）。
  */
 @Composable
-fun RenameDialog(current: String?, canRetitle: Boolean, onDone: (Retitle) -> Unit, onDismiss: () -> Unit) {
+fun RenameDialog(current: String?, onDone: (Retitle) -> Unit, onDismiss: () -> Unit) {
     val field = rememberTextFieldState(current.orEmpty())
     val focus = remember { FocusRequester() }
     var asking by remember { mutableStateOf(false) }
@@ -115,20 +115,13 @@ fun RenameDialog(current: String?, canRetitle: Boolean, onDone: (Retitle) -> Uni
         modifier = DialogTags,
         title = { Text(stringResource(R.string.rename)) },
         text = {
-            Column {
-                OutlinedTextField(
-                    state = field,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    onKeyboardAction = { submit() },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("rename_input"),
-                )
-                if (canRetitle) {
-                    TextButton(onClick = { onDone(Retitle.Ai) }, modifier = Modifier.testTag("rename_ai")) {
-                        Text(stringResource(R.string.rename_retitle))
-                    }
-                }
-            }
+            OutlinedTextField(
+                state = field,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                onKeyboardAction = { submit() },
+                modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("rename_input"),
+            )
         },
         confirmButton = { TextButton(onClick = { submit() }, modifier = Modifier.testTag("rename_ok")) { Text(stringResource(R.string.ok)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
@@ -144,7 +137,6 @@ fun RenameFlashes(engine: Engine) {
             val text = when (n) {
                 is RenameNote.Done -> n.title?.let { context.getString(R.string.rename_done, it) } ?: context.getString(R.string.rename_removed)
                 is RenameNote.Queued -> context.getString(R.string.rename_queued)
-                is RenameNote.Working -> context.getString(R.string.rename_retitling)
                 is RenameNote.Failed -> n.message.takeIf { it.isNotBlank() } ?: return@collect
             }
             Flash.show(context, text)

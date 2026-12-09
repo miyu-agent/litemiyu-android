@@ -7,13 +7,12 @@
     <string name="rename">Rename</string>
     <string name="export_menu">Export…</string>
     <string name="session_delete">Delete</string>
-    <string name="rename_retitle">Generate a new title</string>
+    <string name="rename_usage">Usage: /rename &lt;new name&gt;, or /rename - to remove the title</string>
     <string name="rename_clear_ask">Remove the title?</string>
     <string name="rename_clear_text">The session list goes back to showing the first message.</string>
     <string name="rename_clear">Remove</string>
     <string name="rename_done">Renamed: %1$s</string>
     <string name="rename_removed">Title removed</string>
-    <string name="rename_retitling">Generating a new title…</string>
     <string name="rename_queued">The reply is still running; the session will be renamed when it finishes</string>
     <string name="session_id_copied">Session ID copied</string>
 

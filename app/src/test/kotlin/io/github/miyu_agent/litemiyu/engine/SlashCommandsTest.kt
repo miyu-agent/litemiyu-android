@@ -158,7 +158,8 @@ class SlashCommandsTest {
 
     @Test
     fun renameAndCopyLikeTheTerminal() {
-        assertEquals(Retitle.Ai, OptionPick.retitle(null))
+        // 只打 /rename：主线 MV-3 起不让 AI 起标题，交回 null（对话页照终端说一句用法）
+        assertNull(OptionPick.retitle(null))
         assertEquals(Retitle.Clear, OptionPick.retitle("-"))
         assertEquals(Retitle.To("回文 改名📝"), OptionPick.retitle("回文 改名📝"))
         fun footer(key: String, answer: String) = ChatItem.Footer(key, null, null, null, TurnOutcome.Done, answer = answer)

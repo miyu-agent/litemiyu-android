@@ -15,7 +15,7 @@
     <!-- 应用自己写的（终端没有这种情形）：/new 写了默认以外的预设 -->
     <string name="cmd_new_default_only">New sessions here use the default preset. To use another preset, change the default preset in Settings.</string>
     <!-- commands.json 的 summary（/rename、/sessions、/jump、/files、/config、/status、/copy 原文照抄） -->
-    <string name="cmd_rename">Rename the session; /rename alone asks the AI for a new title, /rename - removes it</string>
+    <string name="cmd_rename">Rename the session: /rename &lt;new name&gt;, /rename - removes the title</string>
     <string name="cmd_sessions">List sessions and switch to one</string>
     <string name="cmd_jump">List your messages in this session and jump to one</string>
     <string name="cmd_files">See the files this session changed and their diffs</string>

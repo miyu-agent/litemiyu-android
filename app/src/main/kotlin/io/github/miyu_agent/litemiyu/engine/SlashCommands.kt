@@ -241,9 +241,12 @@ object OptionPick {
         return options.filter { norm(it.value) == w || norm(it.name) == w }.map { it.value }.distinct().singleOrNull()
     }
 
-    /** `/rename` 后面的字（终端 `app/rename.rs`）：不写的让 AI 起，`-` 去掉标题，别的改成它。 */
-    fun retitle(words: String?): Retitle = when (words) {
-        null -> Retitle.Ai
+    /**
+     * `/rename` 后面的字（终端 `app/rename.rs`）：`-` 去掉标题，别的改成它；不写的交回 null，调的一方照终端说一句用法
+     * （主线 MV-3 起不再让 AI 起标题）。
+     */
+    fun retitle(words: String?): Retitle? = when (words) {
+        null -> null
         "-" -> Retitle.Clear
         else -> Retitle.To(words)
     }

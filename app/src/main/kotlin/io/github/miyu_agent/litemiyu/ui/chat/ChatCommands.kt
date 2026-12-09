@@ -158,7 +158,11 @@ class SlashRunner(
                     AppRun.PRESET -> preset(line.words)
                     AppRun.UNDO, AppRun.RESTORE, AppRun.REDO, AppRun.EDIT, AppRun.DELETE, AppRun.EXPORT -> turn(app, s, jobsRunning, turns)
                     // 下面这几条都等于对话页上已有的一个入口，一轮在跑时也当场开（同终端）
-                    AppRun.RENAME -> s.sessionId?.let { engine.rename(it, OptionPick.retitle(line.words)) }
+                    // 只打 /rename：照终端说一句用法（主线 MV-3 起不再让 AI 起标题）
+                    AppRun.RENAME -> when (val how = OptionPick.retitle(line.words)) {
+                        null -> say(context.getString(R.string.rename_usage))
+                        else -> s.sessionId?.let { engine.rename(it, how) }
+                    }
                     AppRun.SESSIONS -> ui.openDrawer()
                     AppRun.JUMP -> ui.openSheet(SHEET_STATUS_JUMPS)
                     AppRun.FILES -> ui.openFiles()

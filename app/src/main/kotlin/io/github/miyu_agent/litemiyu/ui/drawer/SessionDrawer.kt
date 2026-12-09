@@ -134,7 +134,7 @@ fun SessionDrawer(
     val pick = remember(picking, listed) { picking.keep(listed.mapTo(HashSet()) { it.sessionId }) }
     renaming?.let { r ->
         // 没说过话的会话（核心列表里没有标题、也没有第一句话）没有可起的标题，不给「重新生成标题」
-        RenameDialog(r.title, canRetitle = r.title != null, onDone = { how ->
+        RenameDialog(r.title, onDone = { how ->
             renaming = null
             onRename?.invoke(r, how)
         }, onDismiss = { renaming = null })

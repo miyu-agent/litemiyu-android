@@ -9,7 +9,7 @@
     <string name="cmd_nothing_to_stop">沒有執行中的任務</string>
     <string name="cmd_no_preset">沒有預設集「%1$s」</string>
     <string name="cmd_new_default_only">手機上新開的對話使用預設預設集。要用別的預設集，請在設定裡修改預設預設集。</string>
-    <string name="cmd_rename">重新命名對話；只輸入 /rename 時由 AI 重新生成標題，/rename - 清除標題</string>
+    <string name="cmd_rename">重新命名對話：/rename &lt;新名字&gt;，/rename - 清除標題</string>
     <string name="cmd_sessions">列出對話並切換</string>
     <string name="cmd_jump">列出你在這個對話裡發過的訊息並跳轉</string>
     <string name="cmd_files">檢視這個對話修改過的檔案和差異</string>

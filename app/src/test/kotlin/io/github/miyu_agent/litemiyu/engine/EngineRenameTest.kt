@@ -138,26 +138,6 @@ class EngineRenameTest {
     }
 
     @Test
-    fun messagesWaitWhileTheAiWritesATitle() = harness { h ->
-        extraCaps = mapOf("rename" to 1)
-        run {
-            val peer = open()
-            withNotes(h) { notes ->
-                engine.rename(EngineHarness.SID, Retitle.Ai)
-                val r = peer.expect("_litemiyu/session/rename")
-                assertEquals(true, r.getJSONObject("params").getBoolean("ai"))
-                await("working", read = { notes.toList() }, ok = { l: List<RenameNote> -> RenameNote.Working(EngineHarness.SID) in l })
-                // 起名时核心也算在忙：这时说的话排着，不发（发了核心回「还在忙」）
-                assertTrue(engine.send("等一下"))
-                peer.expectNothing()
-                peer.answer(r, Walk296.rename("rename-ai"))
-                val prompt = skipLists(peer, mapOf(EngineHarness.SID to "收到🙂 Assistant: 收"))
-                assertEquals("session/prompt", prompt.getString("method"))
-            }
-        }
-    }
-
-    @Test
     fun anOldCoreGetsNoRenameRequest() = harness { h ->
         run {
             val peer = open()

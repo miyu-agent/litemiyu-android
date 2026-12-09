@@ -8,13 +8,12 @@
     <string name="rename">重新命名</string>
     <string name="export_menu">匯出…</string>
     <string name="session_delete">刪除</string>
-    <string name="rename_retitle">重新生成標題</string>
+    <string name="rename_usage">用法：/rename &lt;新名字&gt;，/rename - 清除標題</string>
     <string name="rename_clear_ask">清除標題？</string>
     <string name="rename_clear_text">對話列表裡改回顯示第一句話。</string>
     <string name="rename_clear">清除</string>
     <string name="rename_done">已改名：%1$s</string>
     <string name="rename_removed">已清除標題</string>
-    <string name="rename_retitling">正在重新生成標題…</string>
     <string name="rename_queued">這一輪還在回答，回答完以後改名</string>
     <string name="session_id_copied">已複製對話編號</string>
 

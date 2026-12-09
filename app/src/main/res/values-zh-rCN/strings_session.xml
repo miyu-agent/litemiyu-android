@@ -7,13 +7,12 @@
     <string name="rename">重命名</string>
     <string name="export_menu">导出…</string>
     <string name="session_delete">删除</string>
-    <string name="rename_retitle">重新生成标题</string>
+    <string name="rename_usage">用法：/rename &lt;新名字&gt;，/rename - 清除标题</string>
     <string name="rename_clear_ask">清除标题？</string>
     <string name="rename_clear_text">会话列表里改回显示第一句话。</string>
     <string name="rename_clear">清除</string>
     <string name="rename_done">已改名：%1$s</string>
     <string name="rename_removed">已清除标题</string>
-    <string name="rename_retitling">正在重新生成标题…</string>
     <string name="rename_queued">这一轮还在回答，回答完以后改名</string>
     <string name="session_id_copied">已复制会话编号</string>
 

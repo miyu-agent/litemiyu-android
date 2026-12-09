@@ -8,7 +8,7 @@
     <string name="cmd_nothing_to_stop">没有运行中的任务</string>
     <string name="cmd_no_preset">没有预设「%1$s」</string>
     <string name="cmd_new_default_only">手机上新开的会话使用默认预设。要用别的预设，请在设置里修改默认预设。</string>
-    <string name="cmd_rename">重命名会话；只输入 /rename 时由 AI 重新生成标题，/rename - 清除标题</string>
+    <string name="cmd_rename">重命名会话：/rename &lt;新名字&gt;，/rename - 清除标题</string>
     <string name="cmd_sessions">列出会话并切换</string>
     <string name="cmd_jump">列出你在这个会话里发过的消息并跳转</string>
     <string name="cmd_files">查看这个会话修改过的文件和差异</string>
