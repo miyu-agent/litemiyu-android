@@ -13,8 +13,11 @@ import io.github.miyu_agent.litemiyu.ui.side.SideSwipe
  * 它滚到头了、手指还在往同一个方向拖，剩下的才交给外面。这里是「交给外面」那一半的规矩（纯逻辑，单元测试照它测），
  * 接到 Compose 的嵌套滚动上的是 [SwipeHandoff]。
  *
- * - 往左（手指往左、里面滚到了最右边）：剩下的连着够 [slop] 就交给右侧边栏，之后这一下手势里横着的移动都给侧边栏（跟着手指走，往回拖就往回收），
- *   松手时照侧边栏自己的门槛开或收（[SideSwipe.settle]）。
+ * - 往左（手指往左、里面滚到了最右边）：剩下的连着够 [slop] 就交给右侧边栏，侧边栏先拉出这一截剩下的（[handed]，连没到 [slop] 时攒着的那几下），
+ *   之后这一下手势里横着的移动都给侧边栏（跟着手指走，往回拖就往回收），松手时照侧边栏自己的门槛开或收（[SideSwipe.settle]）。
+ *   攒着的那一截要算进去：往右交给会话列表时松手看的是整段剩下的（[rest]），往左原来扔掉了攒到 [slop] 的那一截（二三十到五十像素），
+ *   一下拖动开始时代码块已经在头上的，侧边栏拉出 0.48～0.49 就松手、合回去，什么都不发生，要再拖一两下才出来；往右同样的拖法第一下就开
+ *   （帮手一百三十四在模拟器上照真机的拖法量的：600 像素、0.6 秒，松手的速度 1000 像素每秒，没到 400dp 每秒的门槛，开不开全看拉出几成）。
  * - 往右（里面滚到了最左边）：左边的会话列表是 M3 的抽屉，没有让外面带着它跟手指走的入口；剩下的往右的记着，松手时照同一个门槛
  *   （剩下的有没有过抽屉宽的一半、松手的速度）定开不开。
  * - 里面又吃了（往回拖、离开了头）：连着的那一截断了，从零再算。
@@ -33,6 +36,10 @@ internal class Handoff {
     var rest = 0f
         private set
 
+    /** 交给右侧边栏那一下，侧边栏一下拉出多少（像素，往开的方向为正）：到那一刻为止连着剩下的那一整截。 */
+    var handed = 0f
+        private set
+
     private var slop = 1f
     private var swallow = false
     private var ended = true
@@ -42,6 +49,7 @@ internal class Handoff {
         this.slop = slop
         owner = Owner.NONE
         rest = 0f
+        handed = 0f
         swallow = false
         ended = false
     }
@@ -57,6 +65,7 @@ internal class Handoff {
         rest += dx
         if (hasSide && rest <= -slop) {
             owner = Owner.SIDE
+            handed = -rest
             return true
         }
         return false
@@ -108,6 +117,8 @@ internal class SwipeHandoff(private val side: SideState?, private val openDrawer
         if (!logic.leftover(consumed.x, available.x, side != null)) return Offset.Zero
         MotionTrace.frame { "HANDOFF side rest=${logic.rest.toInt()}" }
         side?.widthPx = widthPx
+        // 攒到交接为止的那一整截一起拉出来（[Handoff.handed]），同往右交给会话列表时算整段剩下的
+        side?.dragBy(logic.handed)
         return Offset(available.x, 0f)
     }
 
