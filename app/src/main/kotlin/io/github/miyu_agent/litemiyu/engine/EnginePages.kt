@@ -158,15 +158,20 @@ internal fun Engine.prependPage(chat: Chat, updates: List<SessionUpdate>) {
  * 变化（用量、标题、配置项）不要（载入时核心已经照整份给了）。最后一轮在这一段里是完整的，收尾（回答、时间线照做完的画）。纯函数，测试用。
  */
 internal fun replayPage(updates: List<SessionUpdate>, marks: Boolean, clock: () -> Long): List<ChatItem> {
-    val first = updates.firstNotNullOfOrNull { it.turnTag() } ?: return emptyList()
     val t = Transcript(clock)
-    t.startPage(first)
+    replayInto(t, updates, marks, clock)
+    if (t.firstTag == null) return emptyList()
+    t.closeLive()
+    return t.snapshot()
+}
+
+/** 一段接着重放进 [t]（连着的几段一段段放进同一份；头一段照它第一条带的轮号定开头的 key，[Transcript.startPage]）。 */
+internal fun replayInto(t: Transcript, updates: List<SessionUpdate>, marks: Boolean, clock: () -> Long) {
+    if (t.firstTag == null) updates.firstNotNullOfOrNull { it.turnTag() }?.let(t::startPage)
     for (u in updates) {
         u.turnTag()?.let { t.tag = it }
         Updates.apply(u, t, marks, {}, clock)
     }
-    t.closeLive()
-    return t.snapshot()
 }
 
 /** 正在看的会话里人说过的每一句（跳转消息的列表，核心列的，旧的在前）；不是分段载入的、取不成的是 null（页面照手里的行列）。 */
@@ -201,26 +206,30 @@ private suspend fun Engine.reachIn(chat: Chat, line: io.github.miyu_agent.litemi
         val stop = chat.transcript.firstTag
         if (stop == null || line.turn >= stop) return nearestKey(chat, line.turn)
         try {
-            val got = ArrayList<io.github.miyu_agent.litemiyu.acp.SessionUpdate>()
+            // 一段到了就重放进同一份（这几段连着），不攒着整段整段的报文：取很远的一句时一次几兆，攒到最后再放，3000 轮要攒上百兆（模拟器上 OOM）
+            val t = Transcript(wallClock)
             var first: io.github.miyu_agent.litemiyu.acp.HistoryPage? = null
+            var turns = 0
             var from: String? = cursor
             while (from != null) {
                 val page = c.history.from(id, from, REACH_TURNS, REACH_BYTES)
                 if (chat.paging !== p) return null
                 if (first == null) first = page
                 val cut = page.updates.indexOfFirst { (it.turnTag() ?: 0) >= stop }
-                if (cut >= 0) {
-                    got.addAll(page.updates.subList(0, cut))
-                    break
-                }
-                got.addAll(page.updates)
+                val take = if (cut >= 0) page.updates.subList(0, cut) else page.updates
+                replayInto(t, take, replayMarks, wallClock)
+                turns += take.turns()
+                if (cut >= 0) break
                 from = page.after.takeIf { page.moreAfter }
             }
             val head = first ?: return null
-            prependPage(chat, got)
+            t.closeLive()
+            val rows = t.snapshot()
+            if (rows.isNotEmpty()) chat.transcript.prepend(rows)
+            t.firstTag?.let { chat.transcript.firstTag = it }
             p.before = head.before
             p.more = head.more && head.before != null
-            p.turns += got.turns()
+            p.turns += turns
             showOlder(chat)
             if (chat === view) publish()
             return nearestKey(chat, line.turn)
