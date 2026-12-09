@@ -86,6 +86,8 @@
     SCENE-TOOLONG 同一句话头一次请求回 HTTP 400「上下文太长」（context_length_exceeded），核心自动压缩、再发，第二次照常答
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
     SCENE-AGENTWAIT 派一个子代理，它头一次请求 30 秒不出字（SCENE-WAIT）；派完再给它留一句言：右侧边栏那一行写「在等模型回答」「1 条消息还没读到」
+    SCENE-PREPCUT 先报一次 write 的调用、参数到一半，接着出一段回答，最后照「截掉了」（finish_reason length）结束：核心把准备了的那一步收掉
+                  （discarded），这时那一段回答还在长（帮手一百三十七随机测试撞到的先后，帮手一百三十九造）
     别的          说一句话结束；起标题的请求回一个短标题；压缩上下文要的摘要慢慢回（约 6 秒，看「正在压缩」那一行）
 
 GET <base_url>/models 回三个模型 m1、m2、opencode-go/deepseek-v4.1-flash（设置页加供应商、刷新模型、测试连接时核心会来取）；给了第三个参数 <个数> 时，
@@ -1224,6 +1226,17 @@ def prep_scene(msgs, step):
     return out
 
 
+def prepcut_scene(msgs):
+    """SCENE-PREPCUT：调用报到一半，后面又出字，截掉结束（见开头的说明）。"""
+    head = {"index": 0, "id": "call_scene_prepcut", "type": "function", "function": {"name": "write", "arguments": ""}}
+    out = [(delta({"role": "assistant", "tool_calls": [head]}), 0.3),
+           (delta({"role": "assistant", "tool_calls": [{"index": 0, "function": {"arguments": '{"file_path": "/tmp/半截✂️.txt", "conte'}}]}), 0.5)]
+    for k in range(8):
+        out.append((delta({"role": "assistant", "content": f"后面又说了第 {k + 1} 段话🙂\n\n"}), 0.25))
+    out.append((delta({}, "length", True), 0))
+    return out
+
+
 def web_scene(msgs, step):
     """自带的技能 web：技能的路径只从核心列出来的那一行取（新会话在系统提示里；会话中途装上的，核心在那一轮的话前面另交一份
     <skills-changed> 列表），读 SKILL.md，再跑 web.sh。"""
@@ -1288,7 +1301,7 @@ def scene_and_step(msgs):
     for key in ("SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-WIDE1", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-WIDE1", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREPCUT", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
                 "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
@@ -1366,6 +1379,8 @@ def script(req):
             if n == 1:
                 return "SCENE-TOOLONG"
         return text("压缩以后答上了📏")
+    if scene == "SCENE-PREPCUT":
+        return prepcut_scene(msgs) if step == 0 else text("截掉以后这一轮结束了✂️")
     if scene == "SCENE-PREP":
         return prep_scene(msgs, step)
     if scene == "SCENE-WAIT":
