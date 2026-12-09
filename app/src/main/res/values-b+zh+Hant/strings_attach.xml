@@ -14,6 +14,8 @@
     <string name="attach_still_working">附件還在處理中，處理好以後再發送。</string>
     <string name="attach_not_image">%1$s 不是可以傳送的圖片。</string>
     <string name="attach_unreadable">無法讀取 %1$s。</string>
+    <string name="attach_over_limit">圖片 %1$s 超出限制。\n大小上限 %2$s MB，最長邊上限 %3$d 畫素，請裁剪或壓縮後重試。</string>
+    <string name="attach_first_frame">%1$s 是超出限制的動圖，只附上了第一幀。</string>
     <string name="attach_too_many">一條訊息最多帶 9 張圖片和 9 個檔案。</string>
     <!-- 照 miyu-web too_long_attached：「这段话太长，已转成附件 {name}，按回车发送」 -->
     <string name="attach_text_to_file">這段文字太長，已轉成附件 %1$s</string>
@@ -47,9 +49,8 @@
     <string name="attach_web_not_image">圖片未載入：這個網址不是圖片</string>
     <string name="attach_web_refused">圖片未載入：只載入 HTTPS 網址</string>
     <string name="attach_web_failed">圖片載入失敗，點選重試</string>
-    <string name="attach_core_too_big">訊息未傳送：有一張圖片太大（PNG、JPEG 超過 40 MB，GIF、WebP 超過 5 MB），或者某一邊超過 8000 畫素。</string>
-    <string name="attach_core_unshrinkable">訊息未傳送：有一張圖片某一邊超過 2000 畫素，且無法縮小。請先縮小到每邊 2000 畫素以內。</string>
-    <string name="attach_core_not_image">訊息未傳送：有一個附件不是支援的圖片（PNG、JPEG、GIF、WebP）。</string>
+    <string name="attach_core_too_big">圖片超出限制，訊息未傳送。\n大小上限 %1$s MB，最長邊上限 %2$d 畫素，請裁剪或壓縮後重試。</string>
+    <string name="attach_core_not_image">有一張圖片不是支援的格式（PNG、JPEG、GIF、WebP），訊息未傳送</string>
     <string name="attach_core_unreadable">訊息未傳送：有一個附件無法讀取。</string>
     <!-- 照 miyu-web 附件包的 drop_here -->
     <string name="attach_drop_here">把檔案拖到這裡</string>

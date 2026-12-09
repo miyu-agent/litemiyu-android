@@ -9,9 +9,9 @@ import java.io.IOException
 import java.io.InputStream
 
 /**
- * 交出去以前认出读不全、解不开的图（docs/02 第七节第 7 条）：原样交的 PNG、JPEG（[ImageCodec.prepare] 的 passThrough）应用不解码，
+ * 交出去以前认出读不全、解不开的图（docs/02 第七节第 7 条）：原样交的图（[ImageCodec.prepare] 的 passThrough）应用不解码，
  * 重新编码的那条路上 BitmapFactory 对截短的图也照样交回一张（缺的地方是灰的），截短的、坏了的图原来一直走到核心那头才被拒，
- * 话还不准（核心对截短的 PNG 是宽容的，缩小以后报成「太大」）。认出来的照附件读不了说（[Attacher.Why.UNREADABLE]）。
+ * 话还不准。认出来的照附件读不了说（[Attacher.Why.UNREADABLE]）。
  *
  * - PNG（各版本）：照块一块一块往后跳到 IEND（只读、不解码，[pngComplete]），跳不到的算截短。不用 ImageDecoder：帮手八十二量到
  *   附上 36 MB 的 PNG 时用它解一遍，应用的 PSS 峰值 97.9 → 130.1 MB、Java 堆 16.8 → 47.6 MB（降采样了也一样），跳块的不多占。

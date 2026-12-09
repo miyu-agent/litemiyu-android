@@ -96,6 +96,8 @@ data class AgentCapabilities(
     val ignoredVersion: Int? = null,
     /** 核心有哪些语言、这一次用哪种（[CoreLanguages]）；没有这一格（现在的核心）是 null。 */
     val languages: CoreLanguages? = null,
+    /** 核心收图的上限（`_meta.litemiyu.picture`，主线 PX-1）；没有这一格的旧核心是 null（应用照 [PictureLimits.OLD_CORE] 办）。 */
+    val picture: PictureLimits? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -135,7 +137,30 @@ data class AgentCapabilities(
                 mcpVersion = lm?.int("mcp"),
                 ignoredVersion = lm?.int("ignored"),
                 languages = CoreLanguages.parse(lm),
+                picture = PictureLimits.parse(lm?.obj("picture")),
             )
+        }
+    }
+}
+
+/**
+ * 核心收一张图的上限（握手 `_meta.litemiyu.picture = {"maxBytes", "maxSide"}`，docs/01「变基到主线 e487f6b」）：文件不超过 [maxBytes] 字节、
+ * 宽和高都不超过 [maxSide] 像素。超过的核心整句不发（`attachment_too_big`），不再自己缩：应用附上图时自己缩到这里面（[io.github.miyu_agent.litemiyu.media.ImageCodec]）。
+ */
+data class PictureLimits(val maxBytes: Long, val maxSide: Int) {
+    companion object {
+        /**
+         * 握手里没有这一格的核心（PX-1 以前的）照这两个数办：那几版核心自己缩，收原图的上限比这宽，应用缩到这里面一定收；
+         * 刚起来、还没握过手时附上的图也照它（保守：之后握手给的上限只会是这么大或者更大时才不用再缩）。
+         */
+        val OLD_CORE = PictureLimits(5L * 1024 * 1024, 2000)
+
+        /** `picture` 那一格；没有、两个数缺一个或者不是正数的交回 null。 */
+        fun parse(p: JSONObject?): PictureLimits? {
+            val bytes = p?.long("maxBytes") ?: return null
+            val side = p.int("maxSide") ?: return null
+            if (bytes <= 0 || side <= 0) return null
+            return PictureLimits(bytes, side)
         }
     }
 }

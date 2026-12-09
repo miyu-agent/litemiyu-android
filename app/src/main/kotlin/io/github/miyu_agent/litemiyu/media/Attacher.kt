@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.media
 
 import android.net.Uri
+import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import io.github.miyu_agent.litemiyu.engine.Attachment
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,10 +33,13 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         }
     }
 
-    /** 没成的一件：[name] 是哪一个，[why] 是原因的种类。 */
-    data class Problem(val name: String, val why: Why)
+    /** 没成的一件：[name] 是哪一个，[why] 是原因的种类；超出限制的带着当时的上限（[limits]），话里要写这两个数。 */
+    data class Problem(val name: String, val why: Why, val limits: PictureLimits? = null)
 
-    enum class Why { NOT_IMAGE, UNREADABLE, TOO_MANY, TEXT_TO_FILE }
+    /**
+     * [TOO_BIG]：缩到最后一档还超过核心的上限；[FIRST_FRAME]：会动的图超了上限，附上的只有第一帧（附上了，说一句）；[TEXT_TO_FILE] 同样是附上了、说一句。
+     */
+    enum class Why { NOT_IMAGE, UNREADABLE, TOO_BIG, TOO_MANY, TEXT_TO_FILE, FIRST_FRAME }
 
     /** 等人点头的大文件（超过 [AttachRules.LARGE_FILE]）。 */
     data class Large(val uri: Uri, val name: String, val size: Long, val cwd: String)
@@ -80,21 +84,7 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
             val id = ids.getAndIncrement()
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "image"
             _drafts.update { it + Draft.Working(id, name, true) }
-            scope.launch {
-                val done = try {
-                    store.picture(id, uri)
-                } catch (e: ImageCodec.NotImage) {
-                    fail(id, name, Why.NOT_IMAGE, e)
-                    return@launch
-                } catch (e: IOException) {
-                    fail(id, name, Why.UNREADABLE, e)
-                    return@launch
-                } catch (e: SecurityException) {
-                    fail(id, name, Why.UNREADABLE, e)
-                    return@launch
-                }
-                finish(id, done)
-            }
+            scope.launch { picture(id, name) { store.picture(id, uri) } }
         }
     }
 
@@ -128,18 +118,11 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
                     fail(id, name, Why.UNREADABLE, e)
                     return@launch
                 }
-                val done = try {
-                    store.picture(id, Uri.fromFile(copy))
-                } catch (e: ImageCodec.NotImage) {
-                    fail(id, name, Why.NOT_IMAGE, e)
-                    return@launch
-                } catch (e: IOException) {
-                    fail(id, name, Why.UNREADABLE, e)
-                    return@launch
+                try {
+                    picture(id, name) { store.picture(id, Uri.fromFile(copy)) }
                 } finally {
                     copy.delete()
                 }
-                finish(id, done)
             }
         }
         if (files.isNotEmpty()) addFiles(files, cwd)
@@ -182,15 +165,11 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         val id = ids.getAndIncrement()
         _drafts.update { it + Draft.Working(id, file.name, true) }
         scope.launch {
-            val done = try {
-                store.picture(id, Uri.fromFile(file))
-            } catch (e: IOException) {
-                fail(id, file.name, Why.UNREADABLE, e)
-                return@launch
+            try {
+                picture(id, file.name) { store.picture(id, Uri.fromFile(file)) }
             } finally {
                 file.delete()
             }
-            finish(id, done)
         }
     }
 
@@ -287,6 +266,31 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         finish(id, done)
     }
 
+    /**
+     * 编一张图（[prepare]）放进第 [id] 格：不是图、读不了、缩到最后一档还超的拿掉这一格并说一句（同一批别的照旧）；只留了第一帧的
+     * 附上并说一句。上限照附上这一刻的（[AttachStore.limits]）。
+     */
+    private fun picture(id: Long, name: String, prepare: () -> AttachStore.Stored) {
+        val limits = store.limits()
+        val done = try {
+            prepare()
+        } catch (e: ImageCodec.NotImage) {
+            fail(id, name, Why.NOT_IMAGE, e)
+            return
+        } catch (e: ImageCodec.TooBig) {
+            fail(id, name, Why.TOO_BIG, e, limits)
+            return
+        } catch (e: IOException) {
+            fail(id, name, Why.UNREADABLE, e)
+            return
+        } catch (e: SecurityException) {
+            fail(id, name, Why.UNREADABLE, e)
+            return
+        }
+        finish(id, done.picture)
+        if (done.firstFrame) _problem.value = Problem(name, Why.FIRST_FRAME, limits)
+    }
+
     private fun finish(id: Long, a: Attachment) {
         var kept = false
         _drafts.update { list ->
@@ -304,9 +308,9 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
         if (!kept) store.discard(a)
     }
 
-    private fun fail(id: Long, name: String, why: Why, e: Exception) {
+    private fun fail(id: Long, name: String, why: Why, e: Exception, limits: PictureLimits? = null) {
         log("attach $why: ${e.javaClass.simpleName}")
         _drafts.update { list -> list.filterNot { it.id == id } }
-        _problem.value = Problem(name, why)
+        _problem.value = Problem(name, why, limits)
     }
 }

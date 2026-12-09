@@ -59,6 +59,7 @@ import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
 import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
+import io.github.miyu_agent.litemiyu.engine.pictureLimits
 import io.github.miyu_agent.litemiyu.engine.retryLoad
 import io.github.miyu_agent.litemiyu.engine.restore
 import io.github.miyu_agent.litemiyu.engine.undoLast
@@ -222,6 +223,7 @@ fun ChatScreen(
         LocalIme provides rememberIme(),
         LocalAwaiting provides pending.isNotEmpty(),
         LocalJustOpened provides justOpened,
+        LocalPictureLimits provides core.pictureLimits(),
     ) {
         Box(
             Modifier

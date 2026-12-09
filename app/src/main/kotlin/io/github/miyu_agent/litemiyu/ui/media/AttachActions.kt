@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import io.github.miyu_agent.litemiyu.ui.flash.Flash
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.media.AttachRules
@@ -140,6 +141,10 @@ fun AttachNotices(attacher: Attacher) {
             Attacher.Why.UNREADABLE -> context.getString(R.string.attach_unreadable, p.name)
             Attacher.Why.TOO_MANY -> context.getString(R.string.attach_too_many)
             Attacher.Why.TEXT_TO_FILE -> context.getString(R.string.attach_text_to_file, p.name)
+            Attacher.Why.FIRST_FRAME -> context.getString(R.string.attach_first_frame, p.name)
+            Attacher.Why.TOO_BIG -> (p.limits ?: PictureLimits.OLD_CORE).let {
+                context.getString(R.string.attach_over_limit, p.name, AttachRules.megabytes(it.maxBytes), it.maxSide)
+            }
         }
         Flash.show(context, text, long = true)
         attacher.clearProblem()

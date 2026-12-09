@@ -38,6 +38,8 @@ sealed interface CoreStatus {
         val ignored: Boolean = false,
         /** 核心声明的语言和这一次用的（docs/04-多语言.md）；没声明是 null：界面语言照它挑（[io.github.miyu_agent.litemiyu.platform.LanguageSync]）。 */
         val languages: io.github.miyu_agent.litemiyu.acp.CoreLanguages? = null,
+        /** 核心收图的上限（`_meta.litemiyu.picture`）；旧核心没有是 null：附上的图照 [pictureLimits] 缩。 */
+        val picture: io.github.miyu_agent.litemiyu.acp.PictureLimits? = null,
     ) : CoreStatus
 
     /** 核心退出了（崩溃、被系统结束、管道断了）。[code] 是退出码（还不知道时是 null），[stderrTail] 是标准错误的最后几行。 */
@@ -46,6 +48,10 @@ sealed interface CoreStatus {
     /** 起不来（找不到可执行文件、握手失败）。 */
     data class Failed(val reason: String) : CoreStatus
 }
+
+/** 附上的图要缩到的上限：握过手的照核心给的，没握手、旧核心照 [io.github.miyu_agent.litemiyu.acp.PictureLimits.OLD_CORE]。 */
+fun CoreStatus.pictureLimits(): io.github.miyu_agent.litemiyu.acp.PictureLimits =
+    (this as? CoreStatus.Ready)?.picture ?: io.github.miyu_agent.litemiyu.acp.PictureLimits.OLD_CORE
 
 /** 当前会话开没开成。 */
 sealed interface SessionStatus {

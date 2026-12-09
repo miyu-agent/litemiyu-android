@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.media
 
+import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
@@ -8,35 +9,56 @@ import java.util.Locale
 /** 附件的几条规矩（不碰 Android，单元测试直接测）。 */
 object AttachRules {
     /**
-     * 应用自己缩的图（GIF、WebP、HEIC 这些，和超过核心上限的 PNG、JPEG）长边缩到这么多像素以内：同核心自己缩到的（litemiyu2
-     * `picture::SEND_SIDE`，IM-1），核心收到以后不再缩第二遍。
+     * 这张图原样交给核心（只去掉照片里的说明，[ImageMeta]），还是应用自己解码、缩小、重新编码（docs/02 第七节第 6 条）：核心认得的格式
+     * （PNG、JPEG、GIF、WebP：核心只认这四种的文件头，约定「变基到主线 e487f6b」第二节）、文件不超过 [limits] 的大小、宽高都不超过它的边长、
+     * 方向是正的（[orientation] 是 EXIF 的方向，0、1 是正的；核心不转，转过的应用转正再编）原样交；别的一律应用自己缩到上限以内
+     * （HEIC、BMP 这些核心不认的也是）。[bytes] 不知道的是 -1（写完再看）。
      */
-    const val MAX_SIDE = 2000
+    fun passThrough(mime: String?, bytes: Long, width: Int, height: Int, orientation: Int, limits: PictureLimits): Boolean =
+        mime in PASS_TYPES && bytes <= limits.maxBytes && width in 1..limits.maxSide && height in 1..limits.maxSide &&
+            orientation in 0..1
 
-    /** 核心收 PNG、JPEG 原图的上限（litemiyu2 `picture::MAX_INPUT_BYTES`）。 */
-    const val CORE_INPUT_BYTES = 40L * 1024 * 1024
+    private val PASS_TYPES = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
 
     /**
-     * 原样交的 PNG、JPEG 最大多少字节：核心收原图的上限 [CORE_INPUT_BYTES]，核心自己缩到 2000 像素以内（只缩一遍）。发的时候边读文件边编
-     * base64 写进那一行（[io.github.miyu_agent.litemiyu.acp.ContentBlock.ImageFile]），不在内存里拼整张（原来整张拼进一行 JSON，36 MB 的
-     * PNG 在 192 MB 的堆上内存耗尽、应用崩了，帮手七十三；只放到 5 MB）。更大的应用自己缩到 [MAX_SIDE]。
+     * 核心量 JPEG 的宽高只看开头这么多字节（litemiyu2 `attach.rs` 的 `HEAD`，约定第二节）：帧头（SOF）在这以后的核心认不出、回
+     * `attachment_not_image`，这样的原样交不了，应用重新编（编出来的帧头在最前面）。
      */
-    const val PASS_BYTES = CORE_INPUT_BYTES
+    const val CORE_HEAD_BYTES = 256L * 1024
 
-    /** 核心收图每一边的上限（litemiyu2 `picture::MAX_SIDE`），超过的核心不收（`attachment_too_big`）。 */
-    const val CORE_MAX_SIDE = 8000
+    /** 重新编的 JPEG 先用的质量、降一档的质量。 */
+    const val QUALITY = 85
+    const val LOW_QUALITY = 70
+
+    /** 缩到上限以内时最长边最小缩到这么多（上限更小的照上限）：还超大小的不再往下缩（缩成糊的没有用），算超出限制。 */
+    const val MIN_SIDE = 1000
+
+    /** 缩的一档：最长边缩到 [side] 以内，JPEG 用 [quality]（PNG 无损，不看它）。 */
+    data class Rung(val side: Int, val quality: Int)
 
     /**
-     * 这张图原样交给核心（只去掉照片里的说明，[ImageMeta]），还是应用自己解码、缩小、重新编码：PNG、JPEG 不超过 [PASS_BYTES] 的
-     * 原样交（核心 IM-1 起自己缩到 2000 像素以内），别的格式、更大的应用自己缩（不让人碰到核心拦下）。[bytes] 不知道的是 0（写完再看）。
+     * 重新编码时一档一档试，编出来的文件不超过上限的大小就停（[ImageCodec.prepare]）：先照上限的边长、质量 [QUALITY]；JPEG 再降到
+     * [LOW_QUALITY]；再每次缩成四分之三，到 [MIN_SIDE]（上限更小的到上限）为止。最后一档还超的算超出限制。
      */
-    fun passThrough(mime: String?, bytes: Long, width: Int, height: Int): Boolean =
-        mime in PASS_TYPES && bytes in 0..PASS_BYTES && width in 1..CORE_MAX_SIDE && height in 1..CORE_MAX_SIDE
+    fun rungs(png: Boolean, maxSide: Int): List<Rung> {
+        val floor = minOf(MIN_SIDE, maxSide)
+        val out = ArrayList<Rung>()
+        out += Rung(maxSide, QUALITY)
+        if (!png) out += Rung(maxSide, LOW_QUALITY)
+        var side = maxSide * 3 / 4
+        while (side >= floor) {
+            out += Rung(side, if (png) QUALITY else LOW_QUALITY)
+            side = side * 3 / 4
+        }
+        return out
+    }
 
-    private val PASS_TYPES = setOf("image/jpeg", "image/png")
-
-    /** 编码以后超过这个数就降质量、再缩（给核心的上限留余量）。 */
-    const val TARGET_BYTES = 4L * 1024 * 1024
+    /** 上限的大小给人看（MB，1024 进位）：整数的不带小数（`5`），别的一位小数（`1.5`）。 */
+    fun megabytes(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        val r = Math.round(mb * 10) / 10.0
+        return if (r == Math.floor(r)) r.toLong().toString() else String.format(Locale.ROOT, "%.1f", r)
+    }
 
     /** 大于它的文件拷之前先问一句。 */
     const val LARGE_FILE = 50L * 1024 * 1024

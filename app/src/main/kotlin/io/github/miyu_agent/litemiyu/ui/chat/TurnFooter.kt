@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,11 +41,16 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.TurnUsage
 import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.AttachProblem
+import io.github.miyu_agent.litemiyu.acp.PictureLimits
+import io.github.miyu_agent.litemiyu.media.AttachRules
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/** 核心收图的上限（握手的 `picture`）：核心回 `attachment_too_big` 时那句话里写这两个数（ChatScreen 照这个核心的给）。 */
+val LocalPictureLimits = compositionLocalOf { PictureLimits.OLD_CORE }
 
 /**
  * 一轮下面的那一行（docs/02 第七节第 1、3 条）：开头一个小图标，`时间 · 供应商/模型 · 用时 · token · 缓存命中率 · 每秒 token`，
@@ -81,8 +87,9 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
             TurnOutcome.CoreExited -> Outcome(stringResource(R.string.core_exited_turn), c.error)
             is TurnOutcome.Failed -> {
                 val why = when (AttachProblem.of(o.message, o.errorClass)) {
-                    AttachProblem.TOO_BIG -> stringResource(R.string.attach_core_too_big)
-                    AttachProblem.UNSHRINKABLE -> stringResource(R.string.attach_core_unshrinkable)
+                    AttachProblem.TOO_BIG -> LocalPictureLimits.current.let {
+                        stringResource(R.string.attach_core_too_big, AttachRules.megabytes(it.maxBytes), it.maxSide)
+                    }
                     AttachProblem.NOT_IMAGE -> stringResource(R.string.attach_core_not_image)
                     AttachProblem.UNREADABLE -> stringResource(R.string.attach_core_unreadable)
                     null -> stringResource(R.string.failed, o.message)

@@ -13,6 +13,8 @@
     <string name="attach_still_working">Attachments are still being processed. Send again when they are ready.</string>
     <string name="attach_not_image">%1$s is not an image that can be sent.</string>
     <string name="attach_unreadable">%1$s could not be read.</string>
+    <string name="attach_over_limit">The image %1$s is over the limit.\nThe size limit is %2$s MB and the longest side limit is %3$d pixels. Crop or compress it and try again.</string>
+    <string name="attach_first_frame">%1$s is an animated image over the limit, so only its first frame is attached.</string>
     <string name="attach_too_many">A message can include at most 9 images and 9 files.</string>
     <!-- 照 miyu-web too_long_attached：「This message was too long, so it is now the attachment {name}」（它在发送时转，这里在粘贴、分享时转） -->
     <string name="attach_text_to_file">This text was too long, so it is now the attachment %1$s</string>
@@ -49,9 +51,8 @@
     <string name="attach_web_not_image">Image not loaded: the address is not an image</string>
     <string name="attach_web_refused">Image not loaded: only HTTPS addresses are loaded</string>
     <string name="attach_web_failed">Image could not be loaded. Tap to try again</string>
-    <string name="attach_core_too_big">The message was not sent: an image is too large (a PNG or JPEG over 40 MB, a GIF or WebP over 5 MB) or has a side longer than 8000 pixels.</string>
-    <string name="attach_core_unshrinkable">The message was not sent: an image has a side over 2000 pixels and can\'t be scaled down. Scale it down to 2000 pixels per side or less first.</string>
-    <string name="attach_core_not_image">The message was not sent: an attachment is not a supported image (PNG, JPEG, GIF, or WebP).</string>
+    <string name="attach_core_too_big">An image is over the limit, so the message wasn\'t sent.\nThe size limit is %1$s MB and the longest side limit is %2$d pixels. Crop or compress it and try again.</string>
+    <string name="attach_core_not_image">An image isn\'t in a supported format (PNG, JPEG, GIF, WebP), so the message wasn\'t sent</string>
     <string name="attach_core_unreadable">The message was not sent: an attachment could not be read.</string>
     <!-- 照 miyu-web 附件包的 drop_here -->
     <string name="attach_drop_here">Drop files here</string>

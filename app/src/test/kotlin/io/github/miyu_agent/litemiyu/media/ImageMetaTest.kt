@@ -27,32 +27,29 @@ class ImageMetaTest {
     // 图像的数据里有 FF 00、FF D9 也照拷
     private val scan = byteArrayOf(0x12, 0xFF.toByte(), 0x00, 0x34, 0xFF.toByte(), 0xD9.toByte())
 
-    private fun strip(bytes: ByteArray, orientation: Int): ByteArray =
-        ByteArrayOutputStream().also { ImageMeta.stripJpeg(ByteArrayInputStream(bytes), it, orientation) }.toByteArray()
+    private fun strip(bytes: ByteArray): ByteArray = ByteArrayOutputStream().also { ImageMeta.stripJpeg(ByteArrayInputStream(bytes), it) }.toByteArray()
+
+    private fun sofEnd(bytes: ByteArray): Long = ImageMeta.stripJpeg(ByteArrayInputStream(bytes), ByteArrayOutputStream())
 
     @Test
     fun aJpegLosesExifXmpAndCommentsButKeepsTheImage() {
         val photo = soi + jfif + gps + xmp + icc + comment + dqt + sof + sos + scan
-        val out = strip(photo, 1)
+        val out = strip(photo)
         assertArrayEquals(soi + jfif + icc + dqt + sof + sos + scan, out)
         assertFalse(String(out).contains("北纬"))
         assertFalse(String(out).contains("拍摄地点"))
     }
 
     @Test
-    fun aTurnedPhotoKeepsOnlyItsOrientation() {
-        // 相机的 JPEG 常常没有 JFIF、一开头就是 EXIF：方向那一段放在最前面
-        val photo = soi + gps + dqt + sof + sos + scan
-        val out = strip(photo, 6)
-        val exif = ImageMeta.minimalExif(6)
-        assertArrayEquals(soi + exif + dqt + sof + sos + scan, out)
-        assertEquals(0xE1, exif[1].toInt() and 0xFF)
-        assertEquals(exif.size - 2, ((exif[2].toInt() and 0xFF) shl 8) or (exif[3].toInt() and 0xFF))
-        assertEquals(6, exif[exif.size - 7].toInt())
-        assertTrue(ImageMeta.swapsSides(6))
-        assertFalse(ImageMeta.swapsSides(3))
-        // 有 JFIF 的接在 JFIF 后面
-        assertArrayEquals(soi + jfif + exif + dqt + sof + sos + scan, strip(soi + jfif + gps + dqt + sof + sos + scan, 6))
+    fun theFrameHeaderEndIsCountedInTheStrippedFile() {
+        // 去掉的 EXIF 不算：核心读的是去掉以后的文件
+        val photo = soi + jfif + gps + xmp + icc + dqt + sof + sos + scan
+        assertEquals((soi + jfif + icc + dqt + sof).size.toLong(), sofEnd(photo))
+        // 前面一大段颜色（APP2）留着：帧头落在核心读的那一截以外
+        val big = seg(0xE2, ByteArray(60_000)).let { it + it + it + it + it }
+        assertTrue(sofEnd(soi + jfif + big + dqt + sof + sos + scan) > AttachRules.CORE_HEAD_BYTES)
+        // DHT（C4）不是帧头；没有帧头的是 -1
+        assertEquals(-1L, sofEnd(soi + jfif + seg(0xC4, ByteArray(20)) + sos + scan))
     }
 
     private fun chunk(type: String, data: ByteArray): ByteArray {
@@ -87,26 +84,56 @@ class ImageMetaTest {
 
     @Test(expected = IOException::class)
     fun aCutJpegIsRefused() {
-        strip(soi + jfif + seg(0xE1, ByteArray(40)).copyOf(20), 1)
+        strip(soi + jfif + seg(0xE1, ByteArray(40)).copyOf(20))
+    }
+
+    private fun webp(vararg chunks: ByteArray): ByteArray {
+        val body = "WEBP".toByteArray(Charsets.ISO_8859_1) + chunks.fold(ByteArray(0)) { a, b -> a + b }
+        val n = body.size
+        return "RIFF".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(n.toByte(), (n ushr 8).toByte(), (n ushr 16).toByte(), (n ushr 24).toByte()) + body
+    }
+
+    private fun riff(type: String, data: ByteArray): ByteArray {
+        val n = data.size
+        val pad = if (n % 2 == 1) byteArrayOf(0) else ByteArray(0)
+        return type.toByteArray(Charsets.ISO_8859_1) + byteArrayOf(n.toByte(), (n ushr 8).toByte(), (n ushr 16).toByte(), (n ushr 24).toByte()) + data + pad
     }
 
     @Test
-    fun onlyPngAndJpegWithinTheCoreLimitsGoAsTheyAre() {
-        // 截图、几 MB 的照片：原样交，边长超过 2000 的核心缩
-        assertTrue(AttachRules.passThrough("image/jpeg", 3L * 1024 * 1024, 4000, 3000))
-        assertTrue(AttachRules.passThrough("image/png", AttachRules.PASS_BYTES, 8000, 8000))
-        // 大小查不到（0、写完再看）的也先试
-        assertTrue(AttachRules.passThrough("image/jpeg", 0, 640, 480))
-        // 36 MB 的 PNG 原样交（帮手七十四起发的时候边读边写，不在内存里拼整张；核心收原图到 40 MB）
-        assertTrue(AttachRules.passThrough("image/png", 36L * 1024 * 1024, 4000, 3000))
-        // 超过核心上限的、边长超过核心上限的、别的格式：应用自己缩到 2000
-        assertFalse(AttachRules.passThrough("image/png", 41L * 1024 * 1024, 4000, 3000))
-        assertFalse(AttachRules.passThrough("image/jpeg", AttachRules.PASS_BYTES + 1, 4000, 3000))
-        assertFalse(AttachRules.passThrough("image/jpeg", 1024, 8001, 10))
-        assertFalse(AttachRules.passThrough("image/gif", 1024, 100, 100))
-        assertFalse(AttachRules.passThrough("image/webp", 1024, 100, 100))
-        assertFalse(AttachRules.passThrough("image/heif", 1024, 100, 100))
-        assertFalse(AttachRules.passThrough(null, 1024, 100, 100))
-        assertEquals(2000, AttachRules.MAX_SIDE)
+    fun aWebpLosesExifAndXmpAndItsFlags() {
+        // 扩展头：标记 0x2C（ICC 0x20、EXIF 0x08、XMP 0x04）、三个保留字节、宽高
+        val vp8x = riff("VP8X", byteArrayOf(0x2C, 0, 0, 0, 99, 0, 0, 49, 0, 0))
+        val iccp = riff("ICCP", "颜色".toByteArray())
+        val image = riff("VP8L", ByteArray(101) { (it * 3).toByte() })
+        val exif = riff("EXIF", "MM\u0000*北纬35度📍".toByteArray())
+        val xmp = riff("XMP ", "<x:xmpmeta>拍摄地点</x:xmpmeta>".toByteArray())
+        val photo = webp(vp8x, iccp, image, exif, xmp)
+        val out = ByteArrayOutputStream().also { o -> ImageMeta.stripWebp({ ByteArrayInputStream(photo) }, o) }.toByteArray()
+        val vp8xClean = vp8x.copyOf().also { it[8] = 0x20 }
+        assertArrayEquals(webp(vp8xClean, iccp, image), out)
+        assertFalse(String(out).contains("北纬"))
+    }
+
+    @Test
+    fun animationIsReadFromTheHeadersOnly() {
+        fun gif(frames: Int): ByteArray {
+            // 头、逻辑屏幕（带 2 色的全局颜色表）、一个注释扩展、frames 帧（每帧一个图像块、一段数据）、结尾
+            val head = "GIF89a".toByteArray(Charsets.ISO_8859_1) + byteArrayOf(10, 0, 10, 0, 0x80.toByte(), 0, 0) + ByteArray(6)
+            val note = byteArrayOf(0x21, 0xFE.toByte(), 3) + "动".toByteArray() + byteArrayOf(0)
+            val frame = byteArrayOf(0x2C, 0, 0, 0, 0, 10, 0, 10, 0, 0, 2, 2, 0x4C, 0x01, 0)
+            var out = head + note
+            repeat(frames) { out += frame }
+            return out + byteArrayOf(0x3B)
+        }
+        assertFalse(ImageMeta.animated(ByteArrayInputStream(gif(1)), "image/gif"))
+        assertTrue(ImageMeta.animated(ByteArrayInputStream(gif(3)), "image/gif"))
+        val still = webp(riff("VP8X", byteArrayOf(0x10, 0, 0, 0, 9, 0, 0, 9, 0, 0)), riff("VP8L", ByteArray(5)))
+        val moving = webp(riff("VP8X", byteArrayOf(0x12, 0, 0, 0, 9, 0, 0, 9, 0, 0)), riff("ANIM", ByteArray(6)))
+        assertFalse(ImageMeta.animated(ByteArrayInputStream(still), "image/webp"))
+        assertTrue(ImageMeta.animated(ByteArrayInputStream(moving), "image/webp"))
+        assertFalse(ImageMeta.animated(ByteArrayInputStream(webp(riff("VP8 ", ByteArray(10)))), "image/webp"))
+        // 别的格式、截断的：不算会动
+        assertFalse(ImageMeta.animated(ByteArrayInputStream(soi + jfif), "image/jpeg"))
+        assertFalse(ImageMeta.animated(ByteArrayInputStream(gif(2).copyOf(20)), "image/gif"))
     }
 }

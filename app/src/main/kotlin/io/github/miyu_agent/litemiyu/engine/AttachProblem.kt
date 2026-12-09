@@ -6,10 +6,8 @@ package io.github.miyu_agent.litemiyu.engine
  * 附件的文件在应用这头就读不了的，分类是 [Engine.ATTACHMENT_UNREADABLE]。
  */
 enum class AttachProblem(val code: String) {
+    /** 超过核心的上限（握手的 `picture`）：应用附上时已经缩到上限以内，算错了、竞态、上限比附上时小了才会碰到。 */
     TOO_BIG("attachment_too_big"),
-
-    /** GIF、WebP 一边超过 2000 像素、核心缩不了（核心 IM-1 起；应用自己发的这两种先缩好了，旧会话里存着的重发时才会碰到）。 */
-    UNSHRINKABLE("attachment_unshrinkable"),
     NOT_IMAGE("attachment_not_image"),
     UNREADABLE("attachment_unreadable");
 

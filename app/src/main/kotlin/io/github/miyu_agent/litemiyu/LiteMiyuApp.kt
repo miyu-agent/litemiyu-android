@@ -8,6 +8,7 @@ import io.github.miyu_agent.litemiyu.acp.Implementation
 import io.github.miyu_agent.litemiyu.engine.AndroidCore
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.LocalFailure
+import io.github.miyu_agent.litemiyu.engine.pictureLimits
 import io.github.miyu_agent.litemiyu.engine.WorkDirs
 import io.github.miyu_agent.litemiyu.engine.defaultDirChanged
 import io.github.miyu_agent.litemiyu.engine.switchTo
@@ -131,6 +132,8 @@ class LiteMiyuApp : Application() {
             isForeground = { visibility.foreground.value },
             discard = attacher::discardFiles,
         )
+        // 附上的图缩到这个核心握手给的上限以内
+        attachStore.limits = { engine.core.value.pictureLimits() }
         // 回到上次正在看的会话；正在看的换了就记下来
         val last = LastSession(this)
         // 设置页上应用自己认出来的失败（核心退出了、回答读不懂）照界面语言写，不给人看英文的异常名

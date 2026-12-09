@@ -3,6 +3,7 @@ package io.github.miyu_agent.litemiyu.media
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
+import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import io.github.miyu_agent.litemiyu.engine.Attachment
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -30,14 +31,24 @@ class AttachStore(private val resolver: ContentResolver, val root: File) {
         }
     }
 
-    /** 一张图编好放进 `pending/`。 */
-    fun picture(id: Long, uri: Uri): Attachment.Picture {
+    /**
+     * 核心收图的上限（握手的 `picture`）：应用起来时还没有核心，由 Application 接上 `Engine` 以后换成读它的（没握手、旧核心照
+     * [PictureLimits.OLD_CORE]）。附上的那一刻读一次。
+     */
+    @Volatile
+    var limits: () -> PictureLimits = { PictureLimits.OLD_CORE }
+
+    /** 编好的一张图；[firstFrame]：原来会动、超了上限，只留了第一帧（[ImageCodec.Prepared.firstFrame]）。 */
+    data class Stored(val picture: Attachment.Picture, val firstFrame: Boolean)
+
+    /** 一张图编好放进 `pending/`（缩到核心的上限以内，[ImageCodec.prepare]）。 */
+    fun picture(id: Long, uri: Uri): Stored {
         pending.mkdirs()
         // 大小只用来先认出超过核心上限的（不用读两遍）；查不到的写完再看
         val size = if (uri.scheme == "file") uri.path?.let { File(it).length() } ?: -1L else describe(uri).second
         val open = ImageCodec.opener(resolver, uri)
-        val p = ImageCodec.prepare(open, File(pending, "pic-$id"), uri.toString(), size) { mime -> ImageCheck.complete(resolver, uri, open, mime) }
-        return Attachment.Picture(id, p.file.path, p.mimeType, p.width, p.height, p.file.length())
+        val p = ImageCodec.prepare(open, File(pending, "pic-$id"), uri.toString(), limits(), size) { mime -> ImageCheck.complete(resolver, uri, open, mime) }
+        return Stored(Attachment.Picture(id, p.file.path, p.mimeType, p.width, p.height, p.file.length()), p.firstFrame)
     }
 
     /** 打开别的应用给的地址（读权限只在这一下有效的，当场打开，[spool] 在后台读完）。 */
