@@ -84,7 +84,8 @@ class Attacher(private val store: AttachStore, private val log: (String) -> Unit
             val id = ids.getAndIncrement()
             val name = uri.lastPathSegment?.substringAfterLast('/') ?: "image"
             _drafts.update { it + Draft.Working(id, name, true) }
-            scope.launch { picture(id, name) { store.picture(id, uri) } }
+            // 提示里写文件的名字：系统的图片选择器给的地址最后一段是编号（「1000000030」），照提供者给的显示名写
+            scope.launch { picture(id, store.describe(uri).first) { store.picture(id, uri) } }
         }
     }
 
