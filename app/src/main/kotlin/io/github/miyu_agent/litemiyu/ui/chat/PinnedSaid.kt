@@ -50,12 +50,14 @@ fun PinnedSaid(items: List<ChatItem>, follower: Follower, onJump: (String) -> Un
     val state = follower.state
     val heightPx = with(LocalDensity.current) { PINNED_DP.dp.toPx() }
     val now by rememberUpdatedState(items)
+    // 滚动时每一帧都挑一次：两张表跟着列表变（[PinnedIndex]），每帧只看得见的那几行
+    val index = remember { PinnedIndex() }
     val said by remember(follower) {
         derivedStateOf {
             if (!state.canScrollBackward) return@derivedStateOf null
             val info = state.layoutInfo
             val view = info.viewportEndOffset - info.viewportStartOffset - follower.extendPx
-            PinnedPick.pick(now, info.visibleItemsInfo, view, follower.shown.floatValue, heightPx)
+            PinnedPick.pick(now, info.visibleItemsInfo, view, follower.shown.floatValue, heightPx, index)
         }
     }
     // 量的时候（[MotionTrace]）记一行钉没钉：核对钉和不钉来回变的那一帧正文动没动（docs/02 第二十八节第 1 条）
@@ -127,15 +129,15 @@ internal object PinnedPick {
      */
     fun margin(view: Int, cover: Float): Float = if (view < cover * MIN_VIEW_COVERS) 0f else cover
 
-    fun pick(items: List<ChatItem>, rows: List<LazyListItemInfo>, view: Int, shown: Float, cover: Float): ChatItem.User? {
+    /** [index] 是这个列表上一次挑时用的表（[PinnedIndex]）：没变的列表不再建，变了的只补变了的那一截；不给的现建一份。 */
+    fun pick(items: List<ChatItem>, rows: List<LazyListItemInfo>, view: Int, shown: Float, cover: Float, index: PinnedIndex = PinnedIndex()): ChatItem.User? {
         if (view < cover * MIN_VIEW_COVERS) return null
-        val at = HashMap<Any, Int>(items.size * 2)
-        items.forEachIndexed { i, it -> at[it.key] = i }
+        val at = index.of(items)
         var top: Int? = null
         var topY = Float.MAX_VALUE
         val bottoms = HashMap<Int, Float>()
         for (r in rows) {
-            val i = at[r.key] ?: continue
+            val i = at.row(r.key) ?: continue
             val bottom = view - r.offset + shown
             val upper = bottom - r.size
             bottoms[i] = bottom
@@ -145,7 +147,7 @@ internal object PinnedPick {
             }
         }
         val t = top ?: return null
-        val u = (t downTo 0).firstOrNull { items[it] is ChatItem.User } ?: return null
+        val u = at.userAtOrBefore(t).takeIf { it >= 0 } ?: return null
         if (u == t) return null
         val b = bottoms[u]
         if (b != null && b > cover) return null
