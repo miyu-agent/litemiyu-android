@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 文件访问（首次引导的第三步、设置里的「文件访问」） -->
-    <string name="files_why">让 AI 能读写手机上的文件：LiteMiyu 运行的命令和文件工具要有这项权限，才能处理共享存储里的下载、文档、照片这些文件。</string>
+    <string name="files_why">允许以后，AI 可以读取、修改、删除手机存储里的文件（照片、下载、文档等），删除的文件无法恢复。不允许的话，AI 只能在 LiteMiyu 自己的文件夹里工作。</string>
     <string name="files_granted_dir">已经允许。新会话默认在 %1$s 里工作。</string>
     <string name="files_granted">已经允许。</string>
-    <string name="files_not_granted">还没有允许。新会话只能在 LiteMiyu 自己的文件夹里工作，别的应用看不到那里的文件。</string>
+    <string name="files_not_granted">还没有允许。LiteMiyu 自己文件夹里的文件，别的应用看不到。</string>
     <string name="files_grant_all">允许访问所有文件</string>
     <string name="files_grant_storage">允许访问存储</string>
     <string name="files_grant_short">允许访问</string>

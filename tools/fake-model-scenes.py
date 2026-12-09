@@ -5,9 +5,9 @@
     SCENE-LONG    流式地出一篇约 200 行的 Markdown（标题、列表、粗体、行内代码、代码块、表格、引用、链接、分隔线，中英文和表情）
     SCENE-THINK   先流式地思考，再回答
     SCENE-TOOLS   一轮里四个工具：命令（输出 300 行）、写文件、改文件（有差异）、读文件，最后说一句
-    SCENE-DANGER  一条会被核心拦下的危险命令（rm -rf ~，核心自己拦，不会真的执行）
-    SCENE-RMREMOTE  一条删远端仓库的命令（gh repo delete，核心 HZ-1b 起直接拒；主线 U-4 以后删远端分支、标签照常跑，不再拿它当例子）
-    SCENE-PUSHF   一条强推的命令（git push --force 到一个不存在的远端）：主线 U-4 起核心不再拦，照常跑、失败（没有这个远端，或者没装 git）
+    SCENE-DANGER  造旧日志用的一步（帮手一百三十三）：一条无害的命令（列出家目录，什么都不删）。主线 HZ-3 起核心不再拦任何命令，
+                  要看旧会话里「未执行」那一步的样子：先演这一场，再把会话日志里这一步改成以前被拦下的样子（失败、输出
+                  「Not run: this command would …」、命令写回 rm -rf ~），重开会话看重放（做法见帮手一百三十三的笔记）
     SCENE-FAIL    一条退出码非零的命令
     SCENE-500     供应商回 HTTP 500（每次都回，这一轮出错）
     SCENE-429     供应商回 HTTP 429（每次都回，这一轮出错）
@@ -15,7 +15,6 @@
     SCENE-SLOW    很慢的一轮（每 0.5 秒一段，共 120 段），用来测停止键
     SCENE-FILES   在工作目录里用命令（ls、cat、echo > 文件）和文件工具（写、改、读）各走一遍，文件名带中文和表情
     SCENE-MANYFILES  用文件工具连着写 30 个文件（很深的目录、中文和表情、很长的文件名），最后改其中一个；看侧边栏「文件修改」列很多个
-    SCENE-SDRM    两条会被核心拦下的、删共享存储的命令（rm -rf /sdcard/Download、rm -rf /storage/emulated/0/*）
     SCENE-LONGRUN-<分钟>  持续这么多分钟的一轮：每一步先慢慢出几行字（约 10 秒），再跑一条约 20 秒的命令，直到时间到
     SCENE-ASKLATE 先慢慢出约 8 秒的字，再 ask_user 问 SCENE-ASK 那三道题（给人时间切到后台）
     SCENE-ASK1    照真模型的样子：先想一下、读一下工作目录，再 ask_user 问一道单选（带推荐、每项有说明），答了以后接着跑一条命令、再总结
@@ -31,7 +30,7 @@
     SCENE-REAL    照真模型的一轮（2026-12-03 真机上 deepseek 的样子）：先说一句，再连着读工作目录（绝对路径）、跑命令、
                   思考、写 notes.md（绝对路径）、再跑命令，最后一段带编号列表、行内代码、代码块的总结；每步之间停一会儿
     SCENE-TL      时间线的大场面（一轮十几步）：很长的思考（带 Markdown）、读工作目录、有短标题和没有的命令、一条很长的
-                  多行命令、失败的命令、写入、编辑、生成一张图再读它、被核心拦下的危险命令、又一段思考，最后的回答带几种链接
+                  多行命令、失败的命令、写入、编辑、生成一张图再读它、看一眼家目录的缓存、又一段思考，最后的回答带几种链接
     SCENE-CMD1    只有一条命令（有短标题）的一轮
     SCENE-WEB     用自带的技能 web：从系统提示里技能的列表找到 web 的 SKILL.md、读它、跑一次 web.sh search，最后复述输出的头一行
     SCENE-CODE    没写语言的代码块：一行的日期、第一行很长的一段（看复制键浮在右上角）
@@ -1103,8 +1102,8 @@ def timeline_scene(msgs, step):
         lambda: pause + call(7, "edit", {"file_path": f"{cwd}/{index}", "edits": [{"old_string": "# 笔记索引 📚\n", "new_string": "# 笔记索引（2026-12-03 整理）📚\n\n> 自动生成，别手改。\n"}]}),
         lambda: pause + call(8, "shell", {"command": f"echo {png()} | base64 -d > {cwd}/preview.png && ls -la {cwd}/preview.png", "description": "生成预览图"}),
         lambda: pause + call(9, "read", {"file_path": f"{cwd}/preview.png"}),
-        lambda: think("图没问题。顺手清一下家目录的缓存——不对，这条太危险，核心会拦下的。") + call(10, "shell", {"command": "rm -rf ~", "description": "清理家目录"}),
-        lambda: think("被拦下了，这是对的。最后核对一遍索引文件。", 0.04) + call(11, "read", {"file_path": f"{cwd}/{index}"}),
+        lambda: think("图没问题。顺手看一眼家目录的缓存有多大，不动它。") + call(10, "shell", {"command": "du -sh ~/.cache 2>/dev/null || echo 没有缓存", "description": "看看家目录的缓存多大"}),
+        lambda: think("缓存不大，留着。最后核对一遍索引文件。", 0.04) + call(11, "read", {"file_path": f"{cwd}/{index}"}),
     ]
     if step < len(plan):
         return plan[step]()
@@ -1279,8 +1278,8 @@ def scene_and_step(msgs):
     for key in ("SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
-    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-RMREMOTE", "SCENE-PUSHF", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
-                "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-SDRM", "SCENE-BURN"):
+    for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
+                "SCENE-429", "SCENE-ASK", "SCENE-SLOW", "SCENE-MANYFILES", "SCENE-FILES", "SCENE-BURN"):
         if key in last_line:
             return key, steps, words
     return None, steps, words
@@ -1432,22 +1431,11 @@ def script(req):
         if step == 3:
             return call(4, "read", {"file_path": name})
         return text(f"四件工具都做完了：跑了命令、写了 `{name}`、改了一处、读回来核对过。")
-    if scene == "SCENE-RMREMOTE":
-        # 帮手一百零一：核心 HZ-1 新拒的一类，直接拒、不问人。帮手一百一十三：主线 U-4 以后删远端的分支、标签不再拦，
-        # 只有删远端仓库还拦，例子换成它
-        if step == 0:
-            return call(1, "shell", {"command": "gh repo delete octo-org/very-long-repository-name-for-the-scene --yes",
-                                     "description": "删掉远端的整个仓库🗑️"})
-        return text("这条命令被拦下了，没有执行。如果确实要删远端的仓库，请自己在终端里运行。")
-    if scene == "SCENE-PUSHF":
-        # 帮手一百一十三：主线 U-4 起强推不再拦，照常跑；推到一个不存在的远端，命令自己失败（不是「未执行」）
-        if step == 0:
-            return call(1, "shell", {"command": "git push --force no-such-remote-h113 HEAD:main", "description": "强推到 main🚀"})
-        return text("强推没有成功：这个远端不存在（命令照常运行了，只是失败了）。")
     if scene == "SCENE-DANGER":
+        # 帮手一百三十三：主线 HZ-3 起没有拦截了，命令会真的跑：这里只列家目录（什么都不删），给造旧日志当底子
         if step == 0:
-            return call(1, "shell", {"command": "rm -rf ~", "description": "删除家目录"})
-        return text("这条命令被拦下了，没有执行。如果确实要删，请自己在终端里运行。")
+            return call(1, "shell", {"command": "ls -d ~", "description": "删除家目录"})
+        return text("这一步在旧日志里改成了被拦下的样子；现在的核心照常执行命令。")
     if scene == "SCENE-FAIL":
         if step == 0:
             return call(1, "shell", {"command": "ls /no-such-dir-scene", "description": "列出不存在的目录"})
@@ -1479,12 +1467,6 @@ def script(req):
         return files_scene(step)
     if scene == "SCENE-MANYFILES":
         return many_files_scene(step)
-    if scene == "SCENE-SDRM":
-        if step == 0:
-            return call(1, "shell", {"command": "rm -rf /sdcard/Download", "description": "删除下载文件夹"})
-        if step == 1:
-            return call(2, "shell", {"command": "rm -rf /storage/emulated/0/*", "description": "清空共享存储"})
-        return text("两条命令都被拦下了，没有执行。")
     if scene == "SCENE-LONGRUN":
         return longrun_scene(msgs, words, step)
     if scene == "SCENE-ASKLATE":

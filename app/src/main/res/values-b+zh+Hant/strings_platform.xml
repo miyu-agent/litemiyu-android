@@ -2,10 +2,10 @@
 <!-- 生成的文件：tools/gen-zh-hant.sh 照 values-zh-rCN 和 tools/zh-hant-overrides.txt 生成，不要手改。 -->
 <resources>
     <!-- 文件访问（首次引导的第三步、设置里的「文件访问」） -->
-    <string name="files_why">讓 AI 能讀寫手機上的檔案：LiteMiyu 執行的命令和檔案工具要有這項權限，才能處理共享儲存裡的下載、文件、照片這些檔案。</string>
+    <string name="files_why">允許以後，AI 可以讀取、修改、刪除手機儲存裡的檔案（照片、下載、文件等），刪除的檔案無法恢復。不允許的話，AI 只能在 LiteMiyu 自己的資料夾裡工作。</string>
     <string name="files_granted_dir">已經允許。新對話預設在 %1$s 裡工作。</string>
     <string name="files_granted">已經允許。</string>
-    <string name="files_not_granted">還沒有允許。新對話只能在 LiteMiyu 自己的資料夾裡工作，別的應用程式看不到那裡的檔案。</string>
+    <string name="files_not_granted">還沒有允許。LiteMiyu 自己資料夾裡的檔案，別的應用程式看不到。</string>
     <string name="files_grant_all">允許存取所有檔案</string>
     <string name="files_grant_storage">允許存取儲存</string>
     <string name="files_grant_short">允許存取</string>
