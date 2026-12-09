@@ -351,7 +351,7 @@ fun ChatScreen(
                                     showGrant = noFileAccess,
                                     onGrant = onGrantFiles,
                                     onUndoLast = if (turnActions.enabled && turnActions.editable.isNotEmpty() && s.editing == null) engine::undoLast else null,
-                                    onJump = { sheet = SHEET_STATUS_JUMPS },
+                                    onJump = { sheet = SHEET_JUMPS },
                                     onEdits = { side?.open(SideCard.FILES) },
                                 )
                             }

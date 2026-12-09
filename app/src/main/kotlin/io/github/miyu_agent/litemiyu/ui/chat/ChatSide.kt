@@ -16,6 +16,7 @@ import io.github.miyu_agent.litemiyu.engine.loopStopsNow
 import io.github.miyu_agent.litemiyu.engine.stopLoop
 import io.github.miyu_agent.litemiyu.ui.Haptics
 import io.github.miyu_agent.litemiyu.ui.side.JobOutputPage
+import io.github.miyu_agent.litemiyu.ui.side.JumpSheet
 import io.github.miyu_agent.litemiyu.ui.side.SidePanel
 import io.github.miyu_agent.litemiyu.ui.side.SideState
 import io.github.miyu_agent.litemiyu.ui.side.StatusSheet
@@ -55,7 +56,7 @@ internal class SidePages(session: String? = null, job: String? = null) {
 internal fun rememberSidePages(): SidePages = rememberSaveable(saver = SidePages.saver) { SidePages() }
 
 /**
- * 对话页上盖着的那几样（docs/02 第十八、二十节）：这个会话的状态面板（点用量那一行开，[SHEET_STATUS]；看着子代理时不开），右侧边栏，
+ * 对话页上盖着的那几样（docs/02 第十八、二十节）：这个会话的状态面板（点用量那一行开，[SHEET_STATUS]；看着子代理时不开）、跳转消息（[SHEET_JUMPS]，同样），右侧边栏，
  * 侧边栏点进去的后台命令输出页（盖在侧边栏上面，返回回到侧边栏；只画主会话的，换了会话收起）、循环的详情（同输入框上面那一格开的那一份）。
  */
 @Composable
@@ -75,15 +76,21 @@ internal fun ChatSide(
     val scope = rememberCoroutineScope()
     val haptics = Haptics.current()
     val main = s.agent?.parent ?: s.sessionId
-    if ((sheet == SHEET_STATUS || sheet == SHEET_STATUS_JUMPS) && s.agent == null) {
+    if (sheet == SHEET_STATUS && s.agent == null) {
         StatusSheet(
-            engine, follower, canChangeDir, noFileAccess,
-            jumps = sheet == SHEET_STATUS_JUMPS,
-            onJump = { key -> scope.launch { follower.jumpTo(engine.open.value.items, key) } },
+            engine, canChangeDir, noFileAccess,
             onPickDir = onPickDir,
             onGrantFiles = onGrantFiles,
             onDismiss = { setSheet(SHEET_NONE) },
             onPresets = { setSheet(SHEET_PRESET) }.takeIf { engine.presets.version >= PresetsApi.SWITCH_VERSION },
+        )
+    }
+    // 跳转消息（加号菜单、`/jump`）：自己的面板，点一句收面板、跳过去
+    if (sheet == SHEET_JUMPS && s.agent == null) {
+        JumpSheet(
+            engine, follower,
+            onJump = { key -> scope.launch { follower.jumpTo(engine.open.value.items, key) } },
+            onDismiss = { setSheet(SHEET_NONE) },
         )
     }
     // 换预设（`/preset`、「这个会话」里的「切换预设」，docs/02 第三十节）：看着子代理时不开；要问的那一句、弹的话不论面板开没开都在

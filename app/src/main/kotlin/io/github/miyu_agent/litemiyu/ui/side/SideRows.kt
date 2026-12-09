@@ -20,7 +20,7 @@ import io.github.miyu_agent.litemiyu.ui.onLine
 import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-// 状态面板的「跳转消息」（终端 `sidebar/parts.rs` 的 Jumps）：一行一项、只写一行，放不下的截掉；行首一格记号。
+// 跳转消息面板（[JumpSheet]，终端 `sidebar/parts.rs` 的 Jumps）：一行一项、只写一行，放不下的截掉；行首一格记号。
 // 能点的行至少 44dp 高（手指点得着）。
 
 /** 行首那一格的宽（终端两格的记号：「› 」「❱ 」、转圈）。 */

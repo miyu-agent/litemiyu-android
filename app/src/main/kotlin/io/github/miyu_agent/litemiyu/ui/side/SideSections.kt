@@ -166,7 +166,6 @@ class SideActions(
     val copyId: (sessionId: String) -> Unit,
     val pickDir: () -> Unit,
     val grantFiles: () -> Unit,
-    val jump: (key: String) -> Unit,
     /** 「切换预设」（核心能在会话里换预设时才有）：开换预设的面板。 */
     val presets: (() -> Unit)? = null,
 )

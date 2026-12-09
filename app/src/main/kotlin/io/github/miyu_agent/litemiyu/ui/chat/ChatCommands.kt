@@ -164,7 +164,7 @@ class SlashRunner(
                         else -> s.sessionId?.let { engine.rename(it, how) }
                     }
                     AppRun.SESSIONS -> ui.openDrawer()
-                    AppRun.JUMP -> ui.openSheet(SHEET_STATUS_JUMPS)
+                    AppRun.JUMP -> ui.openSheet(SHEET_JUMPS)
                     AppRun.FILES -> ui.openFiles()
                     AppRun.MODEL -> option(s, ConfigOption.MODEL, line.words)
                     AppRun.EFFORT -> option(s, ConfigOption.EFFORT, line.words)

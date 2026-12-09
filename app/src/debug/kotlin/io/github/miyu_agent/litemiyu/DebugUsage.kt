@@ -55,7 +55,7 @@ fun DebugUsage(sheet: Boolean) {
     )
     if (sheet) {
         val none: (String) -> Unit = {}
-        val on = SideActions(null, none, none, {}, {}, none)
+        val on = SideActions(null, none, none, {}, {})
         val f = SideFacts.of(ext(51_000))
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
             SessionPart(f, on)
