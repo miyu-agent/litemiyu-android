@@ -51,7 +51,10 @@ class Transcript(private val clock: () -> Long) {
     internal val turnAnswer = StringBuilder()
 
     /** 核心的这一轮的用量比这一轮结束先到了（界面发起的轮）：先记着，结束时放进脚注。 */
-    private var earlyUsage: TurnUsage? = null
+    internal var earlyUsage: TurnUsage? = null
+
+    /** 最近加脚注（`f$turn`）时是第几轮（[turnUsage]）；[clear] 以后是 -1。 */
+    internal var footerTurn = -1
 
     /**
      * 这一轮是一条斜杠命令（[SlashNotice]：`/compact`、`/clear`）：不画你的那句话、不画回答和收尾行；没带结果标记的字攒在这里，一轮结束时
@@ -254,42 +257,11 @@ class Transcript(private val clock: () -> Long) {
         val started = turnStartedAt ?: return
         val now = clock()
         items.add(ChatItem.Footer("f$turn", now, model, (now - started).takeUnless { untimed }, outcome, earlyUsage, turnAnswer.toString()))
+        footerTurn = turn
         untimed = false
         lastFooterKey = if (earlyUsage == null) "f$turn" else null
         earlyUsage = null
         turnStartedAt = null
-    }
-
-    /**
-     * 核心交来一轮的用量（一轮结束时那条 usage_update 的 `turn`）。核心 42127e6 起它在 session/prompt 的回答之后到，归到刚拿到
-     * 回答的那一轮：放进那一轮的脚注。排着队的下一轮可能已经开始了（B-6），所以先看刚结束的那一轮的脚注还空着没有。
-     * 载入的历史没有脚注（没有用时），照核心给的这一行加一个；更早的核心在一轮结束以前就发，先记着。
-     */
-    fun turnUsage(usage: TurnUsage) {
-        if (turn == 0 || turn == slashDone) return
-        val last = lastFooterKey
-        lastFooterKey = null
-        if (last != null) {
-            val at = items.indexOfLast { it.key == last }
-            val f = items.getOrNull(at) as? ChatItem.Footer
-            if (f != null && f.usage == null) {
-                items[at] = f.copy(usage = usage)
-                return
-            }
-        }
-        if (turnStartedAt != null) {
-            earlyUsage = usage
-            return
-        }
-        val key = "f$turn"
-        val at = items.indexOfLast { it.key == key }
-        if (at >= 0) {
-            items[at] = (items[at] as ChatItem.Footer).copy(usage = usage)
-            return
-        }
-        closeLive()
-        val outcome = usage.errorMessage?.let { TurnOutcome.Failed(it, usage.errorClass) } ?: TurnOutcome.Done // 出错的那一轮照现场画（AD-60）
-        items.add(ChatItem.Footer(key, null, usage.model, null, outcome, usage, turnAnswer.toString()))
     }
 
     /** 这一轮还在进行时，正在进行的工具调用（核心退出了）都算失败。 */
@@ -319,6 +291,7 @@ class Transcript(private val clock: () -> Long) {
         turn = 0
         lastFooterKey = null
         slashDone = -1
+        footerTurn = -1
     }
 
     /** 不可变的一份。没变的行是同一个实例。 */
