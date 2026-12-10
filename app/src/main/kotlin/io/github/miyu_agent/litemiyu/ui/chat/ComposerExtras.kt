@@ -53,6 +53,8 @@ private fun tipText(t: Tip): Int = when (t) {
 @Composable
 fun CommandOverlay(input: TextFieldState, commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier, room: Dp = Dp.Infinity) {
     val shown by remember(input, commands) { derivedStateOf { CommandMenu.match(input.text.toString(), commands) } }
+    // 打的字（「/」后面的）：列表里对上的字上色
+    val typed by remember(input) { derivedStateOf { input.text.toString().removePrefix("/") } }
     // 收起的那一下还画着最后一次的几条（往下沉、淡出）
     var last by remember { mutableStateOf<List<MenuCommand>>(emptyList()) }
     shown?.let { SideEffect { last = it } }
@@ -63,6 +65,6 @@ fun CommandOverlay(input: TextFieldState, commands: List<MenuCommand>, onPick: (
         exit = fadeOut(tween(ms)) + slideOutVertically(tween(ms)) { it / 12 },
         modifier = modifier,
     ) {
-        CommandList(shown ?: last, onPick, room = room)
+        CommandList(shown ?: last, onPick, room = room, query = typed)
     }
 }

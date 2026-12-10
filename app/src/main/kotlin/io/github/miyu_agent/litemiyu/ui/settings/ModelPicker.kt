@@ -2,6 +2,8 @@ package io.github.miyu_agent.litemiyu.ui.settings
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.marked
+import androidx.compose.ui.text.buildAnnotatedString
 import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.engine.Search
 import androidx.compose.foundation.clickable
@@ -55,6 +57,8 @@ fun PickRow(
     tag: String,
     note: String? = null,
     tags: List<String> = emptyList(),
+    /** 在筛的字：名字、编号里对上的字换成强调色加粗（[marked]）。 */
+    query: String = "",
     onPick: () -> Unit,
 ) {
     val c = LocalLm.current
@@ -70,7 +74,7 @@ fun PickRow(
         RadioButton(selected = selected, onClick = null, enabled = enabled, modifier = Modifier.padding(horizontal = 12.dp))
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(
-                name,
+                marked(name, query),
                 color = c.text,
                 style = BodyStyle,
                 fontWeight = if (selected) FontWeight.Medium else null,
@@ -78,7 +82,11 @@ fun PickRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            val second = listOfNotNull(detail, note).joinToString(" · ")
+            val second = buildAnnotatedString {
+                detail?.let { append(marked(it, query, c.accent)) }
+                if (detail != null && note != null) append(" · ")
+                note?.let { append(it) }
+            }
             if (second.isNotEmpty()) Text(second, color = c.dim, style = SmallStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // 「图」「自定义」（[modelTags]）：同供应商页，靠右暗着写
@@ -129,6 +137,7 @@ fun ModelChoiceList(
                 tag = "pick_$providerId/${m.id}",
                 note = testedNote?.takeIf { m.id == tested },
                 tags = modelTags(m),
+                query = query,
             ) { onPick(m.id) }
         }
     }
@@ -169,7 +178,7 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub, onDone:
         if (shown.isEmpty()) NoMatch()
     }
     for (m in shown) {
-        PickRow(m.name, m.id.takeIf { it != m.name }, picked == m.id, busy == null, "pick_${p.id}/${m.id}", tags = modelTags(m)) {
+        PickRow(m.name, m.id.takeIf { it != m.name }, picked == m.id, busy == null, "pick_${p.id}/${m.id}", tags = modelTags(m), query = query) {
             picked = m.id
         }
     }

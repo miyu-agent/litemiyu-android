@@ -121,6 +121,8 @@ fun MenuRow(
     tag: String,
     onClick: (() -> Unit)?,
     below: (@Composable () -> Unit)? = null,
+    /** 在筛的字：名字里对上的字换成强调色加粗（[io.github.miyu_agent.litemiyu.ui.marked]）。 */
+    query: String = "",
     trailing: @Composable () -> Unit = {},
 ) {
     val c = LocalLm.current
@@ -134,7 +136,7 @@ fun MenuRow(
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Column(Modifier.weight(1f)) {
-            Text(title, color = if (onClick != null || below != null) c.text else c.dim, style = BodyStyle, fontWeight = FontWeight.Medium)
+            Text(io.github.miyu_agent.litemiyu.ui.marked(title, query), color = if (onClick != null || below != null) c.text else c.dim, style = BodyStyle, fontWeight = FontWeight.Medium)
             if (below != null) below() else if (!detail.isNullOrEmpty()) Text(detail, color = c.dim, style = SmallStyle)
         }
         trailing()

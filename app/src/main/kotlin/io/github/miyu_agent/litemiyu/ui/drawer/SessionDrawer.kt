@@ -183,7 +183,8 @@ fun SessionDrawer(
                 label = when {
                     pick.on -> stringResource(R.string.drawer_selected, pick.ids.size)
                     r != null && slow -> stringResource(R.string.drawer_deleting, r.handled, r.ids.size)
-                    else -> stringResource(R.string.sessions_header) + if (listed.isEmpty()) "" else "  " + listed.size
+                    // 在筛的时候写对上的几个（同终端会话列表上边框的数，[Search.count]）
+                    else -> stringResource(R.string.sessions_header) + if (listed.isEmpty()) "" else "  " + Search.count(listed.size, shown.size, if (searching) query else "")
                 },
                 picking = pick.on,
                 canPick = listed.isNotEmpty(),
@@ -256,6 +257,7 @@ fun SessionDrawer(
                         armed = armed == s.sessionId,
                         picked = if (pick.on) s.sessionId in pick.ids else null,
                         now = now,
+                        query = if (searching) query else "",
                         onClick = {
                             when {
                                 pick.on -> {

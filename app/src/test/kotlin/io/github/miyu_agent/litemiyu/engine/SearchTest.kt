@@ -76,4 +76,42 @@ class SearchTest {
         assertFalse(Search.shown(8))
         assertTrue(Search.shown(9))
     }
+
+    /** 对上的字换成 UTF-16 的区间，挨着的并成一段（帮手一百四十一；终端 `rows.rs` 的 `marked`）。 */
+    @Test
+    fun marksAreUtf16RangesMergedWhenTheyTouch() {
+        // dsflash 对上 deepseek-v4.1-flash 的 d、s（词头的那两个字照终端的打分取）和 flash 整段
+        val id = "opencode-go/deepseek-v4.1-flash"
+        val marks = Search.marks("dsflash", id)
+        assertEquals("flash", id.substring(marks.last().first, marks.last().last + 1))
+        assertEquals(7, marks.sumOf { it.last - it.first + 1 })
+        // 没在搜、空白、没对上的：没有
+        assertEquals(emptyList<IntRange>(), Search.marks("", id))
+        assertEquals(emptyList<IntRange>(), Search.marks("   ", id))
+        assertEquals(emptyList<IntRange>(), Search.marks("zzz", id))
+    }
+
+    @Test
+    fun marksCoverWholeEmojiAndChineseCharacters() {
+        // 表情是两格：前面的表情不让后面的位置错一格；对上的汉字落在它自己那一格
+        val name = "🚀本机 模型🙂"
+        val marks = Search.marks("模型", name)
+        assertEquals(1, marks.size)
+        assertEquals("模型", name.substring(marks[0].first, marks[0].last + 1))
+        // 两段落在同一个字段：各自上色
+        val two = Search.marks("本 型", name)
+        assertEquals(listOf("本", "型"), two.map { name.substring(it.first, it.last + 1) })
+        // 对上的是表情后面的字：区间从表情后面开始
+        val tail = Search.marks("机", "😀😀本机")
+        assertEquals(listOf(5..5), tail)
+    }
+
+    @Test
+    fun theCountIsTheMatchesWhileFiltering() {
+        // 换模型的面板「模型  37」：筛的时候写对上的几个（终端 `/model` 框上边框的数），没在筛的写全部
+        assertEquals(37, Search.count(37, 37, ""))
+        assertEquals(1, Search.count(37, 1, "dsflash"))
+        assertEquals(0, Search.count(37, 0, "没有这个"))
+        assertEquals(37, Search.count(37, 37, "  "))
+    }
 }

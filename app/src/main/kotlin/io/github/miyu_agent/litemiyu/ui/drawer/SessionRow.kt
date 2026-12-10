@@ -77,6 +77,8 @@ internal fun SessionRow(
     now: Long,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    /** 在筛的字：标题里对上的字换成强调色加粗（[io.github.miyu_agent.litemiyu.ui.marked]）。 */
+    query: String = "",
 ) {
     val c = LocalLm.current
     val currentLabel = stringResource(R.string.current_session)
@@ -105,13 +107,13 @@ internal fun SessionRow(
     ) {
         LeadSlot(Lead.of(picked, activity, s.mail > 0), moving)
         // 标题和右端的时间照字的基线对齐；这一对在这一行里上下居中（直接放在外面那一行里照基线排的话，两样都贴着上沿）
-        Row(Modifier.weight(1f)) { RowText(s, activity, armed, active, now) }
+        Row(Modifier.weight(1f)) { RowText(s, activity, armed, active, now, query) }
     }
 }
 
 /** 一行里的字：标题（或者「再点一次删除」接淡色的标题）和右端的时间（或者循环）。 */
 @Composable
-private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: Boolean, active: Boolean, now: Long) {
+private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: Boolean, active: Boolean, now: Long, query: String) {
     val c = LocalLm.current
     val untitled = stringResource(R.string.untitled)
     val context = LocalContext.current
@@ -132,7 +134,7 @@ private fun RowScope.RowText(s: SessionInfo, activity: SessionActivity?, armed: 
         return
     }
     Text(
-        s.title ?: untitled,
+        io.github.miyu_agent.litemiyu.ui.marked(s.title ?: untitled, query),
         color = c.text,
         style = TitleStyle,
         fontWeight = if (active) FontWeight.Bold else null,

@@ -41,7 +41,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * [room] 是它上面还有多高（对话区这一格的高：键盘开着、横屏时矮）：整块不高过它，放不下的在里面滚，不盖到顶栏上去。
  */
 @Composable
-fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier, room: Dp = Dp.Infinity) {
+fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modifier: Modifier = Modifier, room: Dp = Dp.Infinity, query: String = "") {
     val c = LocalLm.current
     val tc = tlColors()
     val shape = RoundedCornerShape(14.dp)
@@ -74,7 +74,9 @@ fun CommandList(commands: List<MenuCommand>, onPick: (MenuCommand) -> Unit, modi
         Column(Modifier.heightIn(max = maxH).verticalScroll(rememberScrollState())) {
             for (cmd in commands) {
                 val name = buildAnnotatedString {
-                    append("/" + cmd.name)
+                    // 打的字在名字里对上的换成强调色加粗（同别的列表，[io.github.miyu_agent.litemiyu.ui.marked]）
+                    append("/")
+                    append(io.github.miyu_agent.litemiyu.ui.marked(cmd.name, query, c.accent))
                     cmd.inputHint?.let { withStyle(SpanStyle(color = c.faint)) { append(" $it") } }
                 }
                 val row = Modifier

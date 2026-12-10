@@ -71,17 +71,18 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
     // 带着搜索的字开的（筛过的列表）从头看
     val list = rememberLazyListState(initialFirstVisibleItemIndex = if (query.isNotEmpty()) 0 else (model.options.indexOfFirst { it.value == model.currentValue } - 1).coerceAtLeast(0))
     ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags, sheetState = sheetState) {
-        Text(
-            stringResource(R.string.models) + "  " + model.options.size,
-            color = c.dim,
-            style = SmallStyle,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        // 模型多于 8 个时上面有搜索框，按模型名（显示名、编号）筛。
+        // 头上的数：在筛的时候写对上的几个（终端 `/model` 框上边框的数是筛出来的，[Search.count]）
         val search = rememberTextFieldState(query)
         val typed = search.text.toString()
         val searching = Search.shown(model.options.size) || query.isNotEmpty()
         val shown = if (searching) Search.filter(model.options, typed) { listOf(it.name, it.value) } else model.options
+        Text(
+            stringResource(R.string.models) + "  " + Search.count(model.options.size, shown.size, typed),
+            color = c.dim,
+            style = SmallStyle,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        // 模型多于 8 个时上面有搜索框，按模型名（显示名、编号）筛（上面算好的 [shown]）。
         // 筛并排：最像的排在最前，打了字就回到顶上看它（列表开的时候停在当前的那个附近，不回去的话最像的那几个在上面看不见）
         LaunchedEffect(typed) { if (typed.isNotEmpty()) list.scrollToItem(0) }
         if (searching) {
@@ -98,7 +99,7 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
             if (shown.isEmpty()) item { NoMatch() }
             items(shown, key = { it.value }) { o ->
                 val current = o.value == model.currentValue
-                PickRow(o.name, o.description, selected = current, enabled = true, tag = "model_${o.value}") {
+                PickRow(o.name, o.description, selected = current, enabled = true, tag = "model_${o.value}", query = typed) {
                     if (!current) {
                         picked = o.value
                         onPick(ConfigOption.MODEL, o.value)

@@ -46,6 +46,7 @@ import io.github.miyu_agent.litemiyu.ui.Navigator
 import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.ui.Page
 import io.github.miyu_agent.litemiyu.ui.SearchField
+import io.github.miyu_agent.litemiyu.ui.marked
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
@@ -217,18 +218,19 @@ private fun Line(label: String, value: String, mono: Boolean = true) {
 @Composable
 private fun Models(p: Provider, editable: Boolean, offered: List<String>?, customHidden: Boolean, enabled: Boolean, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val c = LocalLm.current
-    // 搜索框拿到焦点时连这个小标题一起滚到最上面（[SearchField] 的 pinAbove）
-    var labelHeight by remember { mutableIntStateOf(0) }
-    SectionLabel(pluralText(R.plurals.model_count, p.models.size), Modifier.onSizeChanged { labelHeight = it.height })
-    if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
     // 一家多于 8 个模型时上面有搜索框（同别的列表）；筛法照终端设置页的模型那一栏（`settings/models/nav.rs` 的 `hit`：模糊搜索，
-    // 只筛、照原来的先后）
+    // 只筛、照原来的先后）。头上的数在筛的时候写对上的几个（[Search.count]）
     val search = rememberTextFieldState()
     val searching = Search.shown(p.models.size)
+    val query = if (searching) search.text.toString() else ""
+    val listed = if (searching) Search.keep(p.models, query) { listOf(it.name, it.id) } else p.models
+    // 搜索框拿到焦点时连这个小标题一起滚到最上面（[SearchField] 的 pinAbove）：筛的时候它写对上的个数
+    var labelHeight by remember { mutableIntStateOf(0) }
+    SectionLabel(pluralText(R.plurals.model_count, Search.count(p.models.size, listed.size, query)), Modifier.onSizeChanged { labelHeight = it.height })
+    if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
     if (searching) {
         SearchField(search, stringResource(R.string.search_models), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), tag = "model_search", pinTop = true, pinAbove = labelHeight)
     }
-    val listed = if (searching) Search.keep(p.models, search.text.toString()) { listOf(it.name, it.id) } else p.models
     if (searching && listed.isEmpty()) NoMatch()
     for (m in listed) {
         val tags = modelTags(m)
@@ -243,8 +245,8 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, custo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // 名字同换模型的面板（核心给的 name，没起名的是编号）；起了名的下面暗着写编号
                 Column(Modifier.weight(1f)) {
-                    Text(m.name, color = if (m.selectable) c.text else c.faint, style = if (m.name == m.id) MonoStyle else BodyStyle)
-                    if (m.name != m.id) Text(m.id, color = c.dim, style = MonoStyle)
+                    Text(marked(m.name, query), color = if (m.selectable) c.text else c.faint, style = if (m.name == m.id) MonoStyle else BodyStyle)
+                    if (m.name != m.id) Text(marked(m.id, query), color = c.dim, style = MonoStyle)
                 }
                 if (tags.isNotEmpty()) Text(tags.joinToString(" · "), color = c.dim, style = SmallStyle, modifier = Modifier.padding(start = 8.dp))
                 if (open) Chevron()

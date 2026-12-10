@@ -23,4 +23,26 @@ object Search {
 
     /** 只筛、不改先后。 */
     fun <T> keep(items: List<T>, query: String, names: (T) -> List<String>): List<T> = Fuzzy.keep(query, items, names)
+
+    /**
+     * [query] 在 [text] 里对上的字，换成 UTF-16 的区间（挨着的并成一段，从前到后）：列表里把它们换成强调色加粗（终端 `ui/rows.rs` 的
+     * `marked`）。没在搜、没对上的是空的。表情这类占两格的字整个字算进去。
+     */
+    fun marks(query: String, text: String): List<IntRange> {
+        if (query.isBlank() || text.isEmpty()) return emptyList()
+        val out = ArrayList<IntRange>()
+        for (cp in Fuzzy.marks(query, text)) {
+            val from = Fuzzy.utf16(text, cp)
+            val to = Fuzzy.utf16(text, cp + 1) - 1
+            val last = out.lastOrNull()
+            if (last != null && last.last + 1 == from) out[out.size - 1] = last.first..to else out += from..to
+        }
+        return out
+    }
+
+    /**
+     * 列表头上的数（「模型  37」「303 个模型」）：在筛的时候写对上的几个，同终端 `/model` 框上边框的 `{count}` 数的是筛出来的
+     * （`ui/model_list.rs`：`list.matches()`）；不在筛的写全部。
+     */
+    fun count(total: Int, shown: Int, query: String): Int = if (query.isBlank()) total else shown
 }

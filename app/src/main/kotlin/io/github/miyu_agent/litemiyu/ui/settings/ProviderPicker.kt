@@ -116,7 +116,7 @@ fun ProviderPicker(
                     }
                     val shown = Search.filter(catalog.catalog.all, filter.text.toString()) { listOf(it.name, it.id) }
                     if (shown.isEmpty()) item { NoMatch() }
-                    items(shown, key = { "a_" + it.id }) { v -> VendorRow(v, v.id in configured, onPick) }
+                    items(shown, key = { "a_" + it.id }) { v -> VendorRow(v, v.id in configured, onPick, query = filter.text.toString()) }
                 }
             }
         }
@@ -135,7 +135,7 @@ fun ProviderPicker(
 private const val MORE_KEY = "more_providers"
 
 @Composable
-private fun VendorRow(v: Vendor, configured: Boolean, onPick: (NewChoice) -> Unit) {
+private fun VendorRow(v: Vendor, configured: Boolean, onPick: (NewChoice) -> Unit, query: String = "") {
     val note = when {
         !v.supported -> stringResource(R.string.vendor_unsupported)
         configured -> stringResource(R.string.vendor_configured)
@@ -146,5 +146,6 @@ private fun VendorRow(v: Vendor, configured: Boolean, onPick: (NewChoice) -> Uni
         note,
         "vendor_${v.id}",
         onClick = if (v.supported) ({ onPick(NewChoice.FromCatalog(v)) }) else null,
+        query = query,
     ) { if (v.supported) Chevron() }
 }

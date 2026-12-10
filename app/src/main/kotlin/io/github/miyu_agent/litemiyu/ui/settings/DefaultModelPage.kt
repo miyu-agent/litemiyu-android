@@ -74,7 +74,7 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
                 if (!p.usable) Hint(p.reason ?: stringResource(R.string.provider_unusable), color = LocalLm.current.warn)
                 for (m in models) {
                     val value = "${p.id}/${m.id}"
-                    PickRow(m.name, m.id.takeIf { it != m.name }, value == current, enabled, "pick_$value", tags = modelTags(m)) {
+                    PickRow(m.name, m.id.takeIf { it != m.name }, value == current, enabled, "pick_$value", tags = modelTags(m), query = if (searching) query else "") {
                         if (vision) hub.setDefaults(vision = Patch.Set(value)) else hub.setDefaults(chat = Patch.Set(value))
                     }
                 }
