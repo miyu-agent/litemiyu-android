@@ -95,11 +95,11 @@
 
     <!-- 一家的详情 -->
     <string name="provider_status_header">Status</string>
+    <!-- 编辑一家：终端设置「编辑供应商 · 名字」的窗（resources/tui/settings 的 titles、hints.base_url、options 里空的那一项） -->
+    <string name="edit_provider_header">Edit provider</string>
+    <string name="field_url_hint">Request target address</string>
+    <string name="driver_inherit">Inherit default</string>
     <string name="provider_gone">This provider no longer exists.</string>
-    <string name="change_key_header">Key</string>
-    <string name="save_key">Save the key</string>
-    <string name="change_url_header">Base URL</string>
-    <string name="save_url">Save the Base URL</string>
     <string name="saved_models_error">Saved, but the model list could not be fetched: %1$s</string>
     <string name="connection_header">Connection</string>
     <string name="test_connection">Test connection</string>

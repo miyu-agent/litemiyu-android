@@ -429,8 +429,8 @@ class SettingsHub(
 
     private fun failed(op: Op, target: String?, e: Exception, message: String, onFail: ((String) -> Unit)?) {
         log("settings ${op.name.lowercase()} failed: ${(e as? RpcException)?.code} ${(e as? SettingsException)?.reasonCode ?: e.javaClass.simpleName}")
-        // 哪一格不对只有模型这一层用（页面把话写在那一格下面）；别的操作照原来只记话
-        val field = (e as? SettingsException)?.field?.takeIf { op == Op.MODEL }
+        // 哪一格不对：模型这一层、改一家供应商用（页面把话写在那一格下面）；别的操作照原来只记话
+        val field = (e as? SettingsException)?.field?.takeIf { op == Op.MODEL || op == Op.UPDATE }
         if (onFail != null) onFail(message) else update { it.copy(note = Note.Failed(op, target, message, field = field)) }
     }
 

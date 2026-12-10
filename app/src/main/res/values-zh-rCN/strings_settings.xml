@@ -92,11 +92,11 @@
 
     <!-- 一家的详情 -->
     <string name="provider_status_header">状态</string>
+    <!-- 编辑一家：终端设置「编辑供应商 · 名字」的窗（resources/tui/settings 的 titles、hints.base_url、options 里空的那一项） -->
+    <string name="edit_provider_header">编辑供应商</string>
+    <string name="field_url_hint">请求目标地址</string>
+    <string name="driver_inherit">继承默认设置</string>
     <string name="provider_gone">这家供应商已经不存在。</string>
-    <string name="change_key_header">密钥</string>
-    <string name="save_key">保存密钥</string>
-    <string name="change_url_header">Base URL</string>
-    <string name="save_url">保存 Base URL</string>
     <string name="saved_models_error">已保存，但是模型列表没有取到：%1$s</string>
     <string name="connection_header">连接</string>
     <string name="test_connection">测试连接</string>

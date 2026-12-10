@@ -179,7 +179,8 @@ class SettingsHubTest {
 
             hub(h).update(ProviderChange("nope", key = Patch.Set(Secret(KEY))))
             peer.answer(peer.expect("_litemiyu/providers/update"), Walk.record("walk", "providers_update-unknown"))
-            awaitSettings("unknown") { it.note == Note.Failed(Op.UPDATE, "nope", "配置里、目录里都没有这个供应商") }
+            // 核心说是哪一格（`data.field`）：编辑一家的页面照它把话写在那一格下面，不是窗里的格子的写在「保存」下面
+            awaitSettings("unknown") { it.note == Note.Failed(Op.UPDATE, "nope", "配置里、目录里都没有这个供应商", field = "id") }
 
             hub(h).test("custom")
             peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-ok"))

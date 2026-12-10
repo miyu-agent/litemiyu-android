@@ -45,9 +45,9 @@ fun rememberKeyState(): TextFieldState {
 /** 输入框里的密钥交给核心用的形式；空的是 null。 */
 fun TextFieldState.secretOrNull(): Secret? = text.toString().trim().takeIf { it.isNotEmpty() }?.let(::Secret)
 
-/** 密钥的输入框：密码样式，右边一只眼睛点一下显示、再点藏起。[saved] 为真时下面写「已保存，留空保持不变」。 */
+/** 密钥的输入框：密码样式，右边一只眼睛点一下显示、再点藏起。[saved] 为真时下面写「已保存，留空保持不变」；[error] 是核心说这一格不对的话。 */
 @Composable
-fun KeyField(state: TextFieldState, enabled: Boolean, saved: Boolean, modifier: Modifier = Modifier) {
+fun KeyField(state: TextFieldState, enabled: Boolean, saved: Boolean, modifier: Modifier = Modifier, error: String? = null) {
     var shown by remember { mutableStateOf(false) }
     // 键盘弹出来、能放内容的地方变矮以后，这个框整个露出来（同提问的抽屉里写字的框 [io.github.miyu_agent.litemiyu.ui.asking.EditBox]：
     // 有焦点时、键盘的高变了时滚到它那里；帮手九十四量到横屏键盘开着时首次引导这一页只露出框的一条边）
@@ -59,7 +59,13 @@ fun KeyField(state: TextFieldState, enabled: Boolean, saved: Boolean, modifier: 
         state = state,
         enabled = enabled,
         label = { Text(stringResource(R.string.key)) },
-        supportingText = if (saved) ({ Text(stringResource(R.string.key_saved_keep)) }) else null,
+        // 核心说密钥这一格不对的话盖过「已保存，留空保持不变」（同一处说一件事）
+        isError = error != null,
+        supportingText = when {
+            error != null -> ({ Text(error) })
+            saved -> ({ Text(stringResource(R.string.key_saved_keep)) })
+            else -> null
+        },
         textObfuscationMode = if (shown) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         textStyle = MonoStyle,
         trailingIcon = {

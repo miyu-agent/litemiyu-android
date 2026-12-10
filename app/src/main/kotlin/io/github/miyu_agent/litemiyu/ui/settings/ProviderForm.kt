@@ -116,7 +116,7 @@ private fun CustomFields(
     }
 }
 
-/** 一格单行的字。 */
+/** 一格单行的字；[error] 是核心说这一格不对的话。 */
 @Composable
 fun Field(
     value: String,
@@ -127,6 +127,7 @@ fun Field(
     hint: String? = null,
     keyboard: KeyboardType = KeyboardType.Text,
     mono: Boolean = false,
+    error: String? = null,
 ) {
     OutlinedTextField(
         value,
@@ -135,6 +136,9 @@ fun Field(
         singleLine = true,
         label = { Text(stringResource(label)) },
         placeholder = hint?.let { { Text(it) } },
+        // 核心说这一格不对的话写在它下面（docs/02 第十三节「核心说哪一项不对，话写在那一项下面」）
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
         textStyle = if (mono) MonoStyle else androidx.compose.material3.LocalTextStyle.current,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag(tag),
