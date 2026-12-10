@@ -15,11 +15,14 @@ internal fun ChatSheets(
     query: String,
     onPick: (configId: String, value: String) -> Unit,
     onClose: () -> Unit,
+    onAddProvider: () -> Unit,
 ) {
+    // 一个能选的模型都没有时面板上给「添加供应商」（[ModelSheet]）：先收面板再去
+    val add = { onClose(); onAddProvider() }
     when (sheet) {
         // `/model 名字` 对不上时搜索里放着写的字；`/effort` 直接展开思考程度（ChatCommands.kt）
-        SHEET_MODEL -> ModelSheet(s, onPick = onPick, onDismiss = onClose, query = query)
-        SHEET_EFFORT -> ModelSheet(s, onPick = onPick, onDismiss = onClose, effortOpen = true)
+        SHEET_MODEL -> ModelSheet(s, onPick = onPick, onDismiss = onClose, query = query, onAddProvider = add)
+        SHEET_EFFORT -> ModelSheet(s, onPick = onPick, onDismiss = onClose, effortOpen = true, onAddProvider = add)
     }
 }
 

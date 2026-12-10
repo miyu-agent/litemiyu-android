@@ -162,7 +162,8 @@ internal suspend fun Engine.startTurn(
             return
         }
     }
-    chat.turnModel = chat.session.model?.currentValue
+    // 「未设置模型」（值是空的，docs/01 第三十四节）不当模型名写进旧核心的收尾行
+    chat.turnModel = chat.session.model?.currentValue?.takeIf { it.isNotEmpty() }
     try {
         val blocks = try {
             PromptBlocks.build(text, attachments) + inline.map { ContentBlock.Image(it.data, it.mimeType) }

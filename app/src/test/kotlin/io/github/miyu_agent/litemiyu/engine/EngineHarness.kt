@@ -57,6 +57,10 @@ class EngineHarness(
     @Volatile
     var newSessionMeta: JSONObject? = null
 
+    /** session/new 的回答里的配置项（默认是 [OPTIONS]；没有默认模型时核心给的「未设置模型」那一份，docs/01 第三十四节），在 [open] 以前设。 */
+    @Volatile
+    var newSessionOptions: JSONArray? = null
+
     /** 会话列表（核心回 session/list 时用）。 */
     @Volatile
     var sessionList: JSONArray = JSONArray()
@@ -158,7 +162,7 @@ class EngineHarness(
                 }
                 "session/new" -> {
                     assertEquals(WORK, m.getJSONObject("params").getString("cwd"))
-                    val r = JSONObject().put("sessionId", SID).put("configOptions", OPTIONS)
+                    val r = JSONObject().put("sessionId", SID).put("configOptions", newSessionOptions ?: OPTIONS)
                     newSessionMeta?.let { r.put("_meta", it) }
                     peer.result(m.get("id"), r)
                     opened = true

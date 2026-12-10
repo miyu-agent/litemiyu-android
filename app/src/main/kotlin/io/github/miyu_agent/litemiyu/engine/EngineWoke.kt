@@ -25,7 +25,8 @@ internal fun Engine.woke(event: AcpEvent.Woke) {
         chat.spoke = true
         chat.turnOutput = false
         chat.takeBack = false
-        chat.turnModel = chat.session.model?.currentValue
+        // 「未设置模型」（值是空的，docs/01 第三十四节）不当模型名写进旧核心的收尾行
+        chat.turnModel = chat.session.model?.currentValue?.takeIf { it.isNotEmpty() }
         chat.session = chat.session.copy(running = true, turnStartedAt = wallClock(), retry = null, restorable = null)
         touch(chat)
         startHeartbeat()

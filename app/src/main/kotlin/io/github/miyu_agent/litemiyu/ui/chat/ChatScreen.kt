@@ -106,6 +106,8 @@ fun ChatScreen(
     onOpenSettings: () -> Unit,
     /** 去选默认的对话模型（设置里那一页）。 */
     onPickDefault: () -> Unit = onOpenSettings,
+    /** 去添加供应商（一个能用的模型都没有时，出错那一行、换模型的面板上的那一步，[ModelFix]）。 */
+    onAddProvider: () -> Unit = onOpenSettings,
     noFileAccess: Boolean,
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
@@ -217,6 +219,7 @@ fun ChatScreen(
     val slash = rememberSlashRunner(engine, input, attacher, typeAgain, slashUi)
     CompositionLocalProvider(
         LocalJobs provides jobs,
+        LocalModelFix provides rememberModelFix(s, openModels = { sheet = SHEET_MODEL; engine.refreshModelFacts() }, addProvider = onAddProvider),
         LocalPeers provides rememberPeers(engine),
         LocalTurnActions provides (if (s.agent != null) ReadOnlyTurns else turnActions),
         LocalPictureViewer provides openViewer,
@@ -259,17 +262,13 @@ fun ChatScreen(
                         Box(Modifier.weight(1f)) {
                             val status = s.status
                             when {
-                                // 有能用的、只是没有默认的对话模型（删了默认模型所在的那一家）：直接去选默认的对话模型
-                                status is SessionStatus.NoModel -> NoModel(
-                                    status.detail,
-                                    onOpenSettings,
-                                    onPickDefault = onPickDefault.takeIf { settings.hasUsableModel && settings.providers?.chat == null },
-                                )
+                                // 旧核心没有默认的对话模型时开不了、读不出会话，给一步去选（[SettingsState.oldCoreNeedsDefault]）；新核心走到这里的是从没配过、配置读不懂
+                                status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings, onPickDefault = onPickDefault.takeIf { settings.oldCoreNeedsDefault })
                                 status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
                                 status is SessionStatus.LoadFailed -> LoadFailedNote(
                                     status,
                                     onRetry = engine::retryLoad,
-                                    onPickDefault = onPickDefault.takeIf { !status.missing && settings.hasUsableModel && settings.providers?.chat == null },
+                                    onPickDefault = onPickDefault.takeIf { !status.missing && settings.oldCoreNeedsDefault },
                                 )
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
@@ -407,7 +406,7 @@ fun ChatScreen(
     fileActions?.let { FileActions(it) { fileActions = null } }
     if (attacher != null) AttachNotices(attacher)
 
-    ChatSheets(sheet, s, modelQuery, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE; modelQuery = "" })
+    ChatSheets(sheet, s, modelQuery, onPick = { k, v -> haptics.tick(); engine.setOption(k, v) }, onClose = { sheet = SHEET_NONE; modelQuery = "" }, onAddProvider = onAddProvider)
     SlashDialogs(slash)
     ChatSide(engine, s, side, pages, follower, sheet, { sheet = it }, canChangeDir, noFileAccess, onPickDir, onGrantFiles)
 }

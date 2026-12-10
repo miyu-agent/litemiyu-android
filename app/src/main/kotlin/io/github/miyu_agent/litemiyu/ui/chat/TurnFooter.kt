@@ -43,6 +43,7 @@ import io.github.miyu_agent.litemiyu.engine.ChatItem
 import io.github.miyu_agent.litemiyu.engine.AttachProblem
 import io.github.miyu_agent.litemiyu.acp.PictureLimits
 import io.github.miyu_agent.litemiyu.media.AttachRules
+import io.github.miyu_agent.litemiyu.engine.NoModelFix
 import io.github.miyu_agent.litemiyu.engine.TurnOutcome
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 import java.text.SimpleDateFormat
@@ -101,6 +102,8 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
                 } else {
                     Outcome(why, c.error)
                 }
+                // 没有可用的模型（没有默认模型时没换就发话）：最新一轮下面给一步去换模型、去添加供应商（照终端「请用 /model 换一个」）
+                LocalModelFix.current?.takeIf { it.lastFooter == item.key && NoModelFix.applies(o) }?.let { ModelFixLink(it) }
             }
         }
         if (parts.isEmpty()) return@Column

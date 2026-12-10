@@ -218,6 +218,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
                                     sessionsOpen = drawer.isOpen,
                                     onOpenSettings = { nav.push(Page.Providers) },
                                     onPickDefault = { nav.push(Page.DefaultModel(vision = false)) },
+                                    onAddProvider = { nav.push(Page.AddProvider) },
                                     // 没有文件权限、只能在应用私有的目录里工作：空会话上说明一句、给去授权的入口。
                                     noFileAccess = !filesGranted && platform.workDirs.isPrivate(open.cwd),
                                     onPickDir = { nav.push(Page.Folders) },

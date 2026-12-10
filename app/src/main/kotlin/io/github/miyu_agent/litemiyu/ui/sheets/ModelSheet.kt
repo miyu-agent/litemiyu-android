@@ -38,13 +38,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.ConfigOption
+import io.github.miyu_agent.litemiyu.engine.NoModelFix
 import io.github.miyu_agent.litemiyu.engine.OpenSession
+import io.github.miyu_agent.litemiyu.ui.LmIcons
+import io.github.miyu_agent.litemiyu.ui.settings.MenuRow
+import androidx.compose.material3.Icon
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 换模型（状态行点开）：模型的列表来自会话的配置项（核心给的 `model`）；这个模型有思考程度（`effort`）时，同一个面板里
+ * 换模型（状态行点开）：没有默认模型的会话，当前的是核心给的「未设置模型」那一项（值是空的，docs/01 第三十四节），照别的一样列、打勾；模型的列表来自会话的配置项（核心给的 `model`）；这个模型有思考程度（`effort`）时，同一个面板里
  * 选档位。选了就发 session/set_config_option。
  *
  * - 打开时列表滚到当前选中的那一个（miyu-web `model-menu.js` 打开时 `mark` 当前那一行并滚进视野），上面露一行。
@@ -55,7 +59,14 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit, onDismiss: () -> Unit, query: String = "", effortOpen: Boolean = false) {
+fun ModelSheet(
+    s: OpenSession,
+    onPick: (configId: String, value: String) -> Unit,
+    onDismiss: () -> Unit,
+    query: String = "",
+    effortOpen: Boolean = false,
+    onAddProvider: (() -> Unit)? = null,
+) {
     val c = LocalLm.current
     val model = s.model ?: return
     val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -76,8 +87,9 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
         val typed = search.text.toString()
         val searching = Search.shown(model.options.size) || query.isNotEmpty()
         val shown = if (searching) Search.filter(model.options, typed) { listOf(it.name, it.value) } else model.options
+        // 「未设置模型」（核心给的空值那一项）不算一个模型
         Text(
-            stringResource(R.string.models) + "  " + Search.count(model.options.size, shown.size, typed),
+            stringResource(R.string.models) + "  " + Search.count(model.options.count { it.value.isNotEmpty() }, shown.count { it.value.isNotEmpty() }, typed),
             color = c.dim,
             style = SmallStyle,
             modifier = Modifier.padding(horizontal = 20.dp),
@@ -106,6 +118,10 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
                     }
                 }
             }
+        }
+        // 一个能选的都没有（只有核心给的「未设置模型」：唯一的一家也删了）：换不了，给一步去添加供应商（同出错那一行的 [io.github.miyu_agent.litemiyu.ui.chat.ModelFix]）
+        if (onAddProvider != null && NoModelFix.needsProvider(model)) {
+            MenuRow(stringResource(R.string.add_provider), null, "sheet_add_provider", onClick = onAddProvider) { Icon(LmIcons.Plus, null, tint = c.accent) }
         }
         // 思考程度：一行，点开选（[EffortRow]，照 miyu-web 模型菜单）
         s.effort?.let { EffortRow(it, onPick, startOpen = effortOpen) }
