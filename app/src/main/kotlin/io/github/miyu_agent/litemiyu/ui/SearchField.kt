@@ -11,6 +11,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.background
@@ -51,16 +58,38 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * [io.github.miyu_agent.litemiyu.engine.Search]）。
  *
  * [tapToFocus]：只有人点了才拿焦点（会话抽屉：抽屉打开时会把焦点移进抽屉里第一个能拿焦点的东西，不这样的话一打开抽屉就弹键盘）。
+ *
+ * [pinTop]：框在一页长内容的中间、下半（供应商的模型列表、添加供应商的「更多」、选模型的列表）时给真：拿到焦点、键盘的高变了的时候，
+ * 把框滚到能放内容的那一块的最上面，筛出来的接在它下面露在键盘上面（帮手一百四十一：协调人在真机上看到「更多供应商…」的框在屏幕下半，
+ * 键盘一弹结果全在键盘底下，打字时一个都看不到）。后面的内容不够一屏的，滚到头为止，那时框和结果也都露着。
  */
 @Composable
-fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifier, tag: String = "search", tapToFocus: Boolean = false) {
+fun SearchField(
+    state: TextFieldState,
+    hint: String,
+    modifier: Modifier = Modifier,
+    tag: String = "search",
+    tapToFocus: Boolean = false,
+    pinTop: Boolean = false,
+    /** [pinTop] 时框上面再多露这么多像素（紧挨在上面的小标题，例如资料页「303 个模型」：筛的时候写对上的个数，要看得见）。 */
+    pinAbove: Int = 0,
+) {
     val c = LocalLm.current
     var armed by remember { mutableStateOf(!tapToFocus) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(armed) { if (armed && tapToFocus) focus.requestFocus() }
+    var focused by remember { mutableStateOf(false) }
+    val bring = remember { BringIntoViewRequester() }
+    val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+    val tall = LocalWindowInfo.current.containerSize.height.toFloat()
+    // 要露出来的是从框的上沿起一整个窗口那么高的一块：比能放内容的地方高，滚动的容器就把这一块的上沿（框的上沿）对到它自己的上沿
+    LaunchedEffect(focused, ime) { if (pinTop && focused) bring.bringIntoView(Rect(0f, -pinAbove.toFloat(), 1f, tall)) }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
+        // 要露出来的那一块从外面给的留白的上沿算起（框上面那 8dp 也露着）
+        modifier = Modifier
+            .bringIntoViewRequester(bring)
+            .then(modifier)
             .fillMaxWidth()
             .heightIn(min = 44.dp)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(22.dp))
@@ -89,7 +118,10 @@ fun SearchField(state: TextFieldState, hint: String, modifier: Modifier = Modifi
                     .fillMaxWidth()
                     .focusRequester(focus)
                     .focusProperties { canFocus = armed }
-                    .onFocusChanged { if (tapToFocus && !it.isFocused && armed && state.text.isEmpty()) armed = false }
+                    .onFocusChanged {
+                        focused = it.isFocused
+                        if (tapToFocus && !it.isFocused && armed && state.text.isEmpty()) armed = false
+                    }
                     .testTag(tag),
             )
             if (state.text.isEmpty()) Text(hint, color = c.faint, style = BodyStyle, maxLines = 1)

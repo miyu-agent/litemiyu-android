@@ -1,5 +1,9 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -213,14 +217,16 @@ private fun Line(label: String, value: String, mono: Boolean = true) {
 @Composable
 private fun Models(p: Provider, editable: Boolean, offered: List<String>?, customHidden: Boolean, enabled: Boolean, onOpen: (String) -> Unit, onAdd: () -> Unit) {
     val c = LocalLm.current
-    SectionLabel(pluralText(R.plurals.model_count, p.models.size))
+    // 搜索框拿到焦点时连这个小标题一起滚到最上面（[SearchField] 的 pinAbove）
+    var labelHeight by remember { mutableIntStateOf(0) }
+    SectionLabel(pluralText(R.plurals.model_count, p.models.size), Modifier.onSizeChanged { labelHeight = it.height })
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
     // 一家多于 8 个模型时上面有搜索框（同别的列表）；筛法照终端设置页的模型那一栏（`settings/models/nav.rs` 的 `hit`：模糊搜索，
     // 只筛、照原来的先后）
     val search = rememberTextFieldState()
     val searching = Search.shown(p.models.size)
     if (searching) {
-        SearchField(search, stringResource(R.string.search_models), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), tag = "model_search")
+        SearchField(search, stringResource(R.string.search_models), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), tag = "model_search", pinTop = true, pinAbove = labelHeight)
     }
     val listed = if (searching) Search.keep(p.models, search.text.toString()) { listOf(it.name, it.id) } else p.models
     if (searching && listed.isEmpty()) NoMatch()

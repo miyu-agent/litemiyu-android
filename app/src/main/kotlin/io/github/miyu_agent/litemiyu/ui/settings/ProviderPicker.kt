@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -55,10 +59,18 @@ fun ProviderPicker(
     inlineActions: Boolean = true,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
+    // 人点开「更多供应商…」的次数：每点开一次把这一行滚到最上面，搜索框和全部的供应商接在它下面（在屏幕下半点开的，原来展开的
+    // 东西全在屏幕外面，键盘一弹搜索框也在下半，结果在键盘底下）
+    var opened by remember { mutableIntStateOf(0) }
+    val list = rememberLazyListState()
+    LaunchedEffect(opened) {
+        if (opened == 0) return@LaunchedEffect
+        list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == MORE_KEY }?.let { list.animateScrollToItem(it.index) }
+    }
     val filter = rememberTextFieldState()
     val catalog = state.catalog
     val busy = state.busy?.op == Op.CATALOG
-    LazyColumn(modifier.testTag("provider_picker")) {
+    LazyColumn(modifier.testTag("provider_picker"), state = list) {
         header()
         when (catalog) {
             CatalogLoad.Idle, CatalogLoad.Loading -> item { Working(stringResource(R.string.catalog_loading)) }
@@ -80,12 +92,15 @@ fun ProviderPicker(
                 item { SectionLabel(stringResource(R.string.featured_providers)) }
                 items(catalog.catalog.featured, key = { "f_" + it.id }) { v -> VendorRow(v, v.id in configured, onPick) }
                 item { SectionLabel(stringResource(R.string.other_providers)) }
-                item {
+                item(key = MORE_KEY) {
                     MenuRow(
                         stringResource(R.string.more_providers),
                         pluralText(R.plurals.provider_count, catalog.catalog.all.size),
                         "more_providers",
-                        onClick = { more = !more },
+                        onClick = {
+                            more = !more
+                            if (more) opened++
+                        },
                     )
                 }
                 if (more) {
@@ -96,6 +111,7 @@ fun ProviderPicker(
                             stringResource(R.string.search_providers),
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                             tag = "provider_search",
+                            pinTop = true,
                         )
                     }
                     val shown = Search.filter(catalog.catalog.all, filter.text.toString()) { listOf(it.name, it.id) }
@@ -114,6 +130,9 @@ fun ProviderPicker(
         }
     }
 }
+
+/** 「更多供应商…」那一行在列表里的 key（点开时照它找到这一行、滚到最上面）。 */
+private const val MORE_KEY = "more_providers"
 
 @Composable
 private fun VendorRow(v: Vendor, configured: Boolean, onPick: (NewChoice) -> Unit) {

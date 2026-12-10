@@ -59,6 +59,7 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
                     stringResource(R.string.search_models),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     tag = "model_search",
+                    pinTop = true,
                 )
             }
             var any = false

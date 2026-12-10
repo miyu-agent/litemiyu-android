@@ -115,6 +115,7 @@ fun ModelChoiceList(
                     stringResource(R.string.search_models),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     tag = "model_search",
+                    pinTop = true,
                 )
             }
             if (shown.isEmpty()) item { NoMatch() }
@@ -163,6 +164,7 @@ fun AskDefaultModel(p: Provider, state: SettingsState, hub: SettingsHub, onDone:
             stringResource(R.string.search_models),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             tag = "model_search",
+            pinTop = true,
         )
         if (shown.isEmpty()) NoMatch()
     }
