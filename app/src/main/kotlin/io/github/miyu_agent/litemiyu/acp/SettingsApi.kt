@@ -40,10 +40,12 @@ class SettingsApi internal constructor(private val client: AcpClient) {
     suspend fun update(change: ProviderChange): Provider =
         call("_litemiyu/providers/update", change.toJson(), Provider::parse)
 
-    /** 删一家。[forgetKey] 为真、并且密钥没有被别家引用时，密钥也删掉。 */
-    suspend fun remove(id: String, forgetKey: Boolean) {
-        call("_litemiyu/providers/remove", JSONObject().put("id", id).put("forgetKey", forgetKey)) { }
-    }
+    /**
+     * 删一家。[forgetKey] 为真、并且密钥没有被别家引用时，密钥也删掉。交回核心连带清掉的配置键（`cleared`，docs/01 第三十三节：能力号 `cleared`
+     * 的核心删的时候连带清掉指着这一家的默认模型、模型分级）；什么都没清的、旧核心（回 `{}`）是空的。
+     */
+    suspend fun remove(id: String, forgetKey: Boolean): List<String> =
+        call("_litemiyu/providers/remove", JSONObject().put("id", id).put("forgetKey", forgetKey)) { it.arr("cleared")?.strings().orEmpty() }
 
     /** 重新取这一家的模型列表（联网）。 */
     suspend fun refresh(id: String): Provider = call("_litemiyu/providers/refresh", JSONObject().put("id", id), Provider::parse)
@@ -68,9 +70,14 @@ class SettingsApi internal constructor(private val client: AcpClient) {
     /** 改一个模型给了的几项（[Patch.Clear] 是恢复成继承的），交回改完的那一家。不联网。 */
     suspend fun updateModel(change: ModelChange): Provider = call("_litemiyu/models/update", change.toJson(), Provider::parse)
 
-    /** 删一个手动加的模型（别的回 `not_custom`），交回改完的那一家。不联网。 */
-    suspend fun removeModel(provider: String, model: String): Provider =
-        call("_litemiyu/models/remove", JSONObject().put("provider", provider).put("model", model), Provider::parse)
+    /**
+     * 删一个手动加的模型（别的回 `not_custom`），交回改完的那一家和核心连带清掉的配置键（同 [remove]：能力号 `cleared` 的核心删的正好是默认模型、
+     * 一档模型分级时带 `cleared`）。不联网。
+     */
+    suspend fun removeModel(provider: String, model: String): ModelRemoved =
+        call("_litemiyu/models/remove", JSONObject().put("provider", provider).put("model", model)) {
+            ModelRemoved(Provider.parse(it), it.arr("cleared")?.strings().orEmpty())
+        }
 
     /** 应用里能改的一般设置。 */
     suspend fun list(): SettingsList = call("_litemiyu/settings/list", JSONObject()) {
@@ -119,6 +126,9 @@ class SettingsApi internal constructor(private val client: AcpClient) {
         return decode(method) { read(resultObject(method, result)) }
     }
 }
+
+/** 删了一个模型：改完的那一家 [provider]，核心连带清掉的配置键 [cleared]（照 `models.chat`、`models.vision`、`models.flagship`… 的先后；没清的是空的）。 */
+data class ModelRemoved(val provider: Provider, val cleared: List<String>)
 
 /** 设置扩展方法的错误代号（`error.data.reason`）。不认识的是 [OTHER]，原文在 [SettingsException.reasonCode]。 */
 enum class SettingsReason(val wire: String) {

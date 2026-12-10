@@ -26,8 +26,8 @@
     <string name="model_reset">Reset</string>
     <string name="model_remove">Delete model</string>
     <string name="model_remove_ask">Delete model %1$s?</string>
-    <string name="model_remove_used">Used as the %1$s; deleting clears that setting too</string>
-    <string name="list_sep">, </string>
+    <string name="model_remove_used">Used by %1$s; these will be cleared too</string>
+    <string name="list_sep">", "</string>
     <string name="model_provider">Provider</string>
     <string name="model_gone">This model is no longer in the list.</string>
     <string name="model_hidden_ahead">This provider reports its own model list. A model you add here is written to the configuration, but the current core lists only the reported models, so it will not appear below or in the model picker.</string>

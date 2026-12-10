@@ -56,13 +56,13 @@ class SettingsHub(
     }
 
     /**
-     * 握手以后（Engine 调）：记下核心带不带设置扩展（[version]）、带不带模型这一层（[models]）；带设置扩展的话取一次供应商列表
-     * （首次引导要判断）。
+     * 握手以后（Engine 调）：记下核心带不带设置扩展（[version]）、带不带模型这一层（[models]）、删除时自己连带清不清默认模型（[cleared]）；
+     * 带设置扩展的话取一次供应商列表（首次引导要判断）。
      */
-    internal fun connected(version: Int?, models: Int? = null) {
+    internal fun connected(version: Int?, models: Int? = null, cleared: Int? = null) {
         job?.cancel()
         job = null
-        update { SettingsState(supported = version != null && version >= 1, modelsVersion = models?.takeIf { it >= 1 }) }
+        update { SettingsState(supported = version != null && version >= 1, modelsVersion = models?.takeIf { it >= 1 }, coreClears = (cleared ?: 0) >= 1) }
         if (version != null && version >= 1) loadProviders()
     }
 
@@ -106,7 +106,9 @@ class SettingsHub(
      * 不替人定），没通过是 [Note.Tested]。
      */
     fun add(provider: NewProvider, connect: Boolean = false) = run(Op.ADD, null, write = true) { api ->
-        val p = api.add(provider).also { onWritten() }
+        // 能选的模型多了一家：回到对话页时正在看的会话当场重接（[consumeFactsChanged]），换模型的面板里就有它（没有默认模型、只剩「未设置模型」的
+        // 会话从「添加供应商」那一步回来，不重接的话面板里还是什么都选不了）
+        val p = api.add(provider).also { onWritten(); factsChanged = true }
         reloadQuietly(api)
         if (connect) connectTo(api, p) else update { it.copy(note = Note.Added(p)) }
     }
@@ -176,28 +178,34 @@ class SettingsHub(
     }
 
     /**
-     * 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。默认的对话模型、看图模型指着这一家的，连带清掉
-     * （[clearStaleDefaults]；项目主人 2026-12-10：删了供应商，默认模型的配置还在）。
+     * 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。指着这一家的默认模型连带清掉（项目主人 2026-12-10：删了供应商，默认
+     * 模型的配置还在）：能力号 `cleared` 的核心在同一次写里自己清，回答说清了哪几项（[Note.Removed.cleared]，docs/01 第三十三节）；旧核心不清，
+     * 应用自己清默认的对话模型、看图模型（[clearStaleDefaults]）。
      */
     fun remove(id: String, forgetKey: Boolean) = run(Op.REMOVE, id, write = true) { api ->
         val before = _state.value.providers
-        api.remove(id, forgetKey)
+        val said = api.remove(id, forgetKey)
         onWritten()
+        // 正在看的会话用的可能就是这一家：回到对话页时当场重接，模型按钮马上写核心现在给的（「未设置模型」），不等下一句话
+        factsChanged = true
         reloadQuietly(api)
-        clearStaleDefaults(api, before) { StaleDefaults.ofProvider(it, id) }
-        update { it.copy(note = Note.Removed(id)) }
+        val cleared = if (_state.value.coreClears) said else clearStaleDefaults(api, before) { StaleDefaults.ofProvider(it, id) }
+        update { it.copy(note = Note.Removed(id, cleared)) }
     }
 
     /**
-     * 删了一家、一个模型以后：默认的对话模型、看图模型还指着它的，调 `models/default` 给 null 清掉。看的是删完重读的列表（读不到的照删以前
-     * 的）：核心以后自己清了，列表里已经是 null，这一步什么都不发。清不成的只记一笔（设置页照旧看得出它指着一家不存在的供应商、提示重新选）。
+     * 旧核心（没有能力号 `cleared`）删了一家、一个模型以后：默认的对话模型、看图模型还指着它的，调 `models/default` 给 null 清掉，交回清掉了的
+     * 配置键（同核心的 `cleared`：`models.chat`、`models.vision`）。看的是删完重读的列表（读不到的照删以前的）。清不成的只记一笔、交回空的
+     * （设置页照旧看得出它指着一家不存在的供应商、提示重新选）。
      */
-    private suspend fun clearStaleDefaults(api: SettingsApi, before: io.github.miyu_agent.litemiyu.acp.ProviderList?, stale: (String) -> Boolean) {
-        val now = _state.value.providers ?: before ?: return
+    private suspend fun clearStaleDefaults(api: SettingsApi, before: io.github.miyu_agent.litemiyu.acp.ProviderList?, stale: (String) -> Boolean): List<String> {
+        val now = _state.value.providers ?: before ?: return emptyList()
         val chat = if (now.chat?.let(stale) == true) Patch.Clear else Patch.Keep
         val vision = if (now.vision?.let(stale) == true) Patch.Clear else Patch.Keep
-        if (chat == Patch.Keep && vision == Patch.Keep) return
-        if (quietly("models/default") { api.defaultModels(chat, vision) } != null) reloadQuietly(api)
+        if (chat == Patch.Keep && vision == Patch.Keep) return emptyList()
+        quietly("models/default") { api.defaultModels(chat, vision) } ?: return emptyList()
+        reloadQuietly(api)
+        return listOfNotNull(Cleared.CHAT.takeIf { chat == Patch.Clear }, Cleared.VISION.takeIf { vision == Patch.Clear })
     }
 
     /** 设、清默认的对话模型和看图模型（`供应商/模型`）。 */
@@ -238,14 +246,13 @@ class SettingsHub(
         update { it.copy(note = Note.ModelSaved(p, change.model, added = false)) }
     }
 
-    /** 删一个手动加的模型（界面只对手动加的给这个入口）。默认的对话模型、看图模型正好是它的，连带清掉。 */
+    /** 删一个手动加的模型（界面只对手动加的给这个入口）。默认模型正好是它的，连带清掉（同 [remove]：新核心自己清，旧核心应用清）。 */
     fun removeModel(provider: String, model: String) = run(Op.MODEL, modelTarget(provider, model), write = true) { api ->
         val before = _state.value.providers
-        val p = api.removeModel(provider, model).also { onWritten(); factsChanged = true }
+        val r = api.removeModel(provider, model).also { onWritten(); factsChanged = true }
         reloadQuietly(api)
-        // 删的正好是默认的：同删一家，连带清掉
-        clearStaleDefaults(api, before) { it == modelTarget(provider, model) }
-        update { it.copy(note = Note.ModelRemoved(p, model)) }
+        val cleared = if (_state.value.coreClears) r.cleared else clearStaleDefaults(api, before) { it == modelTarget(provider, model) }
+        update { it.copy(note = Note.ModelRemoved(r.provider, model, cleared)) }
     }
 
     /** 改一项设置；[value] 是 null 时恢复默认。核心拒绝的记进 [SettingsState.rejected]。 */
@@ -309,9 +316,12 @@ class SettingsHub(
         }
     }
 
-    /** 看过了上一个操作的结果。 */
-    fun clearNote() {
-        scope.launch { update { it.copy(note = null) } }
+    /**
+     * 看过了上一个操作的结果。[keep] 认得的留着：删完退回上一页时，上一页还要写连带清掉了什么（删一家退回列表、删一个模型退回那一家，
+     * [Note.Removed]、[Note.ModelRemoved]），离开的那一页不清它。
+     */
+    fun clearNote(keep: (Note) -> Boolean = { false }) {
+        scope.launch { update { s -> if (s.note?.let(keep) == true) s else s.copy(note = null) } }
     }
 
     /** 看过了目录（离开添加的页面）：下次进来重新取（有缓存时核心不联网）。 */
@@ -367,7 +377,8 @@ class SettingsHub(
     internal fun consumeChanged(): Boolean = changed.also { changed = false }
 
     /**
-     * 改过模型的资料（加、改、删模型）：开着的会话看到的窗口、能不能看图都可能变了，回到对话页时正在看的、闲着的会话当场重接
+     * 改过模型的资料（加、改、删模型）、加了删了一家供应商：开着的会话看到的窗口、能不能看图、能选哪些模型（删的是它用的那一家时核心退回
+     * 「未设置模型」）都可能变了，回到对话页时正在看的、闲着的会话当场重接
      * （[Engine.backToChat]），不等下一句话。别的设置照原来等发话以前重接。问过就清掉。
      */
     private var factsChanged = false

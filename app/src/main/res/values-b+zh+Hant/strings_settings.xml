@@ -43,6 +43,11 @@
     <string name="default_models_header">預設模型</string>
     <string name="default_chat">預設對話模型</string>
     <string name="default_vision">預設多模態模型</string>
+    <!-- 删一家供应商、一个模型时连带清掉了几项（核心回的 cleared，docs/01 第三十三节），照终端「deleted_cleared」和模型分级三档的名字 -->
+    <string name="deleted_cleared">已刪除，並已清空 %1$s</string>
+    <string name="tier_flagship">旗艦</string>
+    <string name="tier_normal">普通</string>
+    <string name="tier_lite">輕量</string>
     <string name="default_chat_note">回合未指定模型時使用</string>
     <string name="default_vision_note">對話模型不支援多模態時提供多模態能力</string>
     <string name="default_unset">未設定</string>

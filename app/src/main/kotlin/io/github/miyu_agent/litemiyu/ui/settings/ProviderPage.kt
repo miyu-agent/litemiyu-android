@@ -61,25 +61,29 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Navigator, offered: List<String>? = null) {
     LaunchedEffect(state.supported) {
         if (state.supported == true) {
-            hub.clearNote()
+            // 删了这一家的一个模型、从模型那一页退回来的：这一页写连带清掉了什么，留着
+            hub.clearNote(keep = { it is Note.ModelRemoved && it.provider.id == id })
             hub.loadProviders()
         }
     }
     DisposableEffect(Unit) {
         onDispose {
             hub.cancel()
-            hub.clearNote()
+            // 删掉了这一家、退回列表的：列表写连带清掉了什么，留着
+            hub.clearNote(keep = { it is Note.Removed && it.id == id })
         }
     }
     val p = state.providers?.providers?.firstOrNull { it.id == id }
     var asking by rememberSaveable { mutableStateOf(false) }
     // 删的这一家是默认的对话模型所在的那一家（删了连带清掉）
     var hadDefault by rememberSaveable { mutableStateOf(false) }
-    // 删掉了：退回列表。默认的对话模型跟着清掉了、还有别的能用的：直接到选默认对话模型的那一页（没有默认的对话模型时核心开不了
-    // 新会话、读不出用着被删的模型的旧会话，帮手一百四十实测），选好了返回就是列表；不想选按返回
+    // 删掉了：退回列表，列表上写连带清掉了什么（照终端删完的状态行，[ClearedOutcome]）。旧核心（没有能力号 cleared）没有默认的对话模型时
+    // 开不了新会话、读不出用着被删的模型的旧会话（帮手一百四十实测）：默认的对话模型跟着清掉了、还有别的能用的，直接到选默认对话模型的那一页，
+    // 选好了返回就是列表；不想选按返回。新核心没有默认也开得了、读得出（docs/01 第三十四节），照终端留在列表上
     LaunchedEffect(state.note) {
-        if (state.note == Note.Removed(id)) {
-            if (hadDefault && state.providers?.chat == null && state.hasUsableModel) nav.replace(Page.DefaultModel(vision = false)) else nav.pop()
+        val n = state.note
+        if (n is Note.Removed && n.id == id) {
+            if (hadDefault && state.oldCoreNeedsDefault) nav.replace(Page.DefaultModel(vision = false)) else nav.pop()
         }
     }
     SettingsPage(p?.name ?: id, onBack = { hub.cancel(); nav.pop() }) {
@@ -115,6 +119,8 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
             }
 
             Models(p, state.models, offered, state.customHidden, enabled = idle, onOpen = { nav.push(Page.Model(p.id, it)) }, onAdd = { nav.push(Page.AddModel(p.id)) })
+            // 删了这一家的一个模型、从那一页退回来：连带清掉了什么（同删一家退回列表）
+            (state.note as? Note.ModelRemoved)?.takeIf { it.provider.id == p.id }?.let { ClearedOutcome(it.cleared) }
 
             SectionLabel(stringResource(R.string.remove_header))
             Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {

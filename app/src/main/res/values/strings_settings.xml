@@ -43,6 +43,11 @@
     <string name="default_models_header">Default models</string>
     <string name="default_chat">Default chat model</string>
     <string name="default_vision">Default multimodal model</string>
+    <!-- 删一家供应商、一个模型时连带清掉了几项（核心回的 cleared，docs/01 第三十三节），照终端「deleted_cleared」和模型分级三档的名字 -->
+    <string name="deleted_cleared">Deleted; also cleared %1$s</string>
+    <string name="tier_flagship">flagship</string>
+    <string name="tier_normal">normal</string>
+    <string name="tier_lite">lite</string>
     <string name="default_chat_note">Used when a turn names no model</string>
     <string name="default_vision_note">Provides multimodal input when the chat model lacks it</string>
     <string name="default_unset">Not set</string>

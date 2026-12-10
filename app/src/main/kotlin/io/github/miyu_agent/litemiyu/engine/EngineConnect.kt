@@ -58,7 +58,7 @@ internal suspend fun Engine.connect(resume: String?, last: String? = null, quiet
         jobsOn, caps.linuxVersion != null, caps.skillsVersion != null, presets = caps.presetsVersion ?: 0, mcp = caps.mcpVersion != null, ignored = caps.ignoredVersion != null,
         languages = caps.languages, picture = caps.picture, history = paged,
     )
-    settings.connected(settingsVersion, caps.modelsVersion)
+    settings.connected(settingsVersion, caps.modelsVersion, caps.clearedVersion)
     _connections.value++
     val cwd = view.session.cwd.ifEmpty { workDir() }
     when {

@@ -39,7 +39,8 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  */
 @Composable
 fun ModelPage(providerId: String, modelId: String, state: SettingsState, hub: SettingsHub, nav: Navigator, offered: List<String>?) {
-    DisposableEffect(Unit) { onDispose { hub.clearNote() } }
+    // 删掉了的话退回那一家，那一页写连带清掉了什么：这一条留给它
+    DisposableEffect(Unit) { onDispose { hub.clearNote(keep = { it is Note.ModelRemoved }) } }
     val p = state.providers?.providers?.firstOrNull { it.id == providerId }
     val m = p?.models?.firstOrNull { it.id == modelId }
     val target = SettingsHub.modelTarget(providerId, modelId)

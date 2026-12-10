@@ -3,12 +3,14 @@ package io.github.miyu_agent.litemiyu.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.KeyState
 import io.github.miyu_agent.litemiyu.acp.Provider
 import io.github.miyu_agent.litemiyu.acp.ProviderList
+import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.ui.LmIcons
@@ -29,6 +31,8 @@ fun ProvidersPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             hub.refreshQuietly()
         }
     }
+    // 删了一家退回来时写的「已删除，并已清空……」只写这一回：离开这一页就清掉
+    DisposableEffect(Unit) { onDispose { hub.clearNote() } }
     SettingsPage(stringResource(R.string.menu_providers), onBack = { nav.pop() }) {
         SettingsGate(state) { readOnly ->
             val list = state.providers
@@ -41,6 +45,8 @@ fun ProvidersPage(state: SettingsState, hub: SettingsHub, nav: Navigator) {
             for (p in list.providers) {
                 ProviderRow(p) { nav.push(Page.Provider(p.id)) }
             }
+            // 刚删掉一家（从那一家的页退回来）：连带清掉了什么，照终端删完的状态行
+            (state.note as? Note.Removed)?.let { ClearedOutcome(it.cleared) }
             MenuRow(
                 stringResource(R.string.add_provider),
                 null,

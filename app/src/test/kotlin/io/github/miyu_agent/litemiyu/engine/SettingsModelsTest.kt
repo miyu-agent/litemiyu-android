@@ -99,6 +99,30 @@ class SettingsModelsTest {
             val s = awaitSettings("removed") { it.note is Note.ModelRemoved && it.busy == null }
             assertEquals(null, s.providers!!.chat)
             assertEquals("fake/m1", s.providers.vision)
+            // 应用清掉的照核心的 cleared 记下
+            assertEquals(listOf(Cleared.CHAT), (s.note as Note.ModelRemoved).cleared)
+        }
+    }
+
+    /** 握手里有 cleared 的核心：删的模型是默认的，核心自己清、回答带 cleared，应用照它记、不再调 models/default（docs/01 第三十三节）。 */
+    @Test
+    fun aCoreThatClearsSaysWhatItClearedWhenTheDefaultModelIsRemoved() = harness { h ->
+        extraCaps = mapOf("cleared" to 1)
+        run {
+            val peer = open(Walk296.models("providers-list").getJSONObject("result"))
+            val hub = h.engine.settings
+            hub.removeModel("fake", "组织/我的模型🚀")
+            val answered = JSONObject(Walk296.models("models-remove-m1-ok").toString())
+            answered.getJSONObject("result").put("cleared", JSONArray().put("models.chat").put("models.normal"))
+            peer.answer(peer.expect("_litemiyu/models/remove"), answered)
+            val listed = listOf(Walk296.models("models-remove-m1-ok"))
+            listed.getJSONObject("result").put("chat", JSONObject.NULL).put("vision", "fake/m1")
+            peer.answer(peer.expect("_litemiyu/providers/list"), listed)
+            val s = awaitSettings("removed") { it.note is Note.ModelRemoved && it.busy == null }
+            val n = s.note as Note.ModelRemoved
+            assertEquals(listOf(Cleared.CHAT, Cleared.NORMAL), n.cleared)
+            assertEquals("fake", n.provider.id)
+            peer.expectNothing()
         }
     }
 

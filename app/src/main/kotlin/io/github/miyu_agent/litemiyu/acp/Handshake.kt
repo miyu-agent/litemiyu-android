@@ -100,6 +100,11 @@ data class AgentCapabilities(
     val picture: PictureLimits? = null,
     /** `_meta.litemiyu.history`：分段载入（session/load 带 `replay`、`_litemiyu/session/history`、`spoken`，docs/01 第三十六节）；没有的照旧整份重放。 */
     val historyVersion: Int? = null,
+    /**
+     * `_meta.litemiyu.cleared`：删一家供应商、一个模型时核心在同一次写里连带清掉指着它的默认模型和模型分级，回答带 `cleared`；没有默认模型时
+     * 照样开会话、读会话（docs/01 第三十三、三十四节）。没有这一格的旧核心不替你清，应用自己清（[io.github.miyu_agent.litemiyu.engine.SettingsHub]）。
+     */
+    val clearedVersion: Int? = null,
 ) {
     companion object {
         fun parse(o: JSONObject?): AgentCapabilities {
@@ -141,6 +146,7 @@ data class AgentCapabilities(
                 languages = CoreLanguages.parse(lm),
                 picture = PictureLimits.parse(lm?.obj("picture")),
                 historyVersion = lm?.int("history"),
+                clearedVersion = lm?.int("cleared"),
             )
         }
     }

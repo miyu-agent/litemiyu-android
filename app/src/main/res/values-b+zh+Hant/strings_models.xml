@@ -27,7 +27,7 @@
     <string name="model_reset">恢復</string>
     <string name="model_remove">刪除模型</string>
     <string name="model_remove_ask">刪除模型 %1$s？</string>
-    <string name="model_remove_used">%1$s 正在使用，刪除後會一起清除</string>
+    <string name="model_remove_used">%1$s 正在使用，刪除後將一併清空</string>
     <string name="list_sep">、</string>
     <string name="model_provider">供應商</string>
     <string name="model_gone">這個模型已經不在列表裡了。</string>

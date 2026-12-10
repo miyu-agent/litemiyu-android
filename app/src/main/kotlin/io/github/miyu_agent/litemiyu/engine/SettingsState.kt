@@ -19,6 +19,11 @@ data class SettingsState(
      * 2 起手动加的模型和报上来的一起列、能选（docs/01 第六节），1 的时候报出过列表的那一家手动加的看不见。
      */
     val modelsVersion: Int? = null,
+    /**
+     * 核心删一家供应商、一个模型时自己连带清掉指着它的默认模型（握手的 `_meta.litemiyu.cleared`，docs/01 第三十三节），没有默认模型时也开得了、
+     * 读得出会话（第三十四节）。旧核心是 false：应用自己清，没有默认时引人去选（[SettingsHub.remove]、对话页的「选择默认对话模型」）。
+     */
+    val coreClears: Boolean = false,
     /** 已有的供应商和默认模型（`providers/list`）；没取过是 null。 */
     val providers: ProviderList? = null,
     val catalog: CatalogLoad = CatalogLoad.Idle,
@@ -46,6 +51,12 @@ data class SettingsState(
 
     /** 配置文件读不懂的原因（这时设置页只能看）。 */
     val broken: String? get() = providers?.broken ?: itemsBroken
+
+    /**
+     * 旧核心（没有能力号 `cleared`）、有能用的模型、只是没有默认的对话模型（删了默认模型所在的那一家）：这种核心开不了新会话、读不出用着被删的
+     * 模型的旧会话（帮手一百四十实测），对话页给一步去选默认的对话模型。新核心没有默认也开得了、读得出（docs/01 第三十四节），总是 false。
+     */
+    val oldCoreNeedsDefault: Boolean get() = !coreClears && hasUsableModel && providers?.chat == null
 
     /** 有没有一家能用、并且有能选的模型（首次引导的判断，结论全来自核心）。 */
     val hasUsableModel: Boolean
@@ -90,7 +101,8 @@ sealed interface Note {
     data class Updated(val provider: Provider) : Note
     data class Refreshed(val provider: Provider) : Note
     data class Tested(val id: String, val result: ConnectionTest) : Note
-    data class Removed(val id: String) : Note
+    /** 删掉了一家；[cleared] 是连带清掉的配置键（[Cleared]，核心回的或者旧核心时应用自己清的），没清的是空的。 */
+    data class Removed(val id: String, val cleared: List<String> = emptyList()) : Note
 
     /** 存了自己的提示词；[reset] 为真是恢复成了内置的。 */
     data class PromptSaved(val reset: Boolean) : Note
@@ -109,8 +121,8 @@ sealed interface Note {
         val visible: Boolean get() = provider.models.any { it.id == model }
     }
 
-    /** 删掉了一个手动加的模型。 */
-    data class ModelRemoved(val provider: Provider, val model: String) : Note
+    /** 删掉了一个手动加的模型；[cleared] 同 [Removed.cleared]。 */
+    data class ModelRemoved(val provider: Provider, val model: String, val cleared: List<String> = emptyList()) : Note
 
     /**
      * 没成：[message] 是核心给人看的话。[cancelled] 是人取消的（不算出错，界面不必提示）。[field] 是核心说不对的那一格
@@ -123,4 +135,13 @@ sealed interface Note {
         val cancelled: Boolean = false,
         val field: String? = null,
     ) : Note
+}
+
+/** 删除时连带清掉的配置键（`cleared`，docs/01 第三十三节），照核心回的先后。 */
+object Cleared {
+    const val CHAT = "models.chat"
+    const val VISION = "models.vision"
+    const val FLAGSHIP = "models.flagship"
+    const val NORMAL = "models.normal"
+    const val LITE = "models.lite"
 }

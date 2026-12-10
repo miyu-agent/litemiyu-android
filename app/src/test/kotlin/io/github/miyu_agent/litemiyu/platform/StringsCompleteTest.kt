@@ -105,4 +105,23 @@ class StringsCompleteTest {
         assertEquals(listOf("1:f"), placeholders("%1$.1f 秒"))
         assertEquals(emptyList<String>(), placeholders("100%% 完成，没有占位符"))
     }
+
+    /**
+     * 开头、末尾的空格 Android 编资源时会去掉（英文的「, 」变成「,」，删除确认框、删完那一句里几项挤在一起，帮手一百四十三在模拟器上看到的）：
+     * 要留着的得用双引号括起来（`", "`）。没括的、开头末尾是空格的条目红。
+     */
+    @Test
+    fun edgeSpacesAreQuoted() {
+        val bad = mutableListOf<String>()
+        for (dir in listOf(File(res, "values")) + languageDirs()) {
+            for (f in dir.listFiles { x -> x.name.startsWith("strings") && x.name.endsWith(".xml") }.orEmpty()) {
+                Regex("""<string name="([^"]+)"[^>]*>([^<]*)</string>""").findAll(f.readText()).forEach { m ->
+                    val raw = m.groupValues[2]
+                    val quoted = raw.length >= 2 && raw.startsWith("\"") && raw.endsWith("\"")
+                    if (!quoted && raw.isNotEmpty() && (raw.first() == ' ' || raw.last() == ' ')) bad += "${dir.name}/${f.name}：${m.groupValues[1]}"
+                }
+            }
+        }
+        assertEquals(emptyList<String>(), bad)
+    }
 }

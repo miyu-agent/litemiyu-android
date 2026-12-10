@@ -179,8 +179,10 @@ class SettingsHubTest {
 
             hub(h).update(ProviderChange("nope", key = Patch.Set(Secret(KEY))))
             peer.answer(peer.expect("_litemiyu/providers/update"), Walk.record("walk", "providers_update-unknown"))
-            // 核心说是哪一格（`data.field`）：编辑一家的页面照它把话写在那一格下面，不是窗里的格子的写在「保存」下面
-            awaitSettings("unknown") { it.note == Note.Failed(Op.UPDATE, "nope", "配置里、目录里都没有这个供应商", field = "id") }
+            // 核心说是哪一格（`data.field`）：编辑一家的页面照它把话写在那一格下面，不是窗里的格子的写在「保存」下面。
+            // 下一件紧接着就调：等「忙」也清了（出错的话先写，「忙」在这一件做完以后才清，SettingsHub.run；只等话的话，偶尔下一件调的时候
+            // 这一件还算在跑，下一件照「跑着的时候再调的不接」被扔掉，对端 5 秒没收到。m63 红在删的那一下就是这样，见 h143 笔记）
+            awaitSettings("unknown") { it.note == Note.Failed(Op.UPDATE, "nope", "配置里、目录里都没有这个供应商", field = "id") && it.busy == null }
 
             hub(h).test("custom")
             peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-ok"))
@@ -190,7 +192,7 @@ class SettingsHubTest {
             hub(h).test("custom-2")
             peer.answer(peer.expect("_litemiyu/providers/test"), Walk.record("walk", "providers_test-fail"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-three"))
-            val bad = awaitSettings("test failed") { (it.note as? Note.Tested)?.result?.ok == false }
+            val bad = awaitSettings("test failed") { (it.note as? Note.Tested)?.result?.ok == false && it.busy == null }
             assertEquals("关着的端口 连接失败：无法连接（连接被拒绝）", (bad.note as Note.Tested).result.detail)
 
             hub(h).refreshModels("custom")
@@ -199,20 +201,21 @@ class SettingsHubTest {
             awaitSettings("refreshed") { it.note is Note.Refreshed && it.busy == null }
             hub(h).refreshModels("custom-2")
             peer.answer(peer.expect("_litemiyu/providers/refresh"), Walk.record("walk", "providers_refresh-fail"))
-            awaitSettings("refresh failed") { it.note == Note.Failed(Op.REFRESH, "custom-2", "无法连接（连接被拒绝）") }
+            awaitSettings("refresh failed") { it.note == Note.Failed(Op.REFRESH, "custom-2", "无法连接（连接被拒绝）") && it.busy == null }
 
             hub(h).remove("custom", forgetKey = true)
             val r = peer.expect("_litemiyu/providers/remove")
             assertEquals(true, r.getJSONObject("params").getBoolean("forgetKey"))
             peer.answer(r, Walk.record("walk", "providers_remove"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-dangling-default"))
-            // 默认的对话模型还指着删掉的那一家（核心 db049de 不替你改）：应用连带清掉，只清对话模型（看图模型没设）
+            // 默认的对话模型还指着删掉的那一家（旧核心 db049de 不替你改，握手里没有 cleared）：应用连带清掉，只清对话模型（看图模型没设）
             val clear = peer.expect("_litemiyu/models/default")
             assertTrue(clear.getJSONObject("params").isNull("chat"))
             assertFalse(clear.getJSONObject("params").has("vision"))
             peer.answer(clear, Walk.record("walk", "models_default-read"))
             peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
-            val removed = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            // 清掉了什么同核心的 cleared 一样记下（设置页照它写「已删除，并已清空 默认对话模型」）
+            val removed = awaitSettings("removed") { it.note == Note.Removed("custom", listOf(Cleared.CHAT)) && it.busy == null }
             assertNull(removed.providers!!.chat)
             assertTrue(removed.providers.providers.none { it.id == "custom" })
             assertNoKey(h)
@@ -254,7 +257,7 @@ class SettingsHubTest {
             assertTrue(clear.getJSONObject("params").isNull("vision"))
             peer.answer(clear, Walk.record("walk", "models_default-read"))
             peer.answer(peer.expect("_litemiyu/providers/list"), cleared(chat = "custom-3/opencode-go/deepseek-v4.1-flash"))
-            val s = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            val s = awaitSettings("removed") { it.note == Note.Removed("custom", listOf(Cleared.VISION)) && it.busy == null }
             assertEquals("custom-3/opencode-go/deepseek-v4.1-flash", s.providers!!.chat)
             assertNull(s.providers.vision)
         }
@@ -271,6 +274,36 @@ class SettingsHubTest {
             peer.answer(peer.expect("_litemiyu/models/default"), Walk.record("walk", "models_default-vision"))
             val s = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
             assertEquals("custom/m1", s.providers!!.chat)
+        }
+    }
+
+    /**
+     * 握手里有 cleared 的核心（e83b205 起）删的时候自己连带清（docs/01 第三十三节）：应用照它回的 `cleared` 记下清了什么，不再调 `models/default`，
+     * 删完重读的列表里就算还指着别处也不动。
+     */
+    @Test
+    fun aCoreThatClearsIsTakenAtItsWordAndNothingMoreIsSent() = harness { h ->
+        extraCaps = mapOf("cleared" to 1)
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            assertTrue(engine.settings.state.value.coreClears)
+            hub(h).remove("custom", forgetKey = true)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), json("""{"result":{"cleared":["models.chat","models.vision","models.flagship"]}}"""))
+            // 重读的列表里默认还指着删掉的那一家（造的：新核心不会这样）：照旧什么都不发，核心说了算
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-dangling-default"))
+            awaitSettings("removed") {
+                it.note == Note.Removed("custom", listOf(Cleared.CHAT, Cleared.VISION, Cleared.FLAGSHIP)) && it.busy == null
+            }
+            // 下一条就是这里自己要的列表，中间没有 models/default
+            hub(h).loadProviders()
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
+            awaitSettings("listed") { it.providers?.chat == null }
+            // 什么都没清的：{}
+            hub(h).remove("custom-2", forgetKey = false)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), Walk.record("walk", "providers_remove"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
+            awaitSettings("removed nothing") { it.note == Note.Removed("custom-2") && it.busy == null }
+            peer.expectNothing()
         }
     }
 
@@ -299,7 +332,8 @@ class SettingsHubTest {
 
             hub(h).setDefaults(vision = Patch.Set("custom/m2"))
             peer.answer(peer.expect("_litemiyu/models/default"), Walk.record("walk", "models_default-vision"))
-            awaitSettings("refused") { it.note == Note.Failed(Op.DEFAULTS, null, "「custom/m2」的值无效") }
+            // 下一件紧接着就调：等「忙」也清了（同 updateTestRefreshAndRemove）
+            awaitSettings("refused") { it.note == Note.Failed(Op.DEFAULTS, null, "「custom/m2」的值无效") && it.busy == null }
 
             hub(h).setDefaults(vision = Patch.Clear)
             val clear = peer.expect("_litemiyu/models/default")
