@@ -86,6 +86,8 @@
     SCENE-TOOLONG 同一句话头一次请求回 HTTP 400「上下文太长」（context_length_exceeded），核心自动压缩、再发，第二次照常答
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
     SCENE-AGENTWAIT 派一个子代理，它头一次请求 30 秒不出字（SCENE-WAIT）；派完再给它留一句言：右侧边栏那一行写「在等模型回答」「1 条消息还没读到」
+    SCENE-AGENTPULSE 派一个子代理（SCENE-SUBPULSE），派完给它留一句言；它的几次请求有长有短（8 秒、2 秒、9 秒、2 秒才开口）、中间跑短命令：
+                  右侧边栏那一行「在等模型回答」时有时无（帮手一百四十一量那一行伸不伸缩）
     SCENE-PREPCUT 先报一次 write 的调用、参数到一半，接着出一段回答，最后照「截掉了」（finish_reason length）结束：核心把准备了的那一步收掉
                   （discarded），这时那一段回答还在长（帮手一百三十七随机测试撞到的先后，帮手一百三十九造）
     别的          说一句话结束；起标题的请求回一个短标题；压缩上下文要的摘要慢慢回（约 6 秒，看「正在压缩」那一行）
@@ -207,6 +209,12 @@ def agents_scene(scene, step):
     帮手一百三十九：SCENE-AGENTWAIT 派一个、它在等模型时给它留一句言。
     帮手七十四：SCENE-AGENTS3 派三个（约 6、12、18 秒做完），派完以后这一轮还在跑、40 秒不出字（量状态行的行数单独变、正文没有新内容）；
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）。"""
+    if scene == "SCENE-AGENTPULSE":
+        if step == 0:
+            return stream_text("我派一个子代理去查。\n", gap=0.03) + calls([("subagent", {"description": "时快时慢的子代理🐢", "prompt": "照描述做。\nSCENE-SUBPULSE"})])
+        if step == 1:
+            return call(1, "send_message", {"to": "j1", "message": "顺便看一下日志📜"})
+        return text("派出去了，它做完会报回来⏳")
     if scene == "SCENE-AGENTWAIT":
         if step == 0:
             return stream_text("我派一个子代理去查。\n", gap=0.03) + calls([("subagent", {"description": "慢慢想的子代理🐢", "prompt": "照描述做。\nSCENE-WAIT"})])
@@ -257,6 +265,13 @@ def sub_scene(scene, step, words=""):
         return stream_text("查" * pieces + "完了✅", piece=1, gap=0.5) + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-SUBFAST":
         return stream_text("甲🅰️查完了，一切正常✅", piece=3, gap=0.3) + [(delta({}, "stop", True), 0)]
+    if scene == "SCENE-SUBPULSE":
+        # 每次请求先停这么多秒才开口（核心照这个算「在等模型回答」，等过 5 秒才写）
+        waits = [8, 2, 9, 2, 7]
+        if step < len(waits) - 1:
+            return [(delta({"role": "assistant"}), waits[step])] + call(
+                step + 1, "shell", {"command": f"sleep 1; echo 第{step + 1}步", "description": f"第 {step + 1} 步🔍"})
+        return [(delta({"role": "assistant"}), waits[-1])] + stream_text("都查完了✅", piece=3, gap=0.2) + [(delta({}, "stop", True), 0)]
     if scene == "SCENE-SUBMID":
         return stream_text("我一点一点地看这个模块里的每个文件，逐个核对📝……" * 3, piece=2, gap=0.35) + [(delta({}, "stop", True), 0)]
     if step == 0:
@@ -1263,6 +1278,10 @@ def scene_and_step(msgs):
             break
     if at is None:
         return None, 0, ""
+    # 帮手一百四十一：SUBPULSE 的子代理中途读到主会话的留言（最后一条 user 是留言），场面照它的任务那一句认，步数从那一句往后数
+    for i, m in enumerate(msgs):
+        if m.get("role") == "user" and "SCENE-SUBPULSE" in said(m):
+            return "SCENE-SUBPULSE", sum(1 for x in msgs[i + 1:] if x.get("role") == "assistant" and x.get("tool_calls")), said(m)
     words = said(msgs[at])
     # 循环、定时触发到点交进来的那句：核心用标签包着（帮手七十四），去掉标签再认记号，原来的场面在循环里照样演
     words = re.sub(r"</?(scheduled-task|loop-wakeup|user-message)[^>]*>", "", words)  # 人往子代理说的话核心用 user-message 包着（帮手一百二十三）
@@ -1298,7 +1317,7 @@ def scene_and_step(msgs):
         return "SCENE-TREE", steps, words
     if "SCENE-DEEP" in last_line:
         return "SCENE-DEEP", steps, words
-    for key in ("SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
+    for key in ("SCENE-AGENTPULSE", "SCENE-SUBPULSE", "SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS3E", "SCENE-AGENTS3", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID"):
         if key in last_line:
             return key, steps, words
     for key in ("SCENE-WEB", "SCENE-AGENTOPEN", "SCENE-WIDELIVE", "SCENE-WIDECODE", "SCENE-WIDE1", "SCENE-MIDOPEN", "SCENE-ROLL50L", "SCENE-ROLL50", "SCENE-JOBSUB", "SCENE-JOBS2", "SCENE-JOBAGENT", "SCENE-JOBCHATTY", "SCENE-JOBLONG", "SCENE-JOBS", "SCENE-BGSLOW", "SCENE-BG", "SCENE-CTX", "SCENE-OVER", "SCENE-RETRY", "SCENE-TOOLONG", "SCENE-PREPCUT", "SCENE-PREP", "SCENE-WAIT", "SCENE-HLFILES", "SCENE-HL1K", "SCENE-HLSLOW", "SCENE-HL", "SCENE-CODE", "SCENE-TOKTHINK", "SCENE-HOLDQ", "SCENE-HOLDCMD", "SCENE-HOLDTHINK", "SCENE-ROLLTHINK", "SCENE-TL", "SCENE-CMD1", "SCENE-IMAGES", "SCENE-PICS", "SCENE-REAL", "SCENE-ASKNH", "SCENE-ASKLATE", "SCENE-ASKMULTI", "SCENE-ASKTEXT", "SCENE-ASKBIG", "SCENE-ASK1", "SCENE-ASK3", "SCENE-LONGRUN", "SCENE-LONG", "SCENE-THINK", "SCENE-TOOLS", "SCENE-DANGER", "SCENE-FAIL", "SCENE-500",
@@ -1345,9 +1364,9 @@ def script(req):
         return tree_scene(words, step)
     if scene == "SCENE-DEEP":
         return deep_scene(words, step)
-    if scene in ("SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
+    if scene in ("SCENE-AGENTPULSE", "SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
-    if scene in ("SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
+    if scene in ("SCENE-SUBPULSE", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
         return sub_scene(scene, step, words)
     if scene == "SCENE-PEER":
         return peer_scene(words, step)

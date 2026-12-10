@@ -21,8 +21,8 @@
     <string name="replaying">Loading the history…</string>
     <string name="older_loading">Loading earlier messages…</string>
     <string name="older_failed">Couldn\'t load earlier messages: %1$s. Tap to try again.</string>
-    <string name="jump_reaching">Loading the messages up to this one…</string>
-    <string name="jump_reach_failed">Couldn\'t load the messages up to this one. Try again.</string>
+    <string name="jump_reaching">Loading up to this message…</string>
+    <string name="jump_reach_failed">Couldn\'t load up to this message. Try again.</string>
 
     <!-- 空会话、没有模型、核心的状态 -->
     <string name="empty_hint">Ask a question, or describe what you want done.</string>

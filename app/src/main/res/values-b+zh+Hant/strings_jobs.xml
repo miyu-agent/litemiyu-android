@@ -6,7 +6,7 @@
     <string name="jobs_open">檢視背景任務</string>
     <string name="jobs_title">背景任務</string>
     <string name="jobs_count_running">%1$d 個執行中</string>
-    <string name="side_agent_asking">在等模型回答 · %1$s</string>
+    <string name="side_agent_asking_label">在等模型回答</string>
     <plurals name="side_agent_unread">
         <item quantity="other">%d 條訊息沒讀到</item>
     </plurals>

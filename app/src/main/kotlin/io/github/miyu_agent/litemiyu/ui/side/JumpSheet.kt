@@ -10,7 +10,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +27,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import io.github.miyu_agent.litemiyu.ui.chat.touchAtLeast
+import io.github.miyu_agent.litemiyu.ui.chat.touchContent
+import io.github.miyu_agent.litemiyu.ui.onLine
+import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.acp.SpokenLine
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
@@ -117,18 +124,37 @@ fun JumpSheet(engine: Engine, follower: Follower?, onJump: (String) -> Unit, onD
     var all by remember { mutableStateOf(false) }
     ModalBottomSheet(contentWindowInsets = { WindowFit.sheetInsets }, onDismissRequest = onDismiss, modifier = DialogTags.testTag("jump_sheet"), sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().leaveTop().padding(bottom = 16.dp)) {
-            Text(stringResource(R.string.jump_to), color = c.dim, style = SmallStyle, modifier = Modifier.padding(horizontal = 20.dp))
-            if (reaching != null || reachFailed) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp).testTag("jump_reaching")) {
+            // 头一行：平常是小标题「跳转消息」；在取、没取成时换成那一句，「取消」在同一行的右端（帮手一百四十一；真机第十九轮看到原来
+            // 在小标题下面插进一行，下面的列表整体往下挪一行）。一行的字放进定死的格子（[onLine]），换字、出「取消」这一行都不变高：
+            // 「取消」看着是一行字，点得到的范围往上下伸到 44dp（[touchAtLeast]），不占排版
+            val status = when {
+                reachFailed -> stringResource(R.string.jump_reach_failed)
+                reaching != null -> stringResource(R.string.jump_reaching)
+                else -> null
+            }
+            val slot = rememberLineSlot(SmallStyle)
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("jump_head")) {
+                Text(
+                    status ?: stringResource(R.string.jump_to),
+                    color = if (reachFailed) c.error else c.dim,
+                    style = SmallStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).onLine(slot).then(if (status != null) Modifier.testTag("jump_reaching") else Modifier),
+                )
+                if (reaching != null) {
                     Text(
-                        stringResource(if (reachFailed) R.string.jump_reach_failed else R.string.jump_reaching),
-                        color = if (reachFailed) c.error else c.dim,
-                        style = SmallStyle,
-                        modifier = Modifier.weight(1f),
+                        stringResource(R.string.cancel),
+                        color = c.accent,
+                        style = SmallStyle.copy(fontWeight = FontWeight.SemiBold),
+                        maxLines = 1,
+                        modifier = Modifier
+                            .padding(start = 12.dp)
+                            .touchAtLeast()
+                            .clickable(role = Role.Button) { reaching?.cancel(); reaching = null }
+                            .touchContent()
+                            .testTag("jump_cancel"),
                     )
-                    if (reaching != null) {
-                        TextButton(onClick = { reaching?.cancel(); reaching = null }, modifier = Modifier.testTag("jump_cancel")) { Text(stringResource(R.string.cancel)) }
-                    }
                 }
             }
             Column(

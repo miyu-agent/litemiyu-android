@@ -12,7 +12,7 @@
     <string name="jobs_said">Latest reply</string>
     <!-- 右侧边栏子代理那一行下面：在等模型回答多久、AI 给它的消息还有几条没读到（核心的 activity.askingMs、unread；话照终端 jobs 工具的
          agent-asking.txt「has waited {seconds} seconds for the model's reply」、agent-unread.txt「has not read {count} of your messages yet」） -->
-    <string name="side_agent_asking">Waiting for the model · %1$s</string>
+    <string name="side_agent_asking_label">Waiting for the model</string>
     <plurals name="side_agent_unread">
         <item quantity="one">%d unread message</item>
         <item quantity="other">%d unread messages</item>
