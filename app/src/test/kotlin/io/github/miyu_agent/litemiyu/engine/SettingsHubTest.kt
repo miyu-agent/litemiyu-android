@@ -206,11 +206,71 @@ class SettingsHubTest {
             assertEquals(true, r.getJSONObject("params").getBoolean("forgetKey"))
             peer.answer(r, Walk.record("walk", "providers_remove"))
             peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-dangling-default"))
+            // 默认的对话模型还指着删掉的那一家（核心 db049de 不替你改）：应用连带清掉，只清对话模型（看图模型没设）
+            val clear = peer.expect("_litemiyu/models/default")
+            assertTrue(clear.getJSONObject("params").isNull("chat"))
+            assertFalse(clear.getJSONObject("params").has("vision"))
+            peer.answer(clear, Walk.record("walk", "models_default-read"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
             val removed = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
-            // 默认模型还指着删掉的那一家：核心不替你改，界面看得出来。
-            assertEquals("custom/m1", removed.providers!!.chat)
+            assertNull(removed.providers!!.chat)
             assertTrue(removed.providers.providers.none { it.id == "custom" })
             assertNoKey(h)
+        }
+    }
+
+    /** 删完重读的列表：默认的对话模型已经清掉（核心自己清了，或者应用清过）。 */
+    private fun cleared(chat: String? = null, vision: String? = null): JSONObject =
+        JSONObject(Walk.record("walk", "providers_list-dangling-default").toString()).also {
+            it.getJSONObject("result").put("chat", chat ?: JSONObject.NULL).put("vision", vision ?: JSONObject.NULL)
+        }
+
+    @Test
+    fun whenTheCoreAlreadyClearedTheDefaultsNothingMoreIsSent() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).remove("custom", forgetKey = false)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), Walk.record("walk", "providers_remove"))
+            // 核心以后自己清了：删完的列表里两个默认都是 null
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
+            awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            // 下一条就是这里自己要的列表，中间没有 models/default（有的话 expect 会报「expected …, got models/default」）
+            hub(h).loadProviders()
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
+            awaitSettings("listed") { it.providers?.chat == null }
+        }
+    }
+
+    @Test
+    fun aDefaultOnAnotherProviderIsLeftAloneAndTheVisionOneIsClearedToo() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).remove("custom", forgetKey = false)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), Walk.record("walk", "providers_remove"))
+            // 对话模型在别的一家（模型名里带 /），看图模型在删掉的那一家
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared(chat = "custom-3/opencode-go/deepseek-v4.1-flash", vision = "custom/看图🐱"))
+            val clear = peer.expect("_litemiyu/models/default")
+            assertFalse(clear.getJSONObject("params").has("chat"))
+            assertTrue(clear.getJSONObject("params").isNull("vision"))
+            peer.answer(clear, Walk.record("walk", "models_default-read"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), cleared(chat = "custom-3/opencode-go/deepseek-v4.1-flash"))
+            val s = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            assertEquals("custom-3/opencode-go/deepseek-v4.1-flash", s.providers!!.chat)
+            assertNull(s.providers.vision)
+        }
+    }
+
+    @Test
+    fun clearingFailsQuietlyAndTheRemovalStillCounts() = harness { h ->
+        run {
+            val peer = open(Walk.result("walk", "providers_list-three"))
+            hub(h).remove("custom", forgetKey = false)
+            peer.answer(peer.expect("_litemiyu/providers/remove"), Walk.record("walk", "providers_remove"))
+            peer.answer(peer.expect("_litemiyu/providers/list"), Walk.record("walk", "providers_list-dangling-default"))
+            // 清不成（核心拒了）：删照样算成了，设置页照旧看得出它指着一家不存在的供应商
+            peer.answer(peer.expect("_litemiyu/models/default"), Walk.record("walk", "models_default-vision"))
+            val s = awaitSettings("removed") { it.note == Note.Removed("custom") && it.busy == null }
+            assertEquals("custom/m1", s.providers!!.chat)
         }
     }
 

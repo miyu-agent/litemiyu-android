@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
@@ -27,7 +28,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /** 删一家之前问一句；「同时删除保存的密钥」默认勾上（别家还在用这把密钥时核心不删）。 */
 @Composable
-fun RemoveDialog(name: String, onConfirm: (forgetKey: Boolean) -> Unit, onDismiss: () -> Unit) {
+fun RemoveDialog(name: String, onConfirm: (forgetKey: Boolean) -> Unit, onDismiss: () -> Unit, usedBy: List<String> = emptyList()) {
     var forget by rememberSaveable { mutableStateOf(true) }
     val c = LocalLm.current
     AlertDialog(
@@ -36,6 +37,11 @@ fun RemoveDialog(name: String, onConfirm: (forgetKey: Boolean) -> Unit, onDismis
         title = { Text(stringResource(R.string.remove_ask, name)) },
         text = {
             Column {
+                // 默认模型指着这一家的：删了一起清掉（同删模型那一句，终端 confirm[2] 说的是「标记为失效」，应用连带清掉，字改了）
+                if (usedBy.isNotEmpty()) {
+                    Text(stringResource(R.string.model_remove_used, usedBy.joinToString(stringResource(R.string.list_sep))), color = c.text, style = BodyStyle,
+                        modifier = Modifier.padding(bottom = 8.dp).testTag("remove_used"))
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.heightIn(min = 48.dp).clickable { forget = !forget }.testTag("forget_key"),

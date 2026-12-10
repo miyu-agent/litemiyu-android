@@ -78,6 +78,30 @@ class SettingsModelsTest {
         }
     }
 
+    /** 删的手动加的模型正好是默认的对话模型：连带清掉（同删一家）；看图模型不是它，不动。 */
+    @Test
+    fun removingTheDefaultModelClearsTheDefault() = harness { h ->
+        run {
+            val peer = open(Walk296.models("providers-list").getJSONObject("result"))
+            val hub = h.engine.settings
+            hub.removeModel("fake", "组织/我的模型🚀")
+            peer.answer(peer.expect("_litemiyu/models/remove"), Walk296.models("models-remove-m1-ok"))
+            val listed = listOf(Walk296.models("models-remove-m1-ok"))
+            listed.getJSONObject("result").put("chat", "fake/组织/我的模型🚀").put("vision", "fake/m1")
+            peer.answer(peer.expect("_litemiyu/providers/list"), listed)
+            val clear = peer.expect("_litemiyu/models/default")
+            assertTrue(clear.getJSONObject("params").isNull("chat"))
+            assertFalse(clear.getJSONObject("params").has("vision"))
+            peer.result(clear.get("id"), JSONObject().put("chat", JSONObject.NULL).put("vision", "fake/m1"))
+            val after = listOf(Walk296.models("models-remove-m1-ok"))
+            after.getJSONObject("result").put("chat", JSONObject.NULL).put("vision", "fake/m1")
+            peer.answer(peer.expect("_litemiyu/providers/list"), after)
+            val s = awaitSettings("removed") { it.note is Note.ModelRemoved && it.busy == null }
+            assertEquals(null, s.providers!!.chat)
+            assertEquals("fake/m1", s.providers.vision)
+        }
+    }
+
     @Test
     fun afterEditingAModelAnIdleSessionWithContentReattachesOnReturn() = harness { h ->
         run {

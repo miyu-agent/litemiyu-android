@@ -31,6 +31,10 @@
     <string name="cancel">Cancel</string>
     <string name="no_model">No model is available yet</string>
     <string name="go_to_settings">Go to settings</string>
+    <!-- 删了默认模型所在的那一家以后：有能用的，只是没有默认的对话模型（帮手一百四十） -->
+    <string name="no_default_chat">No default chat model yet</string>
+    <string name="no_default_chat_why">A model provider is connected. Pick a default chat model to start.</string>
+    <string name="pick_default_chat">Pick a default chat model</string>
     <string name="opening_session">Opening the session…</string>
     <string name="open_failed">Couldn\'t open a session: %1$s</string>
     <string name="load_retrying">The session can\'t be read right now; retrying in %1$d s</string>

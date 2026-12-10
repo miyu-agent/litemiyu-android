@@ -104,6 +104,8 @@ fun ChatScreen(
     engine: Engine,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
+    /** 去选默认的对话模型（设置里那一页）。 */
+    onPickDefault: () -> Unit = onOpenSettings,
     noFileAccess: Boolean,
     onPickDir: () -> Unit,
     onGrantFiles: () -> Unit,
@@ -257,9 +259,18 @@ fun ChatScreen(
                         Box(Modifier.weight(1f)) {
                             val status = s.status
                             when {
-                                status is SessionStatus.NoModel -> NoModel(status.detail, onOpenSettings)
+                                // 有能用的、只是没有默认的对话模型（删了默认模型所在的那一家）：直接去选默认的对话模型
+                                status is SessionStatus.NoModel -> NoModel(
+                                    status.detail,
+                                    onOpenSettings,
+                                    onPickDefault = onPickDefault.takeIf { settings.hasUsableModel && settings.providers?.chat == null },
+                                )
                                 status is SessionStatus.Failed -> CenterNote(stringResource(R.string.open_failed, status.message))
-                                status is SessionStatus.LoadFailed -> LoadFailedNote(status, onRetry = engine::retryLoad)
+                                status is SessionStatus.LoadFailed -> LoadFailedNote(
+                                    status,
+                                    onRetry = engine::retryLoad,
+                                    onPickDefault = onPickDefault.takeIf { !status.missing && settings.hasUsableModel && settings.providers?.chat == null },
+                                )
                                 // 载入会话：历史放完以前只显示「正在载入」（Engine 放完一次交出去）。
                                 s.replaying && core is CoreStatus.Ready -> CenterNote(stringResource(R.string.replaying), working = true)
                                 // 换了会话整个列表重建（直接到位、没有进场的过渡），跟随器和列表的位置是那个会话自己的。撤光了所有轮的

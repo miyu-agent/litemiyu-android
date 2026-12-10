@@ -26,7 +26,7 @@
     <string name="model_reset">Reset</string>
     <string name="model_remove">Delete model</string>
     <string name="model_remove_ask">Delete model %1$s?</string>
-    <string name="model_remove_used">Used by %1$s; they will show as gone</string>
+    <string name="model_remove_used">Used as the %1$s; deleting clears that setting too</string>
     <string name="list_sep">, </string>
     <string name="model_provider">Provider</string>
     <string name="model_gone">This model is no longer in the list.</string>

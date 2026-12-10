@@ -189,9 +189,12 @@ private fun Modifier.bubbleWidth(fraction: Float) = layout { measurable, constra
 
 private val BubbleShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomEnd = 6.dp, bottomStart = 20.dp)
 
-/** 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。 */
+/**
+ * 没有可用的模型：一句话和「去设置」。[detail] 是核心说的原因。[onPickDefault] 不是 null 时（有一家能用、有能选的模型，只是没有默认的
+ * 对话模型：删了默认模型所在的那一家以后就是这样）说的是「还没有默认的对话模型」，按钮直接进选默认对话模型的那一页，一步选好。
+ */
 @Composable
-fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier, onPickDefault: (() -> Unit)? = null) {
     val c = LocalLm.current
     // 核心的原话是终端上的说法（「run 'litemiyu config'」），不直接摆出来；想看的点「详情」。
     var showDetail by rememberSaveable { mutableStateOf(false) }
@@ -200,16 +203,17 @@ fun NoModel(detail: String, onOpenSettings: () -> Unit, modifier: Modifier = Mod
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(stringResource(R.string.no_model), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        val pick = onPickDefault != null
+        Text(stringResource(if (pick) R.string.no_default_chat else R.string.no_model), color = c.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            stringResource(R.string.no_model_why),
+            stringResource(if (pick) R.string.no_default_chat_why else R.string.no_model_why),
             color = c.dim,
             style = BodyStyle,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 10.dp),
         )
-        Button(onClick = onOpenSettings, modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("go_settings")) {
-            Text(stringResource(R.string.go_to_settings))
+        Button(onClick = onPickDefault ?: onOpenSettings, modifier = Modifier.padding(top = 24.dp).heightIn(min = 48.dp).testTag("go_settings")) {
+            Text(stringResource(if (pick) R.string.pick_default_chat else R.string.go_to_settings))
         }
         if (detail.isNotBlank()) {
             TextButton(onClick = { showDetail = !showDetail }, modifier = Modifier.padding(top = 8.dp).testTag("no_model_detail")) {

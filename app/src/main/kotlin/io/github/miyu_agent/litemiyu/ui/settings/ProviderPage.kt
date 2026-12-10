@@ -34,6 +34,7 @@ import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.ProviderEdit
 import io.github.miyu_agent.litemiyu.engine.Search
+import io.github.miyu_agent.litemiyu.engine.StaleDefaults
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.engine.Times
@@ -66,9 +67,16 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
         }
     }
     val p = state.providers?.providers?.firstOrNull { it.id == id }
-    // 删掉了：退回列表。
-    LaunchedEffect(state.note) { if (state.note == Note.Removed(id)) nav.pop() }
     var asking by rememberSaveable { mutableStateOf(false) }
+    // 删的这一家是默认的对话模型所在的那一家（删了连带清掉）
+    var hadDefault by rememberSaveable { mutableStateOf(false) }
+    // 删掉了：退回列表。默认的对话模型跟着清掉了、还有别的能用的：直接到选默认对话模型的那一页（没有默认的对话模型时核心开不了
+    // 新会话、读不出用着被删的模型的旧会话，帮手一百四十实测），选好了返回就是列表；不想选按返回
+    LaunchedEffect(state.note) {
+        if (state.note == Note.Removed(id)) {
+            if (hadDefault && state.providers?.chat == null && state.hasUsableModel) nav.replace(Page.DefaultModel(vision = false)) else nav.pop()
+        }
+    }
     SettingsPage(p?.name ?: id, onBack = { hub.cancel(); nav.pop() }) {
         SettingsGate(state) { readOnly ->
             if (p == null) {
@@ -111,10 +119,15 @@ fun ProviderPage(id: String, state: SettingsState, hub: SettingsHub, nav: Naviga
             }
             (state.note as? Note.Failed)?.takeIf { it.op == Op.REMOVE && it.target == p.id }?.let { Outcome(it.message, ok = false) }
             if (asking) {
+                val list = state.providers
                 RemoveDialog(p.name, onConfirm = { forget ->
                     asking = false
+                    hadDefault = list.chat?.let { StaleDefaults.ofProvider(it, p.id) } == true
                     hub.remove(p.id, forget)
-                }, onDismiss = { asking = false })
+                }, onDismiss = { asking = false }, usedBy = listOfNotNull(
+                    stringResource(R.string.default_chat).takeIf { list.chat?.let { StaleDefaults.ofProvider(it, p.id) } == true },
+                    stringResource(R.string.default_vision).takeIf { list.vision?.let { StaleDefaults.ofProvider(it, p.id) } == true },
+                ))
             }
         }
     }

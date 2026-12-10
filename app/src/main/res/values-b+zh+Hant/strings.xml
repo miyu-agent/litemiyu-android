@@ -29,6 +29,10 @@
     <string name="cancel">取消</string>
     <string name="no_model">還沒有可用的模型</string>
     <string name="go_to_settings">去設定</string>
+    <!-- 删了默认模型所在的那一家以后：有能用的，只是没有默认的对话模型（帮手一百四十） -->
+    <string name="no_default_chat">還沒有預設的對話模型</string>
+    <string name="no_default_chat_why">已經接上了模型供應商，選一個預設的對話模型就可以開始了。</string>
+    <string name="pick_default_chat">選擇預設對話模型</string>
     <string name="opening_session">正在開啟對話…</string>
     <string name="open_failed">無法開啟對話：%1$s</string>
     <string name="load_retrying">對話暫時無法讀取，%1$d 秒後自動重試</string>

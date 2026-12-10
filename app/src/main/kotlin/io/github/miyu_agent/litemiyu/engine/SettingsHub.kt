@@ -175,12 +175,29 @@ class SettingsHub(
         update { it.copy(note = Note.Tested(id, t)) }
     }
 
-    /** 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。 */
+    /**
+     * 删一家。[forgetKey]：同时删掉保存的密钥（别家还在用的核心不删）。默认的对话模型、看图模型指着这一家的，连带清掉
+     * （[clearStaleDefaults]；项目主人 2026-12-10：删了供应商，默认模型的配置还在）。
+     */
     fun remove(id: String, forgetKey: Boolean) = run(Op.REMOVE, id, write = true) { api ->
+        val before = _state.value.providers
         api.remove(id, forgetKey)
         onWritten()
         reloadQuietly(api)
+        clearStaleDefaults(api, before) { StaleDefaults.ofProvider(it, id) }
         update { it.copy(note = Note.Removed(id)) }
+    }
+
+    /**
+     * 删了一家、一个模型以后：默认的对话模型、看图模型还指着它的，调 `models/default` 给 null 清掉。看的是删完重读的列表（读不到的照删以前
+     * 的）：核心以后自己清了，列表里已经是 null，这一步什么都不发。清不成的只记一笔（设置页照旧看得出它指着一家不存在的供应商、提示重新选）。
+     */
+    private suspend fun clearStaleDefaults(api: SettingsApi, before: io.github.miyu_agent.litemiyu.acp.ProviderList?, stale: (String) -> Boolean) {
+        val now = _state.value.providers ?: before ?: return
+        val chat = if (now.chat?.let(stale) == true) Patch.Clear else Patch.Keep
+        val vision = if (now.vision?.let(stale) == true) Patch.Clear else Patch.Keep
+        if (chat == Patch.Keep && vision == Patch.Keep) return
+        if (quietly("models/default") { api.defaultModels(chat, vision) } != null) reloadQuietly(api)
     }
 
     /** 设、清默认的对话模型和看图模型（`供应商/模型`）。 */
@@ -221,10 +238,13 @@ class SettingsHub(
         update { it.copy(note = Note.ModelSaved(p, change.model, added = false)) }
     }
 
-    /** 删一个手动加的模型（界面只对手动加的给这个入口）。 */
+    /** 删一个手动加的模型（界面只对手动加的给这个入口）。默认的对话模型、看图模型正好是它的，连带清掉。 */
     fun removeModel(provider: String, model: String) = run(Op.MODEL, modelTarget(provider, model), write = true) { api ->
+        val before = _state.value.providers
         val p = api.removeModel(provider, model).also { onWritten(); factsChanged = true }
         reloadQuietly(api)
+        // 删的正好是默认的：同删一家，连带清掉
+        clearStaleDefaults(api, before) { it == modelTarget(provider, model) }
         update { it.copy(note = Note.ModelRemoved(p, model)) }
     }
 
