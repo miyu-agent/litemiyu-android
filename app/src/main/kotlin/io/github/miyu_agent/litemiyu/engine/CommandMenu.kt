@@ -9,15 +9,15 @@ object CommandMenu {
     /**
      * 输入框里是 [text] 时要列出的命令；不该弹出来时是 null：不以「/」开头、打了空白（在写参数了）、一条都对不上、
      * 正好打全了一条的名字且只对得上它（点了一条不带参数的以后列表收起，可以直接发）。
-     * 次序：名字（或者别名，终端 `commands.rs` 的 `filter`）以打的字开头的在前，名字里含着打的字的在后，各自照表里的次序；不分大小写。
+     * 次序照终端 `commands.rs` 的 `filter`：名字（或者别名）以打的字开头的在前，照表里的次序；别的模糊对得上的（[Fuzzy]，名字和别名）
+     * 排在后面，越像越前（原来是名字里整串含着的才列）。不分大小写。
      */
     fun match(text: String, commands: List<MenuCommand>): List<MenuCommand>? {
         if (!text.startsWith("/") || commands.isEmpty()) return null
         val typed = text.substring(1)
         if (typed.any { it.isWhitespace() }) return null
-        val head = commands.filter { c -> (listOf(c.name) + c.aliases).any { it.startsWith(typed, ignoreCase = true) } }
-        val inside = commands.filter { it !in head && it.name.contains(typed, ignoreCase = true) }
-        val hits = head + inside
+        val (head, rest) = commands.partition { c -> (listOf(c.name) + c.aliases).any { it.startsWith(typed, ignoreCase = true) } }
+        val hits = if (typed.isEmpty()) head else head + Fuzzy.rank(typed, rest) { listOf(it.name) + it.aliases }
         if (hits.isEmpty()) return null
         if (hits.size == 1 && hits[0].name == typed) return null
         return hits

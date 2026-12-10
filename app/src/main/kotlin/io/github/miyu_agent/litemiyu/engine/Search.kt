@@ -1,35 +1,26 @@
 package io.github.miyu_agent.litemiyu.engine
 
-import java.util.Locale
-
 /**
- * 长列表上面的搜索（docs/02 第七节第 9 条）：边打字边筛。输入按空白拆成几个词，每个词都要出现在名字里（次序不限），不分大小写；
- * 空的输入什么都不筛。不碰界面，JVM 测试守着。
+ * 长列表上面的搜索框：边打字边筛，筛法是终端的模糊搜索（[Fuzzy]，lm2-ui `fuzzy.rs`：不分大小写、字照先后出现不必挨着、空格拆段、
+ * 标点不算、切截匹配、词头和挨着加分）。终端各处怎么用它，这里照着分两种：
+ * - [filter]：筛并排（越像越前，同分照原来的先后）：换模型的面板（`app/model_list.rs`）、添加供应商的目录（`settings/models/catalog.rs`、
+ *   首次设置 `opening/more.rs`）、首次设置选模型（`opening/model.rs`）、会话列表（`session_list.rs`）。
+ * - [keep]：只筛、照原来的先后（终端设置页供应商和模型两栏、选默认模型的 `hit`，`settings/models/nav.rs`、`pick.rs`）。
+ * 不碰界面，JVM 测试守着（`SearchTest`、`FuzzyTest`）。
  */
 object Search {
-    /** 列表多于这么多项时才显示搜索框。 */
+    /**
+     * 列表多于这么多项时才显示搜索框（docs/02 第七节第 9 条）。终端什么列表都能直接打字筛、打了才出那一行搜索的字，没有空着的框；
+     * 手机上打字要先有框，短的列表一眼看得完，不放一个空框（自己定的，同原来）。
+     */
     const val THRESHOLD = 8
 
     /** 要不要显示搜索框。 */
     fun shown(count: Int): Boolean = count > THRESHOLD
 
-    /** 输入拆成的词（小写）。 */
-    fun words(query: String): List<String> =
-        query.trim().split(WHITESPACE).filter { it.isNotEmpty() }.map { it.lowercase(Locale.ROOT) }
+    /** 筛并排 [items]：[names] 给出一项用来比对的几个字段（例如模型的显示名和编号），每一段取最对得上的那个字段。 */
+    fun <T> filter(items: List<T>, query: String, names: (T) -> List<String>): List<T> = Fuzzy.rank(query, items, names)
 
-    /** [text] 里每个词都有。 */
-    fun matches(text: String, words: List<String>): Boolean {
-        if (words.isEmpty()) return true
-        val t = text.lowercase(Locale.ROOT)
-        return words.all { t.contains(it) }
-    }
-
-    /** 筛 [items]：[names] 给出一项用来比对的名字（可以几个，例如模型的显示名和编号，任何一个整体对上都算）。 */
-    fun <T> filter(items: List<T>, query: String, names: (T) -> List<String>): List<T> {
-        val w = words(query)
-        if (w.isEmpty()) return items
-        return items.filter { item -> names(item).any { matches(it, w) } }
-    }
-
-    private val WHITESPACE = Regex("\\s+")
+    /** 只筛、不改先后。 */
+    fun <T> keep(items: List<T>, query: String, names: (T) -> List<String>): List<T> = Fuzzy.keep(query, items, names)
 }

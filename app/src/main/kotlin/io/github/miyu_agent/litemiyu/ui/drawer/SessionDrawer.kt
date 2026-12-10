@@ -128,8 +128,9 @@ fun SessionDrawer(
     val untitled = stringResource(R.string.untitled)
     // 搜索框照整张表算（正在删的也算）：删的那一下搜索框不先没了、把下面的行顶上去，删完列表换了才收
     val searching = Search.shown(sessions.size)
-    // 按标题筛（没有标题的按「新会话」）。会话少了、搜索框不显示时不筛。
-    val shown = if (searching) Search.filter(listed, query) { listOf(it.title ?: untitled) } else listed
+    // 按标题筛（没有标题的按「未命名会话」），另比会话编号的最后 8 个字（短编号，终端 `session_list.rs`：标题、短编号，筛并排）。会话少了、
+    // 搜索框不显示时不筛。
+    val shown = if (searching) Search.filter(listed, query) { listOf(it.title ?: untitled, it.sessionId.takeLast(8)) } else listed
     // 别处删掉了的不再勾着
     val pick = remember(picking, listed) { picking.keep(listed.mapTo(HashSet()) { it.sessionId }) }
     renaming?.let { r ->

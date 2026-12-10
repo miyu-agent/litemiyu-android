@@ -82,6 +82,8 @@ fun ModelSheet(s: OpenSession, onPick: (configId: String, value: String) -> Unit
         val typed = search.text.toString()
         val searching = Search.shown(model.options.size) || query.isNotEmpty()
         val shown = if (searching) Search.filter(model.options, typed) { listOf(it.name, it.value) } else model.options
+        // 筛并排：最像的排在最前，打了字就回到顶上看它（列表开的时候停在当前的那个附近，不回去的话最像的那几个在上面看不见）
+        LaunchedEffect(typed) { if (typed.isNotEmpty()) list.scrollToItem(0) }
         if (searching) {
             SearchField(
                 search,

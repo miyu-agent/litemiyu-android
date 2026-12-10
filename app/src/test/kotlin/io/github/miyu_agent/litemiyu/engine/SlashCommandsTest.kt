@@ -95,9 +95,15 @@ class SlashCommandsTest {
     @Test
     fun theMenuListsTheAppsOwnToo() {
         assertEquals(order, CommandMenu.match("/", all)?.map { it.name })
-        assertEquals(listOf("new", "undo", "rename", "sessions", "config"), CommandMenu.match("/n", all)?.map { it.name })
+        // 名字（别名）开头的在前、照表里的次序，别的模糊对得上的在后、越像越前（终端 commands.rs 的 filter；期望的次序是把核心 db049de 的
+        // fuzzy.rs 原样编成小程序、照同一张表和别名跑出来的，h140/logs/rust-fuzzy-out.txt 的 menu 那几行）
+        assertEquals(listOf("new", "undo", "rename", "config", "sessions"), CommandMenu.match("/n", all)?.map { it.name })
         assertEquals("照表里的次序", listOf("clear", "compact", "config", "copy"), CommandMenu.match("/c", all)?.map { it.name })
-        assertEquals("名字开头的在前、含着的在后", listOf("edit", "effort", "export", "restore", "redo", "clear", "rename", "new", "preset", "delete", "sessions", "files", "model"), CommandMenu.match("/e", all)?.map { it.name })
+        assertEquals(
+            listOf("edit", "effort", "export", "undo", "restore", "redo", "rename", "new", "delete", "sessions", "config", "clear", "preset", "files", "model"),
+            CommandMenu.match("/e", all)?.map { it.name },
+        )
+        assertEquals("字不必挨着（原来整串含着的才列）", listOf("compact"), CommandMenu.match("/cmp", all)?.map { it.name })
         assertEquals("/model ", CommandMenu.fill(cmd("model")))
         assertNull("打全了：可以直接发", CommandMenu.match("/stop", all))
         assertEquals("不带参数的提示：填进去就能发", "/new", CommandMenu.fill(cmd("new")))

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -32,11 +33,14 @@ import io.github.miyu_agent.litemiyu.acp.Provider
 import io.github.miyu_agent.litemiyu.engine.Note
 import io.github.miyu_agent.litemiyu.engine.Op
 import io.github.miyu_agent.litemiyu.engine.ProviderEdit
+import io.github.miyu_agent.litemiyu.engine.Search
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.engine.SettingsState
 import io.github.miyu_agent.litemiyu.engine.Times
 import io.github.miyu_agent.litemiyu.ui.Navigator
+import io.github.miyu_agent.litemiyu.ui.NoMatch
 import io.github.miyu_agent.litemiyu.ui.Page
+import io.github.miyu_agent.litemiyu.ui.SearchField
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
 import io.github.miyu_agent.litemiyu.ui.markdown.MonoStyle
@@ -198,7 +202,16 @@ private fun Models(p: Provider, editable: Boolean, offered: List<String>?, custo
     val c = LocalLm.current
     SectionLabel(pluralText(R.plurals.model_count, p.models.size))
     if (p.models.isEmpty()) Hint(stringResource(R.string.no_models_yet))
-    for (m in p.models) {
+    // 一家多于 8 个模型时上面有搜索框（同别的列表）；筛法照终端设置页的模型那一栏（`settings/models/nav.rs` 的 `hit`：模糊搜索，
+    // 只筛、照原来的先后）
+    val search = rememberTextFieldState()
+    val searching = Search.shown(p.models.size)
+    if (searching) {
+        SearchField(search, stringResource(R.string.search_models), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp), tag = "model_search")
+    }
+    val listed = if (searching) Search.keep(p.models, search.text.toString()) { listOf(it.name, it.id) } else p.models
+    if (searching && listed.isEmpty()) NoMatch()
+    for (m in listed) {
         val tags = modelTags(m)
         val open = editable && m.facts != null
         Column(

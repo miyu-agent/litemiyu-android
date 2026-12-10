@@ -1,5 +1,10 @@
 package io.github.miyu_agent.litemiyu.ui.settings
 
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import io.github.miyu_agent.litemiyu.engine.Search
+import io.github.miyu_agent.litemiyu.ui.NoMatch
+import io.github.miyu_agent.litemiyu.ui.SearchField
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -8,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,7 +55,7 @@ fun ProviderPicker(
     inlineActions: Boolean = true,
 ) {
     var more by rememberSaveable { mutableStateOf(false) }
-    var filter by rememberSaveable { mutableStateOf("") }
+    val filter = rememberTextFieldState()
     val catalog = state.catalog
     val busy = state.busy?.op == Op.CATALOG
     LazyColumn(modifier.testTag("provider_picker")) {
@@ -86,19 +90,16 @@ fun ProviderPicker(
                 }
                 if (more) {
                     item {
-                        OutlinedTextField(
+                        // 同别的列表上面的搜索框（「搜索会话」那一格）；筛法照终端目录的搜索（`settings/models/catalog.rs`：名字、编号，筛并排）
+                        SearchField(
                             filter,
-                            { filter = it },
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.search_providers)) },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("provider_search"),
+                            stringResource(R.string.search_providers),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            tag = "provider_search",
                         )
                     }
-                    val q = filter.trim()
-                    val shown = catalog.catalog.all.filter {
-                        q.isEmpty() || it.name.contains(q, ignoreCase = true) || it.id.contains(q, ignoreCase = true)
-                    }
-                    if (shown.isEmpty()) item { Hint(stringResource(R.string.no_match)) }
+                    val shown = Search.filter(catalog.catalog.all, filter.text.toString()) { listOf(it.name, it.id) }
+                    if (shown.isEmpty()) item { NoMatch() }
                     items(shown, key = { "a_" + it.id }) { v -> VendorRow(v, v.id in configured, onPick) }
                 }
             }

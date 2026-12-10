@@ -49,7 +49,8 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
                     hub.setDefaults(vision = Patch.Clear)
                 }
             }
-            // 模型一共多于 8 个时上面有搜索框，按模型名（显示名、编号）筛；筛出来是空的写明。
+            // 模型一共多于 8 个时上面有搜索框；筛出来是空的写明。筛法照终端选默认模型（`settings/models/pick.rs`：模糊搜索
+            // 「供应商/模型」，只筛、照原来的先后），另加显示名
             val all = list.providers.map { p -> p to p.models.filter { it.selectable && (!vision || it.images) } }
             val searching = Search.shown(all.sumOf { it.second.size })
             if (searching) {
@@ -65,7 +66,7 @@ fun DefaultModelPage(vision: Boolean, state: SettingsState, hub: SettingsHub, na
             for ((p, listed) in all) {
                 if (listed.isEmpty()) continue
                 any = true
-                val models = if (searching) Search.filter(listed, query) { listOf(it.name, it.id) } else listed
+                val models = if (searching) Search.keep(listed, query) { listOf("${p.id}/${it.id}", it.name) } else listed
                 if (models.isEmpty()) continue
                 matched = true
                 SectionLabel(p.name)
