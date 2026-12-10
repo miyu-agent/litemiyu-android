@@ -17,6 +17,12 @@
         <item quantity="one">%d unread message</item>
         <item quantity="other">%d unread messages</item>
     </plurals>
+    <!-- 放不下整句时的短说法（帮手一百四十四：英文、字体 1.3 两样都有时「Waiting for the model」原来截成「Wai…」）：两样一起换短的，还放不下才截「Waiting」 -->
+    <string name="side_agent_asking_short">Waiting</string>
+    <plurals name="side_agent_unread_short">
+        <item quantity="one">%d unread</item>
+        <item quantity="other">%d unread</item>
+    </plurals>
     <string name="jobs_loading">Loading…</string>
     <!-- 停一个：先问一句，后果照约定（docs/01 第十一节「停一个」） -->
     <string name="jobs_stop">Stop</string>

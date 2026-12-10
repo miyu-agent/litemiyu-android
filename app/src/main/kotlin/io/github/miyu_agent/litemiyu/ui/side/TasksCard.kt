@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -33,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -304,7 +307,8 @@ private val PulseStyle = CardText.copy(fontSize = 11.5.sp, lineHeight = 16.sp)
  * **这一行的位置在跑的时候一直留着**（帮手一百四十一；真机第十九轮：「在等模型回答」等过 5 秒才出、两次请求之间又没了，原来没有的时候
  * 不占地方，这一行一会儿一行、一会儿两行，卡片一伸一缩）：在跑的子代理名字下面总是一行定死的高（[onLine]），没有要说的就空着；
  * 只有一行、不折行（原来放不下折到第二行，行数也跟着变）。放不下时「在等模型回答」那几个字从末尾截掉，用时和几条没读到一直写全
- * （它们是要看的数）。结束了的那一行没有这两格，不留（结束的时候这一行收进「已完成」，或者照结束的样子暗下去）。
+ * （它们是要看的数）；整句放不下时先两样一起换短的说法（「在等模型 · 42s · 2 条未读」，英文「Waiting · 42s · 2 unread」，帮手一百四十四：
+ * 英文、字体 1.3 原来截成「Wai… · 7s · 1 unread message」，看不出在等什么），还放不下才截。结束了的那一行没有这两格，不留（结束的时候这一行收进「已完成」，或者照结束的样子暗下去）。
  */
 @Composable
 private fun AgentPulse(job: Job) {
@@ -320,16 +324,30 @@ private fun AgentPulse(job: Job) {
     val waited = since?.let { now - it }?.takeIf { it >= ASKING_SHOWN_MS }
     val faint = LocalLm.current.faint
     val slot = rememberLineSlot(PulseStyle)
-    val parts = AgentPulseParts.of(
-        waited = waited?.let { stringResource(R.string.side_agent_asking_label) to TlTime.job(it) },
-        unread = unread.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.side_agent_unread, it, it) },
+    val time = waited?.let { TlTime.job(it) }
+    val count = unread.takeIf { it > 0 }
+    val full = AgentPulseParts.of(
+        waited = time?.let { stringResource(R.string.side_agent_asking_label) to it },
+        unread = count?.let { pluralStringResource(R.plurals.side_agent_unread, it, it) },
     )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().height(with(LocalDensity.current) { slot.height.toDp() }).testTag("side_task_pulse_${job.job}"),
-    ) {
-        // 截得掉的只有「在等模型回答」那几个字；后面的「 · 42s」「 · 2 条消息没读到」不截
-        parts.label?.let { Text(it, color = faint, style = PulseStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.weight(1f, fill = false).onLine(slot)) }
-        if (parts.rest.isNotEmpty()) Text(parts.rest, color = faint, style = PulseStyle, maxLines = 1, softWrap = false, modifier = Modifier.onLine(slot))
+    // 放不下整句时两样一起换短的说法（[AgentPulseParts.pick]）
+    val short = AgentPulseParts.of(
+        waited = time?.let { stringResource(R.string.side_agent_asking_short) to it },
+        unread = count?.let { pluralStringResource(R.plurals.side_agent_unread_short, it, it) },
+    )
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val room = constraints.maxWidth
+        val parts = remember(full, short, room, measurer) {
+            AgentPulseParts.pick(full, short, room) { measurer.measure(it, PulseStyle, maxLines = 1, softWrap = false).size.width }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().height(with(LocalDensity.current) { slot.height.toDp() }).testTag("side_task_pulse_${job.job}"),
+        ) {
+            // 截得掉的只有「在等模型回答」那几个字；后面的「 · 42s」「 · 2 条消息没读到」不截
+            parts.label?.let { Text(it, color = faint, style = PulseStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false, modifier = Modifier.weight(1f, fill = false).onLine(slot)) }
+            if (parts.rest.isNotEmpty()) Text(parts.rest, color = faint, style = PulseStyle, maxLines = 1, softWrap = false, modifier = Modifier.onLine(slot))
+        }
     }
 }

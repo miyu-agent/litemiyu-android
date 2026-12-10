@@ -10,6 +10,10 @@
     <plurals name="side_agent_unread">
         <item quantity="other">%d 條訊息沒讀到</item>
     </plurals>
+    <string name="side_agent_asking_short">在等模型</string>
+    <plurals name="side_agent_unread_short">
+        <item quantity="other">%d 條未讀</item>
+    </plurals>
     <string name="jobs_said">最近的回覆</string>
     <string name="jobs_loading">載入中…</string>
     <string name="jobs_stop">停止</string>
