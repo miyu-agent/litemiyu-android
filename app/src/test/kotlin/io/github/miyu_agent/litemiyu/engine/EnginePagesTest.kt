@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.launch
 
 /**
  * Engine 的分段载入（EnginePages.kt）接假对端：核心带 `history` 时 session/load 带 `replay`，行太少时当场往前取够再交给页面；游标失效原地重新载入；
@@ -110,6 +111,63 @@ class EnginePagesTest {
         assertFalse(s.reverting)
         assertEquals(s.items.size, s.items.map { it.key }.toSet().size)
     } }
+
+    /**
+     * 原地重新载入时核心一次最多给 [MAX_TURNS] 轮（帮手一百四十一）：手里比这次回来的还早的行从原来那一份接过来（同一个对象、同一个 key），
+     * 原来那一份到头了这一份也到头，不再向核心要。这里整份接到头以后再重新载入、核心只回最近那一段（「load」），换上的那一份和原来逐行一样。
+     */
+    @Test
+    fun aReloadKeepsTheOlderRowsTheCoreDidNotGiveBack() = EngineHarness().use { h -> with(h) {
+        h.extraCaps = mapOf("history" to 1, "restore" to 1)
+        val peer = h.open()
+        val load = h.switchToOther(peer, replay = true)
+        h.replay(peer, "load")
+        peer.result(load.get("id"), result(data.getJSONObject("loadHistory")))
+        val before = data.getJSONArray("before")
+        for (i in 0 until before.length()) {
+            val m = peer.expect("_litemiyu/session/history")
+            val page = before.getJSONObject(i)
+            peer.result(m.get("id"), page)
+            if (!page.getBoolean("more")) break
+        }
+        val s0 = h.awaitOpen("loaded") { it.sessionId == other && !it.replaying && it.status == SessionStatus.Open && it.older?.more == false }
+        val old = h.engine.view
+        // 当作手里有 1500 轮（比核心一次给的多）
+        old.paging!!.turns = 1500
+        h.engine.scope.launch { h.engine.reloadPaged(h.engine.client!!, h.engine.view, other) }
+        val again = peer.expect("session/load")
+        val r = again.getJSONObject("params").getJSONObject("_meta").getJSONObject("litemiyu").getJSONObject("replay")
+        assertEquals("核心一次最多给这么多", MAX_TURNS, r.getInt("turns"))
+        // 核心只回最近那一段、说前面还有
+        h.replay(peer, "load")
+        peer.result(again.get("id"), result(data.getJSONObject("loadHistory")))
+        val s = h.awaitOpen("reloaded") { it.sessionId == other && !it.replaying && !it.reverting && h.engine.view !== old }
+        assertEquals("接过来的和原来逐行一样", shape(s0.items), shape(s.items))
+        assertEquals(s0.items.map { it.key }, s.items.map { it.key })
+        assertEquals(Older(more = false, loading = false, failed = null), s.older)
+        // 原来那一份到头了：不再向核心要更早的
+        peer.expectNothing()
+    } }
+
+    @Test
+    fun theTurnOfARowIsReadFromItsKey() {
+        assertEquals(12L, keyTurn("u12"))
+        assertEquals(12L, keyTurn("t12.0"))
+        assertEquals(-5L, keyTurn("n-5.1"))
+        assertEquals(3000L, keyTurn("u3000.typed4"))
+        assertNull(keyTurn("older"))
+        assertNull(keyTurn(""))
+    }
+
+    @Test
+    fun rowsBeforeStopsAtTheFirstTurnOfTheNewPage() {
+        fun row(key: String): ChatItem = ChatItem.Woke(key, listOf("第 $key 行🙂"))
+        val rows = listOf(row("n-1.0"), row("u1"), row("t1.0"), row("u2"), row("n-3.0"), row("u3"), row("t3.0"), row("u4"))
+        // 新的一段从第 3 轮开始：它自己的开头那几行（-3）和以后的都不要
+        assertEquals(listOf("n-1.0", "u1", "t1.0", "u2"), rowsBefore(rows, 3).map { it.key })
+        assertEquals(rows, rowsBefore(rows, 9))
+        assertEquals(emptyList<ChatItem>(), rowsBefore(rows, 1))
+    }
 
     @Test
     fun anOldCoreLoadsTheWholeSessionWithoutReplay() = EngineHarness().use { h -> with(h) {

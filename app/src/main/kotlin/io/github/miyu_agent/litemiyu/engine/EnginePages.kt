@@ -25,6 +25,12 @@ internal class Paging(var before: String?, var more: Boolean, var turns: Int) {
 
     /** 载入时补段（[Engine.afterLoad]）碰上游标失效：补完放开以后再原地重新载入。 */
     var stale = false
+
+    /**
+     * 原地重新载入时从原来那一份接过来的更早的行（[keepOlder]）最早是这一轮：再往前取的时候（[before] 是核心这次给的、接过来的那些行后面的游标），
+     * 这一轮和以后的跳过去（手里已经有），取到比它早的才接上。null：没有接过来的。
+     */
+    var skipFrom: Long? = null
 }
 
 /** 分段载入时 session/load 带的 `replay`：最近 [turns] 轮，最多约 [bytes] 字节（核心至少给一轮）。 */
@@ -40,8 +46,9 @@ internal fun Engine.beforeLoad(chat: Chat, replay: Replay?) {
 /**
  * 载入的回答到了、重放都并进来了（调之前 [AcpClient.caughtUp]）：记下游标；行太少（不满一屏的量，[MIN_ROWS]）而更早的还有的，当场再往前取，
  * 补够了才算载入完、交给页面（不然先画一小段，再在上面接一段，短内容靠上的那几行会被挤下去）。整份载入的什么都不做。
+ * [old] 是原地重新载入（[reloadInPlace]）时原来那一份：先把它手里比这次回来的更早的行接过来（[keepOlder]）。
  */
-internal suspend fun Engine.afterLoad(c: AcpClient, chat: Chat, opened: OpenedSession) {
+internal suspend fun Engine.afterLoad(c: AcpClient, chat: Chat, opened: OpenedSession, old: Chat? = null) {
     chat.transcript.tag = null
     val h = opened.history
     if (h == null) {
@@ -51,6 +58,7 @@ internal suspend fun Engine.afterLoad(c: AcpClient, chat: Chat, opened: OpenedSe
     }
     val p = Paging(h.before, h.more, chat.transcript.tagged)
     chat.paging = p
+    old?.let { keepOlder(it, chat) }
     val id = chat.id
     while (id != null && p.more && chat.transcript.rows() < MIN_ROWS && chat.paging === p) {
         if (!fetchPage(c, chat, id, p)) break
@@ -93,12 +101,24 @@ private suspend fun Engine.fetchPage(c: AcpClient, chat: Chat, id: String, p: Pa
     if (chat === view && !chat.session.replaying) publish()
     var ok = false
     try {
-        val page = c.history.before(id, before, PAGE_TURNS, PAGE_BYTES)
+        val skip = p.skipFrom
+        var page = c.history.before(id, before, if (skip == null) PAGE_TURNS else REFILL_TURNS, if (skip == null) PAGE_BYTES else REFILL_BYTES)
         if (chat.paging !== p) return false
-        prependPage(chat, page.updates)
+        var take = page.updates
+        if (skip != null) {
+            // 接过来的那几轮手里已经有：跳过去，一段一段往前取到比它们早的（每段取完就丢，不攒）
+            while (true) {
+                take = olderThan(page.updates, skip)
+                if (take.isNotEmpty() || !page.more || page.before == null) break
+                page = c.history.before(id, page.before, REFILL_TURNS, REFILL_BYTES)
+                if (chat.paging !== p) return false
+            }
+            p.skipFrom = null
+        }
+        prependPage(chat, take)
         p.before = page.before
         p.more = page.more && page.before != null
-        p.turns += page.updates.turns()
+        p.turns += take.turns()
         ok = true
     } catch (e: RpcException) {
         if (e.staleCursor) {
@@ -130,6 +150,51 @@ internal suspend fun Engine.reloadPaged(c: AcpClient, chat: Chat, id: String) {
     val turns = (chat.paging?.turns ?: 0) + PAGE_TURNS
     log("history: stale cursor, reloading $turns turns in place")
     reloadInPlace(c, chat, id, keep = true, turns = turns)
+}
+
+/**
+ * 原地重新载入（[reloadInPlace]）时：核心一次最多给 [MAX_TURNS] 轮（协调人审帮手一百三十九的代码看到的：人往上翻接上了比这还多的，
+ * 重新载入回来的只有最近的那些，最上面的行没了，人正看着那里的话位置会跳；手里的轮数 [Paging.turns] 也是估的，可能比实际少）。原来那一份
+ * [old] 手里比这次回来的最早一轮还早的行原样接过来（行是不变的，同一个对象，不多占内存；key 照核心的轮号，列表照 key 留着位置）：
+ * 游标失效的那几件事（撤回、恢复、压缩、清空）只动最近的几轮，这么早的不变。原来那一份已经接到头的，这一份也到头；没到头的记下
+ * [Paging.skipFrom]，再往上翻时跳过手里已经有的。帮手一百四十一先试过照旧往前一段段取回来，3000 轮时新旧两份同时在内存里，模拟器上应用
+ * 内存不够没了，改成这样。
+ */
+internal fun Engine.keepOlder(old: Chat, fresh: Chat) {
+    val p = fresh.paging ?: return
+    val first = fresh.transcript.firstTag ?: return
+    if (!p.more) return
+    val rows = rowsBefore(old.transcript.snapshot(), first)
+    if (rows.isEmpty()) return
+    fresh.transcript.prepend(rows)
+    val turns = rows.mapNotNull { keyTurn(it.key) }.filter { it >= 0 }.distinct().size
+    p.turns += turns
+    fresh.transcript.firstTag = old.transcript.firstTag
+    val op = old.paging
+    if (op == null || !op.more) {
+        p.more = false
+        p.before = null
+    } else {
+        p.skipFrom = old.transcript.firstTag
+    }
+    log("history: kept $turns older turns from before the reload")
+}
+
+/** 行的 key 里的轮号（「u12」「t12.0」「f12」「n-5.1」：一个小写字母接轮号；一段开头、第一轮以前的行是负的），读不出的 null。 */
+internal fun keyTurn(key: String): Long? = KEY_TURN.find(key)?.groupValues?.get(1)?.toLongOrNull()
+
+private val KEY_TURN = Regex("^[a-z](-?\\d+)")
+
+/** [rows]（照先后）开头那一截在第 [first] 轮以前的行：轮号比它小的，和一段开头那几行（负的轮号，绝对值比它小）。读不出轮号的就停。 */
+internal fun rowsBefore(rows: List<ChatItem>, first: Long): List<ChatItem> {
+    val n = rows.indexOfFirst { r -> keyTurn(r.key).let { it == null || kotlin.math.abs(it) >= first } }
+    return if (n < 0) rows else rows.subList(0, n)
+}
+
+/** 一段（照先后）里第 [skip] 轮以前的那一截（[keepOlder] 接过来的那些轮跳过去）。 */
+internal fun olderThan(updates: List<SessionUpdate>, skip: Long): List<SessionUpdate> {
+    val cut = updates.indexOfFirst { (it.turnTag() ?: 0) >= skip }
+    return if (cut < 0) updates else updates.subList(0, cut)
 }
 
 /** 一段里有几轮（带的轮号有几个不同的）。 */
@@ -302,6 +367,10 @@ internal const val RELOAD_BYTES = 1L shl 40
 /** 跳转时往后一次取几轮、最多多大（很远的一句要取好几段）。 */
 private const val REACH_TURNS = 200
 private const val REACH_BYTES = 4_194_304L
+
+/** 跳过接过来的那几轮往前取（[Paging.skipFrom]）时一段取几轮、最多多大：同跳转，一段取完就丢，不攒几十兆的报文。 */
+internal const val REFILL_TURNS = REACH_TURNS
+internal const val REFILL_BYTES = REACH_BYTES
 
 /** 离开时手里的行超过这么多的放掉（[trimAway]）：约 170 轮、Java 堆约 6 MB（docs/02 第三十一节记着量的数）。 */
 internal const val TRIM_ROWS = 2000

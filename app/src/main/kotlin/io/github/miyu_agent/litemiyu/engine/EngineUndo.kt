@@ -164,7 +164,8 @@ internal suspend fun Engine.reloadInPlace(c: AcpClient, chat: Chat, id: String, 
         return chat
     }
     c.caughtUp()
-    if (replay != null) afterLoad(c, fresh, s)
+    // 原来那一份手里比这次回来的还早的行接过来（核心一次最多给 MAX_TURNS 轮，[keepOlder]）
+    if (replay != null) afterLoad(c, fresh, s, old = chat)
     fresh.session = fresh.session.copy(status = SessionStatus.Open, options = s.configOptions, preset = s.preset ?: fresh.session.preset, replaying = false, reverting = false)
     chats[id] = fresh
     if (view === chat) {
