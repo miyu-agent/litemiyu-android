@@ -86,6 +86,7 @@
     SCENE-TOOLONG 同一句话头一次请求回 HTTP 400「上下文太长」（context_length_exceeded），核心自动压缩、再发，第二次照常答
     SCENE-PREP    慢慢写一个大文件：write 的参数在约 4 秒里一段段到（看时间线上「准备写入」那一行），写完说一句
     SCENE-AGENTWAIT 派一个子代理，它头一次请求 30 秒不出字（SCENE-WAIT）；派完再给它留一句言：右侧边栏那一行写「在等模型回答」「1 条消息还没读到」
+    SCENE-FORK    派一个 fork 出来的子代理（带着这边的上下文，慢慢说约 60 秒）就结束：看子代理那一行打头的分叉记号「⑂」（帮手一百四十四）
     SCENE-AGENTPULSE 派一个子代理（SCENE-SUBPULSE），派完给它留一句言；它的几次请求有长有短（8 秒、2 秒、9 秒、2 秒才开口）、中间跑短命令：
                   右侧边栏那一行「在等模型回答」时有时无（帮手一百四十一量那一行伸不伸缩）
     SCENE-PREPCUT 先报一次 write 的调用、参数到一半，接着出一段回答，最后照「截掉了」（finish_reason length）结束：核心把准备了的那一步收掉
@@ -209,6 +210,11 @@ def agents_scene(scene, step):
     帮手一百三十九：SCENE-AGENTWAIT 派一个、它在等模型时给它留一句言。
     帮手七十四：SCENE-AGENTS3 派三个（约 6、12、18 秒做完），派完以后这一轮还在跑、40 秒不出字（量状态行的行数单独变、正文没有新内容）；
     SCENE-AGENTS3E 同样派三个，派完这一轮就结束（之后一个一个做完、各自叫醒一轮）。"""
+    if scene == "SCENE-FORK":
+        if step == 0:
+            return stream_text("我分一个出去带着这边的上下文慢慢看。\n", gap=0.03) + call(
+                1, "subagent", {"description": "分叉出去看日志🔍", "prompt": "照描述做。\nSCENE-SUBT-60", "fork": True})
+        return text("分出去了，做完会报回来⏳")
     if scene == "SCENE-AGENTPULSE":
         if step == 0:
             return stream_text("我派一个子代理去查。\n", gap=0.03) + calls([("subagent", {"description": "时快时慢的子代理🐢", "prompt": "照描述做。\nSCENE-SUBPULSE"})])
@@ -1311,6 +1317,8 @@ def scene_and_step(msgs):
         return m.group(0), steps, words
     if re.search(r"SCENE-SUBT-\d+", last_line):
         return "SCENE-SUBT", steps, words
+    if "SCENE-FORK" in last_line:
+        return "SCENE-FORK", steps, words
     if "SCENE-STOPALL" in last_line:
         return "SCENE-STOPALL", steps, words
     if re.search(r"SCENE-(TREE|TRA|TRB)", last_line):
@@ -1364,7 +1372,7 @@ def script(req):
         return tree_scene(words, step)
     if scene == "SCENE-DEEP":
         return deep_scene(words, step)
-    if scene in ("SCENE-AGENTPULSE", "SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
+    if scene in ("SCENE-FORK", "SCENE-AGENTPULSE", "SCENE-AGENTWAIT", "SCENE-SIDEG", "SCENE-AGENTSG", "SCENE-AGENTS2", "SCENE-AGENTS7", "SCENE-AGENTS3", "SCENE-AGENTS3E"):
         return agents_scene(scene, step)
     if scene in ("SCENE-SUBPULSE", "SCENE-SUBFAST", "SCENE-SUBSLOW", "SCENE-SUBMID", "SCENE-SUBT"):
         return sub_scene(scene, step, words)
