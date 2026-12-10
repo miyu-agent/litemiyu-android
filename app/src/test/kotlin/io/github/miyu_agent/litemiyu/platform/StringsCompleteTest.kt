@@ -124,4 +124,40 @@ class StringsCompleteTest {
         }
         assertEquals(emptyList<String>(), bad)
     }
+
+    /**
+     * 中文、繁体里中文和中文之间不空格（真机第二十一轮：删完那一句「已删除，并已清空 默认对话模型」，拼句子时照英文在占位前留了空格）。
+     * 字面上的照原文查；[CHINESE_FILLED] 里的占位填的是中文的名字（几项默认模型、模型分级的名字），填进去以后再查一遍。
+     * 填数字、时长、文件名、模型编号的占位两边空一格（「已省略 3 行」「删除模型 m1？」）是中文里通行的写法，不算。
+     */
+    @Test
+    fun chineseHasNoSpaceBetweenChinese() {
+        val cjk = Regex("""[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef][ \u00a0]+[\u3000-\u303f\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]""")
+        val bad = mutableListOf<String>()
+        val zh = languageDirs().filter { "zh" in it.name }
+        assertTrue(zh.size >= 2)
+        for (dir in zh) {
+            val all = load(dir)
+            for ((k, e) in all) for (t in e.texts.values) {
+                if (cjk.containsMatchIn(t)) bad += "${dir.name} $k：$t"
+            }
+            for (k in CHINESE_FILLED) {
+                val t = all["string:$k"]?.texts?.get("") ?: run { bad += "${dir.name} 没有 $k"; continue }
+                val shown = String.format(t, "默认对话模型、普通🙂")
+                if (cjk.containsMatchIn(shown)) bad += "${dir.name} $k 填进中文以后：$shown"
+            }
+        }
+        // 英文那一头照旧有空格（「cleared Default chat model」，不是贴在一起）
+        val en = load(File(res, "values"))
+        for (k in CHINESE_FILLED) {
+            val shown = String.format(en["string:$k"]!!.texts.getValue(""), "Default chat model, Light")
+            if (Regex("""[A-Za-z;,]Default""").containsMatchIn(shown)) bad += "values $k 英文少了空格：$shown"
+        }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    private companion object {
+        /** 占位填的是中文名字的条目（删完那一句、删除的确认框、「恢复为……的值」）。 */
+        val CHINESE_FILLED = listOf("deleted_cleared", "model_remove_used", "model_reset_text")
+    }
 }

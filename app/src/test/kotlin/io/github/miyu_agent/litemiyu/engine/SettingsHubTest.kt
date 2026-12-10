@@ -214,7 +214,7 @@ class SettingsHubTest {
             assertFalse(clear.getJSONObject("params").has("vision"))
             peer.answer(clear, Walk.record("walk", "models_default-read"))
             peer.answer(peer.expect("_litemiyu/providers/list"), cleared())
-            // 清掉了什么同核心的 cleared 一样记下（设置页照它写「已删除，并已清空 默认对话模型」）
+            // 清掉了什么同核心的 cleared 一样记下（设置页照它写「已删除，并已清空默认对话模型」）
             val removed = awaitSettings("removed") { it.note == Note.Removed("custom", listOf(Cleared.CHAT)) && it.busy == null }
             assertNull(removed.providers!!.chat)
             assertTrue(removed.providers.providers.none { it.id == "custom" })

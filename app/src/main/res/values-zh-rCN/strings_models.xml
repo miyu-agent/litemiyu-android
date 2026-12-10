@@ -26,7 +26,8 @@
     <string name="model_reset">恢复</string>
     <string name="model_remove">删除模型</string>
     <string name="model_remove_ask">删除模型 %1$s？</string>
-    <string name="model_remove_used">%1$s 正在使用，删除后将一并清空</string>
+    <!-- 填的是中文的名字（「默认对话模型、默认多模态模型」），占位两边不空格（终端 DP-1 的原话有一个空格，真机第二十一轮看着是多出来的） -->
+    <string name="model_remove_used">%1$s正在使用，删除后将一并清空</string>
     <string name="list_sep">、</string>
     <string name="model_provider">供应商</string>
     <string name="model_gone">这个模型已经不在列表里了。</string>
