@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -21,8 +23,9 @@ android {
         applicationId = providers.gradleProperty("litemiyu.applicationId").get()
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.0.1"
+        // 版本号照 LiteMiyu 用「年.月.序号」；versionCode 是 年×10⁶ + 月×10⁴ + 序号×100（末两位留给同一版的重编），只增不减。
+        versionCode = 2026120000
+        versionName = "2026.12.0"
 
         ndk {
             // 核心（liblitemiyu.so）编出来的三个 ABI。量单个 ABI 的安装包时用 -Plitemiyu.abis=arm64-v8a（逗号分隔）只打这几个。
@@ -30,6 +33,26 @@ android {
                 ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }
                 ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
             abiFilters += abis
+        }
+    }
+
+    // 正式签名：-Plitemiyu.signing=<属性文件的路径>（也可以写进自己的 ~/.gradle/gradle.properties），文件在仓库外，
+    // 里面写 storeFile、storePassword、keyAlias、keyPassword 四项。没给时 release 包照旧用调试密钥签，只给开发时装上去量；
+    // 给了文件却读不全时直接报错，不悄悄退回调试密钥。发版的做法见 docs/05-发版.md。
+    val releaseSigning = providers.gradleProperty("litemiyu.signing").orNull?.let { path ->
+        val f = file(path)
+        require(f.isFile) { "litemiyu.signing 指的文件不存在：$path" }
+        val p = Properties().apply { f.inputStream().use { load(it) } }
+        fun need(k: String): String = p.getProperty(k)?.takeIf { it.isNotEmpty() } ?: error("签名属性文件里缺 $k")
+        signingConfigs.create("release") {
+            // 相对路径照属性文件所在的目录算
+            storeFile = f.resolveSibling(need("storeFile"))
+            storePassword = need("storePassword")
+            keyAlias = need("keyAlias")
+            keyPassword = need("keyPassword")
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 
@@ -41,8 +64,8 @@ android {
             isMinifyEnabled = !profileGen
             isShrinkResources = !profileGen
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // 临时：原型阶段 release 包用调试密钥签名，只为能装上去量。正式签名在 A7 做。
-            signingConfig = signingConfigs.getByName("debug")
+            // 给了 litemiyu.signing 用正式密钥；没给用调试密钥（开发时量用，不能发出去：和正式版签名不同，装不到正式版上面）。
+            signingConfig = releaseSigning ?: signingConfigs.getByName("debug")
         }
     }
 
