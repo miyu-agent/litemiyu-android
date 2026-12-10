@@ -17,10 +17,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.ui.chat.Format
+import io.github.miyu_agent.litemiyu.ui.chat.LINK_TOUCH_MIN
+import io.github.miyu_agent.litemiyu.ui.chat.touchAtLeast
+import io.github.miyu_agent.litemiyu.ui.chat.touchContent
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
 import io.github.miyu_agent.litemiyu.ui.drawer.RenameDialog
 import io.github.miyu_agent.litemiyu.ui.markdown.BodyStyle
@@ -56,8 +60,12 @@ internal fun SessionPart(f: SideFacts, on: SideActions) {
         stringResource(R.string.side_id, SideNumbers.shortId(id)),
         color = c.dim,
         style = MonoStyle,
+        // 点了复制。看着的位置、行距不变，点得到的范围伸到 48dp（[LINK_TOUCH_MIN]）：多出来的全往上伸（上面是标题，不能点；
+        // 下面紧跟着「改名」「导出」那一排按钮，伸下去会和它们重叠）
         modifier = Modifier
-            .clickable { on.copyId(id) }
+            .touchAtLeast(LINK_TOUCH_MIN, up = 1f)
+            .clickable(role = Role.Button) { on.copyId(id) }
+            .touchContent(1f)
             .padding(vertical = 4.dp)
             .testTag("side_session_id")
             .onLine(rememberLineSlot(MonoStyle)),

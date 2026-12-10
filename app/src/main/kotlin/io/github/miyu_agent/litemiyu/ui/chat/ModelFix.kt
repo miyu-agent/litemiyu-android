@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.ChatItem
@@ -35,6 +36,9 @@ internal fun rememberModelFix(s: OpenSession, openModels: () -> Unit, addProvide
     return remember(last, add) { ModelFix(last, add, if (add) addProvider else openModels) }
 }
 
+/** 「选择模型」触摸的范围多出来的那截往上伸的份（[touchAtLeast]）。 */
+private const val FIX_TOUCH_UP = 0.3f
+
 /** 出错那一行下面的一行强调色的字，点了开换模型的面板或者去添加供应商；上下留够点的地方。 */
 @Composable
 internal fun ModelFixLink(fix: ModelFix) {
@@ -42,6 +46,13 @@ internal fun ModelFixLink(fix: ModelFix) {
         stringResource(if (fix.add) R.string.add_provider else R.string.choose_model),
         color = LocalLm.current.accent,
         style = SmallStyle,
-        modifier = Modifier.clickable(onClick = fix.open).padding(top = 6.dp, bottom = 10.dp, end = 16.dp).testTag("model_fix"),
+        // 看着的位置、行距不变（上下留 6/10dp），点得到的范围上下伸到 48dp（[touchAtLeast]，排版只占原来的高）：多出来的往上只伸三成
+        // （上面是出错那一行，选得了字），其余往下伸进这一轮下沿的空
+        modifier = Modifier
+            .touchAtLeast(LINK_TOUCH_MIN, up = FIX_TOUCH_UP)
+            .clickable(role = Role.Button, onClick = fix.open)
+            .touchContent(FIX_TOUCH_UP)
+            .padding(top = 6.dp, bottom = 10.dp, end = 16.dp)
+            .testTag("model_fix"),
     )
 }

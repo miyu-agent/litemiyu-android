@@ -24,7 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.roundToInt
 
 /**
- * 收尾行里能点的那一段字（「后台仍有 N 个任务在运行」，[TurnFooter]）：字照链接的颜色画，点的范围是那一段字的宽、不小于 [TOUCH_MIN] 高
+ * 收尾行里能点的那一段字（「后台仍有 N 个任务在运行」，[TurnFooter]）：字照链接的颜色画，点的范围是那一段字的宽、不小于 [LINK_TOUCH_MIN] 高
  * （[touchAtLeast]：往上下伸，排版只占那一行字的高；docs/02 第四节「挤在一行里的可点的小东西」）。原来是字里的链接，点得到的只有那一行字的高
  * （12sp 的字约 16dp）。伸出去的那截只往上下，不往左右，不碰并排的复制、重做。字放不下被截短时只点得到露着的那一截。
  */
@@ -70,7 +70,7 @@ internal fun LinkedLine(
                         val p = m.measure(c.copy(minWidth = w, maxWidth = w, minHeight = h, maxHeight = h))
                         layout(p.width, p.height) { p.place(left.roundToInt(), 0) }
                     }
-                    .touchAtLeast()
+                    .touchAtLeast(LINK_TOUCH_MIN)
                     .clickable(role = Role.Button, onClick = onClick)
                     .semantics { contentDescription = label }
                     .touchContent()

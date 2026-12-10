@@ -118,8 +118,8 @@ fun UndoneRow(r: Restorable, enabled: Boolean, onRestore: () -> Unit, modifier: 
                 color = if (enabled) c.accent else tc.faint,
                 style = Tl.Base.copy(fontWeight = FontWeight.SemiBold),
                 modifier = Modifier
-                    // 触摸的范围不小于 44dp、这一行看着的高不变（原来约 32dp，帮手六十二量过）
-                    .touchAtLeast()
+                    // 触摸的范围不小于 48dp（小字链接，[LINK_TOUCH_MIN]）、这一行看着的高不变（原来约 32dp，帮手六十二量过）
+                    .touchAtLeast(LINK_TOUCH_MIN)
                     .clickable(enabled = enabled, role = Role.Button, onClick = onRestore)
                     .touchContent()
                     .padding(vertical = 6.dp)
