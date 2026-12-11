@@ -1,6 +1,7 @@
 package io.github.miyu_agent.litemiyu.platform
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -199,6 +200,7 @@ class UpdateCheckTest {
     }
 
     @Test
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun leavingTheSettingsPageWhileCheckingIsNotAFailure() = runTest {
         val gate = CompletableDeferred<String?>()
         val u = UpdateCheck(Mem(), { "2026.12.0" }, { 1_000 * day }, listOf("arm64-v8a")) { gate.await() }
