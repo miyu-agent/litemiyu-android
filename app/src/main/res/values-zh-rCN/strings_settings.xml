@@ -148,6 +148,26 @@
     <string name="source_code_note">LiteMiyu Android 版以 GNU AGPL 3.0 许可发布，你可以在这个地址取得完整的源码。</string>
     <string name="licenses">开源许可</string>
     <string name="licenses_note">这个应用、LiteMiyu 的核心和它们带的软件</string>
+
+    <!-- 检查更新（UPD-1，docs/02 第三十六节）：关于页里的按钮、开关，有新版时的提示 -->
+    <string name="update_check">检查更新</string>
+    <string name="update_check_note">现在向 GitHub 查询最新的正式版</string>
+    <string name="update_checking">正在检查…</string>
+    <string name="update_latest">已是最新版本</string>
+    <string name="update_failed">检查更新失败，请稍后再试。</string>
+    <string name="update_auto">自动检查更新</string>
+    <string name="update_auto_note">每天最多向 GitHub 查询一次最新的正式版，不发送你的任何信息。</string>
+    <string name="update_found">有新版本：%1$s</string>
+    <string name="update_found_skipped">有新版本：%1$s（已跳过）</string>
+    <string name="update_why">点「下载」在浏览器里下载安装包，下载完成后打开它即可更新。</string>
+    <string name="update_why_page">点「下载」在浏览器里打开发行页。</string>
+    <string name="update_skip">跳过此版本</string>
+    <string name="update_unskip">取消跳过</string>
+    <string name="update_later">以后再说</string>
+    <string name="update_download">下载</string>
+    <string name="update_no_browser">手机上没有能打开网页的应用</string>
+
+    <!-- 开源许可页 -->
     <string name="license_app">LiteMiyu Android 版</string>
     <string name="license_app_note">GNU Affero 通用公共许可证 3.0（仅此版本）</string>
     <string name="license_core_self">LiteMiyu 的核心</string>

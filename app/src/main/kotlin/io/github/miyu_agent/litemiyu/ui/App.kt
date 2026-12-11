@@ -56,6 +56,7 @@ import io.github.miyu_agent.litemiyu.engine.refreshSessions
 import io.github.miyu_agent.litemiyu.engine.switchTo
 import io.github.miyu_agent.litemiyu.platform.NoticeRules
 import io.github.miyu_agent.litemiyu.platform.Platform
+import io.github.miyu_agent.litemiyu.platform.UpdateRules
 import io.github.miyu_agent.litemiyu.ui.chat.DockBanners
 import io.github.miyu_agent.litemiyu.ui.chat.ChatScreen
 import io.github.miyu_agent.litemiyu.ui.chat.SessionViews
@@ -105,6 +106,8 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
     val notify by platform.notify.state.collectAsState()
     val freeze by engine.freeze.collectAsState()
     val freezeHintOff by platform.hints.freezeHintOff.collectAsState()
+    val updateOffer by platform.updates.offer.collectAsState()
+    val updateAuto by platform.updates.auto.collectAsState()
     val page = nav.page
     val saved = rememberSaveableStateHolder()
     val motion = Motion.on()
@@ -241,6 +244,11 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
                                             freeze = freeze?.takeIf { it.sessionId == open.sessionId && !freezeHintOff },
                                             onFreezeHelp = { nav.push(Page.Background) },
                                             onDismissFreeze = engine::dismissFreeze,
+                                            // 有新版：自动检查开着、没跳过这一版时说（docs/02 第三十六节）
+                                            update = updateOffer?.takeIf { UpdateRules.showInChat(it, updateAuto) },
+                                            onSkipUpdate = platform.updates::skip,
+                                            onUnskipUpdate = platform.updates::unskip,
+                                            onCloseUpdate = platform.updates::close,
                                             // 问通知：等一轮结束的过渡都停了再出来（docs/02 第十一节第 6 条）
                                             notify = platform.notify.takeIf { NoticeRules.shouldAsk(Build.VERSION.SDK_INT, notify.granted, notify.asked, open.turnEnded) },
                                         )

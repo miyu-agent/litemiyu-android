@@ -1,0 +1,37 @@
+{
+  "url": "https://api.github.com/repos/miyu-agent/litemiyu-android/releases/476647127",
+  "assets_url": "https://api.github.com/repos/miyu-agent/litemiyu-android/releases/476647127/assets",
+  "upload_url": "https://uploads.github.com/repos/miyu-agent/litemiyu-android/releases/476647127/assets{?name,label}",
+  "html_url": "https://github.com/miyu-agent/litemiyu-android/releases/tag/v2026.12.1",
+  "id": 476647127,
+  "node_id": "RE_kwDOWEXJzM4caQ7X",
+  "tag_name": "v2026.12.1",
+  "target_commitish": "main",
+  "name": "LiteMiyu Android 2026.12.1",
+  "draft": false,
+  "immutable": false,
+  "prerelease": true,
+  "created_at": "2026-12-10T12:32:25Z",
+  "updated_at": "2026-12-10T12:36:09Z",
+  "published_at": "2026-12-10T12:36:09Z",
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/miyu-agent/litemiyu-android/releases/assets/860318932",
+      "id": 860318932,
+      "node_id": "RA_kwDOWEXJzM4zR2zU",
+      "name": "LiteMiyu-2026.12.1-arm64.apk",
+      "label": "",
+      "content_type": "application/vnd.android.package-archive",
+      "state": "uploaded",
+      "size": 6025555,
+      "digest": "sha256:e4e113b3d807c8f1dccf965aba3c9b84a0cc8f3f3fdc6b6457c79022fa7b37f4",
+      "download_count": 2,
+      "created_at": "2026-12-10T12:36:07Z",
+      "updated_at": "2026-12-10T12:36:08Z",
+      "browser_download_url": "https://github.com/miyu-agent/litemiyu-android/releases/download/v2026.12.1/LiteMiyu-2026.12.1-arm64.apk"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/miyu-agent/litemiyu-android/tarball/v2026.12.1",
+  "zipball_url": "https://api.github.com/repos/miyu-agent/litemiyu-android/zipball/v2026.12.1",
+  "body": "这一版更新了 LiteMiyu 核心，修复使用 Responses 接口时回合中途断掉的问题。\n\n## 修复\n\n- **Responses 接口**：核心现在原样保留并回传每条消息的 `phase`，带思考档位的模型默认请求加密的思考内容。改前，部分模型（例如 muse-ember）在多轮工具调用中会提前结束回合；改后连续 32 个回合没有再断。旧会话照常打开和继续。\n- **子代理**：子代理先于上一层答完时，上一层不再丢掉它的结果。\n- 核心在关于页和 ACP 握手里报的版本更新为 2026.12.0。\n\n## 安装\n\n- 需要 Android 7.0 及以上、64 位（arm64）的手机。\n- 装过 2026.12.0 的，直接用下面的 `LiteMiyu-2026.12.1-arm64.apk` 覆盖安装，会话和设置都保留。\n- 装过试用版的，要先卸载试用版（试用版的签名和正式版不同）。卸载会删除应用里的会话和设置，需要保留的会话请先在应用里导出。\n\n## 校验\n\n| 项 | 值 |\n|---|---|\n| 安装包 SHA-256 | `e4e113b3d807c8f1dccf965aba3c9b84a0cc8f3f3fdc6b6457c79022fa7b37f4` |\n| 签名证书 SHA-256 | `b35056ce6bec6b4b3bc4a3500af756ab641120d36275163983921d51214142a0`（和 2026.12.0 相同） |\n\n---\n\nThis release updates the LiteMiyu core and fixes turns that ended early over the Responses API.\n\n- **Responses API**: the core now keeps and resends each message's `phase`, and requests encrypted reasoning by default for models with a thinking level. Before the fix, some models (for example muse-ember) ended turns early during multi-step tool use; after it, 32 turns in a row ran without a break. Existing sessions open and continue as before.\n- **Subagents**: when a subagent finishes before its parent, the parent no longer loses its result.\n- If 2026.12.0 is installed, install this APK over it; sessions and settings are kept. If a trial build is installed, uninstall it first, after exporting any session you want to keep.\n- The signing certificate is the same as 2026.12.0.\n"
+}

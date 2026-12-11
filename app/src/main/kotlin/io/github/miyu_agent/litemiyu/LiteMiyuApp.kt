@@ -23,6 +23,9 @@ import io.github.miyu_agent.litemiyu.platform.AssetSkills
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
+import io.github.miyu_agent.litemiyu.platform.GitHubLatest
+import io.github.miyu_agent.litemiyu.platform.PrefsUpdateStore
+import io.github.miyu_agent.litemiyu.platform.UpdateCheck
 import io.github.miyu_agent.litemiyu.platform.HintPrefs
 import io.github.miyu_agent.litemiyu.platform.LanguageSync
 import io.github.miyu_agent.litemiyu.platform.LastSession
@@ -63,6 +66,16 @@ class LiteMiyuApp : Application() {
     private val localized = arrayOfNulls<Pair<java.util.Locale, android.content.res.Resources>>(1)
 
     override fun getResources(): android.content.res.Resources = AppLanguage.resources(this, super.getResources(), localized)
+
+    /** 检查更新记下来的几样；debug 包临时换现在的版本时要用（[debugAppVersion]）。 */
+    private lateinit var updateStore: PrefsUpdateStore
+
+    /** 只在 debug 包里：把现在的版本临时当成 [version]（空的取消），清掉上次查的记录，回到前台时照新装的一样查（实测「有新版」用）。 */
+    fun debugAppVersion(version: String) {
+        if (!BuildConfig.DEBUG) return
+        updateStore.debugVersion(version)
+        platform.updates.reload()
+    }
 
     /** 一轮在跑时的唤醒锁和前台服务（[WorkKeeper]）。Engine 照旧在这里，服务只是标记。 */
     private lateinit var keeper: WorkKeeper
@@ -119,7 +132,9 @@ class LiteMiyuApp : Application() {
         // 上次留下的图（没发的、发过的、相机的、网上的）清掉；在后台线程上，不拖慢启动。
         Thread({ attachStore.clearLeftovers() }, "attach-clean").start()
         val appearance = AppearanceStore(this)
-        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance, LinuxHub(this, main))
+        updateStore = PrefsUpdateStore(this)
+        val updates = UpdateCheck(updateStore, updateStore::current, System::currentTimeMillis, GitHubLatest.abis(), GitHubLatest::fetch)
+        platform = Platform(files, workDirs, NotifyAccess(this), BatteryAccess(this), OnboardingProgress(this), HintPrefs(this), attacher, appearance, LinuxHub(this, main), updates)
         appearance.start(main)
         platform.linux.start()
         engine = Engine(
@@ -153,6 +168,8 @@ class LiteMiyuApp : Application() {
         main.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { AppLanguage.current.collect { Notices.createChannels(this@LiteMiyuApp) } }
         keeper = WorkKeeper(this, engine, platform.linux, main) { Log.i(TAG, it) }
         registerActivityLifecycleCallbacks(visibility)
+        // 检查更新（docs/02 第三十六节）：应用起来、回到前台时，距上次满 24 小时、开关开着才去 GitHub 要一次；查不成的不出声
+        main.launch { visibility.foreground.collect { if (it) updates.autoCheck() } }
         notifier = AttentionNotifier(this, engine, visibility, main) { Log.i(TAG, it) }
         // 应用的语言变了（系统设置里另选了应用语言、跟随系统时系统语言变了）：写回核心的 ui.language，核心闲着时不出声地重起（docs/02 第二十六节）
         val onChat = snapshotFlow { navigator.page == Page.Chat }

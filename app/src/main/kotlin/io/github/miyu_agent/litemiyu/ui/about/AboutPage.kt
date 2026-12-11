@@ -2,8 +2,19 @@ package io.github.miyu_agent.litemiyu.ui.about
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.AnnotatedString
+import io.github.miyu_agent.litemiyu.platform.ManualCheck
+import io.github.miyu_agent.litemiyu.platform.UpdateCheck
+import io.github.miyu_agent.litemiyu.ui.chat.UpdateBanner
+import io.github.miyu_agent.litemiyu.ui.settings.SwitchRow
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
@@ -25,13 +36,19 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 const val SOURCE_URL = "https://github.com/miyu-agent/litemiyu-android"
 
 /**
- * 「关于」：应用的版本、核心的版本（握手时核心报的）、开源许可、源码的地址（点了用系统浏览器打开）。
+ * 「关于」：应用的版本、核心的版本（握手时核心报的）、检查更新（docs/02 第三十六节）、开源许可、源码的地址（点了用系统浏览器打开）。
  * 不调设置扩展，核心不支持设置扩展、还没起来时也能看。
  */
 @Composable
-fun AboutPage(core: CoreStatus, nav: Navigator) {
+fun AboutPage(core: CoreStatus, updates: UpdateCheck, nav: Navigator) {
     val c = LocalLm.current
     val uri = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
+    val manual by updates.manual.collectAsState()
+    val offer by updates.offer.collectAsState()
+    val auto by updates.auto.collectAsState()
+    // 手动查的结果不留到下次进来
+    DisposableEffect(updates) { onDispose { updates.resetManual() } }
     SettingsPage(stringResource(R.string.menu_about), onBack = { nav.pop() }) {
         SectionLabel("LiteMiyu")
         Hint(stringResource(R.string.about_text))
@@ -40,6 +57,26 @@ fun AboutPage(core: CoreStatus, nav: Navigator) {
             below = { Text(BuildConfig.VERSION_NAME, color = c.dim, style = MonoStyle) })
         MenuRow(stringResource(R.string.core_version), null, "core_version", onClick = null,
             below = { Text(coreVersion, color = c.dim, style = MonoStyle) })
+        // 检查更新：下面一行写现在的结果；查到新版时下面出同对话页上的那一条提示（跳过了的也出，写「已跳过」、能取消跳过）
+        val checking = manual == ManualCheck.CHECKING
+        val result = when (manual) {
+            ManualCheck.IDLE, ManualCheck.FOUND -> stringResource(R.string.update_check_note)
+            ManualCheck.CHECKING -> stringResource(R.string.update_checking)
+            ManualCheck.LATEST -> stringResource(R.string.update_latest)
+            ManualCheck.FAILED -> stringResource(R.string.update_failed)
+        }
+        MenuRow(stringResource(R.string.update_check), result, "update_check",
+            onClick = if (checking) null else ({ scope.launch { updates.checkNow() } }))
+        val shown = offer
+        if (shown != null && !checking) UpdateBanner(shown, onSkip = updates::skip, onUnskip = updates::unskip, onClose = updates::close)
+        SwitchRow(
+            tag = "update_auto",
+            title = stringResource(R.string.update_auto),
+            titleColor = c.text,
+            below = AnnotatedString(stringResource(R.string.update_auto_note)),
+            busy = false,
+            onClick = { updates.setAuto(!auto) },
+        ) { Switch(checked = auto, onCheckedChange = null) }
         MenuRow(
             stringResource(R.string.source_code),
             null,

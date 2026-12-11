@@ -150,6 +150,26 @@
     <string name="source_code_note">LiteMiyu for Android is licensed under the GNU AGPL 3.0. You can get its complete source code at this address.</string>
     <string name="licenses">Open-source licenses</string>
     <string name="licenses_note">This app, LiteMiyu\'s core and the software they include</string>
+
+    <!-- 检查更新（UPD-1，docs/02 第三十六节）：关于页里的按钮、开关，有新版时的提示 -->
+    <string name="update_check">Check for updates</string>
+    <string name="update_check_note">Ask GitHub for the latest release now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You\'re using the latest version</string>
+    <string name="update_failed">Couldn\'t check for updates. Try again later.</string>
+    <string name="update_auto">Check for updates automatically</string>
+    <string name="update_auto_note">Asks GitHub for the latest release at most once a day. Nothing about you is sent.</string>
+    <string name="update_found">New version available: %1$s</string>
+    <string name="update_found_skipped">New version available: %1$s (skipped)</string>
+    <string name="update_why">Tap Download to get the installer in your browser, then open it to update.</string>
+    <string name="update_why_page">Tap Download to open the release page in your browser.</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_unskip">Undo skip</string>
+    <string name="update_later">Later</string>
+    <string name="update_download">Download</string>
+    <string name="update_no_browser">No app on this phone can open web pages</string>
+
+    <!-- 开源许可页 -->
     <string name="license_app">LiteMiyu for Android</string>
     <string name="license_app_note">GNU Affero General Public License 3.0 only</string>
     <string name="license_core_self">LiteMiyu\'s core</string>

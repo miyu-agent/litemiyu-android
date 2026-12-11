@@ -112,10 +112,11 @@ class MainActivity : ComponentActivity() {
         fromShare(intent)
     }
 
-    /** 只在 debug 包里：假装核心声明了这几种语言（[AppLanguage.setDebugCore]），看核心还没有的语言的资源用。 */
+    /** 只在 debug 包里：假装核心声明了这几种语言（[AppLanguage.setDebugCore]），看核心还没有的语言的资源用；把现在的版本临时当成别的（检查更新的实测）。 */
     private fun debugLanguages(intent: Intent?) {
         if (!BuildConfig.DEBUG) return
         intent?.getStringExtra(EXTRA_DEBUG_CORE_LANGUAGES)?.let { AppLanguage.setDebugCore(this, it) }
+        intent?.getStringExtra(EXTRA_DEBUG_APP_VERSION)?.let { (application as LiteMiyuApp).debugAppVersion(it) }
     }
 
     /** 别的应用分享来的（[Shared]）：回到对话页，字进输入框，图、文件进附件区；不自动发。 */
@@ -144,6 +145,9 @@ class MainActivity : ComponentActivity() {
 
         /** 只在 debug 包里认：假装核心声明了的语言，逗号隔开（`en,zh-Hans,zh-Hant`），空的取消。 */
         const val EXTRA_DEBUG_CORE_LANGUAGES = "debug_core_languages"
+
+        /** 只在 debug 包里认：把现在的版本临时当成这个（`2026.12.0`），空的取消；同时清掉检查更新的记录（[LiteMiyuApp.debugAppVersion]）。 */
+        const val EXTRA_DEBUG_APP_VERSION = "debug_app_version"
 
         // 导航栏的半透明底色：照 enableEdgeToEdge() 默认用的那两个（三键导航时才看得见）。
         private const val TRANSPARENT = 0x00000000

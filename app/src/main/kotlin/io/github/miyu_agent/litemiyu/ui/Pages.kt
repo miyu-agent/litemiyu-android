@@ -58,7 +58,7 @@ fun OtherPage(page: Page, engine: Engine, nav: Navigator, platform: Platform) {
         Page.Appearance -> AppearancePage(platform, nav)
         Page.About -> {
             val core by engine.core.collectAsState()
-            AboutPage(core, nav)
+            AboutPage(core, platform.updates, nav)
         }
         Page.Licenses -> LicensesPage(nav)
         is Page.LicenseText -> LicenseTextPage(page.which, nav)
