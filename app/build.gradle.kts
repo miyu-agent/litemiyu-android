@@ -24,8 +24,8 @@ android {
         minSdk = 24
         targetSdk = 37
         // 版本号照 LiteMiyu 用「年.月.序号」；versionCode 是 年×10⁶ + 月×10⁴ + 序号×100（末两位留给同一版的重编），只增不减。
-        versionCode = 2026120100
-        versionName = "2026.12.1"
+        versionCode = 2026120200
+        versionName = "2026.12.2"
 
         ndk {
             // 核心（liblitemiyu.so）编出来的三个 ABI。量单个 ABI 的安装包时用 -Plitemiyu.abis=arm64-v8a（逗号分隔）只打这几个。
