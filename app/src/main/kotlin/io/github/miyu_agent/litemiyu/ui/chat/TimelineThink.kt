@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import io.github.miyu_agent.litemiyu.engine.StepStatus
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,12 @@ fun ThoughtBody(text: String, color: Color, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/**
+ * 思考的全文能不能长按选字：想完了的能（同 miyu-web，拖选思考的字不算点）。还在想的不能：字每 50 毫秒变一次，Compose 的选区在字变了时
+ * 整个清掉（同正在长的那一块正文不包选区，ui/chat/MessageList.kt），包了也留不住，反而让长按收不起来。
+ */
+internal fun thoughtSelectable(status: StepStatus): Boolean = status != StepStatus.RUNNING && status != StepStatus.PENDING
 
 /** 思考的字解析成块：接着原来的字往后加的只解析新来的（[MarkdownStream] 只重解析最后一块），不是的从头来。 */
 internal class ThoughtBlocks {

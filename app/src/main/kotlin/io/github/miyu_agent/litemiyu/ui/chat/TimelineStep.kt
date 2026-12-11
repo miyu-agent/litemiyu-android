@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.ui.chat
 
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.graphics.graphicsLayer
 import io.github.miyu_agent.litemiyu.media.shownPictures
 import androidx.compose.animation.AnimatedVisibility
@@ -261,10 +262,17 @@ private fun RowScope.LivePeek(step: Step, color: Color, slot: LineSlot) {
     }
 }
 
-/** 点开着的思考全文：读最新的字（[liveText]），新字来了只有这一块重组。 */
+/**
+ * 点开着的思考全文：读最新的字（[liveText]），新字来了只有这一块重组。想完了的包 [SelectionContainer]，长按能选字、复制
+ * （[thoughtSelectable]）；点一下照旧收起（[modifier] 里的 clickable 在选区外面，长按选字时抬手被选区吃掉，不算点）。
+ */
 @Composable
 private fun LiveThoughtBody(step: Step, color: Color, modifier: Modifier) {
-    ThoughtBody(liveText(step), color, modifier)
+    if (thoughtSelectable(step.status)) {
+        SelectionContainer(modifier) { ThoughtBody(liveText(step), color) }
+    } else {
+        ThoughtBody(liveText(step), color, modifier)
+    }
 }
 
 /** 用时：思考、命令有；在走的自己走表。 */
