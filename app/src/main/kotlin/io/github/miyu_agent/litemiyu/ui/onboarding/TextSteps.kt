@@ -42,13 +42,28 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 // 首次引导里填字、选一项的三步：AI 提示词、用户身份、选择预设（docs/02 第七节第 5 条）。说明照终端这几步的原话；
 // 每一项的名字和说明用核心给的（`prompt/get`、`settings/list`）；存的路子和设置页一样（[SettingsHub]）。
 
-/** AI 提示词：一个多行的编辑框（设置里「提示词」的 [PromptField]），改了才存；空着就是不加。 */
+/** AI 提示词：一个多行的编辑框（设置里「提示词」的 [PromptField]），改了才存；空着就是不加。还没有自己的提示词的先写上那一句（SY-2）。 */
 @Composable
-fun ColumnScope.PromptStep(state: SettingsState, hub: SettingsHub, onNext: () -> Unit) {
+fun ColumnScope.PromptStep(
+    state: SettingsState,
+    hub: SettingsHub,
+    seeded: Boolean,
+    onSeeded: () -> Unit,
+    onNext: () -> Unit,
+) {
     LaunchedEffect(state.supported) { if (state.supported == true) hub.loadPrompt() }
     val prompt = state.prompt
     var text by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(prompt) { if (text == null && prompt != null) text = prompt.text }
+    // 还没有自己的提示词的，先写上那一句（[OnboardingPlan.STARTER_PROMPT]），框里看到的就是它；写成了 prompt 换成新的那一份。
+    // 写过没有记在整个引导上（[seeded]、[onSeeded]，OnboardingPage）：这一趟清空过的，返回再进这一步不再写回去。
+    LaunchedEffect(prompt) {
+        if (OnboardingPlan.shouldSeedPrompt(prompt, seeded)) {
+            onSeeded()
+            hub.savePrompt(OnboardingPlan.STARTER_PROMPT)
+            return@LaunchedEffect
+        }
+        if (text == null && prompt != null) text = prompt.text
+    }
     // 点「下一步」时跑完了几个操作；变大了就是存完了，存成了再往下走。
     var waitFrom by remember { mutableStateOf<Int?>(null) }
     val saving = waitFrom != null

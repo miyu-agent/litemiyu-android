@@ -80,6 +80,9 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
     }
     val steps = remember(planned) { planned.substringBefore(';').split(',').map { OnbStep.valueOf(it) } }
     var at by rememberSaveable { mutableIntStateOf(planned.substringAfter(';').toInt()) }
+    // 这一趟引导写过那一句提示词没有（[OnboardingPlan.STARTER_PROMPT]）：记在整个引导上，不记在那一步上，不然清空以后
+    // 下一步、再返回，那一步重新出现时又会写回去
+    var promptSeeded by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(Unit) {
         onDispose {
             hub.cancel()
@@ -128,7 +131,7 @@ fun OnboardingPage(state: SettingsState, hub: SettingsHub, nav: Navigator, platf
             OnbStep.MODEL -> ModelStep(state, hub, modelReady, onNext = next)
             // 配色一步不显示了（steps(theme = false)）；万一走到也直接往下。
             OnbStep.THEME -> LaunchedEffect(Unit) { next() }
-            OnbStep.PROMPT -> PromptStep(state, hub, onNext = next)
+            OnbStep.PROMPT -> PromptStep(state, hub, seeded = promptSeeded, onSeeded = { promptSeeded = true }, onNext = next)
             OnbStep.PROFILE -> ProfileStep(state, hub, onNext = next)
             OnbStep.PRESET -> PresetStep(state, hub, onNext = next)
             OnbStep.FILES -> {

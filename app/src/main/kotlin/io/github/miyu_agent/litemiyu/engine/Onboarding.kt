@@ -29,6 +29,17 @@ object OnboardingPlan {
     /** 默认预设那一项。 */
     const val PRESET_KEY = "sessions.default"
 
+    /**
+     * 引导到了「AI 提示词」那一步、还没有自己的提示词时写上的那一句（2026-12-13 项目主人：提示词生成时默认写上这一句，
+     * 人在引导里看得到、能改；SY-2）。和核心 `resources/core/prompt-starter.md` 逐字一样（末尾没有换行）：电脑版在首次引导
+     * 开始时由核心写，手机的引导由应用经 `prompt/set` 写。
+     */
+    const val STARTER_PROMPT = "You are a helpful software engineer."
+
+    /** 要不要写上 [STARTER_PROMPT]：读到了提示词、它还跟着内置的（没有自己的 `prompt.md`）、这一趟引导还没写过。 */
+    fun shouldSeedPrompt(prompt: io.github.miyu_agent.litemiyu.acp.PromptText?, seeded: Boolean): Boolean =
+        prompt != null && prompt.builtin && !seeded
+
     /** 内置的两个预设（全部功能、最精简）；引导里只在这两个之间选，自定义的预设第一版不做。 */
     val BUILTIN_PRESETS = listOf("full", "bare")
 

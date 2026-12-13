@@ -1,5 +1,6 @@
 package io.github.miyu_agent.litemiyu.engine
 
+import io.github.miyu_agent.litemiyu.acp.PromptText
 import io.github.miyu_agent.litemiyu.acp.ProviderModel
 import io.github.miyu_agent.litemiyu.acp.SettingItem
 import org.json.JSONArray
@@ -11,6 +12,17 @@ import org.junit.Test
 
 /** 首次引导的规矩（docs/02 第七节第 5 条）：有哪几步、从哪一步开始、跳过做过的（编号连续）、要不要提、模型怎么排、预设和用户身份。 */
 class OnboardingPlanTest {
+    /** 引导到提示词那一步写上那一句（SY-2）：只在跟着内置的、这一趟还没写过时写；自己写过的（连空的）不动。 */
+    @Test
+    fun thePromptStepSeedsTheStarterOnlyOverTheBuiltinOne() {
+        assertEquals("You are a helpful software engineer.", OnboardingPlan.STARTER_PROMPT)
+        assertTrue(OnboardingPlan.shouldSeedPrompt(PromptText("", builtin = true), seeded = false))
+        assertFalse("这一趟写过了", OnboardingPlan.shouldSeedPrompt(PromptText("", builtin = true), seeded = true))
+        assertFalse("还没读到", OnboardingPlan.shouldSeedPrompt(null, seeded = false))
+        assertFalse("自己写过的", OnboardingPlan.shouldSeedPrompt(PromptText("我自己写的😀", builtin = false), seeded = false))
+        assertFalse("自己清空的", OnboardingPlan.shouldSeedPrompt(PromptText("", builtin = false), seeded = false))
+    }
+
     private val steps = OnboardingPlan.steps()
 
     @Test
