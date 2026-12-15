@@ -28,7 +28,8 @@ class AcpSessionTest {
         val caps = p.getJSONObject("clientCapabilities")
         assertFalse(caps.getJSONObject("fs").getBoolean("readTextFile"))
         assertFalse(caps.getBoolean("terminal"))
-        assertTrue(caps.getJSONObject("elicitation").has("form"))
+        // 核心 027f0ce（clitools）删了问人的 ask_user：应用不再声明 elicitation（AL-3c）
+        assertFalse(caps.has("elicitation"))
         assertTrue(caps.getJSONObject("session").has("notices"))
         assertTrue(caps.getJSONObject("session").has("compaction"))
         assertEquals("LiteMiyu 安卓🙂", p.getJSONObject("clientInfo").getString("title"))
@@ -55,7 +56,7 @@ class AcpSessionTest {
     @Test
     fun withoutMetaThereIsNoSettingsVersionAndCapabilitiesCanBeTurnedOff() = acpTest {
         val answer = async {
-            h.client.initialize(Implementation("t", null, "1"), ClientCapabilities(forms = false, notices = false, compaction = false))
+            h.client.initialize(Implementation("t", null, "1"), ClientCapabilities(notices = false, compaction = false))
         }
         val sent = h.expect("initialize")
         val caps = sent.getJSONObject("params").getJSONObject("clientCapabilities")

@@ -102,13 +102,11 @@
     <string name="mark_running">Running</string>
     <!-- 只有后台命令、子代理在跑（这一轮已经结束）：抽屉上暗色的转圈（miyu-web 子代理在跑时父会话的 is-kids） -->
     <string name="mark_jobs">Background tasks running</string>
-    <string name="mark_waiting">Waiting for you</string>
     <string name="mark_unseen">Finished, not viewed yet</string>
     <string name="mark_unseen_failed">Failed, not viewed yet</string>
     <string name="menu_attention">Another session needs you</string>
     <string name="other_done">Reply finished</string>
     <string name="other_failed">Reply failed</string>
-    <string name="other_waiting">Waiting for you</string>
     <string name="other_open">Open</string>
     <string name="just_now">just now</string>
     <string name="settings_title">Settings</string>
@@ -121,7 +119,6 @@
     <string name="details">Details</string>
     <string name="hide_details">Hide details</string>
     <!-- 运行状态行：在等人回答时（miyu-web pulse 包的 waiting_ask） -->
-    <string name="pulse_waiting">Waiting for your answer</string>
     <!-- 长按链接的菜单 -->
     <string name="copy_link">Copy link</string>
     <string name="open_link">Open</string>

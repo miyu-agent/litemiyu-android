@@ -80,7 +80,6 @@ fun ChatDock(
             running = s.running,
             items = s.items,
             live = engine.live,
-            asking = engine.pending,
             // 在看子代理时排着的话还是主会话的，不在这一页列（回到主会话照旧在）；这一页列的是往它说的、核心排着还没带上的几句
             // （EngineAgentTalk.kt），不能撤回（约定没有），「立即发送」是打断它这一轮（核心接着开一轮说排着的，同终端两下 Esc）
             queue = s.agent?.let { MessageQueue(it.queued) } ?: queue,

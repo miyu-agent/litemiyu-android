@@ -90,13 +90,11 @@
     <string name="delete_running_confirm">再点一次停止并删除</string>
     <string name="mark_running">运行中</string>
     <string name="mark_jobs">后台任务运行中</string>
-    <string name="mark_waiting">等你回应</string>
     <string name="mark_unseen">做完了，还没看</string>
     <string name="mark_unseen_failed">出错了，还没看</string>
     <string name="menu_attention">别的会话有事</string>
     <string name="other_done">回答完了</string>
     <string name="other_failed">出错了</string>
-    <string name="other_waiting">等你回应</string>
     <string name="other_open">查看</string>
     <string name="just_now">刚才</string>
     <string name="settings_title">设置</string>
@@ -109,7 +107,6 @@
     <string name="details">详情</string>
     <string name="hide_details">收起详情</string>
     <!-- 运行状态行：在等人回答时（miyu-web pulse 包的 waiting_ask） -->
-    <string name="pulse_waiting">等待回答</string>
     <!-- 长按链接的菜单 -->
     <string name="copy_link">复制链接</string>
     <string name="open_link">打开</string>

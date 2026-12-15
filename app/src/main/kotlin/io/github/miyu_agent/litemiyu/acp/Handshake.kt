@@ -13,15 +13,14 @@ data class Implementation(val name: String, val title: String?, val version: Str
 }
 
 /**
- * 应用在 initialize 里声明的能力。核心只看三样（不是 null 就算声明了）：
- * - [forms]：`elicitation.form`，核心的 ask_user 才会转成 elicitation/create 来问；不声明时每道题都按「没答」交给模型。
+ * 应用在 initialize 里声明的能力。核心只看两样（不是 null 就算声明了）：
  * - [notices]：`session.notices`，核心才发 notice。
  * - [compaction]：`session.compaction`，核心才发 compaction_update。
  *
- * 文件读写、终端一律声明不支持：核心自己读写文件、跑命令。
+ * 文件读写、终端一律声明不支持：核心自己读写文件、跑命令。不声明 `elicitation`：核心 027f0ce（clitools，CT-3b）删了问人的 ask_user，
+ * 不再发 elicitation/create，应用也不再有答题的抽屉（声明了也不读，读代码判断：核心 `cli/acp` 里没有读它的地方）。
  */
 data class ClientCapabilities(
-    val forms: Boolean = true,
     val notices: Boolean = true,
     val compaction: Boolean = true,
 ) {
@@ -29,7 +28,6 @@ data class ClientCapabilities(
         val o = JSONObject()
             .put("fs", JSONObject().put("readTextFile", false).put("writeTextFile", false))
             .put("terminal", false)
-        if (forms) o.put("elicitation", JSONObject().put("form", JSONObject()))
         val session = JSONObject()
         if (notices) session.put("notices", JSONObject())
         if (compaction) session.put("compaction", JSONObject())

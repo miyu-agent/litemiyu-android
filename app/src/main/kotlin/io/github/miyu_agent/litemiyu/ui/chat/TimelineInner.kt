@@ -106,7 +106,7 @@ internal fun InnerCallsView(segment: String, outer: Step, cwd: String, place: St
             val line = remember(row, cwd) { StepLines.of(row, cwd) }
             val link = linkOf(row)
             StepRow(
-                row, line, spinning = k == spinAt, held = place.held && k == spinAt, opened = opened, canOpen = true, toggle = link ?: toggle,
+                row, line, spinning = k == spinAt, opened = opened, canOpen = true, toggle = link ?: toggle,
                 modifier = Modifier.onPlaced { c ->
                     val y = c.positionInParent().y
                     val iconTop = y + (c.size.height - iconPx) / 2
@@ -185,7 +185,7 @@ private fun InnerRows(rows: List<Step>, cwd: String, onOpen: (() -> Unit)?, with
         for (row in rows) {
             val line = remember(row, cwd) { StepLines.of(row, cwd) }
             val link = linkOf(row) ?: onOpen
-            StepRow(row, line, spinning = false, held = false, opened = false, canOpen = link != null, toggle = link ?: {},
+            StepRow(row, line, spinning = false, opened = false, canOpen = link != null, toggle = link ?: {},
                 modifier = Modifier.padding(start = if (withDiffs) 0.dp else Tl.Indent))
             if (withDiffs && row.kind == io.github.miyu_agent.litemiyu.engine.StepKind.EDIT && !StepLines.failed(row)) {
                 for (d in row.diffs) {

@@ -60,7 +60,6 @@ class AgoTest {
         assertNull(Lead.of(null, SessionActivity(looping = true), mail = false))
         for (a in listOf(
             SessionActivity(running = true),
-            SessionActivity(waiting = true),
             SessionActivity(jobs = 1),
             SessionActivity(unseen = Unseen.DONE),
             SessionActivity(unseen = Unseen.FAILED),

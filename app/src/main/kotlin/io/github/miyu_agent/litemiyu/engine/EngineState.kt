@@ -171,23 +171,6 @@ data class Compacting(val manual: Boolean)
  */
 data class RetryState(val attempt: Int, val limit: Int, val message: String, val due: Long, val line: String)
 
-/** 等人回答的提问。[id] 是核心起的请求编号。（核心 2026-12-05 起不再问人确认，确认的那一种去掉了。） */
-sealed interface Pending {
-    val id: Any
-
-    /** 哪个会话的（核心的请求里带的；提问可能不带，见 [Engine] 怎么归）。 */
-    val sessionId: String?
-
-    /** 模型问人：[message] 是说明，[questions] 是题，[toolCallId] 是 ask_user 那一步的编号。 */
-    data class Question(
-        override val id: Any,
-        val message: String,
-        val questions: List<AskQuestion>,
-        val toolCallId: String? = null,
-        override val sessionId: String? = null,
-    ) : Pending
-}
-
 /**
  * 正在看的子代理：派它的会话 [parent]、任务编号 [job]、名字 [title]、核心给的那一句 [tag]（「子代理 · 名字」）。
  * [talkable]：能往里说话（核心 `agents` ≥ 2、列表里它 `talkable`，没被核心拒过；docs/01 第三十节），这一页放输入框，不然只读；

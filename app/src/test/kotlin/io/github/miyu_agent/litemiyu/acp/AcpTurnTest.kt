@@ -136,42 +136,17 @@ class AcpTurnTest {
     }
 
     @Test
-    fun aWithdrawnQuestionIsMarkedAndNotAnswered() = acpTest {
+    fun aWithdrawnRequestIsMarkedAndNotAnswered() = acpTest {
+        // 核心 027f0ce 起不再问人：elicitation/create 来了也只是认不得的请求（AL-3c）；收回的照旧不再回
         h.collect()
         h.peer.request(5, "elicitation/create", json(FORM))
-        val ask = h.next<ElicitationRequest>()
+        val ask = h.next<UnknownRequest>()
+        assertEquals("elicitation/create", ask.method)
         h.peer.notification("\$/cancel_request", JSONObject().put("requestId", 5))
         assertEquals(5L, (h.next<AcpEvent.RequestWithdrawn>().requestId as Number).toLong())
         assertTrue(ask.withdrawn)
-        assertFalse(ask.decline())
+        assertFalse(ask.fail(RpcException.METHOD_NOT_FOUND, "method not supported: elicitation/create"))
         assertNull(h.peer.poll())
-    }
-
-    @Test
-    fun elicitationFormIsReadInQuestionOrderAndAnswered() = acpTest {
-        h.collect()
-        h.peer.request(3, "elicitation/create", json(FORM))
-        val form = h.next<ElicitationRequest>()
-        assertEquals(SID, form.sessionId)
-        assertEquals("2/call_9", form.toolCallId)
-        assertEquals("几个问题🙂", form.message)
-        assertEquals(listOf("q1", "q1_other", "q2", "q2_other", "q3"), form.fields.map { it.name })
-        assertEquals(listOf("甲", "乙"), form.fields[0].choices)
-        assertEquals("array", form.fields[2].type)
-        assertEquals(listOf("红", "绿", "蓝"), form.fields[2].choices)
-        assertNull(form.fields[4].choices)
-        assertEquals("为什么？✅", form.fields[4].title)
-        assertTrue(form.accept(mapOf("q1" to "乙", "q2" to listOf("红", "蓝"), "q3" to "因为好看🌈")))
-        val back = h.peer.next()
-        assertEquals(3, back.getInt("id"))
-        val result = back.getJSONObject("result")
-        assertEquals("accept", result.getString("action"))
-        assertEquals("红", result.getJSONObject("content").getJSONArray("q2").getString(0))
-        assertEquals("因为好看🌈", result.getJSONObject("content").getString("q3"))
-
-        h.peer.request(4, "elicitation/create", json(FORM))
-        assertTrue(h.next<ElicitationRequest>().decline())
-        assertEquals("decline", h.peer.next().getJSONObject("result").getString("action"))
     }
 
     @Test

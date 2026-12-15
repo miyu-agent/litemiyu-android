@@ -17,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * 对着设备上的真核心走一遍（默认不跑，见 [RealCore]）：握手、新会话、一轮带工具的话、提问、取消一轮、换思考程度和模型、
+ * 对着设备上的真核心走一遍（默认不跑，见 [RealCore]）：握手、新会话、一轮带工具的话、取消一轮、换思考程度和模型、
  * /compact、列会话；关掉以后另起一个核心载入旧会话，核对重放出来的和当初收到的对得上；最后删会话。
  * 假模型是 tools/fake-model-acp.py。
  */
@@ -85,16 +85,7 @@ class RealCoreTest {
             assertEquals(128000L, usage.size)
             assertTrue(usage.used > 0)
 
-            // 提问：模型调 ask_user，核心发 elicitation/create。
-            val asked = async { c.prompt(sid, listOf(ContentBlock.Text("REAL-ASK 问我一个问题"))) }
-            val form = core.next<ElicitationRequest>()
-            assertEquals(sid, form.sessionId)
-            assertEquals("选哪个颜色？🎨", form.message)
-            assertEquals(listOf("红", "绿"), form.fields.first { it.name == "q1" }.choices)
-            assertTrue(form.accept(mapOf("q1" to "绿")))
-            assertEquals(StopReason.END_TURN, asked.await())
-            val askTurn = core.until { it is AcpEvent.PromptFinished }
-            assertTrue(texts(askTurn, message), texts(askTurn, message).contains("绿"))
+            // 提问（ask_user、elicitation/create）核心 027f0ce 起没有了（clitools，CT-3b），这一段去掉（AL-3c）。
 
             // 取消一轮：慢慢出字，收到第一段就取消。
             val slow = async { c.prompt(sid, listOf(ContentBlock.Text("REAL-SLOW 慢慢说"))) }

@@ -55,8 +55,6 @@ import io.github.miyu_agent.litemiyu.engine.TipFacts
 import io.github.miyu_agent.litemiyu.engine.Tips
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.backToMain
-import io.github.miyu_agent.litemiyu.ui.asking.AskSlot
-import io.github.miyu_agent.litemiyu.ui.asking.AskingDrawer
 import io.github.miyu_agent.litemiyu.engine.refreshModelFacts
 import io.github.miyu_agent.litemiyu.engine.SessionStatus
 import io.github.miyu_agent.litemiyu.engine.pictureLimits
@@ -167,7 +165,6 @@ fun ChatScreen(
     // 提供给下面的值要是同一个实例：static 的 CompositionLocal 换了值，整个下面都要重组（流式时每 50 毫秒）。
     val openViewer: (Pic) -> Unit = remember { { viewing = it } }
     val settings by engine.settings.state.collectAsState()
-    val pending by engine.pending.collectAsState()
     val hasPictures = drafts.any { (it as? Attacher.Draft.Ready)?.attachment is Attachment.Picture || (it as? Attacher.Draft.Working)?.picture == true }
     // 带着图时要知道这个会话当前的模型看不看得了图（providers/list 的 images、vision，核心给的；docs/02 第十四节第 8 条）：每次带上图、
     // 换了模型都让核心刷新这一家的资料再重读（原来只在第一次带图时取一次，之后一直用那一份：目录后来取到了、换了模型都不跟）
@@ -227,7 +224,6 @@ fun ChatScreen(
         LocalUriHandler provides uris,
         LocalAnimClock provides animClock,
         LocalIme provides rememberIme(),
-        LocalAwaiting provides pending.isNotEmpty(),
         LocalJustOpened provides justOpened,
         LocalPictureLimits provides core.pictureLimits(),
     ) {
@@ -321,8 +317,10 @@ fun ChatScreen(
                         modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp), room = maxHeight,
                     )
                 }
-                // 提问的抽屉占着输入区的位置（docs/02 第九节）：开着时不画输入框、加号、发送键，框里打了一半的字留着
-                AskSlot(pending.firstOrNull(), composer = {
+                // 输入区（原来有在等人回答的提问时换成提问的抽屉，docs/02 第九节；核心 027f0ce 起不再问人，去掉了）。
+                // 画在用量那一行上面（docs/02 第二十八节第 9 条）：用量那一行能点，Compose 给读屏的触摸范围照 48dp 往上下各伸 8dp，
+                // 它画在后面就被当成盖住了这一格最下面 8dp；这一格在上面以后它伸出来的那一截让给这一格
+                Box(Modifier.zIndex(1f)) {
                     // 在看子代理的对话：能说话的往它说、停止键打断它这一轮，不能的只读（ChatAgents.kt）
                     if (s.agent != null) AgentInput(engine, s, input, canSend, inputFocus, hint) else Composer(
                         input = input,
@@ -371,30 +369,14 @@ fun ChatScreen(
                             ModelButton(s.modelOption, effortLabel(s), onClick = { sheet = SHEET_MODEL; engine.refreshModelFacts() })
                         },
                     )
-                }, drawer = { p ->
-                    AskingDrawer(
-                        p,
-                        // 会话列表开着时返回键是收起它（App 的），不是取消
-                        backEnabled = !sessionsOpen && side?.target != true,
-                        onQuestion = { id, content -> haptics.press(); engine.answerQuestion(id, content) },
-                        onStop = { haptics.press(); engine.cancel() },
-                    )
-                },
-                    // 画在用量那一行上面（docs/02 第二十八节第 9 条）：用量那一行 32dp、能点，Compose 给读屏的触摸范围照 48dp 往上下各伸 8dp，
-                    // 它画在后面就被当成盖住了这一格最下面 8dp，读屏、uiautomator 拿到的抽屉、「取消」「提交」、发送键的框都少 8dp（帮手九十九量到 42dp）。
-                    // 这一格在上面以后它伸出来的那一截让给这一格；排版、位置不变，手指点到的照旧是直接点中的那一个
-                    modifier = Modifier.zIndex(1f),
-                )
+                }
                 // 输入框下面那一行用量（docs/02 第二十节）：点了开这个会话的状态面板；右端后台任务的入口开右侧边栏、滚到「后台任务」；
                 // 键盘弹出时被键盘盖住
                 val compact = remember(slash) { { slash.sendCore("/compact") } }
                 UnderKeyboard {
                     // 在看子代理：用量是它的，「压缩」发给的是主会话，不给；状态面板写的是主会话的名字、工作区，点了不开
-                    // 矮窗口里提问的抽屉开着时这一行让出来（[UsageYield]，docs/02 第二十八节第 6 条）
-                    UsageYield(WindowFit.short() && pending.isNotEmpty()) {
-                        UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
-                            jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
-                    }
+                    UsageLine(usage, onOpen = { if (s.agent == null) sheet = SHEET_STATUS }, onCompact = compact.takeIf { s.agent == null },
+                        jobs = jobs?.badge, onJobs = { side?.open(SideCard.TASKS) })
                 }
                 }
             }

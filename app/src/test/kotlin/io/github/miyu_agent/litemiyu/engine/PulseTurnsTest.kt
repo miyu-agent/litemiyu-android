@@ -2,7 +2,6 @@ package io.github.miyu_agent.litemiyu.engine
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
@@ -27,21 +26,6 @@ class PulseTurnsTest {
     fun anotherTurnIsFresh() {
         val turns = PulseTurns()
         assertNotSame(turns.of(1_000L) { 1L }, turns.of(2_000L) { 2L })
-    }
-
-    @Test
-    fun waitingIsRememberedAcrossComposing() {
-        val turns = PulseTurns()
-        val t = turns.of(5_000L) { 3L }
-        t.startWaiting(6_000L)
-        // 切走以后回来时还在等：开始等的时刻不改
-        turns.of(5_000L) { 4L }.startWaiting(9_000L)
-        t.stopWaiting(10_000L)
-        assertEquals(4_000L, t.waited)
-        assertNull(t.waitingSince)
-        // 没在等时再收一次不改
-        t.stopWaiting(11_000L)
-        assertEquals(4_000L, t.waited)
     }
 
     @Test

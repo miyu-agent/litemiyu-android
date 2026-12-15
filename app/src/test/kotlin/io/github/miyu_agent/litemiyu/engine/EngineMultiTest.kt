@@ -146,27 +146,6 @@ class EngineMultiTest {
     }
 
     @Test
-    fun aQuestionOfAnotherSessionWaitsThereAndIsStillThereWhenSwitchingBack() = harness { h ->
-        run {
-            val peer = open()
-            twoRunning(peer)
-            peer.request(41, "elicitation/create", json("""{"sessionId":"$a","mode":"form","message":"甲问：选哪个？🤔",
-                "requestedSchema":{"type":"object","properties":{"q1":{"type":"string","title":"颜色","enum":["红","绿"]}}}}"""))
-            await("a waiting", read = { engine.activity.value[a] }) { it?.waiting == true }
-            // 正在看乙：乙的抽屉上没有甲的提问
-            Thread.sleep(100)
-            assertTrue(engine.pending.value.isEmpty())
-            assertEquals(1, engine.allPending.value.size)
-            assertEquals(OtherNote.Kind.WAITING, engine.otherNote.value?.kind)
-            switchBack(peer, a)
-            val p = await("question back", read = { engine.pending.value }) { it.size == 1 }
-            assertEquals("甲问：选哪个？🤔", (p.single() as Pending.Question).message)
-            assertEquals(a, p.single().sessionId)
-            assertNull(engine.otherNote.value)
-        }
-    }
-
-    @Test
     fun cancelStopsOnlyTheSessionInView() = harness { h ->
         run {
             val peer = open()

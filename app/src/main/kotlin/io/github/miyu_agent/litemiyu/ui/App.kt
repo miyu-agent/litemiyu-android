@@ -217,7 +217,7 @@ fun App(engine: Engine, nav: Navigator, platform: Platform, views: SessionViews)
                                     engine,
                                     onOpenDrawer = { scope.launch { drawer.open() } },
                                     // 别的会话在等你、做完了没看：菜单按钮上一个小点（抽屉关着时也知道）
-                                    menuDot = activity.any { (id, a) -> id != open.sessionId && (a.waiting || a.unseen != null) },
+                                    menuDot = activity.any { (id, a) -> id != open.sessionId && a.unseen != null },
                                     sessionsOpen = drawer.isOpen,
                                     onOpenSettings = { nav.push(Page.Providers) },
                                     onPickDefault = { nav.push(Page.DefaultModel(vision = false)) },

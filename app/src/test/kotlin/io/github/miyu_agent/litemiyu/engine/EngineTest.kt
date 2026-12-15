@@ -94,7 +94,8 @@ class EngineTest {
     private fun handshake(peer: FakePeer) {
         val init = peer.expect("initialize")
         val caps = init.getJSONObject("params").getJSONObject("clientCapabilities")
-        assertTrue(caps.has("elicitation"))
+        // 核心 027f0ce（clitools）删了问人的 ask_user：不再声明 elicitation（AL-3c）
+        assertFalse(caps.has("elicitation"))
         peer.result(init.get("id"), json("""{"protocolVersion":1,"agentCapabilities":{"loadSession":true},
             "agentInfo":{"name":"litemiyu","version":"2026.12.0"},"authMethods":[]}"""))
     }
@@ -189,36 +190,8 @@ class EngineTest {
         assertTrue(engine.queue.value.isEmpty)
     }
 
-    @Test
-    fun questionsAreAnsweredThroughTheEngine() {
-        val peer = open()
-        peer.request(8, "elicitation/create", json("""{"sessionId":"$SID","mode":"form","message":"请回答",
-            "requestedSchema":{"type":"object","properties":{
-              "q1":{"type":"string","title":"颜色","description":"选哪个颜色？","enum":["红","绿"]},
-              "q1_other":{"type":"string","title":"颜色 (your own answer)"},
-              "q2":{"type":"array","title":"功能","items":{"type":"string","enum":["日志","通知"]}},
-              "q3":{"type":"string","title":"名字","description":"起个名字"}}}}"""))
-        val q = awaitPending() as Pending.Question
-        assertEquals(listOf("q1", "q2", "q3"), q.questions.map { it.field })
-        assertEquals("q1_other", q.questions[0].other)
-        assertEquals(listOf(false, true, false), q.questions.map { it.multiple })
-        assertEquals(emptyList<String>(), q.questions[2].options.map { it.label })
-        engine.answerQuestion(q.id, mapOf("q1" to "绿", "q2" to listOf("日志", "通知"), "q3" to "小米🙂"))
-        val form = peer.next().getJSONObject("result")
-        assertEquals("accept", form.getString("action"))
-        assertEquals(JSONArray(listOf("日志", "通知")).toString(), form.getJSONObject("content").getJSONArray("q2").toString())
-        awaitNoPending()
-
-        // 核心收回了：面板消失。
-        peer.request(9, "elicitation/create", json("""{"sessionId":"$SID","mode":"form","message":"还有一个问题🙂",
-            "requestedSchema":{"type":"object","properties":{"q1":{"type":"string","title":"名字"}}}}"""))
-        awaitPending()
-        peer.notification("\$/cancel_request", json("""{"requestId":9}"""))
-        awaitNoPending()
-    }
-
     /**
-     * 核心 2026-12-05 起不再发 session/request_permission。万一来了（旧核心）：回「不支持的方法」（-32601），不摆抽屉、
+     * 核心 2026-12-05 起不再发 session/request_permission。万一来了（旧核心）：回「不支持的方法」（-32601）、
      * 这一轮不停在那里，后面的回答照常画、照常收尾。
      */
     @Test
@@ -239,14 +212,12 @@ class EngineTest {
         assertEquals(7, answer.getInt("id"))
         assertEquals(-32601, answer.getJSONObject("error").getInt("code"))
         assertFalse(answer.has("result"))
-        assertTrue(engine.pending.value.isEmpty())
         peer.update("""{"sessionUpdate":"tool_call_update","toolCallId":"agent/1","status":"failed",
             "content":[{"type":"content","content":{"type":"text","text":"Not run: 不支持确认"}}]}""")
         peer.update("""{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"没推上去，换个办法✅"}}""")
         peer.result(prompt.get("id"), json("""{"stopReason":"end_turn"}"""))
         val s = await("turn ended") { !it.running && it.items.any { i -> i is ChatItem.Footer } }
         assertEquals(TurnOutcome.Done, s.items.filterIsInstance<ChatItem.Footer>().single().outcome)
-        assertTrue(engine.pending.value.isEmpty())
     }
 
     @Test
@@ -320,24 +291,6 @@ class EngineTest {
         // 400 段字：交给界面的次数照 50 毫秒一次算，最多 ms/50 再加头尾几次；远少于 400。
         val streaming = seen.count { it.running }
         assertTrue("published $streaming times in $ms ms", streaming <= ms / 50 + 6)
-    }
-
-    private fun awaitPending(): Pending {
-        val end = System.nanoTime() + 5_000_000_000
-        while (System.nanoTime() < end) {
-            engine.pending.value.firstOrNull()?.let { return it }
-            Thread.sleep(10)
-        }
-        throw AssertionError("no pending request")
-    }
-
-    private fun awaitNoPending() {
-        val end = System.nanoTime() + 5_000_000_000
-        while (System.nanoTime() < end) {
-            if (engine.pending.value.isEmpty()) return
-            Thread.sleep(10)
-        }
-        throw AssertionError("still pending: ${engine.pending.value}")
     }
 
     companion object {

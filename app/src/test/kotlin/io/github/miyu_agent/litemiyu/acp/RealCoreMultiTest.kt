@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
  * 1. 甲在跑（SCENE-SLOW）时开乙并发一句：两边的字交替到；
  * 2. 甲在跑时 session/load 一个旧会话丙：照常重放、回答；
  * 3. 开到第 9 个醒着的会话以后，最早的那个闲着的再发话：照常答（核心照日志叫醒它）；
- * 4. 甲在等人回答（SCENE-ASKLATE 的提问）时去用乙，乙做完一轮回来甲的提问还在、答了照常接着跑；
+ * 4.（甲在等人回答时去用乙：核心 027f0ce 起不再问人，去掉了）；
  * 5. 取消甲不影响乙。
  * 每一步打印看到的，测试只钉不出意外的那几条；收发的原文记进 LITEMIYU_TRANSCRIPT。
  */
@@ -110,17 +110,7 @@ class RealCoreMultiTest {
             c.cancel(sidA)
             println("[2c] cancel A -> ${turnA2.await().getOrNull()}")
 
-            // 4. 甲在等提问时去用乙。
-            val askA = async { runCatching { c.prompt(sidA, listOf(ContentBlock.Text("SCENE-ASKLATE 甲问问题"))) } }
-            waitFor("A asks", 60) { synchronized(all) { all.any { it.event is ElicitationRequest } } }
-            val form = synchronized(all) { all.first { it.event is ElicitationRequest }.event as ElicitationRequest }
-            println("[4] A asked: sessionId=${form.sessionId} toolCallId=${form.toolCallId} fields=${form.fields.map { it.name }}")
-            assertEquals(sidA, form.sessionId)
-            assertEquals(StopReason.END_TURN, c.prompt(sidB, listOf(ContentBlock.Text("乙这时候说一句🙂"))))
-            val withdrawn = synchronized(all) { all.any { it.event is AcpEvent.RequestWithdrawn } }
-            println("[4] B did a whole turn while A waits; A's question withdrawn meanwhile: $withdrawn")
-            assertTrue(form.accept(mapOf("q1" to "绿", "q2" to listOf("日志"), "q3" to "xiaomi")))
-            println("[4] answered A -> ${askA.await().getOrNull()}")
+            // 4.（甲在等提问时去用乙）核心 027f0ce 起不再问人（clitools，CT-3b），这一段去掉（AL-3c）。
 
             // 3. 开到第 9 个以上醒着的会话：最早那个闲着的（丙）再发话。
             val more = (1..8).map { c.newSession(cwd).sessionId }

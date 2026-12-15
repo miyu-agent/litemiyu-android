@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -56,10 +55,7 @@ import io.github.miyu_agent.litemiyu.ui.onLine
 import io.github.miyu_agent.litemiyu.ui.rememberLineSlot
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
-/**
- * 一步在一段里的位置、这一段的样子：画竖线、转不转圈、铺不铺开要它。[held]：这一轮停在这一步等人回答、确认（抽屉开着），
- * 这一步不转圈、什么都不写（运行状态行这时是静止的「等待回答」）。
- */
+/** 一步在一段里的位置、这一段的样子：画竖线、转不转圈、铺不铺开要它。 */
 class StepPlace(
     val first: Boolean,
     val last: Boolean,
@@ -67,11 +63,7 @@ class StepPlace(
     val bare: Boolean,
     val lead: Boolean,
     val fresh: Boolean,
-    val held: Boolean = false,
 )
-
-/** 这一轮在等人回答、确认（抽屉开着）：时间线里没有在转的东西（对话页提供）。 */
-val LocalAwaiting = compositionLocalOf { false }
 
 /**
  * 时间线的一步（miyu-web `ui/steps.js`）：一行 `图标 名字 · 用时 · 对象 · 结果那一句 · +加 −减`，下面不带预览（docs/02 第八节第 1 条，
@@ -145,7 +137,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             }
             return@Column
         }
-        StepRow(step, line, spinning, place.held, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
+        StepRow(step, line, spinning, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
         // 混着别的命令的：收着时下面接内层调用那几行，点开以后挪进细节里（终端 `inner.rs` 的 `rows`）
         if (look == InnerLook.MIXED && step.inner.isNotEmpty()) {
             AnimatedVisibility(
@@ -174,7 +166,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
 
 /**
  * 一步那一行；进行中的一段收着时打头的那一行也是它（[StepsView]）。[spinning]：图标那一格转圈、名字流光、图标呼吸的就是这一步
- * （同一时刻只有一处）；[held]：停在这一步等人回答、确认，不转圈、不写状态。
+ * （同一时刻只有一处）。
  *
  * 一行里的字同一条基线（项目主人 2026-12-05 第 3 条：原来各段 Text 各自在 19sp 的行里竖着居中，13sp 的名字、12sp 等宽的对象、
  * 11.5sp 等宽的用时字号和字体的上下伸量不一样，基线差一两个像素）：每一段都 [alignByBaseline]，图标、转圈照旧竖着居中。
@@ -182,7 +174,7 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
  * 定死的格子（[onLine]，照 [Tl.Soft] 量的 [LineSlot]），窥视里出现、离开要换字体的字（λ⁴、∝、表情）时这一段的伸量变了也不挪。
  */
 @Composable
-internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepLine, spinning: Boolean, held: Boolean, opened: Boolean,
+internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.StepLine, spinning: Boolean, opened: Boolean,
                      canOpen: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier, clickLabel: String = stringResource(R.string.step_show_detail)) {
     val tc = tlColors()
     val c = LocalLm.current
@@ -251,7 +243,7 @@ internal fun StepRow(step: Step, line: io.github.miyu_agent.litemiyu.engine.Step
             // 箭头只在点开以后露出来（miyu-web `.tl-step.is-open .tl-chevron`；收着时悬停才露，手机没有悬停就不画）；位置一直留着，字不跟着挪
             if (canOpen) Chevron(opened, tc.soft, Modifier.padding(start = 6.dp), shown = opened)
         }
-        if (!held && !line.preparing) Status(step, spinning, soft)
+        if (!line.preparing) Status(step, spinning, soft)
     }
 }
 
@@ -311,7 +303,7 @@ private fun RowScope.StepTime(step: Step, color: Color, slot: LineSlot) {
     }
 }
 
-/** 在跑的转一个圈（同一时刻只转一处）；排着的一个暗的「·」；做完的、停着等人的（[StepPlace.held]）什么都不写。 */
+/** 在跑的转一个圈（同一时刻只转一处）；排着的一个暗的「·」；做完的什么都不写。 */
 @Composable
 private fun Status(step: Step, spinning: Boolean, color: Color) {
     if (step.kind == StepKind.THOUGHT) return

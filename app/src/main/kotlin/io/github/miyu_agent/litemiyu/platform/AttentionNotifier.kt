@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.core.app.NotificationManagerCompat
 import io.github.miyu_agent.litemiyu.engine.Engine
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -17,13 +16,9 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
     private val attention = Attention()
 
     init {
-        // 所有会话的提问（不只正在看的）
+        // 回到前台：收掉已经发的（人已经在看了）
         scope.launch {
-            combine(engine.allPending, visibility.foreground) { pending, fg -> pending to fg }
-                .collect { (pending, fg) ->
-                    for (e in attention.pending(pending, fg)) post(e)
-                    if (fg) clear()
-                }
+            visibility.foreground.collect { fg -> if (fg) clear() }
         }
         // 每个会话的一轮结束
         scope.launch {
@@ -44,7 +39,7 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
 
     private fun showing(tag: String, e: Attention.Event): Boolean = try {
         app.getSystemService(android.app.NotificationManager::class.java).activeNotifications
-            .any { it.tag == tag && it.id == Notices.idFor(e.kind) }
+            .any { it.tag == tag && it.id == Notices.ID_ENDED }
     } catch (_: RuntimeException) {
         false
     }
@@ -60,7 +55,7 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
         }
         try {
             // 一个会话一组（标签是会话编号）：别的会话的通知不换掉这一条；同一个会话后来的换掉前面的
-            nm.notify(e.sessionId, Notices.idFor(e.kind), Notices.attention(app, e, quiet))
+            nm.notify(e.sessionId, Notices.ID_ENDED, Notices.attention(app, e, quiet))
             posted += e.sessionId
             e.sessionId?.let { if (e.kind == Attention.Kind.DONE) titled[it] = e else titled.remove(it) }
             log("notice posted: ${e.kind}")
@@ -76,7 +71,6 @@ class AttentionNotifier(context: Context, engine: Engine, visibility: Visibility
         if (posted.isEmpty()) return
         val nm = NotificationManagerCompat.from(app)
         for (tag in posted) {
-            nm.cancel(tag, Notices.ID_ASK)
             nm.cancel(tag, Notices.ID_ENDED)
         }
         posted.clear()

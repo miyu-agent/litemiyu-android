@@ -106,7 +106,6 @@ fun Engine.stopEverything(sessionId: String) {
         if (chat != null && chat.session.running) {
             chat.takeBack = !chat.turnOutput && chat.wokeTurn == null && queues.of(sessionId).isEmpty
             chat.holdAfterStop = true
-            replies.cancelSession(sessionId)
         } else if (chat != null) {
             queues.hold(sessionId, Hold.STOPPED)
             showQueue()

@@ -64,9 +64,6 @@ class Transcript(private val clock: () -> Long) {
     /** 已经留了记录的提问（ask_user 那一步的编号）。 */
     private val asked = HashSet<String>()
 
-    /** 人取消了的提问（核心把它交成「每道都没答」，记录照「取消了」写）。 */
-    internal val cancelledAsks = HashSet<String>()
-
     /** 这一轮是界面发起的（不是载入的历史），开始的时刻。 */
     internal var turnStartedAt: Long? = null
 
@@ -235,13 +232,14 @@ class Transcript(private val clock: () -> Long) {
 
     /**
      * ask_user 那一步做完了（答了、取消了）：时间线那一段在这里断开，后面放一条记录（miyu-web 的「了结以后留下的」夹在这一轮里，
-     * 不跟着那一段收起）；之后的步子另起一段。载入旧会话时核心重放的 tool_call、tool_call_update 走同一条路。
+     * 不跟着那一段收起）；之后的步子另起一段。核心 027f0ce（clitools）起没有 ask_user 了，只有载入旧会话时核心重放的
+     * tool_call、tool_call_update 走到这里。
      */
     private fun recordAsk(id: String) {
         val seg = segment ?: return
         val s = seg.firstOrNull { it.id == id } ?: return
         if (id in asked) return
-        val record = AskRecords.of(s)?.let { if (id in cancelledAsks) AskRecord.Cancelled else it } ?: return
+        val record = AskRecords.of(s) ?: return
         asked += id
         val key = "$segmentKey.ask"
         closeSegment()
@@ -348,7 +346,6 @@ class Transcript(private val clock: () -> Long) {
         stepHome.clear()
         innerHome.clear()
         asked.clear()
-        cancelledAsks.clear()
         slash = null
         newTurn(null, start = -1)
         turn = 0

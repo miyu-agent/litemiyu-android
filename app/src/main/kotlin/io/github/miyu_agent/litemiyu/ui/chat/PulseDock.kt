@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,20 +62,18 @@ import kotlinx.coroutines.flow.StateFlow
 /**
  * 输入框上面的一叠（docs/02 第八节第 5 条，照 miyu-web `packages/pulse/`、`styles/dock.css`）：运行状态行，下面列着排着的话。
  *
- * - 一轮在跑时：一个带流光的词（照核心的词库和换词的规则，[Pulse]）加跟着流光轮的点 · 已经用了多久；在等人回答、确认时换成静止的
- *   「等待回答」，等的那几段不算用时。
+ * - 一轮在跑时：一个带流光的词（照核心的词库和换词的规则，[Pulse]）加跟着流光轮的点 · 已经用了多久。
  * - 排着的话一条一行「↳ 这句话」，点了撤回到输入框；有排着的话时右边「立即发送」（停着的时候「发送」，前面写为什么停着）。
  * - 这一叠在流里、占着地方，正文往上让（对话列表贴着底部，跟着这一叠的高度一帧一帧让，不跳）；出来、收回去高度从 0 长出来、收回去。
  * - 这一行每秒都在动：只有这一行自己重组、重画，不带着对话页。
  *
- * [items] 是对话（照它数「出过几件事」换词），[live] 是在进行的那一段（新来的一步也算一件事），[asking] 是在等人回答、确认。
+ * [items] 是对话（照它数「出过几件事」换词），[live] 是在进行的那一段（新来的一步也算一件事）。
  */
 @Composable
 fun PulseDock(
     running: Boolean,
     items: List<ChatItem>,
     live: StateFlow<ChatItem?>,
-    asking: StateFlow<List<*>>,
     queue: MessageQueue,
     onWithdraw: (Queued) -> Unit,
     onSendNow: () -> Unit,
@@ -108,7 +105,7 @@ fun PulseDock(
             val first = face.running || face.queue.held != null || face.loop != null
             val top = lastShown(first, face)
             // zIndex：这一行里能点的那几格（循环那一格、「立即发送」）触摸的范围往下伸进下一行时它们先接到（[touchAtLeast]）
-            Unfold(first, "dock-first", Modifier.zIndex(1f)) { FirstRow(top, items, live, asking, onLoop, onSendNow) }
+            Unfold(first, "dock-first", Modifier.zIndex(1f)) { FirstRow(top, items, live, onLoop, onSendNow) }
             val agentRows = lastShown(face.agents.isNotEmpty(), face.agents)
             Unfold(face.agents.isNotEmpty(), "dock-agents") { AgentBlock(agentRows, viewingAgent, onPickAgent, onMoreAgents) }
             val queued = rememberDockRows<Queued>()
@@ -132,7 +129,6 @@ private fun FirstRow(
     face: DockFace,
     items: List<ChatItem>,
     live: StateFlow<ChatItem?>,
-    asking: StateFlow<List<*>>,
     onLoop: () -> Unit,
     onSendNow: () -> Unit,
 ) {
@@ -140,7 +136,7 @@ private fun FirstRow(
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 24.dp)) {
         Box(Modifier.weight(1f)) {
             when {
-                face.running -> PulseLine(items, live, asking, face.startedAt, face.retry)
+                face.running -> PulseLine(items, live, face.startedAt, face.retry)
                 // 全部停下以后停着的（[Hold.STOPPED]）不另写一句：这一轮上面已经写着停下了，排着的和「发送」照旧露着（帮手九十六）
                 held == Hold.CORE_EXITED -> Text(
                     stringResource(R.string.queue_held_exited),
@@ -250,7 +246,7 @@ private fun QueuedRow(q: Queued, modifier: Modifier, withdrawable: Boolean, onWi
  * 这一轮开始的时刻照 Engine 记的 [startedAt]（OpenSession.turnStartedAt）。
  */
 @Composable
-private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking: StateFlow<List<*>>, startedAt: Long?, retry: RetryState?) {
+private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, startedAt: Long?, retry: RetryState?) {
     val c = LocalLm.current
     val context = LocalContext.current
     // 词库照定下来的界面语言挑（docs/04-多语言.md），同界面上别的字
@@ -260,7 +256,7 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     }
     // 这一轮开始的时刻照 Engine 记的（切到别的会话再切回来、页面重建都不从 0 数）；没有的照第一次出现时
     val start = remember(startedAt) { startedAt ?: System.currentTimeMillis() }
-    // 换词的状态、等人回答的那几段照这一轮留着（[PulseTurns]）：切回来、页面重建以后接着用，词不换、等过的照旧不算
+    // 换词的状态照这一轮留着（[PulseTurns]）：切回来、页面重建以后接着用，词不换
     val turn = remember(start) { PulseTurns.shared.of(start) { System.nanoTime() } }
     val pulse = turn.pulse
     // 新来的一步、一步做完（换词看它）跟着表的拍子看（[beats]），不在 Engine 交字的那一刻多出一次重组的检查
@@ -270,18 +266,12 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val beat by remember(items) { derivedStateOf { counted + liveBeat(liveState) } }
     val beatNow by rememberUpdatedState(beat)
     val wordsNow by rememberUpdatedState(words)
-    val waiting = asking.collectAsState().value.isNotEmpty()
-    // 等人的那几段不算用时：记下等了多久、从什么时候开始等（记在 [turn] 里）
-    LaunchedEffect(turn, waiting) {
-        val now = System.currentTimeMillis()
-        if (waiting) turn.startWaiting(now) else turn.stopWaiting(now)
-    }
     // 写出来的词、用时、这个词什么时候换上的（流光照它从头扫）：只在变了时写，组合跟着字变，不跟着表走。
     // 第一次组合就照现在算好（切回一个在跑的会话、页面重建时这一行重新组合）：原来初值是空的词和「0s」，等下一拍才写真的，
     // 切回来那一帧先画「0s」再跳到真的用时（帮手一百 2026-12-06）
     val firstAt = remember { System.currentTimeMillis() }
-    var word by remember { mutableStateOf(pulse.wordAfter(start, firstAt - start - turn.waited, beat, firstAt, words)) }
-    var clock by remember { mutableStateOf(TlTime.job(firstAt - start - turn.waited)) }
+    var word by remember { mutableStateOf(pulse.wordAfter(start, firstAt - start, beat, firstAt, words)) }
+    var clock by remember { mutableStateOf(TlTime.job(firstAt - start)) }
     var since by remember { mutableStateOf(pulse.shown) }
     // 重试（miyu-web `pulse/line.js` 的 `retryLine`）：还在等的倒数，到点以后写「重试 3/8：原话」
     val retryNow by rememberUpdatedState(retry)
@@ -294,7 +284,7 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
                 val now = System.currentTimeMillis()
-                val ran = now - start - turn.waited
+                val ran = now - start
                 val w = pulse.wordAfter(start, ran, beatNow, now, wordsNow)
                 val shownAt = pulse.shown
                 val t = TlTime.job(ran)
@@ -317,10 +307,6 @@ private fun PulseLine(items: List<ChatItem>, live: StateFlow<ChatItem?>, asking:
     val slot = rememberLineSlot(PulseStyle)
     // 量多会话来回切换时走表跳不跳（帮手九十七）：每次组合时写的词和用时
     MotionTrace.frame { "TP w=$word c=$clock" }
-    if (waiting) {
-        Text(stringResource(R.string.pulse_waiting), color = tc.soft, style = PulseStyle, maxLines = 1, modifier = Modifier.onLine(slot).testTag("pulse_waiting"))
-        return
-    }
     val spec = remember(c) { Shimmer.pulse(c.accent) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // 用时紧跟在这个词和三格点后面（终端 `ui/status.rs`：「用时空一格紧跟着，换了长短不一的词跟着走」；原来照 miyu-web 垫着

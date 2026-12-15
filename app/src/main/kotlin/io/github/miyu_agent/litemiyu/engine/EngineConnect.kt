@@ -20,7 +20,6 @@ internal suspend fun Engine.connect(resume: String?, last: String? = null, quiet
     client = null
     exit = null
     disconnected = false
-    replies.clear()
     // 旧的还开着会话的文件：等它退出再起新的（读到文件尾、被结束，一般几十毫秒；等不到也接着起）
     if (quiet) withTimeoutOrNull(OLD_EXIT_MS) { old?.await() } else _core.value = CoreStatus.Starting
     val done = CompletableDeferred<Unit>()
@@ -72,7 +71,6 @@ internal fun Engine.onDisconnected() {
     disconnected = true
     peek = null
     settings.disconnected()
-    replies.clear()
     for (chat in all()) {
         if (chat.session.running) {
             chat.transcript.abandonRunning()
@@ -104,7 +102,7 @@ internal fun Engine.onExit(code: Int, tail: List<String>) {
  * 这时重起核心不打断谁（[relaunchQuietly]）。在 Engine 的线程上读。
  */
 internal fun Engine.quietNow(): Boolean =
-    peek == null && pausedPeek == null && optionCalls == 0 && replies.pending.value.isEmpty() && !disconnected && client != null &&
+    peek == null && pausedPeek == null && optionCalls == 0 && !disconnected && client != null &&
         _core.value is CoreStatus.Ready && all().none { chat ->
             val s = chat.session
             s.running || s.replaying || s.reverting || s.compacting != null || s.loop != null || chat.jobs.running > 0 ||

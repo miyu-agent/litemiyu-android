@@ -13,19 +13,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import io.github.miyu_agent.litemiyu.acp.AcpEvent
 import io.github.miyu_agent.litemiyu.acp.CoreNotice
-import io.github.miyu_agent.litemiyu.acp.FormField
-import io.github.miyu_agent.litemiyu.engine.AskQuestions
-import io.github.miyu_agent.litemiyu.engine.Pending
 import io.github.miyu_agent.litemiyu.engine.coreNotice
 import io.github.miyu_agent.litemiyu.engine.noteFreeze
 import io.github.miyu_agent.litemiyu.platform.Vendor
 import kotlinx.coroutines.launch
-import org.json.JSONObject
 import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 
 /**
- * 只在 debug 包里的入口：照核心真实会发的形状在对话页的输入区摆一个提问的抽屉（`--es panel question`），
- * 摆好就关掉自己、回到对话页；答了、点了只收起，不发给核心。（核心 2026-12-05 起不再问人确认，确认的那一种去掉了。）
+ * 只在 debug 包里的入口（`--es panel …`；原来的 `question` 摆提问的抽屉，核心 027f0ce 起不再问人，去掉了）。
  * `usage`、`usage_sheet`：照约定「用量明细」的例子摆一轮下面那一行、输入框下面那一行的几种样子和「这个会话」面板
  * （现在装着的核心还不带这个扩展，见 [DebugUsage]）。
  * `vendor`（`--es vendor VIVO|HONOR|HUAWEI|XIAOMI|OPPO|OTHER|real`）：把这台手机临时当成某个品牌，截帮助页「保持后台运行」的各家样子。
@@ -36,7 +31,10 @@ import io.github.miyu_agent.litemiyu.ui.theme.LiteMiyuTheme
 class DebugPanelsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val panel = intent.getStringExtra("panel") ?: "question"
+        val panel = intent.getStringExtra("panel") ?: run {
+            finish()
+            return
+        }
         val app = application as LiteMiyuApp
         when (panel) {
             "vendor" -> {
@@ -60,14 +58,6 @@ class DebugPanelsActivity : ComponentActivity() {
                 finish()
                 return
             }
-            "question" -> {
-                val engine = app.engine
-                // 摆在正在看的会话上（「session」给了编号的摆在那个会话上）
-                val sid = intent.getStringExtra("session") ?: engine.open.value.sessionId
-                engine.scope.launch { engine.replies.show(QUESTION.copy(sessionId = sid)) }
-                finish()
-                return
-            }
         }
         enableEdgeToEdge()
         setContent {
@@ -85,22 +75,5 @@ class DebugPanelsActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private companion object {
-        val QUESTION = Pending.Question(
-            id = "debug-question",
-            message = "Please answer the following questions",
-            questions = AskQuestions.fromForm(
-                listOf(
-                    FormField("q1", "string", "颜色", "选哪个颜色？🎨", listOf("红 (Recommended)", "绿", "蓝"), JSONObject()),
-                    FormField("q1_other", "string", "颜色 (your own answer)", "选哪个颜色？🎨", null, JSONObject()),
-                    FormField("q2", "array", "功能", "要哪些功能？", listOf("日志", "通知", "导出"), JSONObject()),
-                    FormField("q2_other", "string", "功能 (your own answer)", "要哪些功能？", null, JSONObject()),
-                    FormField("q3", "string", "名字", "给这个项目起个名字", null, JSONObject()),
-                ),
-                null,
-            ),
-        )
     }
 }

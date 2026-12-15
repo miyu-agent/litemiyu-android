@@ -61,14 +61,7 @@ class Engine(
 
     internal val _core = MutableStateFlow<CoreStatus>(CoreStatus.Starting)
     internal val _open = MutableStateFlow(OpenSession())
-    internal val replies = Replies(
-        scope,
-        log,
-        asked = { sid, id -> chatOf(sid)?.transcript?.step(id)?.asked },
-        cancelledAsk = { sid, id -> chatOf(sid)?.transcript?.askCancelled(id) },
-        owner = ::askOwner,
-        changed = ::pendingChanged,
-    )
+    internal val replies = Replies(scope, log)
     internal val _sessions = MutableStateFlow<List<SessionInfo>>(emptyList())
     // 正在删的一批（EngineRemove.kt）：抽屉照它先不画、写进度；删完交一次结果
     internal val _removal = MutableStateFlow<Removal?>(null)
@@ -92,12 +85,6 @@ class Engine(
      */
     val live: StateFlow<ChatItem?> = _live.asStateFlow()
 
-    /** 正在看的会话在等人回答的提问。 */
-    internal val _pending = MutableStateFlow<List<Pending>>(emptyList())
-    val pending: StateFlow<List<Pending>> = _pending.asStateFlow()
-
-    /** 所有会话在等人回答的（系统通知看它）。 */
-    val allPending: StateFlow<List<Pending>> = replies.pending
     val sessions: StateFlow<List<SessionInfo>> = _sessions.asStateFlow()
 
     // 排队（docs/02 第七节第 4 条）：每个会话一份，页面只看正在看的那一份（[queue]）。不进 [open]：流式时不跟着它重组。
@@ -226,7 +213,6 @@ class Engine(
         if (!chat.session.running) return
         // 还没有任何输出、没有排着的话、是你说的话开的一轮：结束以后撤掉它，话放回输入框（终端、miyu-web 同一条）
         chat.takeBack = !chat.turnOutput && chat.wokeTurn == null && queues.of(sessionId).isEmpty
-        replies.cancelSession(sessionId)
         runCatching { c.cancel(sessionId) }.onFailure { log("cancel failed: $it") }
     }
 
@@ -253,9 +239,6 @@ class Engine(
 
     /** 在途的 session/set_config_option 有几个（[refreshModelFacts] 看它，免得把人刚换的模型换回去）。 */
     internal var optionCalls = 0
-
-    /** 回答提问：[content] 是填好的表单（qN → 字或者字的列表）；null 是跳过。 */
-    fun answerQuestion(id: Any, content: Map<String, Any>?) = replies.answerQuestion(id, content)
 
     fun dismissError() {
         scope.launch {
@@ -306,7 +289,8 @@ class Engine(
             }
             is AcpEvent.CaughtUp -> event.done.complete(Unit)
             is AcpEvent.Disconnected -> onDisconnected()
-            is AcpEvent.RequestWithdrawn -> replies.withdrawn(event.requestId)
+            // 核心收回了它的请求：应用这头什么都没开着（认不得的请求当场就回了）
+            is AcpEvent.RequestWithdrawn -> Unit
             is AcpEvent.UnknownNotification -> log("unknown notification ${event.method}")
             else -> replies.arrived(event)
         }

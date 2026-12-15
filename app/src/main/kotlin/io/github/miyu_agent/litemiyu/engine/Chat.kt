@@ -86,8 +86,6 @@ internal class Chat(wallClock: () -> Long) {
 data class SessionActivity(
     /** 有一轮在跑。 */
     val running: Boolean = false,
-    /** 在等你回答提问。 */
-    val waiting: Boolean = false,
     /** 做完了还没看（不在看的时候结束的）。 */
     val unseen: Unseen? = null,
     /** 标题（「正在工作」的通知上写）。 */
@@ -106,15 +104,15 @@ data class SessionActivity(
     /** 在忙：一轮在跑，或者后台还有在跑的（前台服务、唤醒锁、删会话前的确认看它）。 */
     val busy: Boolean get() = running || jobs > 0
 
-    val quiet: Boolean get() = !busy && !waiting && unseen == null && !looping
+    val quiet: Boolean get() = !busy && unseen == null && !looping
 }
 
 /** 做完了还没看的那一轮是怎么结束的。 */
 enum class Unseen { DONE, FAILED }
 
-/** 不在看的会话有事了（应用里的横幅，点了切过去）：做完、出错、在等你。 */
+/** 不在看的会话有事了（应用里的横幅，点了切过去）：做完、出错。 */
 data class OtherNote(val sessionId: String, val kind: Kind, val title: String?) {
-    enum class Kind { DONE, FAILED, WAITING }
+    enum class Kind { DONE, FAILED }
 }
 
 /** 一轮结束了（不管在不在看；系统通知用）。[outcome] 是怎么结束的。 */

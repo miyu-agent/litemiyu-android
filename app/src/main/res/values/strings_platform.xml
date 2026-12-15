@@ -35,7 +35,7 @@
     <string name="create">Create</string>
     <!-- 前台服务和通知 -->
     <string name="channel_working">Working</string>
-    <string name="channel_attention">Needs your response, task finished</string>
+    <string name="channel_attention">Task ended</string>
     <string name="notif_looping">A LiteMiyu loop is on</string>
     <string name="notif_once">A LiteMiyu scheduled run is set</string>
     <plurals name="notif_looping_many">
@@ -51,7 +51,6 @@
     <string name="notify_allow">Allow</string>
     <string name="notify_no">No, thanks</string>
     <!-- 应用不在前台时的通知 -->
-    <string name="notice_question">LiteMiyu has a question for you</string>
     <string name="notice_done">Task finished</string>
     <string name="notice_failed">Task did not finish</string>
     <string name="notice_failed_text">This reply did not finish normally. Open LiteMiyu to see why.</string>

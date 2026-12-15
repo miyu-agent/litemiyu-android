@@ -3,7 +3,6 @@ package io.github.miyu_agent.litemiyu.ui.drawer
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -22,7 +21,6 @@ import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.SessionActivity
 import io.github.miyu_agent.litemiyu.engine.Unseen
 import io.github.miyu_agent.litemiyu.ui.chat.AnimClock
-import io.github.miyu_agent.litemiyu.ui.chat.TlIcons
 import io.github.miyu_agent.litemiyu.ui.chat.animClock
 import io.github.miyu_agent.litemiyu.ui.chat.reducedMotion
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
@@ -30,7 +28,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.Mono
 
 /**
  * 会话列表上标题前面那一格的记号（照 miyu-web `src/ui/sidebar.js` 的 `lead()`、`styles/sidebar.css` 的 `.session-lead`）：
- * 在等你回答、确认的是警告色的问号（先于别的）；在跑的是金色的点阵转圈（只有后台命令、子代理在跑的同一个转圈画成暗色）（⠋⠙⠹…，每 [SPIN_MS] 毫秒一帧，照墙上的钟算、同一屏的
+ * 在跑的是金色的点阵转圈（只有后台命令、子代理在跑的同一个转圈画成暗色）（⠋⠙⠹…，每 [SPIN_MS] 毫秒一帧，照墙上的钟算、同一屏的
  * 转圈都是同一帧）；做完了还没看的是强调色的小圆点；出错了还没看的同一个圆点画成错误色（miyu-web 没有这一样，应用自己加的）。
  * 别的空着（[marked] 为假，抽屉那一行不留这一格）。
  *
@@ -44,10 +42,6 @@ fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modif
         when {
             a == null && !mail -> Unit
             a == null -> MailDot()
-            a.waiting -> {
-                val label = stringResource(R.string.mark_waiting)
-                Icon(TlIcons.Help, label, tint = c.warn, modifier = Modifier.size(15.dp))
-            }
             a.running -> Spinner(c.warn, moving && !reducedMotion())
             // 只有后台命令、子代理在跑：同一个转圈画成暗色（miyu-web 子代理在跑时父会话的转圈 `.is-kids`，text-soft）
             a.jobs > 0 -> Spinner(c.dim, moving && !reducedMotion(), R.string.mark_jobs)
@@ -68,7 +62,7 @@ fun SessionMark(a: SessionActivity?, moving: Boolean, modifier: Modifier = Modif
  * 只开着循环的不算（循环写在这一行右端，[SessionRow]）。
  */
 internal fun marked(a: SessionActivity?, mail: Boolean): Boolean =
-    mail || a != null && (a.waiting || a.running || a.jobs > 0 || a.unseen != null)
+    mail || a != null && (a.running || a.jobs > 0 || a.unseen != null)
 
 /**
  * 别的会话发来的话还留着、没处理（核心 `session/list` 的 `_meta.litemiyu.mail`，docs/02 第二十二节）：miyu-web 侧边栏没有对应的标记，

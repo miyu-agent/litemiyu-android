@@ -40,30 +40,6 @@ internal fun Engine.turnEnded(chat: Chat, outcome: TurnOutcome) {
     markChanged()
 }
 
-/** 提问来了、答了：正在看的会话的交给页面；不在看的会话在等你了给一条横幅；标记跟着换。 */
-internal fun Engine.pendingChanged() {
-    showPending()
-    val waiting = replies.pending.value.mapNotNull { it.sessionId }.toSet()
-    for (sid in waiting) {
-        if (sid == view.id || markOf(sid).waiting) continue
-        _otherNote.value = OtherNote(sid, OtherNote.Kind.WAITING, chatOf(sid)?.session?.title)
-    }
-    // 横幅说的那个会话不等了（答了、收回了）：横幅收掉
-    _otherNote.value?.let { n -> if (n.kind == OtherNote.Kind.WAITING && n.sessionId !in waiting) _otherNote.value = null }
-    markChanged()
-}
-
-/** 正在看的会话的提问交给页面。 */
-internal fun Engine.showPending() {
-    val id = view.id
-    val mine = replies.pending.value.filter { it.sessionId == id }
-    if (mine != _pending.value) _pending.value = mine
-}
-
-/** 提问的请求里没有会话编号：有一个会话在跑就归它，不然归正在看的。 */
-internal fun Engine.askOwner(): String? = all().filter { it.session.running }.singleOrNull()?.id ?: view.id
-
-private fun Engine.markOf(sid: String): SessionActivity = _activity.value[sid] ?: SessionActivity()
 
 /** 重算会话列表上的标记；没变就不交（抽屉不重组）。 */
 internal fun Engine.markChanged() {
@@ -71,7 +47,7 @@ internal fun Engine.markChanged() {
     for (chat in all()) {
         val id = chat.id ?: continue
         val loop = chat.session.loop
-        val a = SessionActivity(chat.session.running, replies.waiting(id), unseen[id], chat.session.title, chat.jobs.running, loop != null, loop?.next, loop?.once == true)
+        val a = SessionActivity(chat.session.running, unseen[id], chat.session.title, chat.jobs.running, loop != null, loop?.next, loop?.once == true)
         if (!a.quiet) out[id] = a
     }
     for ((id, u) in unseen) if (id !in out) out[id] = SessionActivity(unseen = u)
@@ -99,7 +75,7 @@ internal suspend fun Engine.trim() {
         val victim = chats.values
             // 有后台任务在跑的也不收：session/close 会停下它们（核心那头同样不让这种会话歇下）；开着循环、挂着定时触发的同样（关了循环跟着停，
             // docs/01 第二十节第七小节；核心那头开着循环的会话不歇）
-            .filter { it !== view && !it.session.running && it.jobs.running == 0 && it.session.loop == null && !it.session.replaying && !replies.waiting(it.id) }
+            .filter { it !== view && !it.session.running && it.jobs.running == 0 && it.session.loop == null && !it.session.replaying }
             .minByOrNull { it.used } ?: return
         val id = victim.id ?: return
         chats.remove(id)

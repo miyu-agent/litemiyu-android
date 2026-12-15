@@ -70,7 +70,7 @@ class RecordedTranscriptTest {
 
     /**
      * 帮手六对着真核心跑的一遍（两次起的核心，第二次载入第一次的会话）：九种更新都在里面，每条都要认成有类型的；
-     * 核心发来的 elicitation/create 经一个真的 AcpClient 读成 [ElicitationRequest]；回答照各自那一段里发出的方法读。
+     * 核心发来的 elicitation/create（旧核心还问人）经一个真的 AcpClient 交成 [UnknownRequest]；回答照各自那一段里发出的方法读。
      */
     @Test
     fun everyLineFromTheRealCoreRunIsTyped() = AcpHarness.acpTest {
@@ -97,8 +97,9 @@ class RecordedTranscriptTest {
                             h.collect()
                             h.peer.send(line.substring(2))
                             val e = h.event()
-                            assertTrue("request not typed: $e", e is ElicitationRequest)
-                            assertEquals(listOf("q1", "q1_other"), (e as ElicitationRequest).fields.map { it.name })
+                            // 这一份是旧核心录的（还会问人）；核心 027f0ce 起不再发 elicitation/create，应用把它当认不得的请求（AL-3c）
+                            assertTrue("request not handed up: $e", e is UnknownRequest)
+                            assertEquals("elicitation/create", (e as UnknownRequest).method)
                         }
                         requests++
                     }

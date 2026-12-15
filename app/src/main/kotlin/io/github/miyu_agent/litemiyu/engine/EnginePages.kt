@@ -334,7 +334,7 @@ internal fun Engine.trimAway(chat: Chat) {
     val id = chat.id ?: return
     val s = chat.session
     if (s.running || s.replaying || s.reverting || s.editing != null || s.restorable != null || s.loop != null || s.agent != null) return
-    if (chat.jobs.running > 0 || !queues.of(id).isEmpty || replies.waiting(id)) return
+    if (chat.jobs.running > 0 || !queues.of(id).isEmpty) return
     chat.transcript.clear()
     chat.paging = null
     chat.reload = true

@@ -31,7 +31,7 @@ import io.github.miyu_agent.litemiyu.ui.chat.rememberDotStyle
 import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
 
 /**
- * 不在看的会话有事了（做完、出错、在等你）：输入框上面、运行状态行的位置一条不打扰的小横幅，一行：那个会话的记号、
+ * 不在看的会话有事了（做完、出错）：输入框上面、运行状态行的位置一条不打扰的小横幅，一行：那个会话的记号、
  * 「标题 · 回答完了」（写法照 miyu-web `packages/notify/model.js` 的通知正文：会话的标题接为什么）、「查看」；点了切过去，
  * 叉收起。不发系统通知（应用在前台）。
  */
@@ -42,13 +42,11 @@ fun OtherBanner(note: OtherNote, onOpen: () -> Unit, onDismiss: () -> Unit) {
         when (note.kind) {
             OtherNote.Kind.DONE -> R.string.other_done
             OtherNote.Kind.FAILED -> R.string.other_failed
-            OtherNote.Kind.WAITING -> R.string.other_waiting
         },
     )
     val mark = when (note.kind) {
         OtherNote.Kind.DONE -> SessionActivity(unseen = Unseen.DONE)
         OtherNote.Kind.FAILED -> SessionActivity(unseen = Unseen.FAILED)
-        OtherNote.Kind.WAITING -> SessionActivity(waiting = true)
     }
     val title = note.title ?: stringResource(R.string.untitled)
     Row(

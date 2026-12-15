@@ -1,6 +1,5 @@
 package io.github.miyu_agent.litemiyu.engine
 
-import io.github.miyu_agent.litemiyu.acp.FormField
 import io.github.miyu_agent.litemiyu.acp.json
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -29,18 +28,10 @@ class AskRecordsTest {
         assertEquals("数据库", asked[0].header)
         assertNull(asked[2].header)
         assertTrue(asked[1].multiple)
-        val fields = listOf(
-            FormField("q1", "string", "数据库", "用哪种数据库？🗄", listOf("SQLite (Recommended)", "PostgreSQL"), JSONObject()),
-            FormField("q1_other", "string", "数据库 (your own answer)", "用哪种数据库？🗄", null, JSONObject()),
-        )
-        val qs = AskQuestions.fromForm(fields, asked)
-        assertEquals("单文件，不用另装服务", qs[0].options[0].description)
-        assertEquals("docker run -d postgres:17\npsql -h localhost", qs[0].options[1].preview)
-        assertEquals("SQLite", qs[0].options[0].shown)
-        assertEquals("SQLite (Recommended)", qs[0].options[0].label)
-        // 没有参数的（编号对不上）只有选项的字
-        val bare = AskQuestions.fromForm(fields, null)
-        assertNull(bare[0].options[0].description)
+        // 旧会话里 ask_user 那一步的参数（核心 027f0ce 起没有提问了，表单那一半去掉，AL-3c）：选项的说明、文字画原样
+        assertEquals("单文件，不用另装服务", asked[0].options[0].description)
+        assertEquals("docker run -d postgres:17\npsql -h localhost", asked[0].options[1].preview)
+        assertEquals("SQLite (Recommended)", asked[0].options[0].label)
         assertNull(AskQuestions.fromRawInput(json("""{"questions":[]}""")))
         assertNull(AskQuestions.fromRawInput(null))
     }
