@@ -27,6 +27,7 @@ sealed interface Page {
 
     /** 技能：列表和开关（docs/02 第二十四节）。 */
     data object Skills : Page
+    data object Tools : Page
 
     /** 预设：列表、设默认（docs/02 第三十节）；核心能编辑预设时另有新建，点一个进 [Preset]。 */
     data object Presets : Page

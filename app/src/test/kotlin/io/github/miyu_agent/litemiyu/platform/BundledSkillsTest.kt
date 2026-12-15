@@ -135,4 +135,26 @@ class BundledSkillsTest {
         record.appendText("garbage line\n../x\tSKILL.md\tabc\n")
         assertEquals(listOf("web" to Outcome.UNCHANGED), installer().install(listOf(webV1)))
     }
+
+    @Test
+    fun aRetiredSkillWeInstalledIsRemovedEvenIfEdited() {
+        // web 从技能换成了随应用带的工具（AL-3e）：升级上来的旧安装里我们装的那一份清掉，改过的也清（同名的工具会顶替它）
+        installer().install(listOf(webV1, skill("linux-setup", "SKILL.md" to "装 Linux 🐧\n")))
+        File(target, "web/web.sh").writeText("#!/bin/sh\necho 改过\n")
+        assertEquals(listOf("web"), installer().retire(listOf("web", "nope")))
+        assertFalse(File(target, "web").exists())
+        assertTrue(File(target, "linux-setup/SKILL.md").isFile)
+        assertFalse(record.readText().contains("web\t"))
+        assertTrue(record.readText().contains("linux-setup\t"))
+        // 再来一次什么都不做
+        assertEquals(emptyList<String>(), installer().retire(listOf("web")))
+    }
+
+    @Test
+    fun aRetiredNameThatIsNotOursIsLeftAlone() {
+        File(target, "web").mkdirs()
+        File(target, "web/SKILL.md").writeText("别人放的🙂")
+        assertEquals(emptyList<String>(), installer().retire(listOf("web")))
+        assertEquals("别人放的🙂", File(target, "web/SKILL.md").readText())
+    }
 }

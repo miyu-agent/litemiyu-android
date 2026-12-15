@@ -30,6 +30,8 @@ sealed interface CoreStatus {
         val linux: Boolean = false,
         /** 核心能列技能、开关技能（`_meta.litemiyu.skills`，docs/01 第二十一节）：设置里「技能」那一页看它。 */
         val skills: Boolean = false,
+        /** 核心能列、开关随应用带的工具（`_meta.litemiyu.tools`，核心 AD-107）：设置里「工具」那一页看它。 */
+        val tools: Boolean = false,
         /** 预设的能力号（`_meta.litemiyu.presets`，docs/01 第二十五、二十六节；旧的核心 0）：1 起设置里「预设」那一页、`/new <预设名>`，2 起会话里换。 */
         val presets: Int = 0,
         /** 核心能列、开关 MCP 服务（`_meta.litemiyu.mcp`，docs/01 第二十七节）：设置里「MCP」那一页看它。 */

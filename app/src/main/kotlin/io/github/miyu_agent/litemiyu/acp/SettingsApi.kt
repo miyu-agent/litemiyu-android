@@ -115,6 +115,15 @@ class SettingsApi internal constructor(private val client: AcpClient) {
     suspend fun setSkill(name: String, on: Boolean): Skill =
         call("_litemiyu/skills/set", JSONObject().put("name", name).put("on", on)) { need(Skill.parse(need(it.obj("skill"), "skill")), "skill") }
 
+    /** 随应用带的工具（核心 AD-107）：照名字排；应用没指目录的是空表。 */
+    suspend fun tools(): List<BundledTool> = call("_litemiyu/tools/list", JSONObject()) {
+        need(it.arr("tools"), "tools").objects().mapNotNull(BundledTool::parse)
+    }
+
+    /** 开、关随应用带的一件工具（写配置的 `features.<名字>`），交回改完的那一件。全部会话的下一轮生效。 */
+    suspend fun setTool(name: String, on: Boolean): BundledTool =
+        call("_litemiyu/tools/set", JSONObject().put("name", name).put("on", on)) { need(BundledTool.parse(need(it.obj("tool"), "tool")), "tool") }
+
     private fun promptText(o: JSONObject) = PromptText(need(o.str("text"), "text"), o.bool("builtin") == true)
 
     private suspend fun <T> call(method: String, params: JSONObject, read: (JSONObject) -> T): T {

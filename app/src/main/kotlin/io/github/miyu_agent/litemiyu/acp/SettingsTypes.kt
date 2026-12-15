@@ -264,5 +264,18 @@ data class Skill(val name: String, val shown: String, val summary: String, val s
     }
 }
 
+/**
+ * 随应用带的工具里的一件（`_litemiyu/tools/list`，核心 AD-107）：[name] 是命令名（`web`），[shown]、[summary] 照界面语言（核心挑好的，
+ * 不认得的件 [shown] 同名字、[summary] 是空的），[on] 开着没有（`features.<名字>`）。
+ */
+data class BundledTool(val name: String, val shown: String, val summary: String, val on: Boolean) {
+    companion object {
+        fun parse(o: JSONObject): BundledTool? {
+            val name = o.str("name") ?: return null
+            return BundledTool(name, o.str("shown") ?: name, o.str("summary").orEmpty(), o.bool("on") != false)
+        }
+    }
+}
+
 /** 技能的列表：[broken] 是读不成的，一行一句（字同终端技能页）。 */
 data class SkillList(val skills: List<Skill>, val broken: List<String>)

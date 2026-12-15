@@ -20,6 +20,7 @@ import io.github.miyu_agent.litemiyu.media.Shared
 import io.github.miyu_agent.litemiyu.platform.AppLanguage
 import io.github.miyu_agent.litemiyu.platform.AppearanceStore
 import io.github.miyu_agent.litemiyu.platform.AssetSkills
+import io.github.miyu_agent.litemiyu.platform.AssetTools
 import io.github.miyu_agent.litemiyu.platform.AttentionNotifier
 import io.github.miyu_agent.litemiyu.platform.BatteryAccess
 import io.github.miyu_agent.litemiyu.platform.FileAccess
@@ -138,7 +139,7 @@ class LiteMiyuApp : Application() {
         appearance.start(main)
         platform.linux.start()
         engine = Engine(
-            launcher = AndroidCore(paths, AssetSkills(assets, paths.litemiyuHome, paths.files)::installOnce),
+            launcher = AndroidCore(paths, bundled(paths)),
             workDir = { workDirs.defaultDir().path },
             resolveDir = workDirs::resolve,
             clientInfo = Implementation("litemiyu-android", "LiteMiyu", BuildConfig.VERSION_NAME),
@@ -193,6 +194,16 @@ class LiteMiyuApp : Application() {
                 else files.sharedRoot()?.let { File(it, WorkDirs.FOLDER).path } ?: return@collect
                 engine.defaultDirChanged(from)
             }
+        }
+    }
+
+    /** 起核心以前放好随应用带的东西：技能（[AssetSkills]）、工具（[AssetTools]，`web`）。每个进程各一次。 */
+    private fun bundled(paths: CorePaths): () -> Unit {
+        val skills = AssetSkills(assets, paths.litemiyuHome, paths.files)
+        val tools = AssetTools(assets, paths.bundledTools)
+        return {
+            skills.installOnce()
+            tools.installOnce()
         }
     }
 

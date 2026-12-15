@@ -158,6 +158,9 @@ class CorePaths(nativeLibraryDir: File, filesDir: File, cacheDir: File) {
     val files: File = real(filesDir)
     val cacheDir: File = real(cacheDir)
     val litemiyuHome = File(files, "litemiyu")
+
+    /** 随应用带的工具（[io.github.miyu_agent.litemiyu.platform.BundledTools]）：核心经 `LITEMIYU_BUNDLED_TOOLS` 读这个目录（核心 AD-107）。 */
+    val bundledTools = File(litemiyuHome, "bundled-tools")
     val home = File(files, "home")
     val work = File(files, "work")
 
@@ -167,12 +170,15 @@ class CorePaths(nativeLibraryDir: File, filesDir: File, cacheDir: File) {
      * - `TZ`：系统时区的名字（例如 `Asia/Shanghai`）。Android 没有 `/etc/localtime`，核心只能从 `TZ` 得知时区，
      *   再到系统打包的时区数据里查；不给就一律当 UTC。每次启动时现取，用户改了时区以后新起的核心就用新的。
      * - `TMPDIR`：Rust 标准库在 Android 上默认用 `/data/local/tmp`，应用写不了，所以指到应用的缓存目录。
+     * - `LITEMIYU_BUNDLED_TOOLS`：随应用带的工具（`web`）在哪（[bundledTools]）。核心在 Android 上只从这里知道「随程序装的」那一级
+     *   （核心在 nativeLibraryDir 里，旁边放不进文件）；没有这个变量那一级是空的。
      */
     fun environment(): Map<String, String> = mapOf(
         "LITEMIYU_HOME" to litemiyuHome.path,
         "HOME" to home.path,
         "TMPDIR" to cacheDir.path,
         "TZ" to TimeZone.getDefault().id,
+        "LITEMIYU_BUNDLED_TOOLS" to bundledTools.path,
     )
 
     /** 建好 [environment] 里指到的目录和会话的工作目录。启动任何子进程之前调用。 */

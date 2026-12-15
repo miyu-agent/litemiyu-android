@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.engine.CoreStatus
 import io.github.miyu_agent.litemiyu.engine.Engine
 import io.github.miyu_agent.litemiyu.engine.McpHub
+import io.github.miyu_agent.litemiyu.engine.ToolsHub
 import io.github.miyu_agent.litemiyu.engine.MenuPlan
 import io.github.miyu_agent.litemiyu.engine.SettingsHub
 import io.github.miyu_agent.litemiyu.ui.chat.SmallStyle
@@ -38,15 +39,20 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
     val mcpHub = remember(engine) { McpHub(engine.scope) { engine.client } }
     val mcp by mcpHub.state.collectAsState()
     val mcpOn = ready?.mcp == true
+    val toolsHub = remember(engine) { ToolsHub(engine.scope) { engine.client } }
+    val tools by toolsHub.state.collectAsState()
+    val toolsOn = ready?.tools == true
     val ignoredOn = ready?.ignored == true
     // 进来时读一回供应商列表：配置读不懂时上面要显示原因。核心带 MCP、被忽略的配置项的，再取一回 MCP 服务的列表（有没有服务）、一般设置（被忽略的几行）
-    LaunchedEffect(state.supported, mcpOn, ignoredOn) {
+    LaunchedEffect(state.supported, mcpOn, ignoredOn, toolsOn) {
         if (state.supported != true) return@LaunchedEffect
         hub.loadProviders()
         if (mcpOn) mcpHub.load()
+        // 随应用带的工具：取到了、不是空表才列这一页（核心没拿到目录的是空表）
+        if (toolsOn) toolsHub.load()
         if (ignoredOn) hub.loadItems()
     }
-    val extras = MenuPlan.extras(ready?.presets ?: 0, mcpOn, mcp.list?.empty, ready?.skills == true)
+    val extras = MenuPlan.extras(ready?.presets ?: 0, mcpOn, mcp.list?.empty, ready?.skills == true, toolsOn, tools.list?.isEmpty())
     SettingsPage(stringResource(R.string.settings_title), onBack = { nav.pop() }) {
         SettingsGate(state) {
             MenuRow(stringResource(R.string.menu_providers), stringResource(R.string.menu_providers_note), "menu_providers",
@@ -64,6 +70,9 @@ fun SettingsMenu(state: SettingsState, hub: SettingsHub, nav: Navigator, platfor
                 // 技能（docs/02 第二十四节，终端设置的「技能」页）：核心能列、能开关时才有
                 MenuPlan.Extra.SKILLS -> MenuRow(stringResource(R.string.skills_title), stringResource(R.string.skills_note), "menu_skills",
                     onClick = { nav.push(Page.Skills) }) { Chevron() }
+                // 随应用带的工具（终端设置的「工具」页）：核心能列、能开关、列出来不是空的才有
+                MenuPlan.Extra.TOOLS -> MenuRow(stringResource(R.string.tools_title), stringResource(R.string.tools_note), "menu_tools",
+                    onClick = { nav.push(Page.Tools) }) { Chevron() }
             }
         }
         // 外观、文件访问、保持后台运行是应用自己的事（应用自己的偏好、权限、系统设置），核心不支持设置扩展时也能进。

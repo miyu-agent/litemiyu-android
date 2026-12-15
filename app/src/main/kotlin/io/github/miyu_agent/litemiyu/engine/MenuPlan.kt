@@ -5,16 +5,18 @@ package io.github.miyu_agent.litemiyu.engine
  * 每一样核心带了能力号才列（旧的核心照原来：没有预设、MCP，最下面什么都不画）。
  */
 object MenuPlan {
-    enum class Extra { PRESETS, MCP, SKILLS }
+    enum class Extra { PRESETS, MCP, SKILLS, TOOLS }
 
     /**
      * [presets] 是握手的 `presets` 能力号；[mcp] 是核心带不带 `mcp`，[mcpEmpty] 是 MCP 服务的列表是不是空的（一个服务、一行写错的都没有；
      * 还没取到是 null）：同终端，配置里没有 MCP 服务的不列 MCP（取到以前也不列）。
      */
-    fun extras(presets: Int, mcp: Boolean, mcpEmpty: Boolean?, skills: Boolean): List<Extra> = listOfNotNull(
+    fun extras(presets: Int, mcp: Boolean, mcpEmpty: Boolean?, skills: Boolean, tools: Boolean = false, toolsEmpty: Boolean? = null): List<Extra> = listOfNotNull(
         Extra.PRESETS.takeIf { presets >= 1 },
         Extra.MCP.takeIf { mcp && mcpEmpty == false },
         Extra.SKILLS.takeIf { skills },
+        // 随应用带的工具（核心 AD-107）：同 MCP，取到了、不是空表才列（没带工具、核心没拿到目录的没有这一页）
+        Extra.TOOLS.takeIf { tools && toolsEmpty == false },
     )
 
     /**

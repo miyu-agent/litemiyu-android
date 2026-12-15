@@ -88,6 +88,8 @@ data class AgentCapabilities(
     val loopVersion: Int? = null,
     /** `_meta.litemiyu.skills`：技能的列表和开关（`_litemiyu/skills/list`、`set`，docs/01 第二十一节）。 */
     val skillsVersion: Int? = null,
+    /** `_meta.litemiyu.tools`：随应用带的工具的列表和开关（`_litemiyu/tools/list`、`set`，核心 AD-107，docs/01「随应用带的工具」）。 */
+    val toolsVersion: Int? = null,
     /** `_meta.litemiyu.presets`：1 列预设、开会话时指定预设；2 另能在会话里换（docs/01 第二十五、二十六节）。 */
     val presetsVersion: Int? = null,
     /** `_meta.litemiyu.mcp`：MCP 服务的列表和开关（`_litemiyu/mcp/list`、`set`，docs/01 第二十七节）。 */
@@ -140,6 +142,7 @@ data class AgentCapabilities(
                 peersVersion = lm?.int("peers"),
                 loopVersion = lm?.int("loop"),
                 skillsVersion = lm?.int("skills"),
+                toolsVersion = lm?.int("tools"),
                 presetsVersion = lm?.int("presets"),
                 mcpVersion = lm?.int("mcp"),
                 ignoredVersion = lm?.int("ignored"),

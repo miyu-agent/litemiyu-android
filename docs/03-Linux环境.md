@@ -93,7 +93,7 @@ Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，�
   Python 和 git：apt 是 `dpkg --configure -a`（上次被打断时先收拾）、`apt-get update`、`apt-get install --no-install-recommends python3
   python3-pip python3-venv git curl ca-certificates`（失败时再 `dpkg --configure -a`）、`apt-get clean`，进度读 `APT::Status-Fd` 的百分比；apk 是 `apk update`、`apk add
   python3 py3-pip git curl ca-certificates`，进度数「(3/25) Installing」。加 curl 和根证书：git、pip 走 https 要根证书，随应用带的 web
-  技能在系统没有 curl 时进环境里用 curl。
+  工具（2026-12-15 起由技能换成工具，`<files>/litemiyu/bundled-tools/web`）在系统没有 curl 时进环境里用 curl。
 - **失败和取消**（结果卡片写原因，能重试）：没网（下了的接着下）、校验不对（已删，重试从头下）、空间不够、解包出错、取消（下了的留着，
   「继续安装」接着下；解到一半的 `.staging` 马上删）；Python、git 没装上时发行版照样算装好，写原因（连不上软件源、空间不够、包管理器报错、取消了），
   「装 Python 和 git」重试。应用被结束（强行停止、被系统杀）：下次起来时删掉解到一半的 `.staging`，清单里写「上次没装完：已下载 X / Y」。
@@ -118,14 +118,14 @@ Arch（arm64 没有官方小包）和 Fedora（OCI tar.xz）这一版不放，�
   `PROOT_LOADER`、`PROOT_TMP_DIR` 和里面的 `PATH`、`HOME`、`LANG`、`TMPDIR`、`TERM=dumb`、这一家另加的；核心 `env_clear` 以后照这些给）、
   `shell`（有 bash 的是 `/bin/bash`，Alpine 是 `/bin/sh`：`--noprofile --norc` 只有 bash 认）。
 - `LITEMIYU_LINUX_RUN=<files>/linux/run.sh`：`sh run.sh <命令…>` 在正在用的发行版里、当前目录下跑一条命令（没给命令开 `/bin/sh`）；
-  没有正在用的时不存在。开关关着也在：随应用带的技能（web、linux-setup）和 AI 自己都能用它进去。
+  没有正在用的时不存在。开关关着也在：随应用带的 web 工具、linux-setup 技能和 AI 自己都能用它进去。
 - 应用在这几时重写两个文件：起来时（应用更新以后 nativeLibraryDir 会变）、装好、换正在用的、删、开关变了。删的是正在用的时，先清掉
   正在用的、写成 `off`，再删根文件系统，删完换成下一个再写：规格不会指着删到一半的根文件系统。
 - 核心接上以后在握手里报 `_meta.litemiyu.linux`（版本号），应用照它去掉「需要新的核心」。核心 7a0b029 起报（帮手六十五），
   约定的全文在 docs/01 第十六节；和上面不一样的四处，应用这头照它改了（帮手六十八）：规格多一行可选的 `install<TAB>apt-get install -y`
   （apk 是 `apk add`）；`TERM`、`NO_COLOR`、`PAGER`、`GIT_PAGER`、`GIT_TERMINAL_PROMPT` 由核心给、盖过同名的，规格里不写；
   读不懂、PRoot 不在时核心照旧在 Android 的 sh 里跑、输出最前面说一句原因；在 Linux 环境里的命令拿到 `LITEMIYU_LINUX=<id>`、
-  没有 `LITEMIYU_LINUX_RUN`，随应用带的 `web.sh` 照它判断（在 Linux 里缺 curl 照实说用包管理器装，在 Android 的 sh 里缺 curl、awk 才经 run.sh 进去）。
+  没有 `LITEMIYU_LINUX_RUN`，随应用带的 `web` 工具（`tools/gen-web-tool.sh` 生成的开头那一段）照它判断（在 Linux 里缺 curl 照实说用包管理器装，在 Android 的 sh 里缺 curl、awk 才经 run.sh 进去）。
 
 ## 十、失败、卡住、大小（帮手六十八，2026-12-04）
 

@@ -19,6 +19,8 @@ class AssetSkills(private val assets: AssetManager, litemiyuHome: File, filesDir
         try {
             val results = installer.install(load())
             Log.i(TAG, "bundled skills: " + results.joinToString { "${it.first} ${it.second}" })
+            val retired = installer.retire(RETIRED)
+            if (retired.isNotEmpty()) Log.i(TAG, "bundled skills removed: $retired")
         } catch (e: Exception) {
             Log.w(TAG, "bundled skills not installed: $e")
         }
@@ -46,6 +48,9 @@ class AssetSkills(private val assets: AssetManager, litemiyuHome: File, filesDir
 
     companion object {
         private const val ROOT = "skills"
+
+        /** 以前随应用带、现在不带了的技能：`web` 换成了随应用带的工具（[BundledTools]）。 */
+        private val RETIRED = listOf("web")
         private const val TAG = "LiteMiyu"
     }
 }

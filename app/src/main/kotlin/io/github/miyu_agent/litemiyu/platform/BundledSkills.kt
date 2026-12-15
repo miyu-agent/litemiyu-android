@@ -44,6 +44,24 @@ class BundledSkills(private val target: File, private val record: File) {
         return results
     }
 
+    /**
+     * 不再随应用带的技能（[names]）：我们装的（记在 [record] 里的）整个文件夹删掉，改过的也删（它换成了同名的随应用带的工具，留着会有两个
+     * `web`），记录里去掉；不是我们装的、没装过的不动。交回删了的名字。`web` 2026-12-15 起换成工具（[BundledTools]），升级上来的旧安装
+     * 里那一份由这里清掉。
+     */
+    @Throws(IOException::class)
+    fun retire(names: List<String>): List<String> {
+        val known = readRecord()
+        val gone = names.filter { it in known }
+        for (name in gone) {
+            val dir = File(target, name)
+            if (dir.exists() && !dir.deleteRecursively()) throw IOException("cannot remove ${dir.path}")
+            known.remove(name)
+        }
+        if (gone.isNotEmpty()) writeRecord(known)
+        return gone
+    }
+
     private fun installOne(skill: BundledSkill, known: MutableMap<String, Map<String, String>>): Outcome {
         val dir = File(target, skill.name)
         val wanted = skill.files.mapValues { (path, bytes) ->

@@ -30,6 +30,9 @@
     <string name="mark_loop">开着循环</string>
     <!-- 技能（docs/02 第二十四节）：照终端 resources/tui/settings 的 extras.skills、empty、shipped，终端文档 guide/skills-mcp.md 的「开关」「让 AI 自己写技能」 -->
     <string name="skills_title">技能</string>
+    <string name="tools_title">工具</string>
+    <string name="tools_note">随应用安装的工具的开关</string>
+    <string name="tools_effect">开关对全部会话生效，从下一轮开始。一件工具要在这里和会话的预设里都打开才可用。</string>
     <string name="skills_note">技能的说明、开关</string>
     <string name="skills_empty">还没有技能</string>
     <string name="skills_shipped">自带 · %1$s</string>

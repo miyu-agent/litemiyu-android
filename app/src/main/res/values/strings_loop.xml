@@ -31,6 +31,10 @@
     <string name="mark_loop">Loop on</string>
     <!-- 技能（docs/02 第二十四节）：照终端 resources/tui/settings 的 extras.skills、empty、shipped，终端文档 guide/skills-mcp.md 的「开关」「让 AI 自己写技能」 -->
     <string name="skills_title">Skills</string>
+    <!-- 随应用带的工具（核心 AD-107；照终端设置的 extras.tools_page） -->
+    <string name="tools_title">Tools</string>
+    <string name="tools_note">Tools installed with the app, on/off</string>
+    <string name="tools_effect">Changes apply to all sessions from their next turn. A tool must be on both here and in the session\'s preset to be used.</string>
     <string name="skills_note">Skill descriptions, on/off</string>
     <string name="skills_empty">No skills yet</string>
     <string name="skills_shipped">built-in · %1$s</string>
