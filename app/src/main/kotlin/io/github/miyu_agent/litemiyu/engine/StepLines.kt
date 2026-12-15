@@ -52,7 +52,7 @@ enum class StepIcon { THINK, COMMAND, READ, WRITE, EDIT, HISTORY, AGENT, MESSAGE
 /** 资源里的叫法（界面照它取字）。 */
 enum class StepName {
     THINKING, THOUGHT, RUN, READ, WRITE, EDIT, HISTORY, SUBAGENT, JOBS, MESSAGE, LOAD_TOOLS, SESSIONS, USAGE, ASK,
-    PACKAGES, PACKAGE, SEND_MESSAGE, SCHEDULE,
+    PACKAGES, PACKAGE, SEND_MESSAGE, SCHEDULE, VIEW, PATCH,
 }
 
 object StepLines {
@@ -67,6 +67,9 @@ object StepLines {
 
     private val faces = mapOf(
         "read" to Face(StepName.READ, StepIcon.READ, "file_path"),
+        "view" to Face(StepName.VIEW, StepIcon.READ, "path"),
+        // 做成了的照改了的文件写「编辑 · 文件 · +加 −减」（终端把补丁拆成一个文件一步，名字写 edit）；没做成的写「应用补丁」
+        "apply_patch" to Face(StepName.PATCH, StepIcon.EDIT, null),
         "write" to Face(StepName.WRITE, StepIcon.WRITE, "file_path"),
         "edit" to Face(StepName.EDIT, StepIcon.EDIT, "file_path"),
         "shell" to Face(StepName.RUN, StepIcon.COMMAND, "command"),
@@ -85,6 +88,14 @@ object StepLines {
         "schedule_wakeup" to Face(StepName.SCHEDULE, StepIcon.SCHEDULE, "reason"),
     )
 
+
+    /**
+     * 命令（`shell` 的 `command`）照哪种写法上色：核心照机器上有的跑 bash 或者 POSIX 的 sh（核心 `tools/shell/program.rs`），不一定是 bash，
+     * 所以照 shell 这一族的写法（[io.github.miyu_agent.litemiyu.markdown.code.CodeLanguages] 里 bash、sh 是同一种），不认得的工具没有。
+     */
+    fun commandLanguage(step: Step): String? = if (step.kind == StepKind.COMMAND) SHELL_LANGUAGE else null
+
+    private const val SHELL_LANGUAGE = "shell"
 
     /** 次要的信息要取 rawInput 里的哪一格（[Steps] 做 [Step] 时照它取 [Step.arg]）。 */
     fun argOf(tool: String?): String? = faces[tool]?.arg
@@ -112,12 +123,13 @@ object StepLines {
                 val title = step.description?.takeIf { it.isNotBlank() }
                 StepLine(icon, if (title == null) StepName.RUN else null, title, title != null, null, said, 0, 0, bad)
             }
-            StepName.READ, StepName.WRITE, StepName.EDIT -> {
+            StepName.READ, StepName.WRITE, StepName.EDIT, StepName.VIEW, StepName.PATCH -> {
                 // 没改成的（出错、被拒）不写加减，免得看着像改了。
                 val added = if (bad) 0 else step.diffs.sumOf { it.added }
                 val removed = if (bad) 0 else step.diffs.sumOf { it.removed }
                 val subject = (step.path ?: step.arg)?.let { relative(it, cwd) }
-                StepLine(icon, face.name, null, false, subject, said ?: readSaid(step), added, removed, bad)
+                val name = if (face.name == StepName.PATCH && !bad && step.diffs.isNotEmpty()) StepName.EDIT else face.name
+                StepLine(icon, name, null, false, subject, said ?: readSaid(step), added, removed, bad)
             }
             // 发给了谁核心认出来了的（docs/02 第二十二节）：写那个会话、子代理的名字（不是编号），点了切过去
             StepName.SEND_MESSAGE -> {

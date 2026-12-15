@@ -42,6 +42,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
+import io.github.miyu_agent.litemiyu.engine.InnerLook
 import io.github.miyu_agent.litemiyu.engine.Said
 import io.github.miyu_agent.litemiyu.engine.Step
 import io.github.miyu_agent.litemiyu.engine.StepIcon
@@ -82,6 +83,12 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
     val tc = tlColors()
     val key = "$segment/${step.id}"
     val line = remember(step, cwd) { StepLines.of(step, cwd) }
+    // 只调工具的命令：画成那几次调用（终端 `inner.rs` 的 `Look::Calls`）
+    val look = remember(step) { InnerLook.of(step) }
+    if (look == InnerLook.CALLS && step.inner.isNotEmpty() && !place.bare) {
+        InnerCallsView(segment, step, cwd, place, open)
+        return
+    }
     val thought = step.kind == StepKind.THOUGHT
     // 放到后台的命令、派子代理（做成了的）：点了打开后台面板、定位到它派出的任务，不在这里展开（展开只有一句给模型看的「Started j1 …」，
     // 命令和输出面板里都有；docs/02 第十六节）
@@ -139,6 +146,16 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             return@Column
         }
         StepRow(step, line, spinning, place.held, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
+        // 混着别的命令的：收着时下面接内层调用那几行，点开以后挪进细节里（终端 `inner.rs` 的 `rows`）
+        if (look == InnerLook.MIXED && step.inner.isNotEmpty()) {
+            AnimatedVisibility(
+                !opened,
+                enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) + fadeIn(tween(if (still) 0 else Tl.STEP_MS)),
+                exit = shrinkVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), shrinkTowards = Alignment.Top) + fadeOut(tween(if (still) 0 else Tl.STEP_MS)),
+            ) {
+                InnerTitles(step, cwd, onOpen = toggle)
+            }
+        }
         AnimatedVisibility(
             shown,
             enter = expandVertically(tween(if (still) 0 else Tl.STEP_MS, easing = Tl.Ease), expandFrom = Alignment.Top) +
@@ -331,7 +348,7 @@ fun Chevron(open: Boolean, color: Color, modifier: Modifier = Modifier, shown: B
 }
 
 private fun hasDetail(step: Step): Boolean =
-    step.text.isNotEmpty() || step.diffs.isNotEmpty() || step.refusal != null ||
+    step.text.isNotEmpty() || step.diffs.isNotEmpty() || step.refusal != null || step.inner.isNotEmpty() ||
         !step.command.isNullOrBlank() || step.shownPictures().isNotEmpty()
 
 internal fun stepNameRes(n: StepName): Int = when (n) {
@@ -353,4 +370,6 @@ internal fun stepNameRes(n: StepName): Int = when (n) {
     StepName.PACKAGE -> R.string.step_package
     StepName.SEND_MESSAGE -> R.string.step_send_message
     StepName.SCHEDULE -> R.string.step_schedule
+    StepName.VIEW -> R.string.step_view
+    StepName.PATCH -> R.string.step_patch
 }

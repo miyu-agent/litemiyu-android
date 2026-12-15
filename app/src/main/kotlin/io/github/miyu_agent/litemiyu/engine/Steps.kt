@@ -15,6 +15,14 @@ object Steps {
     /** 模型问人的工具。 */
     const val ASK_USER = "ask_user"
 
+    private val INNER = Regex("^(.+)\\.i\\d+$")
+
+    /**
+     * 经命令调的工具的卡片挂在哪一步下面：编号 `<外层的编号>.i<n>`（核心 `cli/acp/wire.rs`，例 `1/call_1.i3`）交回外层的编号；别的是 null。
+     * 只是照写法认，外层那一步在不在手里由 [Transcript] 看。
+     */
+    fun outerOf(id: String): String? = INNER.matchEntire(id)?.groupValues?.get(1)
+
     fun fromCall(c: SessionUpdate.ToolCall, now: Long): Step {
         val input = c.rawInput as? JSONObject
         val status = status(c.status) ?: StepStatus.RUNNING
@@ -143,8 +151,9 @@ object Steps {
 
     fun kindOf(name: String?, kind: ToolKind?): StepKind = when (name) {
         "shell" -> StepKind.COMMAND
-        "edit", "write" -> StepKind.EDIT
-        "read" -> StepKind.READ
+        // apply_patch、view 是 LiteMiyu 3 的（view 是原生的，apply_patch 经命令调）；edit、write、read 是旧会话里的
+        "edit", "write", "apply_patch" -> StepKind.EDIT
+        "read", "view" -> StepKind.READ
         null -> when (kind) {
             ToolKind.EXECUTE -> StepKind.COMMAND
             ToolKind.EDIT -> StepKind.EDIT
@@ -249,6 +258,18 @@ data class Tally(
                     }
                 }
             }
+            // 外层 `shell` 里经命令改的文件（`apply_patch` 的卡片，一个文件一份对比）也算编辑，接加减的行数（终端 `Tally::count_at`，
+            // 终端把补丁拆成一个文件一步）；别的内层调用不另数。只有一条命令的那几样（短标题、做事的只有一件）照旧只看外层。
+            var innerEdits = 0
+            for (s in steps) for (i in s.inner) {
+                if (i.kind != StepKind.EDIT || i.status == StepStatus.FAILED || i.status == StepStatus.REFUSED) continue
+                // 一个文件可能有几块对比（核心一块报一份），照文件数
+                innerEdits += i.diffs.map { it.path }.distinct().size
+                for (d in i.diffs) {
+                    added += d.added
+                    removed += d.removed
+                }
+            }
             val first = steps.minOfOrNull { it.startedAt }
             val last = steps.maxOfOrNull { it.endedAt ?: now }
             val span = if (first != null && last != null) maxOf(0L, last - first) else 0L
@@ -258,7 +279,7 @@ data class Tally(
                 null
             }
             val doers = commands + edits + tools + agents + messages + sessionMessages
-            return Tally(commands, edits, tools, thoughts, errors, added, removed, span, thinking,
+            return Tally(commands, edits + innerEdits, tools, thoughts, errors, added, removed, span, thinking,
                 doers == 1, title, agents, messages, sessionMessages, steps.all { it.timed })
         }
     }

@@ -107,4 +107,17 @@ class ExportTest {
         val long = "😀".repeat(100)
         assertEquals("😀".repeat(80), Export.fileBase(long, "x"))
     }
+
+    @Test
+    fun callsMadeThroughACommandFollowItsLine() {
+        // 经命令调的工具（[Step.inner]）接在外层那一行下面、缩进一格；写全文时各带自己的输出、改动
+        val patch = Step("c1.i1", StepKind.EDIT, "apply_patch", "应用补丁", null, null, "/w/a.txt", StepStatus.DONE, "", listOf(FileDiff("/w/a.txt", listOf(DiffLine(DiffKind.ADDED, "你好🙂")), 1, 0)), null, 0L, 1L)
+        val web = Step("c1.i2", StepKind.OTHER, "web", "web", null, null, null, StepStatus.FAILED, "没有网🌐", emptyList(), null, 0L, 1L)
+        val outer = step("c1", StepKind.COMMAND, "探路", text = "好了", command = "litemiyu tool apply_patch < p; litemiyu tool web search 天气").copy(inner = listOf(patch, web))
+        val chat = listOf(ChatItem.User("u1", "改一下🙂", 0), ChatItem.Steps("s1", listOf(outer), live = false), ChatItem.Footer("f1", 1L, "m", 1L, TurnOutcome.Done, answer = "好了"))
+        val md = Export.markdown(null, "s", chat, Export.Options(thinking = false), words)
+        assertTrue(md, md.contains("- 探路\n  - 应用补丁\n  - web · 失败\n"))
+        val full = Export.markdown(null, "s", chat, Export.Options(thinking = false, fullTools = true), words)
+        assertTrue(full, full.contains("    +你好🙂") && full.contains("    没有网🌐"))
+    }
 }

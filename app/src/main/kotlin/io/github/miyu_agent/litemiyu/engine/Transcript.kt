@@ -198,6 +198,16 @@ class Transcript(private val clock: () -> Long) {
 
     /** 一个工具调用开始了（[step] 由 [Steps.fromCall] 做好；载入的历史带着时刻的 [timed]）。同一个编号再来一次的照更新办。 */
     fun toolCall(step: Step, timed: Boolean = false) {
+        val shown = if (turnStartedAt == null && !timed) step.copy(timed = false) else step
+        // 经命令调的工具：挂到外层 `shell` 那一步下面（外层不在手里的照一步画）
+        val outer = outerOf(step.id)
+        if (outer != null) {
+            update(outer) { o ->
+                if (o.inner.any { it.id == step.id }) o.copy(inner = o.inner.map { if (it.id == step.id) Steps.mergeCall(it, step) else it })
+                else o.copy(inner = o.inner + shown)
+            }
+            return
+        }
         if (stepHome.containsKey(step.id) || segment?.any { it.id == step.id } == true) {
             update(step.id) { Steps.mergeCall(it, step) }
             return
@@ -205,13 +215,20 @@ class Transcript(private val clock: () -> Long) {
         closeAnswer()
         val seg = openSegment()
         closeThought()
-        seg.add(if (turnStartedAt == null && !timed) step.copy(timed = false) else step)
+        seg.add(shown)
         stepHome[step.id] = segmentKey
         segmentDirty = true
     }
 
     /** 一个工具调用变了。找不到的（重放时发起的那一条缺了）当成一个新的工具调用。 */
     fun toolUpdate(id: String, change: (Step) -> Step, orNew: () -> Step) {
+        val outer = outerOf(id)
+        if (outer != null) {
+            var found = false
+            update(outer) { o -> o.copy(inner = o.inner.map { if (it.id == id) change(it).also { found = true } else it }) }
+            if (!found) toolCall(orNew())
+            return
+        }
         if (!update(id, change)) toolCall(orNew())
         recordAsk(id)
     }
@@ -230,6 +247,30 @@ class Transcript(private val clock: () -> Long) {
         closeSegment()
         items.add(ChatItem.Asked(key, record))
     }
+
+    /**
+     * 内层卡片写的外层编号 → 手里那一步的编号：现场的外层那一步先报「准备」，编号一直是准备时的（`<行>/~<第几次请求>.<第几个>`），
+     * 内层卡片的编号却照真的调用编号写（`<行>/call_x.i<n>`；实测，h154 runs/t1-a，核心 027f0ce）。载入时两边都是真的编号，对得上。
+     */
+    private val innerHome = HashMap<String, String>()
+
+    /**
+     * 经命令调的工具的卡片 [id] 挂在手里的哪一步下面：写的那个编号在手里的照它；不在的（现场，外层是准备时的编号），照这一段里同一行
+     * （编号 `/` 前面那一截相同）、准备过、还在跑的那条命令（同一行有几条在跑的取最晚开始的），记下以后同一个外层都照它。都没有的是 null。
+     */
+    private fun outerOf(id: String): String? {
+        val written = Steps.outerOf(id) ?: return null
+        if (holds(written)) return written
+        innerHome[written]?.let { return it }
+        val line = written.substringBefore('/', "")
+        if (line.isEmpty()) return null
+        val found = segment?.lastOrNull { it.kind == StepKind.COMMAND && it.id.startsWith("$line/~") && it.unfinished() } ?: return null
+        innerHome[written] = found.id
+        return found.id
+    }
+
+    /** 编号是 [id] 的一步在手里（在进行的那一段、前面几段里）。 */
+    private fun holds(id: String): Boolean = stepHome.containsKey(id) || segment?.any { it.id == id } == true
 
     private fun update(id: String, change: (Step) -> Step): Boolean {
         val seg = segment
@@ -284,8 +325,11 @@ class Transcript(private val clock: () -> Long) {
         closeThought()
         for (k in seg.indices) {
             val s = seg[k]
+            val inner = s.inner.map { if (it.status == StepStatus.RUNNING || it.status == StepStatus.PENDING) it.copy(status = StepStatus.FAILED, endedAt = now) else it }
             if (s.status == StepStatus.RUNNING || s.status == StepStatus.PENDING) {
-                seg[k] = s.copy(status = StepStatus.FAILED, endedAt = now)
+                seg[k] = s.copy(status = StepStatus.FAILED, endedAt = now, inner = inner)
+            } else if (inner != s.inner) {
+                seg[k] = s.copy(inner = inner)
             }
         }
         segmentDirty = true
@@ -302,6 +346,7 @@ class Transcript(private val clock: () -> Long) {
         segment = null
         thought = null
         stepHome.clear()
+        innerHome.clear()
         asked.clear()
         cancelledAsks.clear()
         slash = null

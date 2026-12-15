@@ -15,7 +15,7 @@ object LineDiff {
         } else {
             lcs(old, new)
         }
-        return FileDiff(path, lines, lines.count { it.kind == DiffKind.ADDED }, lines.count { it.kind == DiffKind.REMOVED })
+        return FileDiff(path, lines, lines.count { it.kind == DiffKind.ADDED }, lines.count { it.kind == DiffKind.REMOVED }, created = oldText == null)
     }
 
     /** 按行切，末尾的换行不算多出一行。 */

@@ -113,7 +113,7 @@ sealed interface TurnOutcome {
 data class Step(
     val id: String,
     val kind: StepKind,
-    /** 工具名（shell、read、write、edit、ask_user……）；思考是 null。 */
+    /** 工具名（shell、view、apply_patch，旧会话里的 read、write、edit、ask_user……）；思考是 null。 */
     val tool: String?,
     /** 核心起的标题（「Run ls」「Read a.txt」）。 */
     val title: String,
@@ -151,6 +151,11 @@ data class Step(
     val background: Boolean = false,
     /** 发话的那一步（`send_message`）发给了谁（核心 AD-54 起的 `_meta.litemiyu.peer`，做完那一条才带）：点了切过去（docs/02 第二十二节）。 */
     val peer: StepPeer? = null,
+    /**
+     * 这一步（`shell`）里经命令调的工具（`"$LITEMIYU_BIN" tool <名>`）：核心另报的卡片，编号是这一步的编号加 `.i<n>`（[Steps.outerOf]），
+     * 照到达的先后（同终端 `transcript/inner.rs` 记在外层那一步下面）。画法见 [InnerLook]。
+     */
+    val inner: List<Step> = emptyList(),
 )
 
 /** 发给了别的会话 [session]（短编号 [short]、名字 [title]），或者自己派的子代理 [job]，或者派它的会话（[parent]，子代理才会这样发）。 */
@@ -165,8 +170,14 @@ enum class StepKind { THOUGHT, COMMAND, EDIT, READ, OTHER }
 
 enum class StepStatus { PENDING, RUNNING, DONE, FAILED, REFUSED }
 
-/** 一个文件的改动。[added]、[removed] 是加、删的行数。 */
-data class FileDiff(val path: String, val lines: List<DiffLine>, val added: Int, val removed: Int)
+/**
+ * 一个文件的改动。[added]、[removed] 是加、删的行数。[created]：核心说原来没有这个文件（对比的 `oldText` 是 null：补丁新建的文件，
+ * 旧会话里的写入）。
+ */
+data class FileDiff(val path: String, val lines: List<DiffLine>, val added: Int, val removed: Int, val created: Boolean = false) {
+    /** 这一步新建了这个文件：补丁新建的（[created]），旧会话里的写入没有删的行（原来的认法）。 */
+    fun isNewFile(step: Step): Boolean = created || (step.tool == "write" && removed == 0)
+}
 
 data class DiffLine(val kind: DiffKind, val text: String)
 

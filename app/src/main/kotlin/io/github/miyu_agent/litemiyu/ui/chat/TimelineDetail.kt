@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import io.github.miyu_agent.litemiyu.R
 import io.github.miyu_agent.litemiyu.engine.DiffKind
 import io.github.miyu_agent.litemiyu.engine.FileDiff
+import io.github.miyu_agent.litemiyu.engine.InnerLook
 import io.github.miyu_agent.litemiyu.engine.Step
 import io.github.miyu_agent.litemiyu.engine.StepKind
 import io.github.miyu_agent.litemiyu.engine.StepLines
@@ -42,7 +43,7 @@ import io.github.miyu_agent.litemiyu.ui.theme.LocalLm
  * 点开一步看到的细节（miyu-web `.tl-body` 和 `words.js` 的 `details`）：一块很淡的底、圆角，里面一段一段，每段一个小标签
  * （「参数」「结果」）和等宽的字，段之间一条细线。命令的全文写进「参数」；写入、编辑是差异卡片，做成了不写结果；
  * 被核心拦下的写为什么；读图片、结果里带图的在这里出图（那一行下面不再接小图）。
- * 命令照 shell 上色、读文件的结果照文件的扩展名上色（docs/02 第七节第 2 条；只给行号后面的原文上色）；别的输出照原样。
+ * 命令照 shell 的写法上色（[StepLines.commandLanguage]）、读文件的结果照文件的扩展名上色（docs/02 第七节第 2 条；只给行号后面的原文上色）；别的输出照原样。
  */
 @Composable
 fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
@@ -53,7 +54,7 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     // 命令本身（那一行下面不再写头几行，docs/02 第八节第 1 条，项目主人 2026-12-05）：点开看到命令和已经出来的输出
     val command = step.command?.trimEnd()?.takeIf { it.isNotEmpty() && step.kind == StepKind.COMMAND }
     if (command != null) {
-        sections += { Section(stringResource(R.string.tl_args), command, tc.text, lang = CodeLanguages.find("bash")) }
+        sections += { Section(stringResource(R.string.tl_args), command, tc.text, lang = CodeLanguages.find(StepLines.commandLanguage(step))) }
     }
     step.refusal?.let { why -> sections += { Section(stringResource(R.string.tl_result), stringResource(R.string.not_run, why), c.error, mono = false) } }
     val diffs = step.diffs.takeIf { it.isNotEmpty() && step.kind == StepKind.EDIT }
@@ -64,6 +65,10 @@ fun StepBody(step: Step, cwd: String, modifier: Modifier = Modifier) {
     if (output.isNotEmpty() && step.refusal == null && (diffs == null || failed)) {
         val lang = step.path?.takeIf { step.kind == StepKind.READ && !failed }?.let { CodeLanguages.forPath(it) }
         sections += { Section(stringResource(R.string.tl_result), output, if (failed) c.error else tc.text, lang = lang, numbered = true) }
+    }
+    // 混着别的命令的：命令和输出后面接里面经命令调的工具（编辑连同差异）
+    if (step.inner.isNotEmpty() && InnerLook.of(step) == InnerLook.MIXED) {
+        sections += { InnerInBody(step, cwd) }
     }
     val pics = step.shownPictures()
     if (pics.isNotEmpty()) {
@@ -114,7 +119,7 @@ private fun Section(label: String, text: String, color: Color, mono: Boolean = t
 internal fun DiffCard(d: FileDiff, step: Step, cwd: String, limitHeight: Boolean = true) {
     val c = LocalLm.current
     val tc = tlColors()
-    val created = step.tool == "write" && d.removed == 0
+    val created = d.isNewFile(step)
     val path = when (val r = StepLines.relative(d.path, cwd)) {
         Subject.WorkDir -> d.path
         is Subject.Text -> r.text

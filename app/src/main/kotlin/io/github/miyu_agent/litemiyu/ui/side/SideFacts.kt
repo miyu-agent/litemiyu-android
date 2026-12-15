@@ -58,11 +58,12 @@ data class SideFacts(
             val out = LinkedHashMap<String, Changed>()
             for (item in items) {
                 if (item !is ChatItem.Steps) continue
-                for (step in item.steps) {
+                // 经命令改的文件（外层 `shell` 下面的 `apply_patch`）同样算（终端 `note_inner_change`）
+                for (step in item.steps.flatMap { listOf(it) + it.inner }) {
                     if (step.status != StepStatus.DONE) continue
                     for (d in step.diffs) {
                         val was = out[d.path]
-                        val created = was?.created ?: (step.tool == "write" && d.removed == 0)
+                        val created = was?.created ?: d.isNewFile(step)
                         out[d.path] = Changed(d.path, (was?.added ?: 0) + d.added, (was?.removed ?: 0) + d.removed, created)
                     }
                 }

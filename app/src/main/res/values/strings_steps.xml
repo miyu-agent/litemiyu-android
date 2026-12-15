@@ -19,6 +19,21 @@
     <string name="step_package">Manage packages</string>
     <string name="step_send_message">Cross-session message</string>
     <string name="step_schedule">Schedule</string>
+    <string name="step_view">View</string>
+    <string name="step_patch">Apply patch</string>
+    <!-- 外层命令下面经命令调的工具收成的那一行、只调工具的命令点开以后最后一行（终端 text/en.json 的 inner_files、inner_calls、omitted） -->
+    <plurals name="tl_inner_files">
+        <item quantity="one">Changed %d file</item>
+        <item quantity="other">Changed %d files</item>
+    </plurals>
+    <plurals name="tl_inner_calls">
+        <item quantity="one">%d tool call</item>
+        <item quantity="other">%d tool calls</item>
+    </plurals>
+    <plurals name="tl_omitted_lines">
+        <item quantity="one">%d line omitted</item>
+        <item quantity="other">%d lines omitted</item>
+    </plurals>
     <string name="step_not_run">Not run</string>
     <string name="step_show_detail">Show the details</string>
     <!-- 收起那一行（照终端 litemiyu2 resources/tui/text/en.json 的 summary） -->

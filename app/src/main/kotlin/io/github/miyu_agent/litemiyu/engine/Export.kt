@@ -67,6 +67,11 @@ object Export {
                         steps = true
                         out.append("- ").append(stepLine(s, words)).append('\n')
                         if (options.fullTools) full(out, s)
+                        // 经命令调的工具（[Step.inner]）：接在外层那一行下面、缩进一格
+                        for (i in s.inner) {
+                            out.append("  - ").append(stepLine(i, words)).append('\n')
+                            if (options.fullTools) full(out, i, "  ")
+                        }
                     }
                 }
                 is ChatItem.Asked -> {
@@ -116,9 +121,9 @@ object Export {
     }
 
     /** 工具写全文：命令本身、输出（核心给的文字结果）、改动（统一的差异写法）。都放进围栏，按最长的反引号多加一个。 */
-    private fun full(out: StringBuilder, s: Step) {
-        s.command?.takeIf { it.isNotBlank() }?.let { fence(out, "sh", it) }
-        if (s.diffs.isEmpty()) s.text.takeIf { it.isNotBlank() }?.let { fence(out, "", it) }
+    private fun full(out: StringBuilder, s: Step, indent: String = "") {
+        s.command?.takeIf { it.isNotBlank() }?.let { fence(out, "sh", it, indent) }
+        if (s.diffs.isEmpty()) s.text.takeIf { it.isNotBlank() }?.let { fence(out, "", it, indent) }
         for (d in s.diffs) {
             val body = d.lines.joinToString("\n") { l ->
                 when (l.kind) {
@@ -127,18 +132,19 @@ object Export {
                     DiffKind.SAME -> " " + l.text
                 }
             }
-            fence(out, "diff", "--- ${d.path}\n+++ ${d.path}\n$body")
+            fence(out, "diff", "--- ${d.path}\n+++ ${d.path}\n$body", indent)
         }
     }
 
-    private fun fence(out: StringBuilder, lang: String, text: String) {
+    private fun fence(out: StringBuilder, lang: String, text: String, indent: String = "") {
         val lines = text.trimEnd().lines()
         val shown = if (lines.size > MAX_LINES) lines.take(MAX_LINES) + "… (${lines.size - MAX_LINES} more lines)" else lines
         val longest = Regex("`+").findAll(text).maxOfOrNull { it.value.length } ?: 0
         val ticks = "`".repeat(maxOf(3, longest + 1))
-        out.append("  ").append(ticks).append(lang).append('\n')
-        for (l in shown) out.append("  ").append(l).append('\n')
-        out.append("  ").append(ticks).append('\n')
+        val pad = "  $indent"
+        out.append(pad).append(ticks).append(lang).append('\n')
+        for (l in shown) out.append(pad).append(l).append('\n')
+        out.append(pad).append(ticks).append('\n')
     }
 
     private fun oneLine(text: String): String = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")

@@ -20,6 +20,17 @@
     <string name="step_package">管理套件</string>
     <string name="step_send_message">跨對話訊息</string>
     <string name="step_schedule">定時觸發</string>
+    <string name="step_view">檢視</string>
+    <string name="step_patch">套用修補</string>
+    <plurals name="tl_inner_files">
+        <item quantity="other">改了 %d 個檔案</item>
+    </plurals>
+    <plurals name="tl_inner_calls">
+        <item quantity="other">呼叫了 %d 次工具</item>
+    </plurals>
+    <plurals name="tl_omitted_lines">
+        <item quantity="other">已省略 %d 行</item>
+    </plurals>
     <string name="step_not_run">未執行</string>
     <string name="step_show_detail">檢視詳情</string>
     <!-- 收起那一行（照终端 litemiyu2 resources/tui/text/zh.json 的 summary） -->
