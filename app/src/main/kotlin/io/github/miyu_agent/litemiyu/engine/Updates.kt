@@ -6,6 +6,8 @@ import io.github.miyu_agent.litemiyu.acp.SessionUpdate
 import io.github.miyu_agent.litemiyu.acp.ReplayTimes
 import io.github.miyu_agent.litemiyu.acp.compactionMetaOf
 import io.github.miyu_agent.litemiyu.acp.replayTimesOf
+import io.github.miyu_agent.litemiyu.acp.RanTimes
+import io.github.miyu_agent.litemiyu.acp.ranTimesOf
 import io.github.miyu_agent.litemiyu.acp.replayedWokeOf
 import io.github.miyu_agent.litemiyu.acp.slashResultOf
 import io.github.miyu_agent.litemiyu.acp.turnOf
@@ -59,8 +61,9 @@ internal object Updates {
             // 准备了、没变成正式一步的（这一次请求要重试、被停下）：去掉那一行（终端也不留）
             is SessionUpdate.ToolCallUpdate -> if (Steps.discarded(u)) t.discardStep(u.toolCallId) else {
                 val times = replayTimesOf(u.raw)
+                val ran = ranTimesOf(u.raw)
                 val now = times?.endedAt ?: clock()
-                t.toolUpdate(u.toolCallId, { Steps.apply(it, u, now).timedBy(times) }, { Steps.fromUpdate(u, times?.startedAt ?: now).timedBy(times) })
+                t.toolUpdate(u.toolCallId, { Steps.apply(it, u, now).timedBy(times).ranBy(ran) }, { Steps.fromUpdate(u, times?.startedAt ?: now).timedBy(times).ranBy(ran) })
             }
             is SessionUpdate.Notice -> t.notice(listOfNotNull(u.title, u.description).joinToString("\n"))
             is SessionUpdate.UsageUpdate -> {
@@ -82,6 +85,9 @@ internal object Updates {
 
     /** 重放的这一步带着开始的时刻：照它算用时（[Step.timed]）。 */
     private fun Step.timedBy(times: ReplayTimes?): Step = times?.startedAt?.let { copy(startedAt = it, timed = true) } ?: this
+
+    /** 做完的这一步带着真跑的起止（现场、重放都带）：用时照它（同现场，不算模型写参数的那一截）。 */
+    private fun Step.ranBy(ran: RanTimes?): Step = ran?.let { copy(startedAt = it.at, endedAt = it.at + it.ms, timed = true) } ?: this
 
     /**
      * 压缩的进度（docs/01 第八节）：开始了画进度那一行；自动压缩的结果画一行（压完了、没成），和进度那一行的消失是同一刻；`/compact` 的

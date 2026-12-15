@@ -44,3 +44,16 @@ fun replayTimesOf(update: JSONObject?): ReplayTimes? {
     val t = ReplayTimes(m.long("startedAt"), m.long("endedAt"), m.long("tookMs"))
     return t.takeIf { it.startedAt != null || it.endedAt != null }
 }
+
+/**
+ * 做完的那一步真跑的起止（docs/01 第七节「这一步真跑的起止」，核心 AD-111 起，现场、重放都带）：[at] 是开始跑的时刻（毫秒，从 1970 年
+ * 起算的 UTC 时刻），[ms] 是跑了多久。时间线上这一步的用时照它写，重开以后和现场一样。没带的（旧核心、内层调用）是 null。
+ */
+data class RanTimes(val at: Long, val ms: Long)
+
+fun ranTimesOf(update: JSONObject?): RanTimes? {
+    val m = update?.obj("_meta")?.obj("litemiyu") ?: return null
+    val at = m.long("ranAt") ?: return null
+    val ms = m.long("ranMs") ?: return null
+    return RanTimes(at, ms).takeIf { ms >= 0 }
+}
