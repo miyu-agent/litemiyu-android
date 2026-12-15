@@ -13,8 +13,8 @@ data class PresetGroup(val group: Int, val title: String?, val on: Int, val tota
 
 /**
  * 一项（`features` 的一项）：[id] 是开关的编号（发 `presets/set` 用它），[label] 是要画的名字，[name] 是编号去掉 `mcp-`、`skill-` 的那一截
- * （终端写在窗的右上角）；[on] 勾没勾；[globalOff] 是 MCP 页、技能页里整个关着；[missing] 是名单里写了、现在已经没有了；[note] 是名字后面那一句
- * （[warn] 为真用警示色）。
+ * （终端写在窗的右上角）；[on] 勾没勾；[globalOff] 是 MCP 页、技能页里整个关着，或者随应用带的工具在「工具」页关着（核心 AD-109）；[missing] 是
+ * 名单里写了、现在已经没有了；[note] 是名字后面那一句（核心写好的，例如「已在工具页关闭」；[warn] 为真用警示色）。
  */
 data class PresetFeature(
     val id: String,
