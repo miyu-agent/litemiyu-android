@@ -247,18 +247,26 @@ class Transcript(private val clock: () -> Long) {
     }
 
     /**
-     * 内层卡片写的外层编号 → 手里那一步的编号：现场的外层那一步先报「准备」，编号一直是准备时的（`<行>/~<第几次请求>.<第几个>`），
-     * 内层卡片的编号却照真的调用编号写（`<行>/call_x.i<n>`；实测，h154 runs/t1-a，核心 027f0ce）。载入时两边都是真的编号，对得上。
+     * 内层卡片写的外层编号 → 手里那一步的编号，只给核心 027f0ce 及以前用：现场的外层那一步先报「准备」，编号一直是准备时的
+     * （`<行>/~<第几次请求>.<第几个>`），内层卡片的编号却照真的调用编号写（`<行>/call_x.i<n>`；实测，h154 runs/t1-a）。
+     * 核心 2c5894d（AD-108）起内层编号的前半段就是外层卡片的编号（准备过的是 `<行>/~…`），照编号挂；载入时两边都是真的编号。
      */
     private val innerHome = HashMap<String, String>()
 
+    /** 见过前半段是准备时编号（`/~`）的内层卡片：核心照外层卡片的编号写内层（AD-108），不再照同一行猜。 */
+    private var innerIdsFollowOuter = false
+
     /**
-     * 经命令调的工具的卡片 [id] 挂在手里的哪一步下面：写的那个编号在手里的照它；不在的（现场，外层是准备时的编号），照这一段里同一行
-     * （编号 `/` 前面那一截相同）、准备过、还在跑的那条命令（同一行有几条在跑的取最晚开始的），记下以后同一个外层都照它。都没有的是 null。
+     * 经命令调的工具的卡片 [id] 挂在手里的哪一步下面：写的那个编号在手里的照它。不在的：前半段是准备时的编号、或者已经见过这样的
+     * （核心 AD-108 起）是 null（后台命令里调的、外层不在这一段的，照一步画）；别的（旧核心的现场，外层是准备时的编号）照这一段里
+     * 同一行（编号 `/` 前面那一截相同）、准备过、还在跑的那条命令（同一行有几条在跑的取最晚开始的），记下以后同一个外层都照它。
+     * 都没有的是 null。
      */
     private fun outerOf(id: String): String? {
         val written = Steps.outerOf(id) ?: return null
+        if ("/~" in written) innerIdsFollowOuter = true
         if (holds(written)) return written
+        if (innerIdsFollowOuter) return null
         innerHome[written]?.let { return it }
         val line = written.substringBefore('/', "")
         if (line.isEmpty()) return null

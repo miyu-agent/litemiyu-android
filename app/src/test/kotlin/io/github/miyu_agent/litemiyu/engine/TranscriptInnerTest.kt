@@ -132,4 +132,50 @@ class TranscriptInnerTest {
         assertEquals(StepStatus.DONE, steps[1].inner.single().status)
         assertTrue(steps[0].inner.isEmpty())
     }
+
+    private fun prepared(id: String) = """{"sessionUpdate":"tool_call","toolCallId":"$id","title":"准备执行命令","name":"shell","kind":"execute","status":"pending","_meta":{"litemiyu":{"preparing":true}}}"""
+    private fun started(id: String, title: String) = """{"sessionUpdate":"tool_call_update","toolCallId":"$id","title":"$title","status":"in_progress","rawInput":{"command":${JSONObject.quote(command)},"description":"$title"},"_meta":{"litemiyu":{"preparing":false}}}"""
+    private fun finished(id: String) = """{"sessionUpdate":"tool_call_update","toolCallId":"$id","status":"completed","content":[{"type":"content","content":{"type":"text","text":"Done."}}]}"""
+
+    /** 核心 AD-108 起的现场：一步里两条并行、都准备过的命令，内层卡片的编号前半段是各自外层准备时的编号，交错着来。 */
+    private fun parallel(t: Transcript) {
+        t.feed(prepared("3/~2.0"))
+        t.feed(prepared("3/~2.1"))
+        t.feed(started("3/~2.0", "改文件📝"))
+        t.feed(started("3/~2.1", "派子代理🔍"))
+        t.feed(patch.replace("3/call_1.i1", "3/~2.0.i1"))
+        t.feed(agent.replace("3/call_1.i2", "3/~2.1.i2"))
+        t.feed(agentDone.replace("3/call_1.i2", "3/~2.1.i2"))
+        t.feed(patchDone.replace("3/call_1.i1", "3/~2.0.i1"))
+    }
+
+    @Test
+    fun parallelCommandsKeepTheirOwnInnerCards() {
+        // 核心 AD-108：内层卡片编号的前半段同应用看到的外层卡片，照编号挂；两条在跑的命令各挂各的
+        val t = Transcript(clock)
+        t.userMessage("两件一起做🙂", live = true)
+        parallel(t)
+        t.feed(finished("3/~2.1"))
+        t.feed(finished("3/~2.0"))
+        val steps = t.snapshot().filterIsInstance<ChatItem.Steps>().single().steps
+        assertEquals(listOf("3/~2.0", "3/~2.1"), steps.map { it.id })
+        assertEquals(listOf("3/~2.0.i1"), steps[0].inner.map { it.id })
+        assertEquals("apply_patch", steps[0].inner.single().tool)
+        assertEquals(listOf("3/~2.1.i2"), steps[1].inner.map { it.id })
+        assertEquals("subagent", steps[1].inner.single().tool)
+        assertTrue(steps.flatMap { it.inner }.all { it.status == StepStatus.DONE })
+    }
+
+    @Test
+    fun withIdsFromTheCoreAnInnerCardIsNotGuessedOntoARunningCommand() {
+        // 核心照外层准备时的编号写内层（见过 `/~` 的内层编号）以后，前半段不在手里的（后台命令里调的，编号接的是那时的行）不再照
+        // 「同一行在跑的命令」猜，照一步画
+        val t = Transcript(clock)
+        t.userMessage("两件一起做🙂", live = true)
+        parallel(t)
+        t.feed(patch.replace("3/call_1.i1", "3/call_9.i3"))
+        val steps = t.snapshot().filterIsInstance<ChatItem.Steps>().single().steps
+        assertEquals(listOf("3/~2.0", "3/~2.1", "3/call_9.i3"), steps.map { it.id })
+        assertEquals(listOf("3/~2.1.i2"), steps[1].inner.map { it.id })
+    }
 }
