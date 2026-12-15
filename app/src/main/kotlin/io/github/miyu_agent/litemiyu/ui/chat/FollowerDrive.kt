@@ -73,6 +73,9 @@ private fun Follower.frame(t: Long) {
     val dt = if (lastNanos < 0) 16f else ((t - lastNanos) / 1_000_000f).coerceAtMost(MAX_STEP_MS)
     lastNanos = t
     MotionTrace.start("follower", "列表的位置")
+    // 点开、收起钉完了：收完以后内容不再变，列表不重排，[measured] 里「钉完照在不在底下定跟不跟、收起留下的空白收掉」那一支就一直不走，
+    // 空白一直垫着（帮手一百五十七量到：点全文收起以后底下空 991 像素不收）。叫列表再对一次账
+    if (pinning && !touching() && !pinHeld(System.nanoTime())) nudge.intValue++
     // 补位没有对应的变化在路上（空白、滚动都换过去了还剩下的）：跟着的慢慢走掉，钉着的换成真的滚动。不留着一直不动的补位
     // 滚的那一下里内容自己变了、还没交给对账的（[carryTop]）不算没主的
     if (scrollAsk == 0f && padGoal == pad && expectHidden == 0f && expectShown == 0f && carryTop == 0f && carryLow == 0f && abs(bridge) >= 0.5f && !touching()) {

@@ -110,6 +110,10 @@ class Follower(val state: LazyListState) {
     internal var pinCap = 0L
     internal var pinWasMoving = false
     internal var pinning = false
+    /** 被点的那一行还能往下落多少（像素，[PinLand]）：点的时候它在视口上面，收起的那几帧先让它落到视口上沿。 */
+    internal var pinDrop = 0f
+    /** 视口（列表那一块）的上沿在窗口里的位置：[Pinner] 照它判被点的那一行在不在视口上面。 */
+    var viewTop = 0f
     internal var running = false
     internal var lastNanos = -1L
     internal var pinKey: Any? = null
@@ -321,7 +325,11 @@ class Follower(val state: LazyListState) {
             // 不跟动画时长系数，钉完照最底下那一行钉，展开的那一截把上面整个顶上去（h49 量到点开一段 u1 往上 406 像素）
             // 视口同时变了高（一轮结束时运行状态行收回、提示条出来）也算：被点的那一行在屏幕上不动，不是离视口底边的距离不动（h62：
             // 原来不扣，点开以后一轮正好结束，列表已经翻到顶、视口变高时它自己贴着顶不动，这里又补了一遍、滚不动的慢慢滑走，漂了 88 像素）
-            val m = movedTop - hidden - seen - dv
+            // 被点的那一行点的时候在视口上面（[pinDrop]）：上面收矮的先不补，它跟着落到视口上沿，落够了剩下的照旧钉（[PinLand]）
+            val taken = PinLand.take(movedTop - hidden - seen - dv, pinDrop)
+            if (taken.left != pinDrop) MotionTrace.frame { "TG drop=${(pinDrop - taken.left).roundToInt()} left=${taken.left.roundToInt()}" }
+            pinDrop = taken.left
+            val m = taken.pin
             if (abs(m) >= 0.5f) {
                 var rest = m
                 if (follow && atBottom()) {
@@ -345,7 +353,13 @@ class Follower(val state: LazyListState) {
         if (pinning) {
             // 点开、收起完了：照在不在底下定跟不跟（网页 `toggled` 的定时器）
             pinning = false
+            pinDrop = 0f
             follow = atBottom()
+            // 收起留下的空白：没在跑的当场照 release 收掉（第 2 条「没在跑的时候底下变矮了」），不一直垫到下一轮（[PinLand.releaseAfter]）
+            if (follow && release == null && releaseAt < 0 && PinLand.releaseAfter(running, padGoal, basePad, kept != null)) {
+                releaseAt = System.nanoTime()
+                MotionTrace.frame { "PIN end release pad=$padGoal base=$basePad" }
+            }
         }
         // 输入框上面那一叠里各样这一次变了多少（谁吃的空白记在谁的账上，[DockLedger]）
         val dd = DockMotion.ledger.step()
@@ -377,7 +391,7 @@ class Follower(val state: LazyListState) {
         if (shown.floatValue != y) shown.floatValue = y
     }
 
-    internal fun busy() = glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0 || (fallPad > 0 && follow)
+    internal fun busy() = pinning || glide != 0f || vel != 0f || abs(bridge) >= 0.5f || scrollAsk != 0f || padGoal != pad || release != null || releaseAt >= 0 || (fallPad > 0 && follow)
 
     /** 上一次最底下那一行变了的时候，你说的每一句的 key（[MessageList] 认「多了哪一句」用）。 */
     var lastUsers: Set<Any> = emptySet()

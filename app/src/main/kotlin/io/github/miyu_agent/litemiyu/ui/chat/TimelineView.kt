@@ -81,7 +81,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
     }
     TraceTransition("fold-${item.key}", "这一段的高度", shown)
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = TlLook.pad).testTag("steps_${item.key}")) {
-        Head(item, expanded, cwd, fold)
+        Head(item, expanded, cwd, fold, pin)
         AnimatedVisibility(
             shown,
             enter = expandVertically(tween(ms, easing = Tl.Ease), expandFrom = Alignment.Top) + fadeIn(tween(ms)),
@@ -115,7 +115,7 @@ fun StepsView(item: ChatItem.Steps, cwd: String, open: SnapshotStateMap<String, 
  * 这一轮新来的第一步照「新来的一步淡入」。
  */
 @Composable
-private fun Head(item: ChatItem.Steps, expanded: Boolean, cwd: String, fold: () -> Unit) {
+private fun Head(item: ChatItem.Steps, expanded: Boolean, cwd: String, fold: () -> Unit, pin: PinTarget) {
     val live = item.live
     val at = if (live && !expanded) headStep(item.steps) else -1
     val step = item.steps.getOrNull(at)
@@ -124,7 +124,8 @@ private fun Head(item: ChatItem.Steps, expanded: Boolean, cwd: String, fold: () 
     key(shownKey) {
         val fade = remember { !first[0] || (step != null && live && System.currentTimeMillis() - step.startedAt < 600) }
         SideEffect { first[0] = false }
-        val m = Modifier.fadeOnce(fade).testTag("steps_head_${item.key}")
+        // 点铺开的全文收起这一段时，打头这一行可能在视口上面：收起时照它落（[pinRow]）
+        val m = Modifier.fadeOnce(fade).pinRow(pin).testTag("steps_head_${item.key}")
         if (step != null) {
             val line = remember(step, cwd) { StepLines.of(step, cwd) }
             val desc = stringResource(R.string.expand_steps)

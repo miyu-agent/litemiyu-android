@@ -88,13 +88,15 @@ private const val KEEP_FOR_NS = 15_000_000_000L
  * 动画一样长）以后照在不在底下定跟不跟（网页 `toggled`）。[moving] 是展开、收起的过渡还没走完：它在走就一直钉、走完再钉一小会儿
  * （[PinHold]；机器忙时点完以后第一帧卡了很久，过渡比点的那一刻晚开始）。还没滑完的定在原处（同人拖了一下），不一下跳过去。
  */
-fun Follower.pinFor(ms: Long, moving: (() -> Boolean)? = null) {
+fun Follower.pinFor(ms: Long, drop: Float = 0f, moving: (() -> Boolean)? = null) {
     val now = System.nanoTime()
+    // 被点的那一行在视口上面多少：收起的那几帧先让它落到视口上沿（[PinLand]）
+    pinDrop = drop
     pinUntil = now + (ms * scale).toLong() * 1_000_000L
     pinCap = pinUntil + (PIN_CAP_MS * scale).toLong() * 1_000_000L
     pinMoving = moving
     pinWasMoving = false
-    MotionTrace.frame { "PIN ms=$ms scale=$scale" }
+    MotionTrace.frame { "PIN ms=$ms scale=$scale drop=${drop.roundToInt()}" }
     pinning = true
     bridge += glide
     if (glide > 0) scrollAsk += glide else padGoal += (-glide).roundToInt()

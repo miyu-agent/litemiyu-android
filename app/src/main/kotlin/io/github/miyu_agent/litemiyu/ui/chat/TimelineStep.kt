@@ -137,7 +137,8 @@ fun StepView(segment: String, step: Step, cwd: String, place: StepPlace, open: S
             }
             return@Column
         }
-        StepRow(step, line, spinning, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height })
+        // 点开的全文、细节点了也收起：这一行那时可能在视口上面，收起时照它落（[pinRow]）
+        StepRow(step, line, spinning, opened, canOpen, toggle, Modifier.onSizeChanged { rowH.intValue = it.height }.pinRow(pin))
         // 混着别的命令的：收着时下面接内层调用那几行，点开以后挪进细节里（终端 `inner.rs` 的 `rows`）
         if (look == InnerLook.MIXED && step.inner.isNotEmpty()) {
             AnimatedVisibility(

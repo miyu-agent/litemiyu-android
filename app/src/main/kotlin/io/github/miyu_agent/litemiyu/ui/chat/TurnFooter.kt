@@ -65,6 +65,8 @@ val LocalPictureLimits = compositionLocalOf { PictureLimits.OLD_CORE }
 fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
     val c = LocalLm.current
     var open by rememberSaveable(item.key) { mutableStateOf(false) }
+    // 明细点开、收起时这一行不动，收起留下的空白照规矩收（[Pinner]；没有过渡，一下换过去）
+    val pin = rememberPinTarget()
     // 被打断的最新一轮、后台还有在跑的：「已中断 · 后台仍有 N 个任务在运行」，后一段点了开后台面板（miyu-web said.js `interrupted_jobs`）
     val jobs = LocalJobs.current
     val still = jobs?.takeIf { item.outcome == TurnOutcome.Cancelled && it.running > 0 && it.lastFooter == item.key }
@@ -114,7 +116,10 @@ fun TurnFooter(item: ChatItem.Footer, modifier: Modifier = Modifier) {
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .clickable(enabled = item.usage != null, onClickLabel = details) { open = !open }
+                    .clickable(enabled = item.usage != null, onClickLabel = details) {
+                        pin.pin(null)
+                        open = !open
+                    }
                     .padding(vertical = FOOTER_PAD)
                     .testTag("footer_${item.key}"),
             ) {

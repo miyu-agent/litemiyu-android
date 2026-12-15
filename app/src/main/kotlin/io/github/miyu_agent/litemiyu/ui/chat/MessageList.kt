@@ -36,7 +36,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -138,7 +140,12 @@ fun MessageList(
         !(last is ChatItem.Answer && last.live) && !(last is ChatItem.Steps && last.live)
     }
     val pinner = remember(follower) { Pinner(follower) }
-    Box(modifier.fillMaxSize().clipToBounds().onSizeChanged { follower.pinMarginPx = PinnedPick.margin(it.height, pinnedPx) }) {
+    Box(
+        modifier.fillMaxSize().clipToBounds()
+            .onSizeChanged { follower.pinMarginPx = PinnedPick.margin(it.height, pinnedPx) }
+            // 视口的上沿在窗口里在哪：收起时被点的那一行在不在视口上面照它判（[PinLand]）
+            .onPlaced { follower.viewTop = it.positionInWindow().y },
+    ) {
         CompositionLocalProvider(LocalPinner provides pinner) {
             LazyColumn(
                 state = state,
